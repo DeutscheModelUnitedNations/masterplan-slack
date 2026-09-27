@@ -13,5 +13,7 @@ COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/node_modules ./node_modules
 
 ENV PORT=8888
+# Standard sind 512K - zu knapp fuer hochgeladene Masterplan-Tabellen (Import).
+ENV BODY_SIZE_LIMIT=10M
 EXPOSE 8888
 CMD ["node", "build"]

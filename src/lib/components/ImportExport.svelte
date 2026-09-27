@@ -1,0 +1,360 @@
+<script lang="ts">
+	import type { Group, Person } from '$lib/types';
+	import {
+		HEAD_FIELDS,
+		HEAD_FIELD_LABELS,
+		guessDayMapping,
+		guessRole,
+		parseDaySheet,
+		parseGroupsSheet,
+		parseLocationsSheet,
+		parsePeopleSheet,
+		personColumns,
+		type DaySheetMapping,
+		type ImportPayload,
+		type ImportSummary,
+		type RawSheet,
+		type SheetRole
+	} from '$lib/import';
+
+	let {
+		conferenceId,
+		conferenceName,
+		people,
+		groups,
+		onImported
+	}: {
+		conferenceId: number | null;
+		conferenceName: string;
+		people: Person[];
+		groups: Group[];
+		onImported: () => void;
+	} = $props();
+
+	const ROLE_LABELS: Record<SheetRole, string> = {
+		day: 'Tag',
+		groups: 'Gruppen (Mapping)',
+		locations: 'Orte',
+		people: 'Personen',
+		ignore: 'Ignorieren'
+	};
+
+	let showModal = $state(false);
+	let file = $state<FileList | null>(null);
+	let link = $state('');
+	let reading = $state(false);
+	let importing = $state(false);
+	let errorMsg = $state<string | null>(null);
+	let summary = $state<ImportSummary | null>(null);
+
+	let sheets = $state<RawSheet[]>([]);
+	let configs = $state<{ role: SheetRole; mapping: DaySheetMapping; open: boolean }[]>([]);
+	let replaceExistingDays = $state(true);
+
+	function openModal() {
+		file = null;
+		link = '';
+		sheets = [];
+		configs = [];
+		errorMsg = null;
+		summary = null;
+		showModal = true;
+	}
+
+	async function readSource() {
+		reading = true;
+		errorMsg = null;
+		try {
+			const form = new FormData();
+			if (file?.[0]) form.append('file', file[0]);
+			else form.append('url', link.trim());
+			const res = await fetch('/api/import/read', { method: 'POST', body: form });
+			const data = await res.json();
+			if (!res.ok) throw new Error(data.message ?? 'Einlesen fehlgeschlagen.');
+			sheets = data.sheets;
+			configs = sheets.map((sheet) => ({
+				role: sheet.rows.length === 0 ? 'ignore' : guessRole(sheet.name),
+				mapping: guessDayMapping(sheet),
+				open: false
+			}));
+		} catch (e) {
+			errorMsg = e instanceof Error ? e.message : 'Einlesen fehlgeschlagen.';
+		} finally {
+			reading = false;
+		}
+	}
+
+	function changeHeaderRow(i: number, rowNumber: number) {
+		const { label, date } = configs[i].mapping;
+		configs[i].mapping = { ...guessDayMapping(sheets[i], Math.max(0, rowNumber - 1)), label, date };
+	}
+
+	function columnLetter(i: number): string {
+		let s = '';
+		for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+		return s;
+	}
+
+	// Gruppen aus Mapping-Blaettern plus die schon vorhandenen Gruppen der Konferenz,
+	// damit die Gruppen-Spalte im Tagesblatt beide kennt.
+	let importGroups = $derived.by(() => {
+		const fromSheets = sheets.flatMap((s, i) => (configs[i]?.role === 'groups' ? parseGroupsSheet(s) : []));
+		const names = new Map(people.map((p) => [p.id, p.name]));
+		const existing = groups.map((g) => ({
+			name: g.name,
+			people: g.personIds.map((id) => names.get(id)).filter((n): n is string => !!n)
+		}));
+		return [...fromSheets, ...existing];
+	});
+
+	let parsedDays = $derived(
+		sheets.map((s, i) => (configs[i]?.role === 'day' ? parseDaySheet(s, configs[i].mapping, importGroups) : null))
+	);
+
+	let payload = $derived<ImportPayload>({
+		days: parsedDays.filter((d) => d != null).map((d) => d.day),
+		groups: sheets.flatMap((s, i) => (configs[i]?.role === 'groups' ? parseGroupsSheet(s) : [])),
+		locations: sheets.flatMap((s, i) => (configs[i]?.role === 'locations' ? parseLocationsSheet(s) : [])),
+		people: sheets.flatMap((s, i) => (configs[i]?.role === 'people' ? parsePeopleSheet(s) : [])),
+		replaceExistingDays
+	});
+
+	let newPeopleCount = $derived.by(() => {
+		const known = new Set(people.map((p) => p.name.trim().toLowerCase()));
+		const incoming = new Set<string>();
+		payload.people.forEach((p) => incoming.add(p.name.trim().toLowerCase()));
+		payload.groups.forEach((g) => g.people.forEach((n) => incoming.add(n.trim().toLowerCase())));
+		payload.days.forEach((d) => d.items.forEach((it) => it.people.forEach((n) => incoming.add(n.trim().toLowerCase()))));
+		return [...incoming].filter((n) => !known.has(n)).length;
+	});
+
+	let totalItems = $derived(payload.days.reduce((sum, d) => sum + d.items.length, 0));
+
+	async function doImport() {
+		if (!conferenceId) return;
+		importing = true;
+		errorMsg = null;
+		try {
+			const res = await fetch('/api/import', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ conferenceId, payload: $state.snapshot(payload) })
+			});
+			const data = await res.json();
+			if (!res.ok) throw new Error(data.message ?? 'Import fehlgeschlagen.');
+			summary = data.summary;
+			onImported();
+		} catch (e) {
+			errorMsg = e instanceof Error ? e.message : 'Import fehlgeschlagen.';
+		} finally {
+			importing = false;
+		}
+	}
+</script>
+
+<div class="card bg-base-100 shadow-sm border border-base-300">
+	<div class="card-body gap-3">
+		<h2 class="card-title text-base">Import / Export</h2>
+		{#if !conferenceId}
+			<p class="text-sm text-base-content/60">Erst eine Konferenz auswählen.</p>
+		{:else}
+			<p class="text-sm text-base-content/60">
+				Masterpläne aus Google Sheets oder Excel übernehmen – ein Blatt pro Tag, danach eine Spalte pro Person.
+			</p>
+			<div class="grid grid-cols-2 gap-2">
+				<button class="btn btn-outline btn-sm" onclick={openModal}>
+					<i class="fa-solid fa-file-import"></i> Importieren
+				</button>
+				<a class="btn btn-outline btn-sm" href="/api/export?conferenceId={conferenceId}" download>
+					<i class="fa-solid fa-file-export"></i> Exportieren
+				</a>
+			</div>
+		{/if}
+	</div>
+</div>
+
+{#if showModal}
+	<div class="modal modal-open">
+		<div class="modal-box max-w-4xl">
+			<h3 class="font-bold text-lg mb-1">Masterplan importieren</h3>
+			<p class="text-sm text-base-content/60 mb-4">
+				Ziel: <strong>{conferenceName}</strong>. Personen, Orte und Gruppen werden über den Namen zugeordnet und
+				fehlende automatisch angelegt.
+			</p>
+
+			{#if summary}
+				<div class="alert alert-success">
+					<i class="fa-solid fa-circle-check"></i>
+					<div>
+						<div class="font-semibold">Import abgeschlossen</div>
+						<div class="text-sm">
+							{summary.days} Tag(e) mit {summary.items} Programmpunkten angelegt{#if summary.replacedDays > 0}, {summary.replacedDays} alte(r) Tag(e) ersetzt{/if}.
+							Neu: {summary.newPeople} Personen, {summary.newLocations} Orte, {summary.newGroups} Gruppen.
+						</div>
+					</div>
+				</div>
+				<div class="modal-action">
+					<button class="btn btn-primary" onclick={() => (showModal = false)}>Fertig</button>
+				</div>
+			{:else}
+				<!-- Quelle -->
+				<div class="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-3 items-end">
+					<fieldset class="fieldset">
+						<legend class="fieldset-legend">Excel-Datei (.xlsx)</legend>
+						<input type="file" accept=".xlsx" class="file-input file-input-bordered file-input-sm w-full" bind:files={file} />
+					</fieldset>
+					<span class="text-sm text-base-content/60 pb-2 text-center">oder</span>
+					<fieldset class="fieldset">
+						<legend class="fieldset-legend">Google-Sheets-Link</legend>
+						<input
+							class="input input-bordered input-sm w-full"
+							placeholder="https://docs.google.com/spreadsheets/d/…"
+							bind:value={link}
+							disabled={!!file?.length}
+						/>
+					</fieldset>
+				</div>
+				<p class="text-xs text-base-content/60 mt-1">
+					Ein Link funktioniert nur, wenn das Sheet für „Jeder mit dem Link“ freigegeben ist. Sonst in Google Sheets über
+					Datei → Herunterladen → Microsoft Excel (.xlsx) exportieren und hochladen.
+				</p>
+				<button
+					class="btn btn-outline btn-sm mt-2"
+					onclick={readSource}
+					disabled={reading || (!file?.length && !link.trim())}
+				>
+					{#if reading}<span class="loading loading-spinner loading-xs"></span>{:else}<i class="fa-solid fa-table"></i>{/if}
+					Einlesen
+				</button>
+
+				{#if errorMsg}
+					<div class="alert alert-error mt-3 text-sm">{errorMsg}</div>
+				{/if}
+
+				<!-- Blaetter -->
+				{#if sheets.length > 0}
+					<div class="divider my-2"></div>
+					<div class="flex flex-col gap-2">
+						{#each sheets as sheet, i (i)}
+							{@const config = configs[i]}
+							{@const parsed = parsedDays[i]}
+							<div class="border border-base-300 rounded-lg p-3">
+								<div class="flex flex-wrap items-center gap-2">
+									<span class="font-semibold min-w-32">{sheet.name}</span>
+									<select class="select select-bordered select-xs w-auto" bind:value={config.role}>
+										{#each Object.entries(ROLE_LABELS) as [value, label] (value)}
+											<option {value}>{label}</option>
+										{/each}
+									</select>
+									{#if config.role === 'day'}
+										<input class="input input-bordered input-xs w-44" bind:value={config.mapping.label} aria-label="Bezeichnung" />
+										<input type="date" class="input input-bordered input-xs w-36" bind:value={config.mapping.date} aria-label="Datum" />
+										{#if parsed}
+											<span class="text-xs text-base-content/60">
+												{parsed.day.items.length} Punkte · {personColumns(sheet, config.mapping).length} Personen
+												{#if parsed.skippedRows > 0}· {parsed.skippedRows} Zeile(n) ohne Titel übersprungen{/if}
+											</span>
+										{/if}
+										<button class="btn btn-ghost btn-xs ml-auto" onclick={() => (config.open = !config.open)}>
+											Spalten <i class="fa-solid {config.open ? 'fa-chevron-up' : 'fa-chevron-down'}"></i>
+										</button>
+									{:else if config.role === 'groups'}
+										<span class="text-xs text-base-content/60">{parseGroupsSheet(sheet).length} Gruppen (Spalte A: Name, B: Personen mit ; getrennt)</span>
+									{:else if config.role === 'locations'}
+										<span class="text-xs text-base-content/60">{parseLocationsSheet(sheet).length} Orte (Name, Lat, Lng)</span>
+									{:else if config.role === 'people'}
+										<span class="text-xs text-base-content/60">{parsePeopleSheet(sheet).length} Personen (Name, E-Mail)</span>
+									{/if}
+								</div>
+
+								{#if config.role === 'day' && config.open}
+									{@const header = sheet.rows[config.mapping.headerRow] ?? []}
+									<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
+										<fieldset class="fieldset py-0">
+											<legend class="fieldset-legend text-xs">Kopfzeile (Zeile)</legend>
+											<input
+												type="number"
+												min="1"
+												class="input input-bordered input-xs"
+												value={config.mapping.headerRow + 1}
+												onchange={(e) => changeHeaderRow(i, Number((e.target as HTMLInputElement).value))}
+											/>
+										</fieldset>
+										{#each HEAD_FIELDS as field (field)}
+											<fieldset class="fieldset py-0">
+												<legend class="fieldset-legend text-xs">{HEAD_FIELD_LABELS[field]}</legend>
+												<select class="select select-bordered select-xs" bind:value={config.mapping.columns[field]}>
+													<option value={null}>–</option>
+													{#each header as cell, c (c)}
+														<option value={c}>{columnLetter(c)}: {cell || '(leer)'}</option>
+													{/each}
+												</select>
+											</fieldset>
+										{/each}
+										<fieldset class="fieldset py-0">
+											<legend class="fieldset-legend text-xs">Erste Person</legend>
+											<select class="select select-bordered select-xs" bind:value={config.mapping.firstPersonCol}>
+												<option value={null}>–</option>
+												{#each header as cell, c (c)}
+													<option value={c}>{columnLetter(c)}: {cell || '(leer)'}</option>
+												{/each}
+											</select>
+										</fieldset>
+									</div>
+
+									{#if parsed && parsed.day.items.length > 0}
+										<div class="overflow-x-auto mt-3 max-h-56">
+											<table class="table table-xs">
+												<thead>
+													<tr><th>Zeit</th><th>Programmpunkt</th><th>Ort</th><th>Personen</th></tr>
+												</thead>
+												<tbody>
+													{#each parsed.day.items.slice(0, 8) as item, k (k)}
+														<tr>
+															<td class="font-mono whitespace-nowrap">{item.time}{#if item.endTime}–{item.endTime}{/if}</td>
+															<td>{item.title}</td>
+															<td>{item.location ?? ''}</td>
+															<td class="text-base-content/60">
+																{item.people.length > 3
+																	? `${item.people.slice(0, 3).join(', ')} +${item.people.length - 3}`
+																	: item.people.join(', ')}
+															</td>
+														</tr>
+													{/each}
+												</tbody>
+											</table>
+											{#if parsed.day.items.length > 8}
+												<p class="text-xs text-base-content/60 mt-1">… und {parsed.day.items.length - 8} weitere</p>
+											{/if}
+										</div>
+									{/if}
+								{/if}
+							</div>
+						{/each}
+					</div>
+
+					<label class="label cursor-pointer justify-start gap-2 mt-3">
+						<input type="checkbox" class="checkbox checkbox-sm" bind:checked={replaceExistingDays} />
+						<span class="label-text text-sm">Vorhandene Tage mit gleichem Namen ersetzen (statt doppelt anzulegen)</span>
+					</label>
+
+					<div class="modal-action items-center">
+						<span class="text-sm text-base-content/60 mr-auto">
+							{payload.days.length} Tag(e), {totalItems} Programmpunkte, {newPeopleCount} neue Person(en)
+						</span>
+						<button class="btn" onclick={() => (showModal = false)}>Abbrechen</button>
+						<button class="btn btn-primary" onclick={doImport} disabled={importing || (totalItems === 0 && payload.people.length === 0 && payload.groups.length === 0 && payload.locations.length === 0)}>
+							{#if importing}<span class="loading loading-spinner loading-sm"></span>{/if}
+							Importieren
+						</button>
+					</div>
+				{:else}
+					<div class="modal-action">
+						<button class="btn" onclick={() => (showModal = false)}>Abbrechen</button>
+					</div>
+				{/if}
+			{/if}
+		</div>
+		<button class="modal-backdrop" onclick={() => (showModal = false)} aria-label="Schließen"></button>
+	</div>
+{/if}

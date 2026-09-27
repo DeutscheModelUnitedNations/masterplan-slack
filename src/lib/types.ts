@@ -46,6 +46,8 @@ export interface ScheduleDay {
 	id: number;
 	conferenceId: number;
 	label: string;
+	// ISO-Datum (YYYY-MM-DD) oder null, wenn der Tag (noch) keinem Kalendertag zugeordnet ist.
+	date: string | null;
 	sortOrder: number;
 }
 

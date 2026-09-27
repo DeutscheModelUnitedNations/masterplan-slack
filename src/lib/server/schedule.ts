@@ -165,30 +165,47 @@ export async function setGroupMember(groupId: number, personId: number, member: 
 
 // ---- Tage -------------------------------------------------------------------
 
+// Datum per DATE_FORMAT als String holen - mysql2 wuerde DATE sonst in ein
+// Date-Objekt in Server-Zeitzone wandeln und damit ggf. um einen Tag verschieben.
+const DAY_COLUMNS = "id, conference_id, label, DATE_FORMAT(date, '%Y-%m-%d') AS date, sort_order";
+// Datierte Tage chronologisch, undatierte danach in Anlage-Reihenfolge.
+const DAY_ORDER = 'ORDER BY date IS NULL, date, sort_order, id';
+
+function toDay(r: RowDataPacket): ScheduleDay {
+	return { id: r.id, conferenceId: r.conference_id, label: r.label, date: r.date ?? null, sortOrder: r.sort_order };
+}
+
+export function normalizeDate(date: string | null | undefined): string | null {
+	return date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
+}
+
 export async function listDays(conferenceId?: number): Promise<ScheduleDay[]> {
 	const pool = await db();
 	const [rows] = conferenceId
 		? await pool.query<RowDataPacket[]>(
-				'SELECT id, conference_id, label, sort_order FROM schedule_days WHERE conference_id = ? ORDER BY sort_order, id',
+				`SELECT ${DAY_COLUMNS} FROM schedule_days WHERE conference_id = ? ${DAY_ORDER}`,
 				[conferenceId]
 			)
-		: await pool.query<RowDataPacket[]>(
-				'SELECT id, conference_id, label, sort_order FROM schedule_days ORDER BY sort_order, id'
-			);
-	return rows.map((r) => ({ id: r.id, conferenceId: r.conference_id, label: r.label, sortOrder: r.sort_order }));
+		: await pool.query<RowDataPacket[]>(`SELECT ${DAY_COLUMNS} FROM schedule_days ${DAY_ORDER}`);
+	return rows.map(toDay);
 }
 
-export async function createDay(conferenceId: number, label: string): Promise<ScheduleDay> {
+export async function createDay(conferenceId: number, label: string, date: string | null = null): Promise<ScheduleDay> {
 	const pool = await db();
 	const [[{ maxOrder }]] = await pool.query<RowDataPacket[]>(
 		'SELECT COALESCE(MAX(sort_order), -1) + 1 AS maxOrder FROM schedule_days WHERE conference_id = ?',
 		[conferenceId]
 	);
 	const [result] = await pool.execute<import('mysql2').ResultSetHeader>(
-		'INSERT INTO schedule_days (conference_id, label, sort_order) VALUES (?, ?, ?)',
-		[conferenceId, label, maxOrder]
+		'INSERT INTO schedule_days (conference_id, label, date, sort_order) VALUES (?, ?, ?, ?)',
+		[conferenceId, label, normalizeDate(date), maxOrder]
 	);
-	return { id: result.insertId, conferenceId, label, sortOrder: maxOrder };
+	return { id: result.insertId, conferenceId, label, date: normalizeDate(date), sortOrder: maxOrder };
+}
+
+export async function updateDay(id: number, label: string, date: string | null): Promise<void> {
+	const pool = await db();
+	await pool.execute('UPDATE schedule_days SET label = ?, date = ? WHERE id = ?', [label, normalizeDate(date), id]);
 }
 
 export async function deleteDay(id: number): Promise<void> {
@@ -312,6 +329,11 @@ function formatMessageBody(items: ScheduleItem[], people: Person[], showTeamColu
 	return [header.join('\t'), ...rows.map((r) => r.join('\t'))].join('\n');
 }
 
+function formatDateDE(iso: string): string {
+	const [y, m, d] = iso.split('-');
+	return `${d}.${m}.${y}`;
+}
+
 export async function buildMessagesForDay(dayId: number, slackUsers: SlackUser[]): Promise<MessageEntry[]> {
 	const [day, items] = await Promise.all([listDays().then((days) => days.find((d) => d.id === dayId)), listItems(dayId)]);
 	if (!day) throw new Error('Tag nicht gefunden.');
@@ -332,7 +354,7 @@ export async function buildMessagesForDay(dayId: number, slackUsers: SlackUser[]
 			matchQuality: matchQuality(bm.score),
 			nItems: relevantItems.length,
 			include: true,
-			messageHead: `Zeitplan für ${person.name}\nTag: ${day.label}`,
+			messageHead: `Zeitplan für ${person.name}\nTag: ${day.label}${day.date ? ` (${formatDateDE(day.date)})` : ''}`,
 			messageBody: formatMessageBody(relevantItems, people, showTeamColumn)
 		} satisfies MessageEntry;
 	});

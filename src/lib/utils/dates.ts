@@ -1,0 +1,28 @@
+// Datums-Helfer fuer die Tages-Tabs und die Jetzt-Markierung. Bewusst in
+// Browser-Lokalzeit - Nutzer:innen und Konferenz sitzen in derselben Zeitzone.
+
+export function toISODate(d: Date): string {
+	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function todayISO(): string {
+	return toISODate(new Date());
+}
+
+// "2026-09-27" -> "So, 27.09."
+export function formatDayShort(iso: string): string {
+	const [y, m, d] = iso.split('-').map(Number);
+	const weekday = new Date(y, m - 1, d).toLocaleDateString('de-DE', { weekday: 'short' });
+	return `${weekday}, ${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}.`;
+}
+
+// Tab, der beim Laden vorausgewaehlt wird: heute, sonst der naechste kommende
+// Tag, sonst der erste.
+export function pickInitialDay<T extends { date: string | null }>(days: T[]): T | undefined {
+	const today = todayISO();
+	return (
+		days.find((d) => d.date === today) ??
+		days.filter((d) => d.date && d.date > today).sort((a, b) => a.date!.localeCompare(b.date!))[0] ??
+		days[0]
+	);
+}

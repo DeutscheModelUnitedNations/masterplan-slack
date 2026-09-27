@@ -1,25 +1,32 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import type { Group, Location, Person, ScheduleDay, ScheduleItem } from '$lib/types';
 	import LocationMap from './LocationMap.svelte';
 	import ScheduleCalendar from './ScheduleCalendar.svelte';
+	import DayTabs from './DayTabs.svelte';
+	import { pickInitialDay } from '$lib/utils/dates';
 
 	let {
 		people,
 		locations,
 		groups,
 		conferenceId,
-		selectedDayId = $bindable(null)
+		selectedDayId = $bindable(null),
+		refreshKey = 0
 	}: {
 		people: Person[];
 		locations: Location[];
 		groups: Group[];
 		conferenceId: number | null;
 		selectedDayId: number | null;
+		// Hochzaehlen, um Tage/Punkte neu zu laden (z.B. nach einem Import).
+		refreshKey?: number;
 	} = $props();
 
 	let days = $state<ScheduleDay[]>([]);
 	let items = $state<ScheduleItem[]>([]);
 	let newDayLabel = $state('');
+	let newDayDate = $state('');
 	let loadingItems = $state(false);
 
 	async function loadDays() {
@@ -30,7 +37,8 @@
 		const res = await fetch(`/api/schedule/days?conferenceId=${conferenceId}`);
 		const data = await res.json();
 		days = data.days;
-		if (selectedDayId == null && days.length > 0) selectedDayId = days[0].id;
+		if (selectedDayId != null && !days.some((d) => d.id === selectedDayId)) selectedDayId = null;
+		if (selectedDayId == null && days.length > 0) selectedDayId = pickInitialDay(days)!.id;
 	}
 
 	async function loadItems() {
@@ -52,18 +60,32 @@
 	});
 	$effect(() => {
 		selectedDayId;
+		refreshKey;
 		loadItems();
 	});
+	// Import o.ae.: Tage neu laden, Auswahl aber behalten, falls der Tag noch existiert.
+	let initialRefresh = true;
+	$effect(() => {
+		refreshKey;
+		if (initialRefresh) {
+			initialRefresh = false;
+			return;
+		}
+		untrack(loadDays);
+	});
+
+	let selectedDay = $derived(days.find((d) => d.id === selectedDayId) ?? null);
 
 	async function addDay() {
 		if (!newDayLabel.trim() || !conferenceId) return;
 		const res = await fetch('/api/schedule/days', {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ conferenceId, label: newDayLabel.trim() })
+			body: JSON.stringify({ conferenceId, label: newDayLabel.trim(), date: newDayDate || null })
 		});
 		const data = await res.json();
 		newDayLabel = '';
+		newDayDate = '';
 		await loadDays();
 		selectedDayId = data.day.id;
 	}
@@ -72,6 +94,29 @@
 		if (!confirm('Tag inkl. aller Programmpunkte wirklich löschen?')) return;
 		await fetch(`/api/schedule/days/${id}`, { method: 'DELETE' });
 		if (selectedDayId === id) selectedDayId = null;
+		await loadDays();
+	}
+
+	// ---- Tag bearbeiten (Name + Datum) --------------------------------------
+	let showDayModal = $state(false);
+	let editDayLabel = $state('');
+	let editDayDate = $state('');
+
+	function openEditDay() {
+		if (!selectedDay) return;
+		editDayLabel = selectedDay.label;
+		editDayDate = selectedDay.date ?? '';
+		showDayModal = true;
+	}
+
+	async function saveDay() {
+		if (!selectedDay || !editDayLabel.trim()) return;
+		await fetch(`/api/schedule/days/${selectedDay.id}`, {
+			method: 'PATCH',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ label: editDayLabel.trim(), date: editDayDate || null })
+		});
+		showDayModal = false;
 		await loadDays();
 	}
 
@@ -212,19 +257,20 @@
 		{#if !conferenceId}
 			<p class="text-sm text-base-content/60">Erst eine Konferenz auswählen.</p>
 		{:else}
+			<DayTabs {days} bind:selectedId={selectedDayId} />
+
 			<div class="flex flex-wrap items-center gap-2">
-				<select class="select select-bordered select-sm" bind:value={selectedDayId}>
-					{#each days as day (day.id)}
-						<option value={day.id}>{day.label}</option>
-					{/each}
-				</select>
-				{#if selectedDayId}
-					<button class="btn btn-ghost btn-sm text-error" onclick={() => removeDay(selectedDayId!)}>
+				{#if selectedDay}
+					<button class="btn btn-ghost btn-sm" onclick={openEditDay}>
+						<i class="fa-solid fa-pen"></i> Tag bearbeiten
+					</button>
+					<button class="btn btn-ghost btn-sm text-error" onclick={() => removeDay(selectedDay!.id)}>
 						<i class="fa-solid fa-trash"></i> Tag löschen
 					</button>
 				{/if}
-				<div class="flex gap-2 ml-auto">
+				<div class="flex flex-wrap gap-2 ml-auto">
 					<input class="input input-bordered input-sm" placeholder="Neuer Tag, z.B. Tag 1 – Mittwoch" bind:value={newDayLabel} />
+					<input type="date" class="input input-bordered input-sm w-40" bind:value={newDayDate} aria-label="Datum (optional)" />
 					<button class="btn btn-outline btn-sm" onclick={addDay} disabled={!newDayLabel.trim()}>
 						<i class="fa-solid fa-plus"></i> Tag anlegen
 					</button>
@@ -239,6 +285,7 @@
 			{:else}
 				<ScheduleCalendar
 					{items}
+					date={selectedDay?.date ?? null}
 					{people}
 					editable
 					emptyMessage="Noch keine Programmpunkte für diesen Tag."
@@ -253,6 +300,32 @@
 		{/if}
 	</div>
 </div>
+
+{#if showDayModal}
+	<div class="modal modal-open">
+		<div class="modal-box">
+			<h3 class="font-bold text-lg mb-4">Tag bearbeiten</h3>
+			<div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3">
+				<fieldset class="fieldset">
+					<legend class="fieldset-legend">Bezeichnung</legend>
+					<input class="input input-bordered w-full" bind:value={editDayLabel} />
+				</fieldset>
+				<fieldset class="fieldset">
+					<legend class="fieldset-legend">Datum (optional)</legend>
+					<input type="date" class="input input-bordered" bind:value={editDayDate} />
+				</fieldset>
+			</div>
+			<p class="text-xs text-base-content/60 mt-2">
+				Mit Datum wird der Tag am Konferenztag als „Heute“ markiert und der Kalender zeigt die aktuelle Uhrzeit.
+			</p>
+			<div class="modal-action">
+				<button class="btn" onclick={() => (showDayModal = false)}>Abbrechen</button>
+				<button class="btn btn-primary" onclick={saveDay} disabled={!editDayLabel.trim()}>Speichern</button>
+			</div>
+		</div>
+		<button class="modal-backdrop" onclick={() => (showDayModal = false)} aria-label="Schließen"></button>
+	</div>
+{/if}
 
 {#if showItemModal}
 	<div class="modal modal-open">

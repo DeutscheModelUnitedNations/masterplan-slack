@@ -41,6 +41,7 @@ const SCHEMA_STATEMENTS = [
 		id INT AUTO_INCREMENT PRIMARY KEY,
 		conference_id INT NOT NULL,
 		label VARCHAR(255) NOT NULL,
+		date DATE NULL,
 		sort_order INT NOT NULL DEFAULT 0,
 		FOREIGN KEY (conference_id) REFERENCES conferences(id) ON DELETE CASCADE
 	) ENGINE=InnoDB`,
@@ -108,6 +109,8 @@ async function ensureSchema(): Promise<void> {
 			}
 			// end_time kam nachtraeglich dazu - bei bereits existierender Tabelle nachziehen.
 			await addColumnIfMissing('schedule_items', 'end_time', 'end_time VARCHAR(32) NULL AFTER time');
+			// date ebenso - optional, fuer "Heute"-Markierung und Jetzt-Linie im Kalender.
+			await addColumnIfMissing('schedule_days', 'date', 'date DATE NULL AFTER label');
 		})();
 	}
 	return schemaReady;

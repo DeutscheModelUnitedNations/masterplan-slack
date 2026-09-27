@@ -7,6 +7,9 @@
 	import GroupsManager from '$lib/components/GroupsManager.svelte';
 	import ScheduleEditor from '$lib/components/ScheduleEditor.svelte';
 	import ScheduleCalendar from '$lib/components/ScheduleCalendar.svelte';
+	import ImportExport from '$lib/components/ImportExport.svelte';
+	import DayTabs from '$lib/components/DayTabs.svelte';
+	import { pickInitialDay } from '$lib/utils/dates';
 	import { WORKSPACES, type Conference, type Group, type Location, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackStatus, type SlackUser, type Workspace } from '$lib/types';
 	import type { PageData } from './$types';
 
@@ -66,6 +69,14 @@
 	let locations = $state<Location[]>([]);
 	let groups = $state<Group[]>([]);
 	let selectedDayId = $state<number | null>(null);
+	let scheduleRefreshKey = $state(0);
+
+	function reloadAfterImport() {
+		loadPeople();
+		loadLocations();
+		loadGroups();
+		scheduleRefreshKey++;
+	}
 
 	async function loadConferences() {
 		const res = await fetch('/api/conferences');
@@ -213,12 +224,15 @@
 	let myMatch = $state<{ name: string; confident: boolean; conferenceName: string } | null>(null);
 	let myDays = $state<{ day: ScheduleDay; items: ScheduleItem[] }[]>([]);
 	let myLoaded = $state(false);
+	let myDayId = $state<number | null>(null);
+	let mySelected = $derived(myDays.find((d) => d.day.id === myDayId) ?? null);
 
 	async function loadMySchedule() {
 		const res = await fetch('/api/schedule/mine');
 		const data = await res.json();
 		myMatch = data.match;
 		myDays = data.days;
+		myDayId = pickInitialDay(myDays.map((d) => d.day))?.id ?? null;
 		myLoaded = true;
 	}
 
@@ -284,12 +298,16 @@
 						{#if myDays.length === 0}
 							<p class="text-base-content/60">Noch keine Programmpunkte für dich eingetragen.</p>
 						{/if}
-						{#each myDays as { day, items } (day.id)}
-							<div class="mt-2">
-								<h3 class="font-semibold mb-2">{day.label}</h3>
-								<ScheduleCalendar {items} emptyMessage="Keine Programmpunkte an diesem Tag." />
-							</div>
-						{/each}
+						<DayTabs days={myDays.map((d) => d.day)} bind:selectedId={myDayId} />
+						{#if mySelected}
+							{#key mySelected.day.id}
+								<ScheduleCalendar
+									items={mySelected.items}
+									date={mySelected.day.date}
+									emptyMessage="Keine Programmpunkte an diesem Tag."
+								/>
+							{/key}
+						{/if}
 					{/if}
 				</div>
 			</div>
@@ -351,11 +369,18 @@
 				<PeopleManager {people} conferenceId={selectedConferenceId} reload={loadPeople} />
 				<LocationsManager {locations} conferenceId={selectedConferenceId} reload={loadLocations} />
 				<GroupsManager {groups} {people} conferenceId={selectedConferenceId} reload={loadGroups} />
+				<ImportExport
+					conferenceId={selectedConferenceId}
+					conferenceName={conferences.find((c) => c.id === selectedConferenceId)?.name ?? ''}
+					{people}
+					{groups}
+					onImported={reloadAfterImport}
+				/>
 			</aside>
 
 			<!-- ---- Hauptbereich: Erstellen, pruefen, versenden ---------------------- -->
 			<main class="flex-1 flex flex-col gap-4 min-w-0">
-				<ScheduleEditor {people} {locations} {groups} conferenceId={selectedConferenceId} bind:selectedDayId />
+				<ScheduleEditor {people} {locations} {groups} conferenceId={selectedConferenceId} bind:selectedDayId refreshKey={scheduleRefreshKey} />
 
 				<!-- Step 3 -->
 				<div class="card bg-base-100 shadow-sm border border-base-300">

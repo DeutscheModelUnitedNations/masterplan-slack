@@ -111,6 +111,37 @@ die sich beim Bearbeiten eines Programmpunkts mit einem Klick komplett
 hinzufügen lässt, statt jede Person einzeln anzuhaken. Einzelne Personen
 lassen sich danach trotzdem noch abwählen.
 
+### Tage mit Datum
+Tage werden als Tabs angezeigt und können optional ein Datum haben. Ist
+ein Tag heute, wird er markiert und beim Öffnen vorausgewählt. Der Kalender
+zeigt dann eine Linie mit der aktuellen Uhrzeit, hebt laufende
+Programmpunkte hervor, graut vergangene aus und nennt oben, was gerade
+läuft und was als Nächstes kommt.
+
+### Import & Export (Excel / Google Sheets)
+Bestehende Masterpläne lassen sich übernehmen, statt sie abzutippen – im
+gleichen Format wie die bisherigen Google Sheets:
+
+- **ein Blatt pro Tag**, zuerst Kopfspalten (`Uhrzeit`, `Bis`,
+  `Programmpunkt`, `Ort`, `Team Info`, optional `Datum`), danach **eine
+  Spalte pro Person** mit `1` (oder `x`) für "nimmt teil". Spalten, die mit
+  `Summe`, `Mapping` oder `Gruppe` beginnen, zählen nicht als Person.
+- eine Spalte `Mapping`/`Gruppe` im Tagesblatt wie im alten Tool: dort
+  eingetragene Gruppen (`Vorstand;Presse`) oder `Alle` werden der Zeile
+  zugeordnet.
+- optional ein Blatt **Gruppen/Mapping** (Spalte A Gruppe, B Personen mit
+  `;` getrennt), **Personen** (Name, E-Mail) und **Orte** (Name, Lat, Lng).
+
+Quelle ist entweder eine hochgeladene `.xlsx` (in Google Sheets: Datei →
+Herunterladen → Microsoft Excel) oder direkt der Link zu einem Sheet, das
+per "Jeder mit dem Link" freigegeben ist. Vor dem Speichern zeigt der
+Dialog pro Blatt die erkannten Spalten und eine Vorschau; beides lässt sich
+anpassen. Personen, Orte und Gruppen werden über den Namen zugeordnet und
+fehlende angelegt. Ein erneuter Import ersetzt gleichnamige Tage.
+
+Der Export schreibt eine `.xlsx` in genau diesem Format – sie lässt sich
+also z.B. als Vorlage für eine neue Konferenz wieder importieren.
+
 ---
 
 ## Slack-API-Token erstellen

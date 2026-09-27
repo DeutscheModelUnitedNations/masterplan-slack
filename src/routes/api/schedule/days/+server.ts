@@ -11,7 +11,11 @@ export async function GET({ url, locals }) {
 
 export async function POST({ request, locals }) {
 	requireAdmin(locals);
-	const { conferenceId, label } = (await request.json()) as { conferenceId: number; label: string };
-	const day = await createDay(conferenceId, label.trim());
+	const { conferenceId, label, date } = (await request.json()) as {
+		conferenceId: number;
+		label: string;
+		date?: string | null;
+	};
+	const day = await createDay(conferenceId, label.trim(), date ?? null);
 	return json({ day });
 }

@@ -1,9 +1,11 @@
 <script lang="ts">
 	import type { Person, ScheduleItem } from '$lib/types';
 	import LocationMap from './LocationMap.svelte';
+	import { toISODate } from '$lib/utils/dates';
 
 	let {
 		items,
+		date = null,
 		people = [],
 		editable = false,
 		emptyMessage = 'Noch keine Programmpunkte.',
@@ -11,6 +13,8 @@
 		onDelete
 	}: {
 		items: ScheduleItem[];
+		// ISO-Datum des Tages - ist es heute, zeigt der Kalender die aktuelle Uhrzeit an.
+		date?: string | null;
 		people?: Person[];
 		editable?: boolean;
 		emptyMessage?: string;
@@ -126,6 +130,34 @@
 		)
 	);
 
+	// ---- Jetzt-Markierung ------------------------------------------------
+	let now = $state(new Date());
+	$effect(() => {
+		const timer = setInterval(() => (now = new Date()), 30_000);
+		return () => clearInterval(timer);
+	});
+
+	let isToday = $derived(date != null && date === toISODate(now));
+	let nowMinutes = $derived(now.getHours() * 60 + now.getMinutes());
+	let nowInGrid = $derived(isToday && nowMinutes >= gridStartHour * 60 && nowMinutes <= gridEndHour * 60);
+	let nowLabel = $derived(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
+
+	type Phase = 'past' | 'current' | 'upcoming';
+	function phaseOf(ev: { start: number; end: number }): Phase | null {
+		if (!isToday) return null;
+		if (ev.end <= nowMinutes) return 'past';
+		if (ev.start <= nowMinutes) return 'current';
+		return 'upcoming';
+	}
+
+	let currentItems = $derived(laidOut.filter((ev) => phaseOf(ev) === 'current'));
+	let nextItems = $derived.by(() => {
+		const upcoming = laidOut.filter((ev) => phaseOf(ev) === 'upcoming');
+		if (upcoming.length === 0) return [];
+		const firstStart = Math.min(...upcoming.map((ev) => ev.start));
+		return upcoming.filter((ev) => ev.start === firstStart);
+	});
+
 	let selected = $state<ScheduleItem | null>(null);
 
 	function personName(id: number) {
@@ -137,6 +169,35 @@
 	{#if items.length === 0}
 		<p class="text-sm text-base-content/60">{emptyMessage}</p>
 	{:else}
+		{#if isToday && (currentItems.length > 0 || nextItems.length > 0)}
+			<div class="flex flex-col sm:flex-row gap-2">
+				{#if currentItems.length > 0}
+					<div class="flex-1 rounded-lg border border-error/40 bg-error/10 px-3 py-2 text-sm">
+						<div class="text-xs font-semibold uppercase tracking-wide text-error">Jetzt</div>
+						{#each currentItems as ev (ev.id)}
+							<button type="button" class="block text-left font-medium hover:underline" onclick={() => (selected = ev.item)}>
+								{ev.item.title}
+								{#if ev.item.location}<span class="font-normal text-base-content/60">· {ev.item.location.name}</span>{/if}
+							</button>
+						{/each}
+					</div>
+				{/if}
+				{#if nextItems.length > 0}
+					<div class="flex-1 rounded-lg border border-base-300 bg-base-200/60 px-3 py-2 text-sm">
+						<div class="text-xs font-semibold uppercase tracking-wide text-base-content/60">
+							Als Nächstes · {nextItems[0].item.time}
+						</div>
+						{#each nextItems as ev (ev.id)}
+							<button type="button" class="block text-left font-medium hover:underline" onclick={() => (selected = ev.item)}>
+								{ev.item.title}
+								{#if ev.item.location}<span class="font-normal text-base-content/60">· {ev.item.location.name}</span>{/if}
+							</button>
+						{/each}
+					</div>
+				{/if}
+			</div>
+		{/if}
+
 		{#if withoutTime.length > 0}
 			<div class="flex flex-col gap-1">
 				{#each withoutTime as item (item.id)}
@@ -157,21 +218,35 @@
 			<div class="relative w-12 shrink-0">
 				{#each hours as h (h)}
 					<span
-						class="absolute right-2 -translate-y-1/2 text-xs text-base-content/50"
+						class="absolute right-2 -translate-y-1/2 text-xs text-base-content/50
+						       {nowInGrid && Math.abs(h * 60 - nowMinutes) < 12 ? 'invisible' : ''}"
 						style="top: {(h - gridStartHour) * HOUR_HEIGHT}px"
 					>
 						{String(h).padStart(2, '0')}:00
 					</span>
 				{/each}
+				{#if nowInGrid}
+					<span
+						class="absolute right-1 -translate-y-1/2 z-[1] text-[11px] font-mono font-semibold text-base-100 bg-error px-1 rounded"
+						style="top: {(nowMinutes - gridStartHour * 60) / 60 * HOUR_HEIGHT}px"
+					>
+						{nowLabel}
+					</span>
+				{/if}
 			</div>
 			<div class="relative flex-1 border-l border-base-300 min-w-0">
 				{#each hours as h (h)}
 					<div class="absolute left-0 right-0 border-t border-base-300/60" style="top: {(h - gridStartHour) * HOUR_HEIGHT}px"></div>
 				{/each}
 				{#each laidOut as ev (ev.id)}
+					{@const phase = phaseOf(ev)}
 					<button
 						type="button"
-						class="absolute rounded-lg border border-primary/40 bg-primary/10 hover:bg-primary/20 text-left px-2 py-1 overflow-hidden transition-colors"
+						class="absolute rounded-lg border text-left px-2 py-1 overflow-hidden transition-colors
+						       {phase === 'current'
+							? 'border-error bg-error/15 hover:bg-error/25 ring-2 ring-error/40 z-[1]'
+							: 'border-primary/40 bg-primary/10 hover:bg-primary/20'}
+						       {phase === 'past' ? 'opacity-45' : ''}"
 						style="top: {(ev.start - gridStartHour * 60) / 60 * HOUR_HEIGHT}px;
 						       height: {Math.max((ev.end - ev.start) / 60 * HOUR_HEIGHT, 26)}px;
 						       left: calc({(ev.col / ev.totalCols) * 100}% + 2px);
@@ -184,6 +259,16 @@
 						<div class="text-sm font-medium leading-tight truncate">{ev.item.title}</div>
 					</button>
 				{/each}
+				{#if nowInGrid}
+					<div
+						class="absolute left-0 right-0 z-[2] pointer-events-none"
+						style="top: {(nowMinutes - gridStartHour * 60) / 60 * HOUR_HEIGHT}px"
+						aria-label="Aktuelle Uhrzeit {nowLabel}"
+					>
+						<div class="border-t-2 border-error"></div>
+						<span class="absolute -left-1.5 -top-[5px] w-2.5 h-2.5 rounded-full bg-error"></span>
+					</div>
+				{/if}
 			</div>
 		</div>
 	{/if}
