@@ -1,3 +1,5 @@
+import { createSign } from 'node:crypto';
+import { env } from '$env/dynamic/private';
 import ExcelJS from 'exceljs';
 import type { RowDataPacket } from 'mysql2';
 import type { PoolConnection, ResultSetHeader } from 'mysql2/promise';
@@ -62,14 +64,57 @@ export async function readWorkbook(data: ArrayBuffer): Promise<RawSheet[]> {
 // Service-Account, sofern das Sheet per "Jeder mit dem Link" freigegeben ist.
 // Die URL wird nur aus der ID zusammengebaut, damit hier kein beliebiger Host
 // abgefragt werden kann.
+// Optionaler Google-Service-Account wie im alten Tool (GOOGLEAUTH_EMAIL/-SECRET).
+// Ist er gesetzt, reicht es, das Sheet fuer diese Adresse freizugeben; sonst
+// muss es "Jeder mit dem Link" sein.
+export function googleServiceAccount(): string | null {
+	return env.GOOGLEAUTH_EMAIL && env.GOOGLEAUTH_SECRET ? env.GOOGLEAUTH_EMAIL : null;
+}
+
+function base64url(data: string | Buffer): string {
+	return Buffer.from(data).toString('base64url');
+}
+
+// OAuth-Token per signiertem JWT (Service-Account-Flow), ohne extra Google-Bibliothek.
+async function googleAccessToken(email: string): Promise<string> {
+	const now = Math.floor(Date.now() / 1000);
+	const unsigned = `${base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${base64url(
+		JSON.stringify({
+			iss: email,
+			scope: 'https://www.googleapis.com/auth/drive.readonly',
+			aud: 'https://oauth2.googleapis.com/token',
+			iat: now,
+			exp: now + 3600
+		})
+	)}`;
+	// Aus .env kommt der Key oft mit literalen "\n" statt Zeilenumbruechen.
+	const key = env.GOOGLEAUTH_SECRET!.replace(/\\n/g, '\n');
+	const signature = createSign('RSA-SHA256').update(unsigned).sign(key, 'base64url');
+
+	const res = await fetch('https://oauth2.googleapis.com/token', {
+		method: 'POST',
+		body: new URLSearchParams({
+			grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+			assertion: `${unsigned}.${signature}`
+		})
+	});
+	if (!res.ok) throw new Error(`Google-Login mit ${email} fehlgeschlagen: ${await res.text()}`);
+	return ((await res.json()) as { access_token: string }).access_token;
+}
+
 export async function fetchGoogleSheet(link: string): Promise<ArrayBuffer> {
 	const id = /\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/.exec(link)?.[1] ?? (/^[a-zA-Z0-9_-]{20,}$/.test(link) ? link : null);
 	if (!id) throw new Error('Das sieht nicht nach einem Google-Sheets-Link aus.');
-	const res = await fetch(`https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx`);
+	const account = googleServiceAccount();
+	const headers: Record<string, string> = account ? { authorization: `Bearer ${await googleAccessToken(account)}` } : {};
+	const res = await fetch(`https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx`, { headers });
 	const type = res.headers.get('content-type') ?? '';
 	if (!res.ok || type.includes('text/html')) {
+		const share = account
+			? `Das Sheet für ${account} (Betrachter reicht) oder für „Jeder mit dem Link“ freigeben`
+			: 'Entweder in Google Sheets die Freigabe auf „Jeder mit dem Link“ stellen';
 		throw new Error(
-			'Das Sheet konnte nicht geladen werden. Entweder in Google Sheets die Freigabe auf „Jeder mit dem Link“ stellen ' +
+			`Das Sheet konnte nicht geladen werden. ${share} ` +
 				'oder über Datei → Herunterladen → Microsoft Excel (.xlsx) exportieren und hier hochladen.'
 		);
 	}

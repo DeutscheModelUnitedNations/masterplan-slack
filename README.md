@@ -134,7 +134,10 @@ gleichen Format wie die bisherigen Google Sheets:
 
 Quelle ist entweder eine hochgeladene `.xlsx` (in Google Sheets: Datei →
 Herunterladen → Microsoft Excel) oder direkt der Link zu einem Sheet, das
-per "Jeder mit dem Link" freigegeben ist. Vor dem Speichern zeigt der
+per "Jeder mit dem Link" freigegeben ist. Sind `GOOGLEAUTH_EMAIL` und
+`GOOGLEAUTH_SECRET` (Service-Account, wie im alten Tool) gesetzt, reicht es
+stattdessen, das Sheet für diese Adresse freizugeben – der Import-Dialog
+zeigt sie an. Ohne die beiden Variablen bleibt es bei der Link-Freigabe. Vor dem Speichern zeigt der
 Dialog pro Blatt die erkannten Spalten und eine Vorschau; beides lässt sich
 anpassen. Personen, Orte und Gruppen werden über den Namen zugeordnet und
 fehlende angelegt. Ein erneuter Import ersetzt gleichnamige Tage.

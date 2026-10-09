@@ -374,6 +374,7 @@
 					conferenceName={conferences.find((c) => c.id === selectedConferenceId)?.name ?? ''}
 					{people}
 					{groups}
+					googleAccount={data.googleAccount}
 					onImported={reloadAfterImport}
 				/>
 			</aside>

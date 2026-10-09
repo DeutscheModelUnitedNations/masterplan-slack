@@ -22,12 +22,14 @@
 		conferenceName,
 		people,
 		groups,
+		googleAccount,
 		onImported
 	}: {
 		conferenceId: number | null;
 		conferenceName: string;
 		people: Person[];
 		groups: Group[];
+		googleAccount: string | null;
 		onImported: () => void;
 	} = $props();
 
@@ -215,8 +217,13 @@
 					</fieldset>
 				</div>
 				<p class="text-xs text-base-content/60 mt-1">
-					Ein Link funktioniert nur, wenn das Sheet für „Jeder mit dem Link“ freigegeben ist. Sonst in Google Sheets über
-					Datei → Herunterladen → Microsoft Excel (.xlsx) exportieren und hochladen.
+					{#if googleAccount}
+						Für einen Link das Sheet für <span class="font-mono select-all">{googleAccount}</span> freigeben (Betrachter
+						reicht) – oder für „Jeder mit dem Link“.
+					{:else}
+						Ein Link funktioniert nur, wenn das Sheet für „Jeder mit dem Link“ freigegeben ist.
+					{/if}
+					Sonst in Google Sheets über Datei → Herunterladen → Microsoft Excel (.xlsx) exportieren und hochladen.
 				</p>
 				<button
 					class="btn btn-outline btn-sm mt-2"

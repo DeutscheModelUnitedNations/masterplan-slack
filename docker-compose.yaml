@@ -15,6 +15,8 @@ services:
       - TEST_CHANNEL_DMUN=${TEST_CHANNEL_DMUN}
       - AUTH_EMAIL_HEADER=${AUTH_EMAIL_HEADER:-X-Forwarded-User}
       - ADMIN_EMAILS=${ADMIN_EMAILS}
+      - GOOGLEAUTH_EMAIL=${GOOGLEAUTH_EMAIL:-}
+      - GOOGLEAUTH_SECRET=${GOOGLEAUTH_SECRET:-}
       - DB_HOST=mysql
       - DB_PORT=3306
       - DB_USER=${DB_USER:-masterplan}
