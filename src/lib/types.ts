@@ -28,9 +28,30 @@ export interface MessageEntry {
 	messageBody: string;
 }
 
+// Marke bestimmt Akzentfarbe, Logo und den passenden Slack-Workspace.
+export type Brand = 'dmun' | 'munsh' | 'munbw';
+export const BRANDS: { id: Brand; label: string; workspace: Workspace }[] = [
+	{ id: 'dmun', label: 'DMUN', workspace: 'DMUN' },
+	{ id: 'munsh', label: 'MUN-SH', workspace: 'MUN-SH' },
+	{ id: 'munbw', label: 'MUNBW', workspace: 'MUNBW' }
+];
+
+// Art der Veranstaltung innerhalb eines Jahrgangs.
+export type EventKind = 'konferenz' | 'vbt' | 'epl';
+export const EVENT_KINDS: { id: EventKind; label: string; long: string }[] = [
+	{ id: 'konferenz', label: 'Konferenz', long: 'Konferenz' },
+	{ id: 'vbt', label: 'VBT', long: 'Vorbereitungswochenende' },
+	{ id: 'epl', label: 'EPL-WE', long: 'EPL-Wochenende' }
+];
+
+// Eine "Konferenz" in der DB ist eine Veranstaltung: z.B. MUN-SH 2027 Konferenz,
+// MUN-SH 2027 VBT. Marke, Art und Jahrgang sind optional (alte Datensaetze).
 export interface Conference {
 	id: number;
 	name: string;
+	brand: Brand | null;
+	kind: EventKind | null;
+	year: number | null;
 }
 
 export interface Person {

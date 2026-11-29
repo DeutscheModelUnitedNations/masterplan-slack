@@ -1,27 +1,58 @@
+import { error } from '@sveltejs/kit';
 import type { RowDataPacket } from 'mysql2';
 import { bestSlackMatch, matchQuality } from '$lib/matching';
-import type { Conference, Group, Location, MessageEntry, Person, ScheduleDay, ScheduleItem, SlackUser } from '$lib/types';
+import { BRANDS, EVENT_KINDS, type Conference, type Group, type Location, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackUser } from '$lib/types';
 import { db } from './db';
 
 // ---- Konferenzen -------------------------------------------------------------
 
+export type ConferenceFields = Pick<Conference, 'name' | 'brand' | 'kind' | 'year'>;
+
+// Eingaben aus dem Request pruefen: unbekannte Marken/Arten werden abgelehnt, nicht still gespeichert.
+export function parseConferenceFields(body: unknown): ConferenceFields {
+	const b = (body ?? {}) as Record<string, unknown>;
+	const name = typeof b.name === 'string' ? b.name.trim() : '';
+	if (!name) error(400, 'Name fehlt.');
+	const brand = b.brand ?? null;
+	if (brand !== null && !BRANDS.some((x) => x.id === brand)) error(400, 'Unbekannte Marke.');
+	const kind = b.kind ?? null;
+	if (kind !== null && !EVENT_KINDS.some((x) => x.id === kind)) error(400, 'Unbekannte Veranstaltungsart.');
+	const year = b.year == null || b.year === '' ? null : Number(b.year);
+	if (year !== null && !(Number.isInteger(year) && year >= 2000 && year <= 2100)) error(400, 'Ungültiger Jahrgang.');
+	return { name, brand: brand as Conference['brand'], kind: kind as Conference['kind'], year };
+}
+
+function toConference(r: RowDataPacket): Conference {
+	return { id: r.id, name: r.name, brand: r.brand ?? null, kind: r.kind ?? null, year: r.year ?? null };
+}
+
+// Neuester Jahrgang zuerst; ohne Jahrgang (Altdaten) hinten.
 export async function listConferences(): Promise<Conference[]> {
 	const pool = await db();
-	const [rows] = await pool.query<RowDataPacket[]>('SELECT id, name FROM conferences ORDER BY id DESC');
-	return rows.map((r) => ({ id: r.id, name: r.name }));
+	const [rows] = await pool.query<RowDataPacket[]>(
+		'SELECT id, name, brand, kind, year FROM conferences ORDER BY year IS NULL, year DESC, id DESC'
+	);
+	return rows.map(toConference);
 }
 
-export async function createConference(name: string): Promise<Conference> {
+export async function createConference(fields: ConferenceFields): Promise<Conference> {
 	const pool = await db();
-	const [result] = await pool.execute<import('mysql2').ResultSetHeader>('INSERT INTO conferences (name) VALUES (?)', [
-		name
+	const [result] = await pool.execute<import('mysql2').ResultSetHeader>(
+		'INSERT INTO conferences (name, brand, kind, year) VALUES (?, ?, ?, ?)',
+		[fields.name, fields.brand, fields.kind, fields.year]
+	);
+	return { id: result.insertId, ...fields };
+}
+
+export async function updateConference(id: number, fields: ConferenceFields): Promise<void> {
+	const pool = await db();
+	await pool.execute('UPDATE conferences SET name = ?, brand = ?, kind = ?, year = ? WHERE id = ?', [
+		fields.name,
+		fields.brand,
+		fields.kind,
+		fields.year,
+		id
 	]);
-	return { id: result.insertId, name };
-}
-
-export async function renameConference(id: number, name: string): Promise<void> {
-	const pool = await db();
-	await pool.execute('UPDATE conferences SET name = ? WHERE id = ?', [name, id]);
 }
 
 export async function deleteConference(id: number): Promise<void> {
@@ -66,15 +97,16 @@ export async function deletePerson(id: number): Promise<void> {
 export async function findPeopleForEmail(email: string): Promise<{ person: Person; conference: Conference }[]> {
 	const pool = await db();
 	const [rows] = await pool.query<RowDataPacket[]>(
-		`SELECT p.id, p.conference_id, p.name, p.email, c.name AS conference_name
+		`SELECT p.id, p.conference_id, p.name, p.email,
+		        c.name AS conference_name, c.brand, c.kind, c.year
 		   FROM people p JOIN conferences c ON c.id = p.conference_id
 		  WHERE LOWER(TRIM(p.email)) = ?
-		  ORDER BY c.id DESC`,
+		  ORDER BY c.year IS NULL, c.year DESC, c.id DESC`,
 		[email.trim().toLowerCase()]
 	);
 	return rows.map((r) => ({
 		person: { id: r.id, conferenceId: r.conference_id, name: r.name, email: r.email },
-		conference: { id: r.conference_id, name: r.conference_name }
+		conference: toConference({ ...r, id: r.conference_id, name: r.conference_name } as RowDataPacket)
 	}));
 }
 

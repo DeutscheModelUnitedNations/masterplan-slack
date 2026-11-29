@@ -111,6 +111,10 @@ async function ensureSchema(): Promise<void> {
 			await addColumnIfMissing('schedule_items', 'end_time', 'end_time VARCHAR(32) NULL AFTER time');
 			// date ebenso - optional, fuer "Heute"-Markierung und Jetzt-Linie im Kalender.
 			await addColumnIfMissing('schedule_days', 'date', 'date DATE NULL AFTER label');
+			// Marke (Akzentfarbe/Logo/Slack-Workspace), Veranstaltungsart und Jahrgang.
+			await addColumnIfMissing('conferences', 'brand', 'brand VARCHAR(16) NULL AFTER name');
+			await addColumnIfMissing('conferences', 'kind', 'kind VARCHAR(16) NULL AFTER brand');
+			await addColumnIfMissing('conferences', 'year', 'year SMALLINT NULL AFTER kind');
 		})();
 	}
 	return schemaReady;
