@@ -6,11 +6,10 @@
 -->
 <script lang="ts" module>
 	export type View = 'plan' | 'ablauf' | 'personen' | 'gruppen' | 'orte' | 'versand' | 'daten';
-	export type Brand = 'dmun' | 'munsh' | 'munbw';
 </script>
 
 <script lang="ts">
-	import type { Conference } from '$lib/types';
+	import type { Brand, Conference } from '$lib/types';
 	import { theme } from '$lib/utils/theme.svelte';
 
 	interface Props {

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import ConferenceManager from '$lib/components/ConferenceManager.svelte';
 	import PeopleManager from '$lib/components/PeopleManager.svelte';
 	import LocationsManager from '$lib/components/LocationsManager.svelte';
@@ -8,9 +8,9 @@
 	import ScheduleCalendar from '$lib/components/ScheduleCalendar.svelte';
 	import ImportExport from '$lib/components/ImportExport.svelte';
 	import DayTabs from '$lib/components/DayTabs.svelte';
-	import AppSidebar, { type Brand, type View } from '$lib/components/AppSidebar.svelte';
+	import AppSidebar, { type View } from '$lib/components/AppSidebar.svelte';
 	import { pickInitialDay } from '$lib/utils/dates';
-	import { WORKSPACES, type Conference, type Group, type Location, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackStatus, type SlackUser, type Workspace } from '$lib/types';
+	import { BRANDS, WORKSPACES, type Conference, type Group, type Location, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackStatus, type SlackUser, type Workspace } from '$lib/types';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -40,13 +40,6 @@
 		status = data.status;
 	}
 
-	// Akzentfarbe der Marke (siehe app.css). Vorerst aus dem gewählten Slack-Workspace;
-	// MUNBB hat kein eigenes CI und bleibt beim DMUN-Akzent.
-	const BRAND: Record<Workspace, Brand> = { 'MUN-SH': 'munsh', MUNBW: 'munbw', DMUN: 'dmun', MUNBB: 'dmun' };
-	const brand = $derived(BRAND[status?.workspace ?? 'DMUN']);
-	$effect(() => {
-		document.documentElement.dataset.brand = brand;
-	});
 
 	async function loadUsers() {
 		const res = await fetch('/api/slack/users');
@@ -279,6 +272,26 @@
 		if (view === 'plan') loadMySchedule(id);
 		else selectedConferenceId = id;
 	}
+
+	// Akzentfarbe und Logo folgen der gerade angezeigten Veranstaltung (siehe app.css):
+	// in „Mein Plan“ der eigenen, sonst der in der Seitenleiste gewählten. Ohne Marke: DMUN.
+	const shownConference = $derived(
+		view === 'plan'
+			? myConferences.find((c) => c.id === myMatch?.conferenceId)
+			: conferences.find((c) => c.id === selectedConferenceId)
+	);
+	const brand = $derived(shownConference?.brand ?? 'dmun');
+	$effect(() => {
+		document.documentElement.dataset.brand = brand;
+	});
+
+	// Der Slack-Workspace folgt der Marke der gewählten Veranstaltung – nur beim Wechsel der
+	// Veranstaltung, damit ein bewusst von Hand gewählter Workspace (z.B. MUNBB) stehen bleibt.
+	$effect(() => {
+		if (!data.isAdmin) return;
+		const ws = BRANDS.find((b) => b.id === conferences.find((c) => c.id === selectedConferenceId)?.brand)?.workspace;
+		if (ws && untrack(() => status?.workspace) !== ws) changeWorkspace(ws);
+	});
 
 	// Slack-Versand braucht einen Tag; die Tage kommen hier direkt, ohne den Editor.
 	let sendDays = $state<ScheduleDay[]>([]);
