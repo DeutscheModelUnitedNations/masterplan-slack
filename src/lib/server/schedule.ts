@@ -1,5 +1,5 @@
 import type { RowDataPacket } from 'mysql2';
-import { bestSlackMatch, matchPersonByEmail, matchQuality, type PersonMatch } from '$lib/matching';
+import { bestSlackMatch, matchQuality } from '$lib/matching';
 import type { Conference, Group, Location, MessageEntry, Person, ScheduleDay, ScheduleItem, SlackUser } from '$lib/types';
 import { db } from './db';
 
@@ -30,16 +30,13 @@ export async function deleteConference(id: number): Promise<void> {
 }
 
 // ---- Personen -------------------------------------------------------------
-// conferenceId weglassen = ueber alle Konferenzen suchen (nur fuers Login-Matching gedacht).
 
-export async function listPeople(conferenceId?: number): Promise<Person[]> {
+export async function listPeople(conferenceId: number): Promise<Person[]> {
 	const pool = await db();
-	const [rows] = conferenceId
-		? await pool.query<RowDataPacket[]>(
-				'SELECT id, conference_id, name, email FROM people WHERE conference_id = ? ORDER BY name',
-				[conferenceId]
-			)
-		: await pool.query<RowDataPacket[]>('SELECT id, conference_id, name, email FROM people ORDER BY name');
+	const [rows] = await pool.query<RowDataPacket[]>(
+		'SELECT id, conference_id, name, email FROM people WHERE conference_id = ? ORDER BY name',
+		[conferenceId]
+	);
 	return rows.map((r) => ({ id: r.id, conferenceId: r.conference_id, name: r.name, email: r.email }));
 }
 
@@ -62,9 +59,23 @@ export async function deletePerson(id: number): Promise<void> {
 	await pool.execute('DELETE FROM people WHERE id = ?', [id]);
 }
 
-export async function findPersonForEmail(email: string): Promise<PersonMatch> {
-	const people = await listPeople(); // ueber alle Konferenzen - Login weiss ja noch nicht, welche gemeint ist
-	return matchPersonByEmail(email, people);
+// Alle Personen-Eintraege (einer pro Konferenz) mit genau dieser, explizit
+// hinterlegten E-Mail - neueste Konferenz zuerst. Bewusst kein Raten ueber das
+// Namensschema: ein falscher Treffer wuerde fremde Zeitplaene aller Jahrgaenge
+// offenlegen. Ohne hinterlegte E-Mail gibt es keinen Zugriff.
+export async function findPeopleForEmail(email: string): Promise<{ person: Person; conference: Conference }[]> {
+	const pool = await db();
+	const [rows] = await pool.query<RowDataPacket[]>(
+		`SELECT p.id, p.conference_id, p.name, p.email, c.name AS conference_name
+		   FROM people p JOIN conferences c ON c.id = p.conference_id
+		  WHERE LOWER(TRIM(p.email)) = ?
+		  ORDER BY c.id DESC`,
+		[email.trim().toLowerCase()]
+	);
+	return rows.map((r) => ({
+		person: { id: r.id, conferenceId: r.conference_id, name: r.name, email: r.email },
+		conference: { id: r.conference_id, name: r.conference_name }
+	}));
 }
 
 // ---- Locations (fuer die OSM-Karte) -----------------------------------------

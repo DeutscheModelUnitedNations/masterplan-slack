@@ -221,16 +221,19 @@
 	}
 
 	// ---- Nicht-Admin: nur der eigene Zeitplan ---------------------------------
-	let myMatch = $state<{ name: string; confident: boolean; conferenceName: string } | null>(null);
+	let myMatch = $state<{ name: string; conferenceId: number; conferenceName: string } | null>(null);
+	// Alle Konferenzen, in denen die Login-E-Mail explizit hinterlegt ist - neueste zuerst.
+	let myConferences = $state<Conference[]>([]);
 	let myDays = $state<{ day: ScheduleDay; items: ScheduleItem[] }[]>([]);
 	let myLoaded = $state(false);
 	let myDayId = $state<number | null>(null);
 	let mySelected = $derived(myDays.find((d) => d.day.id === myDayId) ?? null);
 
-	async function loadMySchedule() {
-		const res = await fetch('/api/schedule/mine');
+	async function loadMySchedule(conferenceId?: number) {
+		const res = await fetch(`/api/schedule/mine${conferenceId ? `?conferenceId=${conferenceId}` : ''}`);
 		const data = await res.json();
 		myMatch = data.match;
+		myConferences = data.conferences;
 		myDays = data.days;
 		myDayId = pickInitialDay(myDays.map((d) => d.day))?.id ?? null;
 		myLoaded = true;
@@ -287,14 +290,28 @@
 						<span class="loading loading-spinner loading-sm"></span>
 					{:else if !myMatch}
 						<p class="text-base-content/60">
-							Für {data.email} wurde kein Zeitplan gefunden. Bitte bei den Organisator:innen melden, damit die
-							Zuordnung ergänzt wird.
+							Für {data.email} wurde kein Zeitplan gefunden. Bitte bei den Organisator:innen melden, damit diese
+							E-Mail-Adresse bei dir hinterlegt wird.
 						</p>
 					{:else}
 						<p class="text-sm text-base-content/60">
 							Zeitplan für <strong>{myMatch.name}</strong>
-							{#if myMatch.conferenceName}· {myMatch.conferenceName}{/if}
+							{#if myConferences.length <= 1}· {myMatch.conferenceName}{/if}
 						</p>
+						{#if myConferences.length > 1}
+							<label class="form-control w-full max-w-xs">
+								<span class="label-text mb-1">Konferenz</span>
+								<select
+									class="select select-bordered select-sm"
+									value={myMatch.conferenceId}
+									onchange={(e) => loadMySchedule(Number(e.currentTarget.value))}
+								>
+									{#each myConferences as c (c.id)}
+										<option value={c.id}>{c.name}</option>
+									{/each}
+								</select>
+							</label>
+						{/if}
 						{#if myDays.length === 0}
 							<p class="text-base-content/60">Noch keine Programmpunkte für dich eingetragen.</p>
 						{/if}

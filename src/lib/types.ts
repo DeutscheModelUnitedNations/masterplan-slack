@@ -37,8 +37,8 @@ export interface Person {
 	id: number;
 	conferenceId: number;
 	name: string;
-	// Explizit hinterlegte Adresse hat beim Login-Matching Vorrang vor dem
-	// geratenen Schema v.nachname@dmun.de - siehe matchPersonByEmail().
+	// Einziger Schluessel fuers Login: nur wer hier genau seine Login-E-Mail
+	// hinterlegt hat, sieht diesen Zeitplan - siehe findPeopleForEmail().
 	email: string | null;
 }
 

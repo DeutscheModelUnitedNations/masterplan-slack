@@ -145,8 +145,8 @@
 			<p class="text-xs text-error">Das sieht nicht nach einer gültigen E-Mail-Adresse aus.</p>
 		{/if}
 		<p class="text-xs text-base-content/60">
-			E-Mail ist optional – ohne sie wird beim Login automatisch nach dem Schema
-			<code>v.nachname@dmun.de</code> gematcht. Bei Unsicherheit lieber hier direkt eine E-Mail hinterlegen.
+			Ohne E-Mail sieht die Person beim Login keinen Zeitplan – nur eine hier hinterlegte Adresse zählt
+			(Vorschlag nach dem Schema <code>v.nachname@dmun.de</code>).
 		</p>
 	</div>
 </div>

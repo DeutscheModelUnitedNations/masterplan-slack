@@ -45,15 +45,15 @@ Header nie an. Die App selbst macht **kein** eigenes Login.
 
 ### Zuordnung Login-E-Mail → Person
 
-DMUN-Adressen folgen dem Schema `v.nachname@dmun.de` (erster Buchstabe des
-Vornamens + Nachname). Beim Login wird zuerst geprüft, ob eine Person eine
-**exakt passende, explizit hinterlegte E-Mail** hat – falls ja, gewinnt diese
-immer. Andernfalls wird die Login-E-Mail gegen das Namensschema geraten
-(gleicher Jaro-Winkler-Abgleich wie beim Slack-Matching), aber **nur bei
-sehr hoher Ähnlichkeit** automatisch akzeptiert. Bei Unsicherheit gibt es
-lieber gar keinen Treffer als einen falschen – die betroffene Person sieht
-dann "kein Zeitplan gefunden" und ein Admin kann in der Personenverwaltung
-eine E-Mail direkt hinterlegen, um die Zuordnung eindeutig zu machen.
+Beim Login zählt **nur eine explizit hinterlegte E-Mail**: Jede Person, bei
+der genau die Login-E-Mail eingetragen ist, gehört zu diesem Login – über
+alle Konferenzen hinweg. Wer bei mehreren Konferenzen (oder Jahrgängen)
+dabei war, sieht also alle davon und wählt oben aus, welche angezeigt wird;
+neueste zuerst. Geraten wird nicht mehr: ein falscher Treffer würde fremde
+Zeitpläne aller Jahrgänge offenlegen. Ohne hinterlegte E-Mail sieht die
+Person "kein Zeitplan gefunden", bis ein Admin die Adresse in der
+Personenverwaltung einträgt. Das Schema `v.nachname@dmun.de` (erster
+Buchstabe des Vornamens + Nachname) dient dort nur noch als Vorschlag.
 
 ---
 
@@ -225,10 +225,8 @@ Traefik-Middleware z. B. per Browser-Extension (etwa ModHeader) oder per
   Test-Channel durchlaufen.
 - **Treffer immer kontrollieren:** Besonders gelbe und rote Bewertungen vor
   dem Versand prüfen.
-- **E-Mail-Zuordnung prüfen:** Bei Namen, die vom Schema `v.nachname@dmun.de`
-  abweichen (Doppelnamen, untypische Schreibweisen), lieber direkt eine
-  E-Mail bei der Person hinterlegen statt sich auf das automatische Raten zu
-  verlassen.
+- **E-Mails hinterlegen:** Nur Personen mit hinterlegter E-Mail sehen ihren
+  Zeitplan. Beim Import oder Anlegen also die Adressen gleich mitpflegen.
 
 ---
 
