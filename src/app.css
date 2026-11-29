@@ -1,6 +1,48 @@
 @import "tailwindcss";
-@plugin "daisyui";
 @import "@deutschemodelunitednations/corporate-identity/css/fonts";
 @import "@deutschemodelunitednations/corporate-identity/css/shades/dmun";
 @import "@deutschemodelunitednations/corporate-identity/css/theme/dmun-light";
 @import "@deutschemodelunitednations/corporate-identity/css/theme/dmun-dark";
+
+/* Nur die beiden DMUN-Themes (registriert als `light` / `dark`), keine daisyUI-Standardthemes. */
+@plugin "daisyui" {
+	themes: false;
+}
+
+/*
+ * Akzent je Marke. Alles andere (DMUN-Blau, Navy, Papier, Radien) bleibt markenübergreifend
+ * gleich; nur `accent` wechselt: DMUN Türkis, MUN-SH Rot, MUNBW Orange. `data-brand` steht auf
+ * <html>, damit auch Modals im Top Layer den Akzent bekommen.
+ *
+ * `-content` ist die Schrift auf voller Akzentfarbe. Auf Türkis und Orange reicht Weiß für kleine
+ * Schrift nicht (WCAG AA), dort steht das CI-Navy. Im dunklen Theme werden die Farben aufgehellt,
+ * wie es die CI mit ihrem eigenen Akzent tut – das volle Rot hätte auf Navy zu wenig Kontrast.
+ * Werte wie im Mitgliedshub.
+ */
+[data-brand='dmun'] {
+	--color-accent: #6d9392;
+	--color-accent-content: #1b1837;
+}
+[data-brand='munsh'] {
+	--color-accent: #c81111;
+	--color-accent-content: #ffffff;
+}
+[data-brand='munbw'] {
+	--color-accent: #dc770a;
+	--color-accent-content: #1b1837;
+}
+/* Auch für dunkle Teilbereiche (z.B. die Seitenleiste mit data-theme="dark" im hellen Modus). */
+[data-theme='dark'][data-brand='dmun'],
+[data-brand='dmun'] [data-theme='dark'] {
+	--color-accent: #8aa9a8;
+}
+[data-theme='dark'][data-brand='munsh'],
+[data-brand='munsh'] [data-theme='dark'] {
+	--color-accent: color-mix(in oklab, #c81111 70%, white);
+	--color-accent-content: #1b1837;
+}
+[data-theme='dark'][data-brand='munbw'],
+[data-brand='munbw'] [data-theme='dark'] {
+	--color-accent: color-mix(in oklab, #dc770a 85%, white);
+	--color-accent-content: #1b1837;
+}

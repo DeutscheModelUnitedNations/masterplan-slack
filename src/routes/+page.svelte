@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { theme } from '$lib/utils/theme.svelte';
 	import ConferenceManager from '$lib/components/ConferenceManager.svelte';
 	import PeopleManager from '$lib/components/PeopleManager.svelte';
 	import LocationsManager from '$lib/components/LocationsManager.svelte';
@@ -9,6 +8,7 @@
 	import ScheduleCalendar from '$lib/components/ScheduleCalendar.svelte';
 	import ImportExport from '$lib/components/ImportExport.svelte';
 	import DayTabs from '$lib/components/DayTabs.svelte';
+	import AppSidebar, { type Brand, type View } from '$lib/components/AppSidebar.svelte';
 	import { pickInitialDay } from '$lib/utils/dates';
 	import { WORKSPACES, type Conference, type Group, type Location, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackStatus, type SlackUser, type Workspace } from '$lib/types';
 	import type { PageData } from './$types';
@@ -39,6 +39,14 @@
 		const data = await res.json();
 		status = data.status;
 	}
+
+	// Akzentfarbe der Marke (siehe app.css). Vorerst aus dem gewählten Slack-Workspace;
+	// MUNBB hat kein eigenes CI und bleibt beim DMUN-Akzent.
+	const BRAND: Record<Workspace, Brand> = { 'MUN-SH': 'munsh', MUNBW: 'munbw', DMUN: 'dmun', MUNBB: 'dmun' };
+	const brand = $derived(BRAND[status?.workspace ?? 'DMUN']);
+	$effect(() => {
+		document.documentElement.dataset.brand = brand;
+	});
 
 	async function loadUsers() {
 		const res = await fetch('/api/slack/users');
@@ -239,12 +247,49 @@
 		myLoaded = true;
 	}
 
-	// ---- Admins: probeweise die normale Nutzeransicht anzeigen ---------------
-	let viewAsUser = $state(false);
-	let showUserView = $derived(!data.isAdmin || viewAsUser);
+	// ---- Navigation -------------------------------------------------------
+	// Admins starten im Ablaufplan, alle anderen sehen nur „Mein Plan“.
+	// isAdmin haengt am Login und aendert sich waehrend der Sitzung nicht.
+	// svelte-ignore state_referenced_locally
+	let view = $state<View>(data.isAdmin ? 'ablauf' : 'plan');
+	let navOpen = $state(false);
+
+	const VIEWS: Record<View, { title: string; text: string }> = {
+		plan: { title: 'Mein Plan', text: 'Dein eigener Ablauf – wann du wo sein musst und was zu tun ist.' },
+		ablauf: { title: 'Ablaufplan', text: 'Der zentrale Masterplan. Jede Person bekommt daraus ihren eigenen Auszug.' },
+		personen: { title: 'Personen', text: 'Wer im Team ist – mit Login-E-Mail, ohne die niemand den eigenen Plan sieht.' },
+		gruppen: { title: 'Gruppen', text: 'Teams, die im Ablaufplan gemeinsam eingeteilt werden.' },
+		orte: { title: 'Orte', text: 'Räume und Treffpunkte mit Kartenposition.' },
+		versand: { title: 'Slack-Versand', text: 'Jede Person bekommt ihren Auszug als Direktnachricht. Zuerst immer an den Test-Channel.' },
+		daten: { title: 'Konferenzen & Daten', text: 'Konferenzen anlegen und den Masterplan als .xlsx importieren oder exportieren.' }
+	};
 
 	$effect(() => {
-		if (viewAsUser && !myLoaded) loadMySchedule();
+		view;
+		navOpen = false;
+	});
+	$effect(() => {
+		if (view === 'plan' && !myLoaded) loadMySchedule();
+	});
+
+	// In „Mein Plan“ wählt die Seitenleiste unter den eigenen Konferenzen, sonst unter allen.
+	const sidebarConferences = $derived(view === 'plan' ? myConferences : conferences);
+	const sidebarConferenceId = $derived(view === 'plan' ? (myMatch?.conferenceId ?? null) : selectedConferenceId);
+	function selectConference(id: number) {
+		if (view === 'plan') loadMySchedule(id);
+		else selectedConferenceId = id;
+	}
+
+	// Slack-Versand braucht einen Tag; die Tage kommen hier direkt, ohne den Editor.
+	let sendDays = $state<ScheduleDay[]>([]);
+	$effect(() => {
+		if (view !== 'versand' || !selectedConferenceId) return;
+		fetch(`/api/schedule/days?conferenceId=${selectedConferenceId}`)
+			.then((r) => r.json())
+			.then((d) => {
+				sendDays = d.days;
+				if (!sendDays.some((x) => x.id === selectedDayId)) selectedDayId = pickInitialDay(sendDays)?.id ?? null;
+			});
 	});
 </script>
 
@@ -252,140 +297,246 @@
 	<title>DMUN TMK-Bot</title>
 </svelte:head>
 
-<div class="min-h-screen bg-base-200">
-	<!-- ---- Titelleiste ---------------------------------------------------- -->
-	<header class="navbar bg-base-100 border-b border-base-300 px-4">
-		<div class="flex-1 flex items-center gap-3">
-			<i class="fa-duotone fa-calendar-clock text-2xl text-primary"></i>
-			<div>
-				<div class="font-bold text-lg leading-tight">TMK-Bot</div>
-				<div class="text-sm text-base-content/60">Personalisierte Zeitpläne über Slack versenden</div>
-			</div>
-		</div>
-		{#if data.email}
-			<span class="text-sm text-base-content/60 mr-2">{data.email}</span>
-		{/if}
-		{#if data.isAdmin}
-			<button
-				class="btn btn-ghost btn-sm gap-2 mr-2"
-				onclick={() => (viewAsUser = !viewAsUser)}
-				aria-pressed={viewAsUser}
-			>
-				<i class="fa-solid {viewAsUser ? 'fa-user-shield' : 'fa-user'}"></i>
-				{viewAsUser ? 'Zur Admin-Ansicht' : 'Als Nutzer ansehen'}
-			</button>
-		{/if}
-		<button class="btn btn-ghost btn-circle" onclick={() => theme.toggle()} aria-label="Hell/Dunkel umschalten">
-			<i class="fa-solid {theme.resolved === 'dark' ? 'fa-sun' : 'fa-moon'}"></i>
-		</button>
-	</header>
+<div class="drawer lg:drawer-open">
+	<input id="app-drawer" type="checkbox" class="drawer-toggle" bind:checked={navOpen} />
 
-	{#if showUserView}
-		<!-- ---- Nicht-Admin: read-only eigener Zeitplan ---------------------------- -->
-		<div class="max-w-3xl mx-auto p-4 flex flex-col gap-4">
+	<div class="drawer-content bg-base-100 flex min-h-screen min-w-0 flex-col">
+		<div data-theme="dark" class="navbar bg-base-100 text-base-content lg:hidden">
+			<label for="app-drawer" class="btn btn-square btn-ghost" aria-label="Navigation öffnen">
+				<i class="fa-solid fa-bars" aria-hidden="true"></i>
+			</label>
+			<span class="px-2 font-bold">TMK-Bot</span>
+		</div>
+
+		<main class="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 pt-8 pb-12 sm:px-12">
+			<header class="flex flex-col gap-3">
+				<span aria-hidden="true" class="bg-accent h-2 w-16 rounded-full"></span>
+				<h1 class="text-primary text-3xl leading-none font-bold">{VIEWS[view].title}</h1>
+				<p class="text-base-content/70 max-w-prose">{VIEWS[view].text}</p>
+			</header>
+
+			{#if view === 'plan'}
+				<section class="flex flex-col gap-4">
+			{#if !myLoaded}
+				<span class="loading loading-spinner loading-sm"></span>
+			{:else if !myMatch}
+				<p class="text-base-content/60">
+					Für {data.email} wurde kein Zeitplan gefunden. Bitte bei den Organisator:innen melden, damit diese
+					E-Mail-Adresse bei dir hinterlegt wird.
+				</p>
+			{:else}
+				<p class="text-sm text-base-content/60">
+					Zeitplan für <strong>{myMatch.name}</strong>
+					{#if myConferences.length <= 1}· {myMatch.conferenceName}{/if}
+				</p>
+				{#if myDays.length === 0}
+					<p class="text-base-content/60">Noch keine Programmpunkte für dich eingetragen.</p>
+				{/if}
+				<DayTabs days={myDays.map((d) => d.day)} bind:selectedId={myDayId} />
+				{#if mySelected}
+					{#key mySelected.day.id}
+						<ScheduleCalendar
+							items={mySelected.items}
+							date={mySelected.day.date}
+							emptyMessage="Keine Programmpunkte an diesem Tag."
+						/>
+					{/key}
+				{/if}
+			{/if}
+				</section>
+			{:else if view === 'ablauf'}
+				<ScheduleEditor {people} {locations} {groups} conferenceId={selectedConferenceId} bind:selectedDayId refreshKey={scheduleRefreshKey} />
+			{:else if view === 'personen'}
+				<PeopleManager {people} conferenceId={selectedConferenceId} reload={loadPeople} />
+			{:else if view === 'gruppen'}
+				<GroupsManager {groups} {people} conferenceId={selectedConferenceId} reload={loadGroups} />
+			{:else if view === 'orte'}
+				<LocationsManager {locations} conferenceId={selectedConferenceId} reload={loadLocations} />
+			{:else if view === 'versand'}
+			<!-- Step 2 -->
 			<div class="card bg-base-100 shadow-sm border border-base-300">
 				<div class="card-body gap-3">
-					<h2 class="card-title text-base">Mein Zeitplan</h2>
-					{#if !myLoaded}
+					<h2 class="card-title text-base gap-2">
+						<span
+							class="w-6 h-6 rounded-full bg-primary text-primary-content text-xs font-bold flex items-center justify-center shrink-0"
+							>2</span
+						>
+						Verbindung
+					</h2>
+
+					{#if status?.connected}
+						<div class="flex items-center gap-2 text-sm">
+							<span class="w-2.5 h-2.5 rounded-full bg-success"></span>
+							<span class="font-semibold">Verbunden</span>
+						</div>
+						<div class="text-sm">
+							Workspace <strong>{status.team}</strong> · User <strong>{status.user}</strong>
+						</div>
+						{#if status.age}
+							<div class="text-xs text-base-content/60">Daten aktualisiert: {status.age}</div>
+						{/if}
+					{:else if status}
+						<div class="flex items-center gap-2 text-sm">
+							<span class="w-2.5 h-2.5 rounded-full bg-error"></span>
+							<span class="font-semibold">Nicht verbunden</span>
+						</div>
+					{:else}
 						<span class="loading loading-spinner loading-sm"></span>
-					{:else if !myMatch}
+					{/if}
+
+					<div class="grid gap-2">
+						<button class="btn btn-outline btn-primary btn-sm" onclick={() => (showWorkspaceModal = true)}>
+							<i class="fa-solid fa-right-left"></i> Workspace wechseln
+						</button>
+						<button class="btn btn-outline btn-secondary btn-sm" onclick={refreshSlack} disabled={refreshing}>
+							{#if refreshing}
+								<span class="loading loading-spinner loading-xs"></span>
+							{:else}
+								<i class="fa-solid fa-rotate"></i>
+							{/if}
+							Slack-Daten aktualisieren
+						</button>
+					</div>
+				</div>
+			</div>
+
+				<DayTabs days={sendDays} bind:selectedId={selectedDayId} />
+			<!-- Step 3 -->
+			<div class="card bg-base-100 shadow-sm border border-base-300">
+				<div class="card-body gap-3 min-h-[540px]">
+					<h2 class="card-title text-base gap-2">
+						<span
+							class="w-6 h-6 rounded-full bg-primary text-primary-content text-xs font-bold flex items-center justify-center shrink-0"
+							>3</span
+						>
+						Nachrichten erstellen & prüfen
+					</h2>
+					<p class="text-sm text-base-content/60 -mt-2">
+						Treffer prüfen, Empfänger ggf. korrigieren, dann versenden.
+					</p>
+
+					<div class="flex justify-between items-center flex-wrap gap-2 mb-2">
+						<button class="btn btn-outline btn-sm" onclick={excludeEmpty} disabled={!hasEmpty}>
+							<i class="fa-solid fa-eraser"></i> Leere Zeitpläne ausschließen
+						</button>
+						<button class="btn btn-primary" onclick={build} disabled={!selectedDayId || building}>
+							{#if building}
+								<span class="loading loading-spinner loading-sm"></span>
+							{:else}
+								<i class="fa-solid fa-wand-magic-sparkles"></i>
+							{/if}
+							Nachrichten erstellen
+						</button>
+					</div>
+
+					{#if !messages}
 						<p class="text-base-content/60">
-							Für {data.email} wurde kein Zeitplan gefunden. Bitte bei den Organisator:innen melden, damit diese
-							E-Mail-Adresse bei dir hinterlegt wird.
+							Noch keine Nachrichten erstellt. Tag wählen und auf „Nachrichten erstellen" klicken.
 						</p>
 					{:else}
-						<p class="text-sm text-base-content/60">
-							Zeitplan für <strong>{myMatch.name}</strong>
-							{#if myConferences.length <= 1}· {myMatch.conferenceName}{/if}
-						</p>
-						{#if myConferences.length > 1}
-							<label class="form-control w-full max-w-xs">
-								<span class="label-text mb-1">Konferenz</span>
-								<select
-									class="select select-bordered select-sm"
-									value={myMatch.conferenceId}
-									onchange={(e) => loadMySchedule(Number(e.currentTarget.value))}
-								>
-									{#each myConferences as c (c.id)}
-										<option value={c.id}>{c.name}</option>
-									{/each}
-								</select>
-							</label>
-						{/if}
-						{#if myDays.length === 0}
-							<p class="text-base-content/60">Noch keine Programmpunkte für dich eingetragen.</p>
-						{/if}
-						<DayTabs days={myDays.map((d) => d.day)} bind:selectedId={myDayId} />
-						{#if mySelected}
-							{#key mySelected.day.id}
-								<ScheduleCalendar
-									items={mySelected.items}
-									date={mySelected.day.date}
-									emptyMessage="Keine Programmpunkte an diesem Tag."
-								/>
-							{/key}
-						{/if}
+						<datalist id="slack-users">
+							{#each users as u (u.id)}
+								<option value={u.realName}></option>
+							{/each}
+						</datalist>
+						<div class="flex flex-col gap-2">
+							{#each messages as entry, i (entry.personName)}
+								<div class="card bg-base-200/50 border border-base-300">
+									<div class="card-body p-4 gap-2">
+										<div class="flex justify-between items-start flex-wrap gap-2">
+											<div>
+												<div class="font-semibold">{entry.personName}</div>
+												<div class="text-sm text-base-content/60">
+													Bester Treffer: {entry.nameSlack ?? '—'} · {Math.round(entry.matchScore * 100)}% Ähnlichkeit
+												</div>
+											</div>
+											<div class="flex gap-1">
+												{#if entry.matchQuality === 'good'}
+													<span class="badge badge-success">Sicher</span>
+												{:else if entry.matchQuality === 'weak'}
+													<span class="badge badge-warning">Unsicher</span>
+												{:else}
+													<span class="badge badge-error">Kein guter Treffer</span>
+												{/if}
+												{#if entry.nItems === 0}
+													<span class="badge badge-ghost">Leerer Zeitplan</span>
+												{/if}
+											</div>
+										</div>
+
+										<div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-end">
+											<fieldset class="fieldset">
+												<legend class="fieldset-legend">Slack-Empfänger</legend>
+												<input
+													class="input input-bordered w-full"
+													list="slack-users"
+													value={recipientOf(i, entry)}
+													oninput={(e) => (picks[i] = (e.target as HTMLInputElement).value)}
+												/>
+											</fieldset>
+											<label class="label cursor-pointer gap-2">
+												<span class="label-text">Senden</span>
+												<input
+													type="checkbox"
+													class="toggle toggle-success"
+													checked={includedOf(i, entry)}
+													onchange={(e) => (includes[i] = (e.target as HTMLInputElement).checked)}
+												/>
+											</label>
+										</div>
+
+										<pre class="tmk-msg text-xs bg-base-100 border border-base-300 rounded-lg p-3 max-h-[340px] overflow-auto whitespace-pre-wrap">{entry.messageHead}
+{entry.messageBody}</pre>
+									</div>
+								</div>
+							{/each}
+						</div>
 					{/if}
 				</div>
 			</div>
-		</div>
-	{:else}
-		<div class="flex flex-col lg:flex-row gap-4 p-4 max-w-7xl mx-auto">
-			<!-- ---- Sidebar: Konfiguration ---------------------------------------- -->
-			<aside class="w-full lg:w-96 flex flex-col gap-4 shrink-0">
-				<!-- Step 1 -->
-				<ConferenceManager {conferences} bind:selectedId={selectedConferenceId} reload={loadConferences} />
 
-				<!-- Step 2 -->
-				<div class="card bg-base-100 shadow-sm border border-base-300">
-					<div class="card-body gap-3">
-						<h2 class="card-title text-base gap-2">
-							<span
-								class="w-6 h-6 rounded-full bg-primary text-primary-content text-xs font-bold flex items-center justify-center shrink-0"
-								>2</span
-							>
-							Verbindung
-						</h2>
+			<!-- Step 4 -->
+			<div class="card bg-base-100 shadow-sm border border-base-300">
+				<div class="card-body gap-3">
+					<h2 class="card-title text-base gap-2">
+						<span
+							class="w-6 h-6 rounded-full bg-primary text-primary-content text-xs font-bold flex items-center justify-center shrink-0"
+							>4</span
+						>
+						Versenden
+					</h2>
 
-						{#if status?.connected}
-							<div class="flex items-center gap-2 text-sm">
-								<span class="w-2.5 h-2.5 rounded-full bg-success"></span>
-								<span class="font-semibold">Verbunden</span>
-							</div>
-							<div class="text-sm">
-								Workspace <strong>{status.team}</strong> · User <strong>{status.user}</strong>
-							</div>
-							{#if status.age}
-								<div class="text-xs text-base-content/60">Daten aktualisiert: {status.age}</div>
-							{/if}
-						{:else if status}
-							<div class="flex items-center gap-2 text-sm">
-								<span class="w-2.5 h-2.5 rounded-full bg-error"></span>
-								<span class="font-semibold">Nicht verbunden</span>
-							</div>
-						{:else}
-							<span class="loading loading-spinner loading-sm"></span>
-						{/if}
-
-						<div class="grid gap-2">
-							<button class="btn btn-outline btn-primary btn-sm" onclick={() => (showWorkspaceModal = true)}>
-								<i class="fa-solid fa-right-left"></i> Workspace wechseln
-							</button>
-							<button class="btn btn-outline btn-secondary btn-sm" onclick={refreshSlack} disabled={refreshing}>
-								{#if refreshing}
-									<span class="loading loading-spinner loading-xs"></span>
-								{:else}
-									<i class="fa-solid fa-rotate"></i>
-								{/if}
-								Slack-Daten aktualisieren
-							</button>
+					<div class="flex flex-col sm:flex-row items-center gap-4">
+						<div class="flex-1">
+							<label class="label cursor-pointer justify-start gap-2">
+								<input type="checkbox" class="toggle" bind:checked={testMode} />
+								<span class="label-text">An Test-Channel senden (kein Versand an echte User)</span>
+							</label>
+							<p class="text-xs text-base-content/60">
+								Test-Schalter zuerst ausschalten, um wirklich zu versenden.
+							</p>
 						</div>
+						<button
+							class="btn btn-success btn-lg"
+							onclick={clickSend}
+							disabled={!messages || messages.length === 0 || sending}
+						>
+							{#if sending}
+								<span class="loading loading-spinner"></span>
+							{:else}
+								<i class="fa-solid fa-paper-plane"></i>
+							{/if}
+							Nachrichten versenden
+						</button>
 					</div>
-				</div>
 
-				<PeopleManager {people} conferenceId={selectedConferenceId} reload={loadPeople} />
-				<LocationsManager {locations} conferenceId={selectedConferenceId} reload={loadLocations} />
-				<GroupsManager {groups} {people} conferenceId={selectedConferenceId} reload={loadGroups} />
+					{#if sendStatus}
+						<div class="alert alert-info" role="status">{sendStatus}</div>
+					{/if}
+				</div>
+			</div>
+			{:else if view === 'daten'}
+				<ConferenceManager {conferences} bind:selectedId={selectedConferenceId} reload={loadConferences} />
 				<ImportExport
 					conferenceId={selectedConferenceId}
 					conferenceName={conferences.find((c) => c.id === selectedConferenceId)?.name ?? ''}
@@ -394,149 +545,22 @@
 					googleAccount={data.googleAccount}
 					onImported={reloadAfterImport}
 				/>
-			</aside>
+			{/if}
+		</main>
+	</div>
 
-			<!-- ---- Hauptbereich: Erstellen, pruefen, versenden ---------------------- -->
-			<main class="flex-1 flex flex-col gap-4 min-w-0">
-				<ScheduleEditor {people} {locations} {groups} conferenceId={selectedConferenceId} bind:selectedDayId refreshKey={scheduleRefreshKey} />
-
-				<!-- Step 3 -->
-				<div class="card bg-base-100 shadow-sm border border-base-300">
-					<div class="card-body gap-3 min-h-[540px]">
-						<h2 class="card-title text-base gap-2">
-							<span
-								class="w-6 h-6 rounded-full bg-primary text-primary-content text-xs font-bold flex items-center justify-center shrink-0"
-								>3</span
-							>
-							Nachrichten erstellen & prüfen
-						</h2>
-						<p class="text-sm text-base-content/60 -mt-2">
-							Treffer prüfen, Empfänger ggf. korrigieren, dann versenden.
-						</p>
-
-						<div class="flex justify-between items-center flex-wrap gap-2 mb-2">
-							<button class="btn btn-outline btn-sm" onclick={excludeEmpty} disabled={!hasEmpty}>
-								<i class="fa-solid fa-eraser"></i> Leere Zeitpläne ausschließen
-							</button>
-							<button class="btn btn-primary" onclick={build} disabled={!selectedDayId || building}>
-								{#if building}
-									<span class="loading loading-spinner loading-sm"></span>
-								{:else}
-									<i class="fa-solid fa-wand-magic-sparkles"></i>
-								{/if}
-								Nachrichten erstellen
-							</button>
-						</div>
-
-						{#if !messages}
-							<p class="text-base-content/60">
-								Noch keine Nachrichten erstellt. Tag wählen und auf „Nachrichten erstellen" klicken.
-							</p>
-						{:else}
-							<datalist id="slack-users">
-								{#each users as u (u.id)}
-									<option value={u.realName}></option>
-								{/each}
-							</datalist>
-							<div class="flex flex-col gap-2">
-								{#each messages as entry, i (entry.personName)}
-									<div class="card bg-base-200/50 border border-base-300">
-										<div class="card-body p-4 gap-2">
-											<div class="flex justify-between items-start flex-wrap gap-2">
-												<div>
-													<div class="font-semibold">{entry.personName}</div>
-													<div class="text-sm text-base-content/60">
-														Bester Treffer: {entry.nameSlack ?? '—'} · {Math.round(entry.matchScore * 100)}% Ähnlichkeit
-													</div>
-												</div>
-												<div class="flex gap-1">
-													{#if entry.matchQuality === 'good'}
-														<span class="badge badge-success">Sicher</span>
-													{:else if entry.matchQuality === 'weak'}
-														<span class="badge badge-warning">Unsicher</span>
-													{:else}
-														<span class="badge badge-error">Kein guter Treffer</span>
-													{/if}
-													{#if entry.nItems === 0}
-														<span class="badge badge-ghost">Leerer Zeitplan</span>
-													{/if}
-												</div>
-											</div>
-
-											<div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-end">
-												<fieldset class="fieldset">
-													<legend class="fieldset-legend">Slack-Empfänger</legend>
-													<input
-														class="input input-bordered w-full"
-														list="slack-users"
-														value={recipientOf(i, entry)}
-														oninput={(e) => (picks[i] = (e.target as HTMLInputElement).value)}
-													/>
-												</fieldset>
-												<label class="label cursor-pointer gap-2">
-													<span class="label-text">Senden</span>
-													<input
-														type="checkbox"
-														class="toggle toggle-success"
-														checked={includedOf(i, entry)}
-														onchange={(e) => (includes[i] = (e.target as HTMLInputElement).checked)}
-													/>
-												</label>
-											</div>
-
-											<pre class="tmk-msg text-xs bg-base-100 border border-base-300 rounded-lg p-3 max-h-[340px] overflow-auto whitespace-pre-wrap">{entry.messageHead}
-{entry.messageBody}</pre>
-										</div>
-									</div>
-								{/each}
-							</div>
-						{/if}
-					</div>
-				</div>
-
-				<!-- Step 4 -->
-				<div class="card bg-base-100 shadow-sm border border-base-300">
-					<div class="card-body gap-3">
-						<h2 class="card-title text-base gap-2">
-							<span
-								class="w-6 h-6 rounded-full bg-primary text-primary-content text-xs font-bold flex items-center justify-center shrink-0"
-								>4</span
-							>
-							Versenden
-						</h2>
-
-						<div class="flex flex-col sm:flex-row items-center gap-4">
-							<div class="flex-1">
-								<label class="label cursor-pointer justify-start gap-2">
-									<input type="checkbox" class="toggle" bind:checked={testMode} />
-									<span class="label-text">An Test-Channel senden (kein Versand an echte User)</span>
-								</label>
-								<p class="text-xs text-base-content/60">
-									Test-Schalter zuerst ausschalten, um wirklich zu versenden.
-								</p>
-							</div>
-							<button
-								class="btn btn-success btn-lg"
-								onclick={clickSend}
-								disabled={!messages || messages.length === 0 || sending}
-							>
-								{#if sending}
-									<span class="loading loading-spinner"></span>
-								{:else}
-									<i class="fa-solid fa-paper-plane"></i>
-								{/if}
-								Nachrichten versenden
-							</button>
-						</div>
-
-						{#if sendStatus}
-							<div class="alert alert-info" role="status">{sendStatus}</div>
-						{/if}
-					</div>
-				</div>
-			</main>
-		</div>
-	{/if}
+	<div class="drawer-side z-30">
+		<label for="app-drawer" aria-label="Navigation schließen" class="drawer-overlay"></label>
+		<AppSidebar
+			bind:view
+			{brand}
+			isAdmin={data.isAdmin}
+			email={data.email}
+			conferences={sidebarConferences}
+			selectedConferenceId={sidebarConferenceId}
+			onSelectConference={selectConference}
+		/>
+	</div>
 </div>
 
 <!-- ---- Modal: Workspace wechseln ------------------------------------------ -->
