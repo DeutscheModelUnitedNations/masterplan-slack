@@ -126,9 +126,9 @@
 	});
 
 	onMount(() => {
-		refreshStatus();
-		loadUsers();
 		if (data.isAdmin) {
+			refreshStatus();
+			loadUsers();
 			loadConferences();
 		} else {
 			loadMySchedule();
