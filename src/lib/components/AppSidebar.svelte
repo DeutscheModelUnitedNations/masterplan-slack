@@ -10,6 +10,7 @@
 
 <script lang="ts">
 	import type { Brand, Conference } from '$lib/types';
+	import EventSwitcher from './EventSwitcher.svelte';
 	import { theme } from '$lib/utils/theme.svelte';
 
 	interface Props {
@@ -79,25 +80,12 @@
 		<span class="text-xs tracking-widest uppercase opacity-70">TMK-Bot · Masterplan</span>
 	</div>
 
-	{#if conferences.length > 1 || isAdmin}
-		<label class="flex flex-col gap-1.5 px-5">
-			<span class="px-1 text-xs tracking-widest uppercase opacity-70">Konferenz</span>
-			<select
-				class="select select-sm bg-base-200 w-full"
-				value={selectedConferenceId}
-				onchange={(e) => onSelectConference(Number(e.currentTarget.value))}
-				disabled={conferences.length === 0}
-			>
-				{#if conferences.length === 0}
-					<option>Noch keine Konferenz</option>
-				{/if}
-				{#each conferences as c (c.id)}
-					<option value={c.id}>{c.name}</option>
-				{/each}
-			</select>
-		</label>
-	{:else if conferences.length === 1}
+	{#if conferences.length === 1}
 		<div class="bg-base-200 mx-5 px-4 py-3 font-bold">{conferences[0].name}</div>
+	{:else if conferences.length > 1}
+		<EventSwitcher {conferences} selectedId={selectedConferenceId} onSelect={onSelectConference} />
+	{:else if isAdmin}
+		<p class="mx-6 text-sm opacity-70">Noch keine Veranstaltung – unter „Konferenzen &amp; Daten“ anlegen.</p>
 	{/if}
 
 	<nav aria-label="Navigation">
