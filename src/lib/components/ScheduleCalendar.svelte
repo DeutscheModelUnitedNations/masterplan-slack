@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Person, ScheduleItem } from '$lib/types';
 	import LocationMap from './LocationMap.svelte';
-	import { toISODate } from '$lib/utils/dates';
+	import { parseMinutes, toISODate } from '$lib/utils/dates';
 
 	let {
 		items,
@@ -23,16 +23,6 @@
 	} = $props();
 
 	const HOUR_HEIGHT = 64; // px pro Stunde in der Zeitachse
-
-	function parseMinutes(t: string | null | undefined): number | null {
-		if (!t) return null;
-		const m = /^(\d{1,2}):(\d{2})/.exec(t.trim());
-		if (!m) return null;
-		const h = Number(m[1]);
-		const mm = Number(m[2]);
-		if (h > 23 || mm > 59) return null;
-		return h * 60 + mm;
-	}
 
 	interface LayoutEvent {
 		id: number;

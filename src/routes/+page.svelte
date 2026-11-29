@@ -8,6 +8,7 @@
 	import ScheduleCalendar from '$lib/components/ScheduleCalendar.svelte';
 	import ImportExport from '$lib/components/ImportExport.svelte';
 	import DayTabs from '$lib/components/DayTabs.svelte';
+	import NowPanel from '$lib/components/NowPanel.svelte';
 	import AppSidebar, { type View } from '$lib/components/AppSidebar.svelte';
 	import { pickInitialDay } from '$lib/utils/dates';
 	import { BRANDS, WORKSPACES, type Conference, type Group, type Location, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackStatus, type SlackUser, type Workspace } from '$lib/types';
@@ -281,6 +282,13 @@
 			: conferences.find((c) => c.id === selectedConferenceId)
 	);
 	const brand = $derived(shownConference?.brand ?? 'dmun');
+	// Älterer Jahrgang einer Marke, für die es schon einen neueren gibt – nur ein Hinweis, kein Schreibschutz.
+	const isArchived = $derived(
+		!!shownConference?.year &&
+			(view === 'plan' ? myConferences : conferences).some(
+				(c) => c.brand === shownConference.brand && (c.year ?? 0) > (shownConference.year ?? 0)
+			)
+	);
 	$effect(() => {
 		document.documentElement.dataset.brand = brand;
 	});
@@ -326,6 +334,12 @@
 				<span aria-hidden="true" class="bg-accent h-2 w-16 rounded-full"></span>
 				<h1 class="text-primary text-3xl leading-none font-bold">{VIEWS[view].title}</h1>
 				<p class="text-base-content/70 max-w-prose">{VIEWS[view].text}</p>
+				{#if isArchived}
+					<div role="status" class="bg-base-200 flex items-center gap-3 px-5 py-4 text-sm">
+						<i class="fa-duotone fa-box-archive text-primary text-xl" aria-hidden="true"></i>
+						<span><strong>Archiv · {shownConference?.name}</strong> – es gibt bereits einen neueren Jahrgang dieser Marke.</span>
+					</div>
+				{/if}
 			</header>
 
 			{#if view === 'plan'}
@@ -345,6 +359,7 @@
 				{#if myDays.length === 0}
 					<p class="text-base-content/60">Noch keine Programmpunkte für dich eingetragen.</p>
 				{/if}
+				<NowPanel days={myDays} />
 				<DayTabs days={myDays.map((d) => d.day)} bind:selectedId={myDayId} />
 				{#if mySelected}
 					{#key mySelected.day.id}
