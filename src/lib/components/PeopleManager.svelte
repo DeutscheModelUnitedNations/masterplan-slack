@@ -73,9 +73,8 @@
 	}
 </script>
 
-<div class="card bg-base-100 shadow-sm border border-base-300">
-	<div class="card-body gap-3">
-		<h2 class="card-title text-base">Personen</h2>
+<div class="flex flex-col">
+	<div class="flex flex-col gap-4">
 
 		<div class="flex flex-col gap-2 max-h-72 overflow-auto">
 			{#each people as p (p.id)}
@@ -88,7 +87,7 @@
 							bind:value={editEmail}
 						/>
 						<button
-							class="btn btn-success btn-xs"
+							class="btn btn-primary btn-xs"
 							onclick={saveEdit}
 							disabled={!editEmailValid}
 							aria-label="Speichern"

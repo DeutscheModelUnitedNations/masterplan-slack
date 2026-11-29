@@ -41,16 +41,15 @@
 	}
 </script>
 
-<div class="card bg-base-100 shadow-sm border border-base-300">
-	<div class="card-body gap-3">
-		<h2 class="card-title text-base">Gruppen</h2>
+<div class="flex flex-col">
+	<div class="flex flex-col gap-4">
 		<p class="text-xs text-base-content/60">
 			Zum schnellen Zuordnen mehrerer Personen auf einmal zu einem Programmpunkt.
 		</p>
 
 		<div class="flex flex-col gap-1">
 			{#each groups as group (group.id)}
-				<div class="border border-base-300 rounded-lg">
+				<div class="border border-base-300">
 					<div class="flex items-center gap-2 text-sm w-full p-2">
 						<button
 							type="button"

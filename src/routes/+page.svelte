@@ -367,13 +367,9 @@
 				<LocationsManager {locations} conferenceId={selectedConferenceId} reload={loadLocations} />
 			{:else if view === 'versand'}
 			<!-- Step 2 -->
-			<div class="card bg-base-100 shadow-sm border border-base-300">
-				<div class="card-body gap-3">
-					<h2 class="card-title text-base gap-2">
-						<span
-							class="w-6 h-6 rounded-full bg-primary text-primary-content text-xs font-bold flex items-center justify-center shrink-0"
-							>2</span
-						>
+			<div class="flex flex-col">
+				<div class="flex flex-col gap-4">
+					<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">
 						Verbindung
 					</h2>
 
@@ -415,13 +411,9 @@
 
 				<DayTabs days={sendDays} bind:selectedId={selectedDayId} />
 			<!-- Step 3 -->
-			<div class="card bg-base-100 shadow-sm border border-base-300">
-				<div class="card-body gap-3 min-h-[540px]">
-					<h2 class="card-title text-base gap-2">
-						<span
-							class="w-6 h-6 rounded-full bg-primary text-primary-content text-xs font-bold flex items-center justify-center shrink-0"
-							>3</span
-						>
+			<div class="flex flex-col">
+				<div class="flex flex-col gap-4">
+					<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">
 						Nachrichten erstellen & prüfen
 					</h2>
 					<p class="text-sm text-base-content/60 -mt-2">
@@ -454,8 +446,8 @@
 						</datalist>
 						<div class="flex flex-col gap-2">
 							{#each messages as entry, i (entry.personName)}
-								<div class="card bg-base-200/50 border border-base-300">
-									<div class="card-body p-4 gap-2">
+								<div class="bg-base-200">
+									<div class="flex flex-col gap-2 p-4">
 										<div class="flex justify-between items-start flex-wrap gap-2">
 											<div>
 												<div class="font-semibold">{entry.personName}</div>
@@ -465,7 +457,7 @@
 											</div>
 											<div class="flex gap-1">
 												{#if entry.matchQuality === 'good'}
-													<span class="badge badge-success">Sicher</span>
+													<span class="badge badge-primary">Sicher</span>
 												{:else if entry.matchQuality === 'weak'}
 													<span class="badge badge-warning">Unsicher</span>
 												{:else}
@@ -491,14 +483,14 @@
 												<span class="label-text">Senden</span>
 												<input
 													type="checkbox"
-													class="toggle toggle-success"
+													class="toggle toggle-primary"
 													checked={includedOf(i, entry)}
 													onchange={(e) => (includes[i] = (e.target as HTMLInputElement).checked)}
 												/>
 											</label>
 										</div>
 
-										<pre class="tmk-msg text-xs bg-base-100 border border-base-300 rounded-lg p-3 max-h-[340px] overflow-auto whitespace-pre-wrap">{entry.messageHead}
+										<pre class="tmk-msg text-xs bg-base-100 border border-base-300 p-3 max-h-[340px] overflow-auto whitespace-pre-wrap">{entry.messageHead}
 {entry.messageBody}</pre>
 									</div>
 								</div>
@@ -509,13 +501,9 @@
 			</div>
 
 			<!-- Step 4 -->
-			<div class="card bg-base-100 shadow-sm border border-base-300">
-				<div class="card-body gap-3">
-					<h2 class="card-title text-base gap-2">
-						<span
-							class="w-6 h-6 rounded-full bg-primary text-primary-content text-xs font-bold flex items-center justify-center shrink-0"
-							>4</span
-						>
+			<div class="flex flex-col">
+				<div class="flex flex-col gap-4">
+					<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">
 						Versenden
 					</h2>
 
@@ -530,7 +518,7 @@
 							</p>
 						</div>
 						<button
-							class="btn btn-success btn-lg"
+							class="btn btn-primary btn-lg"
 							onclick={clickSend}
 							disabled={!messages || messages.length === 0 || sending}
 						>

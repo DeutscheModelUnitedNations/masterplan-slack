@@ -154,9 +154,9 @@
 	}
 </script>
 
-<div class="card bg-base-100 shadow-sm border border-base-300">
-	<div class="card-body gap-3">
-		<h2 class="card-title text-base">Import / Export</h2>
+<div class="flex flex-col">
+	<div class="flex flex-col gap-4">
+		<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">Import / Export</h2>
 		{#if !conferenceId}
 			<p class="text-sm text-base-content/60">Erst eine Konferenz auswählen.</p>
 		{:else}
@@ -245,7 +245,7 @@
 						{#each sheets as sheet, i (i)}
 							{@const config = configs[i]}
 							{@const parsed = parsedDays[i]}
-							<div class="border border-base-300 rounded-lg p-3">
+							<div class="border border-base-300 p-3">
 								<div class="flex flex-wrap items-center gap-2">
 									<span class="font-semibold min-w-32">{sheet.name}</span>
 									<select class="select select-bordered select-xs w-auto" bind:value={config.role}>

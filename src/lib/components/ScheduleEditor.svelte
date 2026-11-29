@@ -250,9 +250,8 @@
 	let filteredPeople = $derived(people.filter((p) => p.name.toLowerCase().includes(personFilter.toLowerCase())));
 </script>
 
-<div class="card bg-base-100 shadow-sm border border-base-300">
-	<div class="card-body gap-3">
-		<h2 class="card-title text-base">Zeitplan verwalten</h2>
+<div class="flex flex-col">
+	<div class="flex flex-col gap-4">
 
 		{#if !conferenceId}
 			<p class="text-sm text-base-content/60">Erst eine Konferenz auswählen.</p>
@@ -365,7 +364,7 @@
 					<span class="text-sm font-semibold">Wiederkehrend – zusätzlich anlegen an:</span>
 					<div class="flex flex-wrap gap-2 mt-1">
 						{#each days.filter((d) => d.id !== selectedDayId) as day (day.id)}
-							<label class="label cursor-pointer gap-2 border border-base-300 rounded-lg px-2 py-1">
+							<label class="label cursor-pointer gap-2 border border-base-300 px-2 py-1">
 								<input
 									type="checkbox"
 									class="checkbox checkbox-sm"
@@ -404,7 +403,7 @@
 					<span class="text-sm font-semibold">Personen</span>
 					<input class="input input-bordered input-xs" placeholder="Filtern…" bind:value={personFilter} />
 				</div>
-				<div class="grid grid-cols-2 sm:grid-cols-3 gap-1 max-h-56 overflow-auto border border-base-300 rounded-lg p-2">
+				<div class="grid grid-cols-2 sm:grid-cols-3 gap-1 max-h-56 overflow-auto border border-base-300 p-2">
 					{#each filteredPeople as p (p.id)}
 						<label class="label cursor-pointer justify-start gap-2 text-sm">
 							<input

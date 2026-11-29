@@ -67,9 +67,8 @@
 	}
 </script>
 
-<div class="card bg-base-100 shadow-sm border border-base-300">
-	<div class="card-body gap-3">
-		<h2 class="card-title text-base">Locations</h2>
+<div class="flex flex-col">
+	<div class="flex flex-col gap-4">
 
 		<div class="flex flex-col gap-2 max-h-56 overflow-auto">
 			{#each locations as loc (loc.id)}
@@ -129,7 +128,7 @@
 		</fieldset>
 
 		{#if searchResults.length > 0}
-			<div class="flex flex-col gap-1 border border-base-300 rounded-lg p-2 max-h-40 overflow-auto">
+			<div class="flex flex-col gap-1 border border-base-300 p-2 max-h-40 overflow-auto">
 				{#each searchResults as r (r.name)}
 					<button
 						type="button"

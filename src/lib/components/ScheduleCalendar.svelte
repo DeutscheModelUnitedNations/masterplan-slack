@@ -172,7 +172,7 @@
 		{#if isToday && (currentItems.length > 0 || nextItems.length > 0)}
 			<div class="flex flex-col sm:flex-row gap-2">
 				{#if currentItems.length > 0}
-					<div class="flex-1 rounded-lg border border-error/40 bg-error/10 px-3 py-2 text-sm">
+					<div class="flex-1 border border-error/40 bg-error/10 px-3 py-2 text-sm">
 						<div class="text-xs font-semibold uppercase tracking-wide text-error">Jetzt</div>
 						{#each currentItems as ev (ev.id)}
 							<button type="button" class="block text-left font-medium hover:underline" onclick={() => (selected = ev.item)}>
@@ -183,7 +183,7 @@
 					</div>
 				{/if}
 				{#if nextItems.length > 0}
-					<div class="flex-1 rounded-lg border border-base-300 bg-base-200/60 px-3 py-2 text-sm">
+					<div class="flex-1 border border-base-300 bg-base-200/60 px-3 py-2 text-sm">
 						<div class="text-xs font-semibold uppercase tracking-wide text-base-content/60">
 							Als Nächstes · {nextItems[0].item.time}
 						</div>
@@ -203,7 +203,7 @@
 				{#each withoutTime as item (item.id)}
 					<button
 						type="button"
-						class="flex items-center gap-2 text-left text-sm border border-base-300 rounded-lg px-2 py-1 hover:bg-base-200"
+						class="flex items-center gap-2 text-left text-sm border border-base-300 px-2 py-1 hover:bg-base-200"
 						onclick={() => (selected = item)}
 					>
 						<span class="badge badge-ghost badge-sm shrink-0">ohne Zeit</span>
@@ -242,7 +242,7 @@
 					{@const phase = phaseOf(ev)}
 					<button
 						type="button"
-						class="absolute rounded-lg border text-left px-2 py-1 overflow-hidden transition-colors
+						class="absolute border text-left px-2 py-1 overflow-hidden transition-colors
 						       {phase === 'current'
 							? 'border-error bg-error/15 hover:bg-error/25 ring-2 ring-error/40 z-[1]'
 							: 'border-primary/40 bg-primary/10 hover:bg-primary/20'}
