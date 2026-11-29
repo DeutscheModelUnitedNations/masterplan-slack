@@ -24,8 +24,24 @@ eingeloggten Nutzer sehen ausschließlich ihren eigenen Zeitplan.
 6. **Versenden** – als Slack-DM an die echten Nutzer oder testweise an einen
    Test-Channel.
 
-Nicht-Admins sehen beim Login stattdessen nur eine schreibgeschützte Ansicht
-ihres eigenen Zeitplans.
+Nicht-Admins sehen beim Login stattdessen nur „Mein Plan“: eine
+schreibgeschützte Ansicht ihres eigenen Zeitplans, über alle Veranstaltungen,
+bei denen sie dabei waren.
+
+### Oberfläche & Corporate Design
+
+Aufbau wie der DMUN-Mitgliedshub: links eine dunkle Seitenleiste mit Logo der
+Marke, Veranstaltungsauswahl und Navigation (Mein Plan · Planung: Ablaufplan,
+Personen, Gruppen, Orte · Versand: Slack-Versand, Konferenzen & Daten), rechts
+die jeweilige Seite. Farben, Schrift (Outfit) und daisyUI-Themes kommen aus
+dem Paket `@deutschemodelunitednations/corporate-identity`.
+
+Jede Veranstaltung hat eine **Marke** (DMUN, MUN-SH, MUNBW), eine **Art**
+(Konferenz, VBT/Vorbereitungswochenende, EPL-WE) und einen **Jahrgang**. Die
+Marke bestimmt Akzentfarbe (Türkis, Rot, Orange), Logo und den
+Slack-Workspace; die Seitenleiste wählt Marke → Jahrgang (neuester und
+vorheriger fest, ältere unter „Ältere“) → Veranstaltung. Gepflegt wird das
+unter „Konferenzen & Daten“.
 
 ---
 
@@ -96,7 +112,10 @@ unsicherer, schlechter Treffer und leerer Zeitpläne).
 ### Mehrere Workspaces
 Die App kann zwischen vier Slack-Workspaces wechseln: **MUNBW**, **MUNBB**,
 **MUN-SH** und **DMUN**. Beim Wechsel werden Token und Test-Channel des
-jeweiligen Workspace übernommen.
+jeweiligen Workspace übernommen. Wird eine Veranstaltung mit Marke gewählt,
+springt der Workspace automatisch auf den passenden; von Hand lässt er sich
+unter „Slack-Versand“ ändern (z.B. auf MUNBB). Alle Slack-Funktionen sind nur
+für Admins erreichbar.
 
 ### Locations mit Karte
 Locations haben einen Namen und optional eine Koordinate (Klick auf die
