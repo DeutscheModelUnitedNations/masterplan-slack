@@ -48,10 +48,14 @@ export async function readWorkbook(data: ArrayBuffer): Promise<RawSheet[]> {
 		.filter((ws) => ws.state === 'visible')
 		.map((ws) => {
 			const rows: string[][] = [];
-			for (let r = 1; r <= ws.rowCount; r++) {
+			// Einmal lesen: exceljs berechnet columnCount bei jedem Zugriff neu über alle Zeilen -
+			// in der Schleifenbedingung machte das einen Google-Masterplan von 25 ms zu ~4 Minuten.
+			const rowCount = ws.rowCount;
+			const columnCount = ws.columnCount;
+			for (let r = 1; r <= rowCount; r++) {
 				const row = ws.getRow(r);
 				const cells: string[] = [];
-				for (let c = 1; c <= ws.columnCount; c++) cells.push(cellText(row.getCell(c).value));
+				for (let c = 1; c <= columnCount; c++) cells.push(cellText(row.getCell(c).value));
 				rows.push(cells);
 			}
 			// Leere Zeilen am Ende abschneiden (Sheets exportiert gern 1000 Zeilen).
