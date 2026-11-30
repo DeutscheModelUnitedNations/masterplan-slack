@@ -151,6 +151,23 @@
 
 	let selected = $state<ScheduleItem | null>(null);
 
+	// Zu viel Text für den Kasten: Schrift stufenweise verkleinern, bis alles hineinpasst. Unter 10px
+	// bleibt es lesbar und wird abgeschnitten (Volltext per Tooltip/Klick). Misst neu, wenn sich die
+	// Kastengröße (Fensterbreite, Spalten) oder der Text ändert.
+	const FONT_STEPS = [14, 12, 11, 10];
+	function fitText(node: HTMLElement, _text: string) {
+		const fit = () => {
+			for (const size of FONT_STEPS) {
+				node.style.fontSize = `${size}px`;
+				if (node.scrollHeight <= node.clientHeight) break;
+			}
+		};
+		const observer = new ResizeObserver(fit);
+		observer.observe(node);
+		fit();
+		return { update: fit, destroy: () => observer.disconnect() };
+	}
+
 	function personName(id: number) {
 		return people.find((p) => p.id === id)?.name ?? `#${id}`;
 	}
@@ -244,11 +261,12 @@
 						       width: calc({100 / ev.totalCols}% - 4px);"
 						title="{ev.item.time}{ev.hasEnd ? `–${ev.item.endTime}` : ''} {ev.item.title}"
 						onclick={() => (selected = ev.item)}
+						use:fitText={`${ev.item.time}${ev.item.endTime ?? ''}${ev.item.title}`}
 					>
 						<!-- Zeit und Titel in einem Textfluss: kurze Kästen zeigen so wenigstens die erste Zeile ganz,
 						     längere umbrechen statt abzuschneiden. Volltext per Tooltip und Klick. -->
-						<p class="text-sm leading-snug break-words">
-							<span class="font-mono text-xs text-primary">{ev.item.time}{#if ev.hasEnd}–{ev.item.endTime}{/if}</span>
+						<p class="leading-snug break-words">
+							<span class="font-mono text-[0.85em] text-primary">{ev.item.time}{#if ev.hasEnd}–{ev.item.endTime}{/if}</span>
 							<span class="font-medium">{ev.item.title}</span>
 						</p>
 					</button>
