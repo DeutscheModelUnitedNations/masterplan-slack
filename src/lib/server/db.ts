@@ -58,7 +58,7 @@ const SCHEMA_STATEMENTS = [
 		day_id INT NOT NULL,
 		time VARCHAR(32) NOT NULL DEFAULT '',
 		end_time VARCHAR(32) NULL,
-		title VARCHAR(255) NOT NULL DEFAULT '',
+		title TEXT NOT NULL,
 		location_id INT NULL,
 		team_info BOOLEAN NOT NULL DEFAULT FALSE,
 		sort_order INT NOT NULL DEFAULT 0,
@@ -126,6 +126,16 @@ async function addColumnIfMissing(table: string, column: string, definition: str
 	await pool.query(`ALTER TABLE ${table} ADD COLUMN ${definition}`);
 }
 
+// Spalte auf TEXT umstellen, falls sie noch ein kürzerer Typ ist (nur einmal nötig).
+async function widenToTextIfNeeded(table: string, column: string): Promise<void> {
+	const [rows] = await pool.query<RowDataPacket[]>(
+		`SELECT data_type AS t FROM information_schema.columns
+		 WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
+		[table, column]
+	);
+	if (rows[0]?.t === 'varchar') await pool.query(`ALTER TABLE ${table} MODIFY ${column} TEXT NOT NULL`);
+}
+
 async function ensureSchema(): Promise<void> {
 	if (!schemaReady) {
 		schemaReady = (async () => {
@@ -140,6 +150,8 @@ async function ensureSchema(): Promise<void> {
 			await addColumnIfMissing('conferences', 'brand', 'brand VARCHAR(16) NULL AFTER name');
 			await addColumnIfMissing('conferences', 'kind', 'kind VARCHAR(16) NULL AFTER brand');
 			await addColumnIfMissing('conferences', 'year', 'year SMALLINT NULL AFTER kind');
+			// Programmpunkte aus alten Masterplänen sind teils länger als 255 Zeichen.
+			await widenToTextIfNeeded('schedule_items', 'title');
 			const [roleCount] = await pool.query<RowDataPacket[]>('SELECT COUNT(*) AS cnt FROM roles');
 			if (roleCount[0].cnt === 0) {
 				for (const [name, permissions] of STARTER_ROLES) {
