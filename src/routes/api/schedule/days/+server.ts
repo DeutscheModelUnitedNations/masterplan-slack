@@ -1,4 +1,4 @@
-import { json } from '@sveltejs/kit';
+import { error, json } from '@sveltejs/kit';
 import { conferenceIdParam, requireOneOf, requirePermission } from '$lib/server/auth';
 import { createDay, listDays } from '$lib/server/schedule';
 
@@ -16,6 +16,7 @@ export async function POST({ request, locals }) {
 		date?: string | null;
 	};
 	requirePermission(locals, 'schedule.edit', conferenceIdParam(conferenceId));
+	if (!label?.trim()) error(400, 'Bezeichnung fehlt.');
 	const day = await createDay(conferenceId, label.trim(), date ?? null);
 	return json({ day });
 }
