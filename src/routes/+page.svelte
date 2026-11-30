@@ -406,13 +406,13 @@
 			{/if}
 				</section>
 			{:else if view === 'ablauf'}
-				<ScheduleEditor {people} {locations} {groups} conferenceId={selectedConferenceId} bind:selectedDayId refreshKey={scheduleRefreshKey} />
+				<ScheduleEditor {people} {locations} {groups} conferenceId={selectedConferenceId} bind:selectedDayId refreshKey={scheduleRefreshKey} canEdit={allowed('schedule.edit')} />
 			{:else if view === 'personen'}
-				<PeopleManager {people} conferenceId={selectedConferenceId} reload={loadPeople} />
+				<PeopleManager {people} conferenceId={selectedConferenceId} canEdit={allowed('people.edit')} reload={loadPeople} />
 			{:else if view === 'gruppen'}
-				<GroupsManager {groups} {people} conferenceId={selectedConferenceId} reload={loadGroups} />
+				<GroupsManager {groups} {people} conferenceId={selectedConferenceId} canEdit={allowed('groups.edit')} reload={loadGroups} />
 			{:else if view === 'orte'}
-				<LocationsManager {locations} conferenceId={selectedConferenceId} reload={loadLocations} />
+				<LocationsManager {locations} conferenceId={selectedConferenceId} canEdit={allowed('locations.edit')} reload={loadLocations} />
 			{:else if view === 'versand'}
 			<!-- Step 2 -->
 			<div class="flex flex-col">
@@ -586,7 +586,13 @@
 			</div>
 			{:else if view === 'daten'}
 				{#if allowed('conferences.manage') || can(access, 'conferences.manage')}
-					<ConferenceManager {conferences} bind:selectedId={selectedConferenceId} reload={loadConferences} />
+					<ConferenceManager
+						{conferences}
+						bind:selectedId={selectedConferenceId}
+						canEdit={allowed('conferences.manage')}
+						canCreate={can(access, 'conferences.manage')}
+						reload={loadConferences}
+					/>
 				{/if}
 				{#if allowed('data.import') || allowed('data.export')}
 				<ImportExport

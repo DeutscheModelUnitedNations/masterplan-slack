@@ -9,8 +9,17 @@
 	let {
 		conferences,
 		selectedId = $bindable(null),
+		canEdit,
+		canCreate,
 		reload
-	}: { conferences: Conference[]; selectedId: number | null; reload: () => Promise<void> } = $props();
+	}: {
+		conferences: Conference[];
+		selectedId: number | null;
+		// canEdit: die gewählte Veranstaltung bearbeiten/löschen; canCreate: neue anlegen (braucht Recht für alle).
+		canEdit: boolean;
+		canCreate: boolean;
+		reload: () => Promise<void>;
+	} = $props();
 
 	type Fields = { name: string; brand: Brand | ''; kind: EventKind | ''; year: string };
 	const empty = (): Fields => ({ name: '', brand: '', kind: 'konferenz', year: String(new Date().getFullYear() + 1) });
@@ -110,6 +119,7 @@
 {/snippet}
 
 <div class="grid gap-8 lg:grid-cols-2">
+	{#if canEdit || !selected}
 	<section class="flex flex-col gap-4">
 		<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">Ausgewählte Veranstaltung</h2>
 		{#if selected}
@@ -124,7 +134,9 @@
 			<p class="text-base-content/70">Noch keine Veranstaltung angelegt.</p>
 		{/if}
 	</section>
+	{/if}
 
+	{#if canCreate}
 	<section class="bg-base-200 flex flex-col gap-4 p-6">
 		<h2 class="text-primary text-xl leading-none font-light">Neue Veranstaltung</h2>
 		{@render fieldsFor(draft)}
@@ -132,6 +144,7 @@
 			<i class="fa-solid fa-plus" aria-hidden="true"></i> Anlegen
 		</button>
 	</section>
+	{/if}
 </div>
 
 {#if error}

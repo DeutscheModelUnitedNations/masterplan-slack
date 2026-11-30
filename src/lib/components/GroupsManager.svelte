@@ -5,8 +5,9 @@
 		groups,
 		people,
 		conferenceId,
+		canEdit,
 		reload
-	}: { groups: Group[]; people: Person[]; conferenceId: number | null; reload: () => void } = $props();
+	}: { groups: Group[]; people: Person[]; conferenceId: number | null; canEdit: boolean; reload: () => void } = $props();
 
 	let newName = $state('');
 	let saving = $state(false);
@@ -60,14 +61,16 @@
 							<span class="flex-1 truncate">{group.name}</span>
 							<span class="text-xs text-base-content/50">{group.personIds.length} Personen</span>
 						</button>
-						<button
-							type="button"
-							class="btn btn-ghost btn-xs text-error"
-							aria-label="Gruppe löschen"
-							onclick={() => removeGroup(group.id)}
-						>
-							<i class="fa-solid fa-trash"></i>
-						</button>
+						{#if canEdit}
+							<button
+								type="button"
+								class="btn btn-ghost btn-xs text-error"
+								aria-label="Gruppe löschen"
+								onclick={() => removeGroup(group.id)}
+							>
+								<i class="fa-solid fa-trash"></i>
+							</button>
+						{/if}
 					</div>
 					{#if expandedId === group.id}
 						<div class="grid grid-cols-2 gap-1 p-2 pt-0 max-h-40 overflow-auto">
@@ -77,6 +80,7 @@
 										type="checkbox"
 										class="checkbox checkbox-xs"
 										checked={group.personIds.includes(p.id)}
+										disabled={!canEdit}
 										onchange={(e) => toggleMember(group.id, p.id, (e.target as HTMLInputElement).checked)}
 									/>
 									<span class="truncate">{p.name}</span>
@@ -92,6 +96,7 @@
 			{/each}
 		</div>
 
+		{#if canEdit}
 		<div class="flex gap-2">
 			<input
 				class="input input-bordered input-sm flex-1"
@@ -108,5 +113,6 @@
 				<i class="fa-solid fa-plus"></i>
 			</button>
 		</div>
+		{/if}
 	</div>
 </div>

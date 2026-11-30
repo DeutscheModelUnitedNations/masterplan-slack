@@ -12,7 +12,8 @@
 		groups,
 		conferenceId,
 		selectedDayId = $bindable(null),
-		refreshKey = 0
+		refreshKey = 0,
+		canEdit
 	}: {
 		people: Person[];
 		locations: Location[];
@@ -21,6 +22,7 @@
 		selectedDayId: number | null;
 		// Hochzaehlen, um Tage/Punkte neu zu laden (z.B. nach einem Import).
 		refreshKey?: number;
+		canEdit: boolean;
 	} = $props();
 
 	let days = $state<ScheduleDay[]>([]);
@@ -258,6 +260,7 @@
 		{:else}
 			<DayTabs {days} bind:selectedId={selectedDayId} />
 
+			{#if canEdit}
 			<div class="flex flex-wrap items-center gap-2">
 				{#if selectedDay}
 					<button class="btn btn-ghost btn-sm" onclick={openEditDay}>
@@ -275,9 +278,10 @@
 					</button>
 				</div>
 			</div>
+			{/if}
 
 			{#if !selectedDayId}
-				<p class="text-sm text-base-content/60">Zuerst einen Tag anlegen.</p>
+				<p class="text-sm text-base-content/60">{canEdit ? 'Zuerst einen Tag anlegen.' : 'Noch keine Tage angelegt.'}</p>
 			{:else}
 			{#if loadingItems}
 				<span class="loading loading-spinner loading-sm"></span>
@@ -286,15 +290,17 @@
 					{items}
 					date={selectedDay?.date ?? null}
 					{people}
-					editable
+					editable={canEdit}
 					emptyMessage="Noch keine Programmpunkte für diesen Tag."
 					onEdit={openEditItem}
 					onDelete={removeItem}
 				/>
 			{/if}
-			<button class="btn btn-primary btn-sm w-fit" onclick={openNewItem}>
-				<i class="fa-solid fa-plus"></i> Programmpunkt hinzufügen
-			</button>
+			{#if canEdit}
+				<button class="btn btn-primary btn-sm w-fit" onclick={openNewItem}>
+					<i class="fa-solid fa-plus"></i> Programmpunkt hinzufügen
+				</button>
+			{/if}
 		{/if}
 		{/if}
 	</div>

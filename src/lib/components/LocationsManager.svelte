@@ -5,8 +5,9 @@
 	let {
 		locations,
 		conferenceId,
+		canEdit,
 		reload
-	}: { locations: Location[]; conferenceId: number | null; reload: () => void } = $props();
+	}: { locations: Location[]; conferenceId: number | null; canEdit: boolean; reload: () => void } = $props();
 
 	let newName = $state('');
 	let newLat = $state<number | null>(null);
@@ -77,13 +78,15 @@
 					<span class="text-xs text-base-content/50">
 						{loc.lat != null && loc.lng != null ? `${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}` : 'keine Koordinaten'}
 					</span>
-					<button
-						class="btn btn-ghost btn-xs text-error"
-						onclick={() => removeLocation(loc.id)}
-						aria-label="Löschen"
-					>
-						<i class="fa-solid fa-trash"></i>
-					</button>
+					{#if canEdit}
+						<button
+							class="btn btn-ghost btn-xs text-error"
+							onclick={() => removeLocation(loc.id)}
+							aria-label="Löschen"
+						>
+							<i class="fa-solid fa-trash"></i>
+						</button>
+					{/if}
 				</div>
 			{:else}
 				<p class="text-sm text-base-content/60">
@@ -92,6 +95,7 @@
 			{/each}
 		</div>
 
+		{#if canEdit}
 		<fieldset class="fieldset">
 			<legend class="fieldset-legend">Name</legend>
 			<input
@@ -166,6 +170,7 @@
 			{#if newLat != null && newLng != null}
 				<p class="text-xs text-base-content/60">{newLat.toFixed(5)}, {newLng.toFixed(5)}</p>
 			{/if}
+		{/if}
 		{/if}
 	</div>
 </div>

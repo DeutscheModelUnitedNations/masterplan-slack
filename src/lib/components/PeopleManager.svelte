@@ -5,8 +5,9 @@
 	let {
 		people,
 		conferenceId,
+		canEdit,
 		reload
-	}: { people: Person[]; conferenceId: number | null; reload: () => void } = $props();
+	}: { people: Person[]; conferenceId: number | null; canEdit: boolean; reload: () => void } = $props();
 
 	let newName = $state('');
 	let newEmail = $state('');
@@ -100,16 +101,18 @@
 					{:else}
 						<span class="flex-1 truncate">{p.name}</span>
 						<span class="text-xs text-base-content/50 truncate">{p.email ?? ''}</span>
-						<button class="btn btn-ghost btn-xs" onclick={() => startEdit(p)} aria-label="Bearbeiten">
-							<i class="fa-solid fa-pen"></i>
-						</button>
-						<button
-							class="btn btn-ghost btn-xs text-error"
-							onclick={() => removePerson(p.id)}
-							aria-label="Löschen"
-						>
-							<i class="fa-solid fa-trash"></i>
-						</button>
+						{#if canEdit}
+							<button class="btn btn-ghost btn-xs" onclick={() => startEdit(p)} aria-label="Bearbeiten">
+								<i class="fa-solid fa-pen"></i>
+							</button>
+							<button
+								class="btn btn-ghost btn-xs text-error"
+								onclick={() => removePerson(p.id)}
+								aria-label="Löschen"
+							>
+								<i class="fa-solid fa-trash"></i>
+							</button>
+						{/if}
 					{/if}
 				</div>
 			{:else}
@@ -119,6 +122,7 @@
 			{/each}
 		</div>
 
+		{#if canEdit}
 		<div class="flex gap-2">
 			<input class="input input-bordered input-sm flex-1" placeholder="Name" bind:value={newName} disabled={!conferenceId} />
 			<input
@@ -147,5 +151,6 @@
 			Ohne E-Mail sieht die Person beim Login keinen Zeitplan – nur eine hier hinterlegte Adresse zählt
 			(Vorschlag nach dem Schema <code>v.nachname@dmun.de</code>).
 		</p>
+		{/if}
 	</div>
 </div>
