@@ -24,11 +24,17 @@
 
 	// px pro Stunde: 30 Minuten (Standardlänge ohne Endzeit) = 48px = zwei Textzeilen.
 	const HOUR_HEIGHT = 96;
+	// Kürzester Kasten (24px). Das Layout rechnet mit dieser sichtbaren Länge, sonst ragt ein
+	// 10-Minuten-Punkt in den direkt folgenden hinein; Jetzt/Vergangen nutzen die echte Endzeit.
+	const MIN_MINUTES = 15;
 
 	interface LayoutEvent {
 		id: number;
 		start: number;
+		// Sichtbares Ende (mindestens MIN_MINUTES) für Layout und Höhe ...
 		end: number;
+		// ... und das echte für Jetzt/Vergangen.
+		realEnd: number;
 		hasEnd: boolean;
 		item: ScheduleItem;
 		col: number;
@@ -114,7 +120,8 @@
 			withTime.map((t) => ({
 				id: t.item.id,
 				start: t.start,
-				end: t.end ?? t.start + 30,
+				end: Math.max(t.end ?? t.start + 30, t.start + MIN_MINUTES),
+				realEnd: t.end ?? t.start + 30,
 				hasEnd: t.end != null,
 				item: t.item
 			}))
@@ -134,9 +141,9 @@
 	let nowLabel = $derived(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
 
 	type Phase = 'past' | 'current' | 'upcoming';
-	function phaseOf(ev: { start: number; end: number }): Phase | null {
+	function phaseOf(ev: { start: number; realEnd: number }): Phase | null {
 		if (!isToday) return null;
-		if (ev.end <= nowMinutes) return 'past';
+		if (ev.realEnd <= nowMinutes) return 'past';
 		if (ev.start <= nowMinutes) return 'current';
 		return 'upcoming';
 	}
@@ -256,7 +263,7 @@
 							: 'border-primary/40 bg-primary/10 hover:bg-primary/20'}
 						       {phase === 'past' ? 'opacity-45' : ''}"
 						style="top: {(ev.start - gridStartHour * 60) / 60 * HOUR_HEIGHT}px;
-						       height: {Math.max((ev.end - ev.start) / 60 * HOUR_HEIGHT, 24)}px;
+						       height: {(ev.end - ev.start) / 60 * HOUR_HEIGHT}px;
 						       left: calc({(ev.col / ev.totalCols) * 100}% + 2px);
 						       width: calc({100 / ev.totalCols}% - 4px);"
 						title="{ev.item.time}{ev.hasEnd ? `–${ev.item.endTime}` : ''} {ev.item.title}"
