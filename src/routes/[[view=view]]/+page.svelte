@@ -9,11 +9,13 @@
 	import ImportExport from '$lib/components/ImportExport.svelte';
 	import DayTabs from '$lib/components/DayTabs.svelte';
 	import NowPanel from '$lib/components/NowPanel.svelte';
-	import AppSidebar, { type View } from '$lib/components/AppSidebar.svelte';
+	import AppSidebar from '$lib/components/AppSidebar.svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import RolesManager from '$lib/components/RolesManager.svelte';
 	import { can, canSomewhere, isStaff, type Permission } from '$lib/permissions';
 	import { pickInitialDay } from '$lib/utils/dates';
-	import { BRANDS, WORKSPACES, type Conference, type Group, type Location, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackStatus, type SlackUser, type Workspace } from '$lib/types';
+	import { BRANDS, WORKSPACES, type Conference, type Group, type Location, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackStatus, type SlackUser, type View, type Workspace } from '$lib/types';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -96,7 +98,8 @@
 		const data = await res.json();
 		conferences = data.conferences;
 		conferencesLoaded = true;
-		if (selectedConferenceId == null && conferences.length > 0) selectedConferenceId = conferences[0].id;
+		// Aus der URL vorgewählt, aber nur, wenn man die Veranstaltung auch sehen darf.
+		if (!conferences.some((c) => c.id === selectedConferenceId)) selectedConferenceId = conferences[0]?.id ?? null;
 	}
 
 	async function loadPeople() {
@@ -257,8 +260,22 @@
 	}
 
 	// ---- Navigation -------------------------------------------------------
-	// Orga-Team startet im Ablaufplan, alle anderen sehen nur „Mein Plan“.
-	let view = $state<View>(staff ? 'ablauf' : 'plan');
+	// Die Ansicht steht im Pfad (/ablauf, /personen, ...), die Veranstaltung in ?event=ID.
+	// Ohne Pfad: Orga-Team startet im Ablaufplan, alle anderen sehen nur „Mein Plan“.
+	const view = $derived<View>((page.params.view as View | undefined) ?? (staff ? 'ablauf' : 'plan'));
+	const urlEvent = $derived(Number(page.url.searchParams.get('event')) || null);
+	// URL -> Auswahl (geteilter Link, Zurück-Button) ...
+	$effect(() => {
+		if (urlEvent && urlEvent !== untrack(() => selectedConferenceId)) selectedConferenceId = urlEvent;
+	});
+	// ... und Auswahl -> URL. Ersetzt den Verlaufseintrag: Zurück springt zwischen Ansichten, nicht Veranstaltungen.
+	$effect(() => {
+		const id = selectedConferenceId;
+		if (!id || id === untrack(() => urlEvent)) return;
+		const url = new URL(untrack(() => page.url));
+		url.searchParams.set('event', String(id));
+		goto(url, { replaceState: true, keepFocus: true, noScroll: true });
+	});
 
 	// Welche Ansicht wofür welche Berechtigung braucht - die meisten pro gewählter Veranstaltung.
 	const visibleViews = $derived.by(() => {
@@ -275,12 +292,14 @@
 	// Fällt die aktuelle Ansicht beim Veranstaltungswechsel weg, zurück zur ersten erlaubten.
 	$effect(() => {
 		if (staff && !conferencesLoaded) return;
-		if (!visibleViews.includes(view)) view = visibleViews.find((v) => v !== 'plan') ?? 'plan';
+		if (visibleViews.includes(view)) return;
+		const target = visibleViews.find((v) => v !== 'plan') ?? 'plan';
+		goto(`/${target}${page.url.search}`, { replaceState: true, keepFocus: true, noScroll: true });
 	});
 	const roleLabel = access.globalAdmin ? 'Global Admin' : staff ? 'Orga-Team' : 'Teammitglied';
 	let navOpen = $state(false);
 
-	const VIEWS: Record<View, { title: string; text: string }> = {
+	const VIEW_TEXT: Record<View, { title: string; text: string }> = {
 		plan: { title: 'Mein Plan', text: 'Dein eigener Ablauf – wann du wo sein musst und was zu tun ist.' },
 		ablauf: { title: 'Ablaufplan', text: 'Der zentrale Masterplan. Jede Person bekommt daraus ihren eigenen Auszug.' },
 		personen: { title: 'Personen', text: 'Wer im Team ist – mit Login-E-Mail, ohne die niemand den eigenen Plan sieht.' },
@@ -365,8 +384,8 @@
 		<main class="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 pt-8 pb-12 sm:px-12">
 			<header class="flex flex-col gap-3">
 				<span aria-hidden="true" class="bg-accent h-2 w-16 rounded-full"></span>
-				<h1 class="text-primary text-3xl leading-none font-bold">{VIEWS[view].title}</h1>
-				<p class="text-base-content/70 max-w-prose">{VIEWS[view].text}</p>
+				<h1 class="text-primary text-3xl leading-none font-bold">{VIEW_TEXT[view].title}</h1>
+				<p class="text-base-content/70 max-w-prose">{VIEW_TEXT[view].text}</p>
 				{#if isArchived}
 					<div role="status" class="bg-base-200 flex items-center gap-3 px-5 py-4 text-sm">
 						<i class="fa-duotone fa-box-archive text-primary text-xl" aria-hidden="true"></i>
@@ -615,7 +634,7 @@
 	<div class="drawer-side z-30">
 		<label for="app-drawer" aria-label="Navigation schließen" class="drawer-overlay"></label>
 		<AppSidebar
-			bind:view
+			{view}
 			{brand}
 			{visibleViews}
 			{roleLabel}

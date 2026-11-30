@@ -4,12 +4,9 @@
 	`base-100` des dunklen Themes genau das DMUN-Navy, Kontraste und Hover bleiben die von daisyUI.
 	Welche Punkte erscheinen, entscheidet die Seite anhand der Berechtigungen (`visibleViews`).
 -->
-<script lang="ts" module>
-	export type View = 'plan' | 'ablauf' | 'personen' | 'gruppen' | 'orte' | 'versand' | 'daten' | 'rollen';
-</script>
-
 <script lang="ts">
-	import type { Brand, Conference } from '$lib/types';
+	import { page } from '$app/state';
+	import type { Brand, Conference, View } from '$lib/types';
 	import EventSwitcher from './EventSwitcher.svelte';
 	import { theme } from '$lib/utils/theme.svelte';
 
@@ -27,7 +24,7 @@
 	}
 
 	let {
-		view = $bindable(),
+		view,
 		brand,
 		visibleViews,
 		roleLabel,
@@ -107,11 +104,11 @@
 				{#each group.items as item (item.id)}
 					{@const active = item.id === view}
 					<li>
-						<button
-							type="button"
+						<!-- Echte Links: URL ändert sich, Zurück-Button und neuer Tab funktionieren; ?event bleibt. -->
+						<a
+							href="/{item.id}{page.url.search}"
 							class="relative {active ? 'menu-active font-bold' : ''}"
 							aria-current={active ? 'page' : undefined}
-							onclick={() => (view = item.id)}
 						>
 							{#if active}
 								<!-- Akzentstreifen als aktive Markierung – die einzige runde Form neben dem Radio. -->
@@ -119,7 +116,7 @@
 							{/if}
 							<i class="fa-duotone fa-fw {item.icon}" aria-hidden="true"></i>
 							{item.label}
-						</button>
+						</a>
 					</li>
 				{/each}
 			</ul>
