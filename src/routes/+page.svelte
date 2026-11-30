@@ -10,11 +10,21 @@
 	import DayTabs from '$lib/components/DayTabs.svelte';
 	import NowPanel from '$lib/components/NowPanel.svelte';
 	import AppSidebar, { type View } from '$lib/components/AppSidebar.svelte';
+	import RolesManager from '$lib/components/RolesManager.svelte';
+	import { can, canSomewhere, isStaff, type Permission } from '$lib/permissions';
 	import { pickInitialDay } from '$lib/utils/dates';
 	import { BRANDS, WORKSPACES, type Conference, type Group, type Location, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackStatus, type SlackUser, type Workspace } from '$lib/types';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
+
+	// Berechtigungen hängen am Login und ändern sich während der Sitzung nicht.
+	// svelte-ignore state_referenced_locally
+	const access = data.access;
+	const staff = isStaff(access);
+	const slackAllowed = canSomewhere(access, 'slack.send_test');
+	// Berechtigung für die gerade gewählte Veranstaltung.
+	const allowed = (perm: Permission) => can(access, perm, selectedConferenceId);
 
 	async function postJSON<T>(url: string, body: unknown): Promise<T> {
 		const res = await fetch(url, {
@@ -67,6 +77,7 @@
 	// ---- Konferenz + Personen/Locations/Gruppen (nur Admins) -----------------
 	let conferences = $state<Conference[]>([]);
 	let selectedConferenceId = $state<number | null>(null);
+	let conferencesLoaded = $state(false);
 	let people = $state<Person[]>([]);
 	let locations = $state<Location[]>([]);
 	let groups = $state<Group[]>([]);
@@ -84,6 +95,7 @@
 		const res = await fetch('/api/conferences');
 		const data = await res.json();
 		conferences = data.conferences;
+		conferencesLoaded = true;
 		if (selectedConferenceId == null && conferences.length > 0) selectedConferenceId = conferences[0].id;
 	}
 
@@ -93,8 +105,7 @@
 			return;
 		}
 		const res = await fetch(`/api/people?conferenceId=${selectedConferenceId}`);
-		const data = await res.json();
-		people = data.people;
+		people = res.ok ? (await res.json()).people : [];
 	}
 
 	async function loadLocations() {
@@ -103,8 +114,7 @@
 			return;
 		}
 		const res = await fetch(`/api/locations?conferenceId=${selectedConferenceId}`);
-		const data = await res.json();
-		locations = data.locations;
+		locations = res.ok ? (await res.json()).locations : [];
 	}
 
 	async function loadGroups() {
@@ -113,13 +123,12 @@
 			return;
 		}
 		const res = await fetch(`/api/groups?conferenceId=${selectedConferenceId}`);
-		const data = await res.json();
-		groups = data.groups;
+		groups = res.ok ? (await res.json()).groups : [];
 	}
 
 	$effect(() => {
 		selectedConferenceId;
-		if (data.isAdmin) {
+		if (staff) {
 			loadPeople();
 			loadLocations();
 			loadGroups();
@@ -127,10 +136,12 @@
 	});
 
 	onMount(() => {
-		if (data.isAdmin) {
-			refreshStatus();
-			loadUsers();
+		if (staff) {
 			loadConferences();
+			if (slackAllowed) {
+				refreshStatus();
+				loadUsers();
+			}
 		} else {
 			loadMySchedule();
 		}
@@ -205,7 +216,11 @@
 		}));
 		sending = true;
 		try {
-			const data = await postJSON<{ message: string }>('/api/slack/send', { entries, test: testMode });
+			const data = await postJSON<{ message: string }>('/api/slack/send', {
+				entries,
+				test: testMode || !allowed('slack.send_live'),
+				conferenceId: selectedConferenceId
+			});
 			sendStatus = data.message;
 		} catch (e) {
 			sendStatus = e instanceof Error ? e.message : 'Versand fehlgeschlagen.';
@@ -242,10 +257,27 @@
 	}
 
 	// ---- Navigation -------------------------------------------------------
-	// Admins starten im Ablaufplan, alle anderen sehen nur „Mein Plan“.
-	// isAdmin haengt am Login und aendert sich waehrend der Sitzung nicht.
-	// svelte-ignore state_referenced_locally
-	let view = $state<View>(data.isAdmin ? 'ablauf' : 'plan');
+	// Orga-Team startet im Ablaufplan, alle anderen sehen nur „Mein Plan“.
+	let view = $state<View>(staff ? 'ablauf' : 'plan');
+
+	// Welche Ansicht wofür welche Berechtigung braucht - die meisten pro gewählter Veranstaltung.
+	const visibleViews = $derived.by(() => {
+		const views: View[] = ['plan'];
+		if (allowed('schedule.read')) views.push('ablauf');
+		if (allowed('people.read')) views.push('personen');
+		if (allowed('groups.read')) views.push('gruppen');
+		if (allowed('locations.read')) views.push('orte');
+		if (allowed('slack.send_test')) views.push('versand');
+		if (allowed('conferences.manage') || allowed('data.import') || allowed('data.export')) views.push('daten');
+		if (canSomewhere(access, 'roles.manage')) views.push('rollen');
+		return views;
+	});
+	// Fällt die aktuelle Ansicht beim Veranstaltungswechsel weg, zurück zur ersten erlaubten.
+	$effect(() => {
+		if (staff && !conferencesLoaded) return;
+		if (!visibleViews.includes(view)) view = visibleViews.find((v) => v !== 'plan') ?? 'plan';
+	});
+	const roleLabel = access.globalAdmin ? 'Global Admin' : staff ? 'Orga-Team' : 'Teammitglied';
 	let navOpen = $state(false);
 
 	const VIEWS: Record<View, { title: string; text: string }> = {
@@ -255,7 +287,8 @@
 		gruppen: { title: 'Gruppen', text: 'Teams, die im Ablaufplan gemeinsam eingeteilt werden.' },
 		orte: { title: 'Orte', text: 'Räume und Treffpunkte mit Kartenposition.' },
 		versand: { title: 'Slack-Versand', text: 'Jede Person bekommt ihren Auszug als Direktnachricht. Zuerst immer an den Test-Channel.' },
-		daten: { title: 'Konferenzen & Daten', text: 'Konferenzen anlegen und den Masterplan als .xlsx importieren oder exportieren.' }
+		daten: { title: 'Konferenzen & Daten', text: 'Konferenzen anlegen und den Masterplan als .xlsx importieren oder exportieren.' },
+		rollen: { title: 'Rollen', text: 'Berechtigungen zu Rollen bündeln und per E-Mail zuweisen – für alle Veranstaltungen oder eine.' }
 	};
 
 	$effect(() => {
@@ -296,7 +329,7 @@
 	// Der Slack-Workspace folgt der Marke der gewählten Veranstaltung – nur beim Wechsel der
 	// Veranstaltung, damit ein bewusst von Hand gewählter Workspace (z.B. MUNBB) stehen bleibt.
 	$effect(() => {
-		if (!data.isAdmin) return;
+		if (!slackAllowed) return;
 		const ws = BRANDS.find((b) => b.id === conferences.find((c) => c.id === selectedConferenceId)?.brand)?.workspace;
 		if (ws && untrack(() => status?.workspace) !== ws) changeWorkspace(ws);
 	});
@@ -525,7 +558,7 @@
 					<div class="flex flex-col sm:flex-row items-center gap-4">
 						<div class="flex-1">
 							<label class="label cursor-pointer justify-start gap-2">
-								<input type="checkbox" class="toggle" bind:checked={testMode} />
+								<input type="checkbox" class="toggle" bind:checked={testMode} disabled={!allowed('slack.send_live')} />
 								<span class="label-text">An Test-Channel senden (kein Versand an echte User)</span>
 							</label>
 							<p class="text-xs text-base-content/60">
@@ -552,15 +585,23 @@
 				</div>
 			</div>
 			{:else if view === 'daten'}
-				<ConferenceManager {conferences} bind:selectedId={selectedConferenceId} reload={loadConferences} />
+				{#if allowed('conferences.manage') || can(access, 'conferences.manage')}
+					<ConferenceManager {conferences} bind:selectedId={selectedConferenceId} reload={loadConferences} />
+				{/if}
+				{#if allowed('data.import') || allowed('data.export')}
 				<ImportExport
 					conferenceId={selectedConferenceId}
 					conferenceName={conferences.find((c) => c.id === selectedConferenceId)?.name ?? ''}
 					{people}
 					{groups}
 					googleAccount={data.googleAccount}
+					canImport={allowed('data.import')}
+					canExport={allowed('data.export')}
 					onImported={reloadAfterImport}
 				/>
+				{/if}
+			{:else if view === 'rollen'}
+				<RolesManager {access} {conferences} />
 			{/if}
 		</main>
 	</div>
@@ -570,7 +611,9 @@
 		<AppSidebar
 			bind:view
 			{brand}
-			isAdmin={data.isAdmin}
+			{visibleViews}
+			{roleLabel}
+			canCreateConference={can(access, 'conferences.manage')}
 			email={data.email}
 			conferences={sidebarConferences}
 			selectedConferenceId={sidebarConferenceId}

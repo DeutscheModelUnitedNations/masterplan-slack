@@ -23,6 +23,8 @@
 		people,
 		groups,
 		googleAccount,
+		canImport,
+		canExport,
 		onImported
 	}: {
 		conferenceId: number | null;
@@ -30,6 +32,8 @@
 		people: Person[];
 		groups: Group[];
 		googleAccount: string | null;
+		canImport: boolean;
+		canExport: boolean;
 		onImported: () => void;
 	} = $props();
 
@@ -164,12 +168,16 @@
 				Masterpläne aus Google Sheets oder Excel übernehmen – ein Blatt pro Tag, danach eine Spalte pro Person.
 			</p>
 			<div class="grid grid-cols-2 gap-2">
-				<button class="btn btn-outline btn-sm" onclick={openModal}>
-					<i class="fa-solid fa-file-import"></i> Importieren
-				</button>
-				<a class="btn btn-outline btn-sm" href="/api/export?conferenceId={conferenceId}" download>
-					<i class="fa-solid fa-file-export"></i> Exportieren
-				</a>
+				{#if canImport}
+					<button class="btn btn-outline btn-sm" onclick={openModal}>
+						<i class="fa-solid fa-file-import"></i> Importieren
+					</button>
+				{/if}
+				{#if canExport}
+					<a class="btn btn-outline btn-sm" href="/api/export?conferenceId={conferenceId}" download>
+						<i class="fa-solid fa-file-export"></i> Exportieren
+					</a>
+				{/if}
 			</div>
 		{/if}
 	</div>

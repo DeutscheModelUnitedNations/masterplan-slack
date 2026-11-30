@@ -1,16 +1,18 @@
 import { json } from '@sveltejs/kit';
-import { requireAdmin } from '$lib/server/auth';
+import { requireOn } from '$lib/server/auth';
 import { deleteGroup, renameGroup } from '$lib/server/schedule';
 
 export async function PATCH({ request, params, locals }) {
-	requireAdmin(locals);
+	const id = Number(params.id);
+	await requireOn(locals, 'groups.edit', 'group', id);
 	const { name } = (await request.json()) as { name: string };
-	await renameGroup(Number(params.id), name.trim());
+	await renameGroup(id, name.trim());
 	return json({ ok: true });
 }
 
 export async function DELETE({ params, locals }) {
-	requireAdmin(locals);
-	await deleteGroup(Number(params.id));
+	const id = Number(params.id);
+	await requireOn(locals, 'groups.edit', 'group', id);
+	await deleteGroup(id);
 	return json({ ok: true });
 }

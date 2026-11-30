@@ -54,10 +54,19 @@ durch – dafür muss die Traefik-Middleware
 `authResponseHeaders=X-Forwarded-User` konfiguriert haben, sonst kommt der
 Header nie an. Die App selbst macht **kein** eigenes Login.
 
-- **Admin**, wenn die E-Mail in `ADMIN_EMAILS` steht (kommagetrennt). Admins
-  pflegen Personen/Tage/Programmpunkte und versenden Nachrichten.
-- **Alle anderen** sehen nur ihren eigenen Zeitplan, zugeordnet über ihre
-  Login-E-Mail (siehe unten).
+- **Global Admin**, wenn die E-Mail in `ADMIN_EMAILS` steht (kommagetrennt).
+  Hat immer alle Berechtigungen und lässt sich in der App nicht entziehen.
+- **Rollen** bündeln einzelne Berechtigungen (Liste in `src/lib/permissions.ts`,
+  z.B. `schedule.edit`, `people.read`, `slack.send_live`, `roles.manage`) und
+  werden in der Ansicht „Rollen“ per E-Mail zugewiesen – entweder für **alle
+  Veranstaltungen** oder für **genau eine**. `….edit` schließt `….read` ein,
+  `slack.send_live` schließt `slack.send_test` ein. Beim ersten Start werden die
+  Startrollen *Planung*, *Versand* und *Lesen* angelegt; danach frei editierbar.
+- Rollen ändern darf nur, wer `roles.manage` für alle Veranstaltungen hat;
+  zuweisen auch, wer es nur für eine hat – und niemand kann Berechtigungen
+  vergeben, die er/sie im jeweiligen Geltungsbereich nicht selbst hat.
+- **Alle** sehen außerdem ihren eigenen Zeitplan, zugeordnet über ihre
+  Login-E-Mail (siehe unten). Wer keine Rolle hat, sieht nur den.
 
 ### Zuordnung Login-E-Mail → Person
 
@@ -67,7 +76,7 @@ alle Konferenzen hinweg. Wer bei mehreren Konferenzen (oder Jahrgängen)
 dabei war, sieht also alle davon und wählt oben aus, welche angezeigt wird;
 neueste zuerst. Geraten wird nicht mehr: ein falscher Treffer würde fremde
 Zeitpläne aller Jahrgänge offenlegen. Ohne hinterlegte E-Mail sieht die
-Person "kein Zeitplan gefunden", bis ein Admin die Adresse in der
+Person "kein Zeitplan gefunden", bis jemand mit `people.edit` die Adresse in der
 Personenverwaltung einträgt. Das Schema `v.nachname@dmun.de` (erster
 Buchstabe des Vornamens + Nachname) dient dort nur noch als Vorschlag.
 
@@ -193,7 +202,7 @@ ausschließlich als Umgebungsvariable setzen.
 | `SLACK_TOKEN_MUNBW` / `_MUNBB` / `_MUNSH` / `_DMUN` | Slack-Bot-Token je Workspace |
 | `TEST_CHANNEL_MUNBW` / `_MUNBB` / `_MUNSH` / `_DMUN` | Channel-ID für Testversand je Workspace |
 | `AUTH_EMAIL_HEADER` | Header mit der Login-E-Mail (Default `X-Forwarded-User`) |
-| `ADMIN_EMAILS` | Kommagetrennte Liste von E-Mails mit Admin-Rechten |
+| `ADMIN_EMAILS` | Kommagetrennte Liste der Global Admins (haben immer alle Berechtigungen) |
 | `DATABASE_URL` | MySQL-Verbindung als URL (`mysql://user:pass@host:port/db`), hat Vorrang vor den einzelnen `DB_*`-Variablen |
 | `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASSWORD` / `DB_NAME` | MySQL-Zugangsdaten (Alternative zu `DATABASE_URL`) |
 | `TZ` | Zeitzone des Containers (`Europe/Berlin`) |

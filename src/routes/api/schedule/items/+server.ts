@@ -1,16 +1,15 @@
 import { error, json } from '@sveltejs/kit';
-import { requireAdmin } from '$lib/server/auth';
+import { requireOn, requireSameConference } from '$lib/server/auth';
 import { createItem, createItemOnDays, listItems } from '$lib/server/schedule';
 
 export async function GET({ url, locals }) {
-	requireAdmin(locals);
 	const dayId = Number(url.searchParams.get('dayId'));
 	if (!dayId) error(400, 'dayId fehlt.');
+	await requireOn(locals, 'schedule.read', 'day', dayId);
 	return json({ items: await listItems(dayId) });
 }
 
 export async function POST({ request, locals }) {
-	requireAdmin(locals);
 	const body = (await request.json()) as {
 		dayId: number;
 		time: string;
@@ -22,8 +21,12 @@ export async function POST({ request, locals }) {
 		repeatOnDayIds?: number[];
 	};
 	const { repeatOnDayIds, ...input } = body;
-	const id = await createItem(input);
+	const conferenceId = await requireOn(locals, 'schedule.edit', 'day', body.dayId);
+	if (input.locationId) await requireSameConference('location', input.locationId, conferenceId);
 	const extraDayIds = (repeatOnDayIds ?? []).filter((dayId) => dayId !== body.dayId);
+	for (const dayId of extraDayIds) await requireSameConference('day', dayId, conferenceId);
+
+	const id = await createItem(input);
 	const repeatedIds = extraDayIds.length > 0 ? await createItemOnDays(extraDayIds, input) : [];
 	return json({ id, repeatedIds });
 }

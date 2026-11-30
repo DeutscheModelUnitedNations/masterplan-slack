@@ -1,11 +1,11 @@
 import { error } from '@sveltejs/kit';
-import { requireAdmin } from '$lib/server/auth';
+import { conferenceIdParam, requirePermission } from '$lib/server/auth';
 import { listConferences } from '$lib/server/schedule';
 import { exportConference } from '$lib/server/spreadsheet';
 
 export async function GET({ url, locals }) {
-	requireAdmin(locals);
-	const conferenceId = Number(url.searchParams.get('conferenceId'));
+	const conferenceId = conferenceIdParam(url.searchParams.get('conferenceId'));
+	requirePermission(locals, 'data.export', conferenceId);
 	const conference = (await listConferences()).find((c) => c.id === conferenceId);
 	if (!conference) error(404, 'Konferenz nicht gefunden.');
 

@@ -1,9 +1,9 @@
 import { json } from '@sveltejs/kit';
-import { requireAdmin } from '$lib/server/auth';
+import { requireSomewhere } from '$lib/server/auth';
 import { refreshSlackData } from '$lib/server/slack';
 
 export async function POST({ locals }) {
-	requireAdmin(locals);
+	requireSomewhere(locals, 'slack.send_test');
 	const status = await refreshSlackData();
 	return json({ status });
 }

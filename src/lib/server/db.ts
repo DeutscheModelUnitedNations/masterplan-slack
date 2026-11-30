@@ -86,7 +86,32 @@ const SCHEMA_STATEMENTS = [
 		PRIMARY KEY (group_id, person_id),
 		FOREIGN KEY (group_id) REFERENCES person_groups(id) ON DELETE CASCADE,
 		FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE CASCADE
+	) ENGINE=InnoDB`,
+	// Rollen = Bündel von Berechtigungen (siehe src/lib/permissions.ts), als JSON-Liste.
+	// Der Global Admin steht nicht hier, sondern kommt aus ADMIN_EMAILS.
+	`CREATE TABLE IF NOT EXISTS roles (
+		id INT AUTO_INCREMENT PRIMARY KEY,
+		name VARCHAR(255) NOT NULL,
+		permissions TEXT NOT NULL,
+		UNIQUE KEY uniq_role_name (name)
+	) ENGINE=InnoDB`,
+	// conference_id NULL = Rolle gilt für alle Veranstaltungen.
+	`CREATE TABLE IF NOT EXISTS role_assignments (
+		id INT AUTO_INCREMENT PRIMARY KEY,
+		email VARCHAR(255) NOT NULL,
+		role_id INT NOT NULL,
+		conference_id INT NULL,
+		KEY idx_role_assignments_email (email),
+		FOREIGN KEY (role_id) REFERENCES roles(id) ON DELETE CASCADE,
+		FOREIGN KEY (conference_id) REFERENCES conferences(id) ON DELETE CASCADE
 	) ENGINE=InnoDB`
+];
+
+// Startrollen, nur angelegt solange es noch gar keine Rolle gibt - danach frei editierbar.
+const STARTER_ROLES: [string, string[]][] = [
+	['Planung', ['schedule.edit', 'people.edit', 'groups.edit', 'locations.edit', 'data.import', 'data.export']],
+	['Versand', ['schedule.read', 'people.read', 'slack.send_live']],
+	['Lesen', ['schedule.read', 'people.read', 'groups.read', 'locations.read']]
 ];
 
 // MySQL kennt kein "ADD COLUMN IF NOT EXISTS" (anders als MariaDB) - daher
@@ -115,6 +140,12 @@ async function ensureSchema(): Promise<void> {
 			await addColumnIfMissing('conferences', 'brand', 'brand VARCHAR(16) NULL AFTER name');
 			await addColumnIfMissing('conferences', 'kind', 'kind VARCHAR(16) NULL AFTER brand');
 			await addColumnIfMissing('conferences', 'year', 'year SMALLINT NULL AFTER kind');
+			const [roleCount] = await pool.query<RowDataPacket[]>('SELECT COUNT(*) AS cnt FROM roles');
+			if (roleCount[0].cnt === 0) {
+				for (const [name, permissions] of STARTER_ROLES) {
+					await pool.execute('INSERT INTO roles (name, permissions) VALUES (?, ?)', [name, JSON.stringify(permissions)]);
+				}
+			}
 		})();
 	}
 	return schemaReady;

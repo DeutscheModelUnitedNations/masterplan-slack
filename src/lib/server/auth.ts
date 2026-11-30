@@ -1,5 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
+import { can, canSomewhere, type Permission } from '$lib/permissions';
+import { conferenceIdOf, type OwnedKind } from './schedule';
 
 // Die Auth-Middleware "dmun-team-auth" ist traefik-forward-auth
 // (github.com/thomseddon/traefik-forward-auth) mit Google als Provider. Sie
@@ -12,15 +14,49 @@ export function emailFromRequest(request: Request): string | null {
 	return email?.trim().toLowerCase() || null;
 }
 
-export function isAdmin(email: string | null): boolean {
-	if (!email) return false;
-	const admins = (env.ADMIN_EMAILS ?? '')
+// Global Admins stehen in ADMIN_EMAILS und haben immer alle Berechtigungen.
+export function globalAdminEmails(): string[] {
+	return (env.ADMIN_EMAILS ?? '')
 		.split(',')
 		.map((e) => e.trim().toLowerCase())
 		.filter(Boolean);
-	return admins.includes(email);
 }
 
-export function requireAdmin(locals: App.Locals): void {
-	if (!locals.isAdmin) error(403, 'Diese Aktion ist nur für Admins.');
+export function isGlobalAdmin(email: string | null): boolean {
+	return !!email && globalAdminEmails().includes(email);
+}
+
+const DENIED = 'Dafür fehlt dir die Berechtigung.';
+
+// conferenceId weggelassen/null: nur eine Berechtigung für alle Veranstaltungen zählt.
+export function requirePermission(locals: App.Locals, perm: Permission, conferenceId?: number | null): void {
+	if (!can(locals.access, perm, conferenceId)) error(403, DENIED);
+}
+
+// Eine der Berechtigungen reicht (z.B. Personenliste für den Ablaufplan-Editor).
+export function requireOneOf(locals: App.Locals, perms: Permission[], conferenceId: number): void {
+	if (!perms.some((p) => can(locals.access, p, conferenceId))) error(403, DENIED);
+}
+
+export function requireSomewhere(locals: App.Locals, perm: Permission): void {
+	if (!canSomewhere(locals.access, perm)) error(403, DENIED);
+}
+
+// Für Routen mit Datensatz-ID: Konferenz nachschlagen, prüfen, Konferenz-ID zurückgeben.
+export async function requireOn(locals: App.Locals, perm: Permission, kind: OwnedKind, id: number): Promise<number> {
+	const conferenceId = await conferenceIdOf(kind, id);
+	requirePermission(locals, perm, conferenceId);
+	return conferenceId;
+}
+
+// Verweise im Request-Body (Person, Tag, Ort) müssen in derselben Konferenz liegen -
+// sonst könnte man mit Rechten für A Daten von B verknüpfen.
+export async function requireSameConference(kind: OwnedKind, id: number, conferenceId: number): Promise<void> {
+	if ((await conferenceIdOf(kind, id)) !== conferenceId) error(400, 'Gehört zu einer anderen Veranstaltung.');
+}
+
+export function conferenceIdParam(value: unknown): number {
+	const id = Number(value);
+	if (!Number.isInteger(id) || id <= 0) error(400, 'conferenceId fehlt.');
+	return id;
 }

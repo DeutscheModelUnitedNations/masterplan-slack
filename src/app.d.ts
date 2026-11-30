@@ -5,7 +5,7 @@ declare global {
 		// interface Error {}
 		interface Locals {
 			email: string | null;
-			isAdmin: boolean;
+			access: import('$lib/permissions').Access;
 		}
 		// interface PageData {}
 		// interface PageState {}

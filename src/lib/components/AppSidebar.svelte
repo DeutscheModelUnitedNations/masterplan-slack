@@ -2,10 +2,10 @@
 	Die Seitenleiste nach dem Vorbild des Mitgliedshubs: Logo der Marke, Konferenzwahl, Navigation,
 	unten wer angemeldet ist. `data-theme="dark"` hält sie auch im hellen Modus dunkel – in der CI ist
 	`base-100` des dunklen Themes genau das DMUN-Navy, Kontraste und Hover bleiben die von daisyUI.
-	Nicht-Admins sehen nur „Mein Plan“; Planung und Versand gibt es nur für Admins.
+	Welche Punkte erscheinen, entscheidet die Seite anhand der Berechtigungen (`visibleViews`).
 -->
 <script lang="ts" module>
-	export type View = 'plan' | 'ablauf' | 'personen' | 'gruppen' | 'orte' | 'versand' | 'daten';
+	export type View = 'plan' | 'ablauf' | 'personen' | 'gruppen' | 'orte' | 'versand' | 'daten' | 'rollen';
 </script>
 
 <script lang="ts">
@@ -16,7 +16,9 @@
 	interface Props {
 		view: View;
 		brand: Brand;
-		isAdmin: boolean;
+		visibleViews: View[];
+		roleLabel: string;
+		canCreateConference: boolean;
 		email: string | null;
 		conferences: Conference[];
 		selectedConferenceId: number | null;
@@ -26,7 +28,9 @@
 	let {
 		view = $bindable(),
 		brand,
-		isAdmin,
+		visibleViews,
+		roleLabel,
+		canCreateConference,
 		email,
 		conferences,
 		selectedConferenceId,
@@ -37,11 +41,10 @@
 	const LOGO: Record<Brand, string> = { dmun: 'dmun', munsh: 'mun-sh', munbw: 'munbw' };
 
 	type Item = { id: View; label: string; icon: string };
-	const groups: { title?: string; items: Item[]; admin: boolean }[] = [
-		{ items: [{ id: 'plan', label: 'Mein Plan', icon: 'fa-user' }], admin: false },
+	const groups: { title?: string; items: Item[] }[] = [
+		{ items: [{ id: 'plan', label: 'Mein Plan', icon: 'fa-user' }] },
 		{
 			title: 'Planung',
-			admin: true,
 			items: [
 				{ id: 'ablauf', label: 'Ablaufplan', icon: 'fa-calendar-days' },
 				{ id: 'personen', label: 'Personen', icon: 'fa-users' },
@@ -51,13 +54,18 @@
 		},
 		{
 			title: 'Versand',
-			admin: true,
 			items: [
 				{ id: 'versand', label: 'Slack-Versand', icon: 'fa-paper-plane' },
 				{ id: 'daten', label: 'Konferenzen & Daten', icon: 'fa-file-spreadsheet' }
 			]
-		}
+		},
+		{ title: 'Verwaltung', items: [{ id: 'rollen', label: 'Rollen', icon: 'fa-user-shield' }] }
 	];
+	const shownGroups = $derived(
+		groups
+			.map((g) => ({ ...g, items: g.items.filter((i) => visibleViews.includes(i.id)) }))
+			.filter((g) => g.items.length > 0)
+	);
 
 	const initials = $derived(
 		(email ?? '?')
@@ -84,12 +92,12 @@
 		<div class="bg-base-200 mx-5 px-4 py-3 font-bold">{conferences[0].name}</div>
 	{:else if conferences.length > 1}
 		<EventSwitcher {conferences} selectedId={selectedConferenceId} onSelect={onSelectConference} />
-	{:else if isAdmin}
+	{:else if canCreateConference}
 		<p class="mx-6 text-sm opacity-70">Noch keine Veranstaltung – unter „Konferenzen &amp; Daten“ anlegen.</p>
 	{/if}
 
 	<nav aria-label="Navigation">
-		{#each groups.filter((g) => isAdmin || !g.admin) as group (group.title ?? 'main')}
+		{#each shownGroups as group (group.title ?? 'main')}
 			<ul class="menu w-full px-3 py-1">
 				{#if group.title}
 					<li class="menu-title">{group.title}</li>
@@ -125,7 +133,7 @@
 			</span>
 			<span class="flex min-w-0 flex-col">
 				<span class="truncate font-bold">{email ?? 'Nicht angemeldet'}</span>
-				<span class="opacity-70">{isAdmin ? 'Orga-Team · Admin' : 'Teammitglied'}</span>
+				<span class="opacity-70">{roleLabel}</span>
 			</span>
 		</div>
 		<button

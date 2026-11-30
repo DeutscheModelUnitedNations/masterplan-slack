@@ -1,0 +1,115 @@
+// Berechtigungen und Rollen - geteilt von Server (Prüfung) und Client (Navigation, Rollen-Editor),
+// daher ohne Server-Imports. Eine Rolle ist nur ein Bündel dieser Strings; zugewiesen wird sie
+// per E-Mail entweder für alle Veranstaltungen oder für genau eine.
+
+export const PERMISSION_GROUPS = [
+	{ label: 'Veranstaltungen', permissions: [{ id: 'conferences.manage', label: 'anlegen, bearbeiten, löschen' }] },
+	{
+		label: 'Ablaufplan',
+		permissions: [
+			{ id: 'schedule.read', label: 'ansehen' },
+			{ id: 'schedule.edit', label: 'bearbeiten' }
+		]
+	},
+	{
+		label: 'Personen',
+		permissions: [
+			{ id: 'people.read', label: 'ansehen' },
+			{ id: 'people.edit', label: 'bearbeiten' }
+		]
+	},
+	{
+		label: 'Gruppen',
+		permissions: [
+			{ id: 'groups.read', label: 'ansehen' },
+			{ id: 'groups.edit', label: 'bearbeiten' }
+		]
+	},
+	{
+		label: 'Orte',
+		permissions: [
+			{ id: 'locations.read', label: 'ansehen' },
+			{ id: 'locations.edit', label: 'bearbeiten' }
+		]
+	},
+	{
+		label: 'Daten',
+		permissions: [
+			{ id: 'data.import', label: 'importieren' },
+			{ id: 'data.export', label: 'exportieren' }
+		]
+	},
+	{
+		label: 'Slack',
+		permissions: [
+			{ id: 'slack.send_test', label: 'an Test-Channel senden' },
+			{ id: 'slack.send_live', label: 'echt versenden' }
+		]
+	},
+	{ label: 'Rollen', permissions: [{ id: 'roles.manage', label: 'Rollen und Zuweisungen verwalten' }] }
+] as const;
+
+export type Permission = (typeof PERMISSION_GROUPS)[number]['permissions'][number]['id'];
+export const PERMISSIONS: Permission[] = PERMISSION_GROUPS.flatMap((g) => g.permissions.map((p) => p.id));
+
+// Wer bearbeiten darf, darf auch ansehen; wer echt versendet, darf auch testen.
+// So kann eine Rolle nicht in sich widersprüchlich sein.
+const IMPLIED_BY: Partial<Record<Permission, Permission>> = {
+	'schedule.read': 'schedule.edit',
+	'people.read': 'people.edit',
+	'groups.read': 'groups.edit',
+	'locations.read': 'locations.edit',
+	'slack.send_test': 'slack.send_live'
+};
+
+export interface Access {
+	// Steht in ADMIN_EMAILS: hat immer alles, lässt sich nicht per UI entziehen.
+	globalAdmin: boolean;
+	// Aus Rollen, die für alle Veranstaltungen zugewiesen sind.
+	global: Permission[];
+	// Aus Rollen für einzelne Veranstaltungen, nach conference_id.
+	byConference: Record<number, Permission[]>;
+}
+
+export const NO_ACCESS: Access = { globalAdmin: false, global: [], byConference: {} };
+
+function has(list: Permission[] | undefined, perm: Permission): boolean {
+	if (!list) return false;
+	const implied = IMPLIED_BY[perm];
+	return list.includes(perm) || (!!implied && list.includes(implied));
+}
+
+// Ohne conferenceId zählt nur, was für alle Veranstaltungen gilt (z.B. Veranstaltung anlegen).
+export function can(access: Access, perm: Permission, conferenceId?: number | null): boolean {
+	if (access.globalAdmin || has(access.global, perm)) return true;
+	return conferenceId != null && has(access.byConference[conferenceId], perm);
+}
+
+// Für Dinge ohne Veranstaltungsbezug (Slack-Status, Geocoding, Datei einlesen):
+// reicht die Berechtigung für irgendeine Veranstaltung.
+export function canSomewhere(access: Access, perm: Permission): boolean {
+	return can(access, perm) || Object.values(access.byConference).some((list) => has(list, perm));
+}
+
+// Gehört zum Orga-Team, sieht also mehr als „Mein Plan“.
+export function isStaff(access: Access): boolean {
+	return access.globalAdmin || access.global.length > 0 || Object.keys(access.byConference).length > 0;
+}
+
+export function canSeeConference(access: Access, conferenceId: number): boolean {
+	return access.globalAdmin || access.global.length > 0 || (access.byConference[conferenceId]?.length ?? 0) > 0;
+}
+
+export interface Role {
+	id: number;
+	name: string;
+	permissions: Permission[];
+}
+
+export interface RoleAssignment {
+	id: number;
+	email: string;
+	roleId: number;
+	// null = für alle Veranstaltungen
+	conferenceId: number | null;
+}

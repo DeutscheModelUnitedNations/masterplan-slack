@@ -4,6 +4,25 @@ import { bestSlackMatch, matchQuality } from '$lib/matching';
 import { BRANDS, EVENT_KINDS, type Conference, type Group, type Location, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackUser } from '$lib/types';
 import { db } from './db';
 
+// ---- Zugehörigkeit ------------------------------------------------------------
+
+// Zu welcher Konferenz ein Datensatz gehört - für die Berechtigungsprüfung pro Veranstaltung.
+const OWNER_SQL = {
+	person: 'SELECT conference_id AS c FROM people WHERE id = ?',
+	day: 'SELECT conference_id AS c FROM schedule_days WHERE id = ?',
+	item: 'SELECT d.conference_id AS c FROM schedule_items i JOIN schedule_days d ON d.id = i.day_id WHERE i.id = ?',
+	location: 'SELECT conference_id AS c FROM locations WHERE id = ?',
+	group: 'SELECT conference_id AS c FROM person_groups WHERE id = ?'
+} as const;
+export type OwnedKind = keyof typeof OWNER_SQL;
+
+export async function conferenceIdOf(kind: OwnedKind, id: number): Promise<number> {
+	const pool = await db();
+	const [rows] = await pool.query<RowDataPacket[]>(OWNER_SQL[kind], [id]);
+	if (rows.length === 0) error(404, 'Nicht gefunden.');
+	return rows[0].c;
+}
+
 // ---- Konferenzen -------------------------------------------------------------
 
 export type ConferenceFields = Pick<Conference, 'name' | 'brand' | 'kind' | 'year'>;

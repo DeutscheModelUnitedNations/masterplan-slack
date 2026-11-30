@@ -1,11 +1,11 @@
 import { error, json } from '@sveltejs/kit';
-import { requireAdmin } from '$lib/server/auth';
+import { requireSomewhere } from '$lib/server/auth';
 import { fetchGoogleSheet, readWorkbook } from '$lib/server/spreadsheet';
 
 // Liest eine hochgeladene .xlsx oder ein freigegebenes Google Sheet und gibt nur
 // die rohen Zellen zurueck - die Spalten-Zuordnung passiert im Browser.
 export async function POST({ request, locals }) {
-	requireAdmin(locals);
+	requireSomewhere(locals, 'data.import');
 	const form = await request.formData();
 	const file = form.get('file');
 	const link = String(form.get('url') ?? '').trim();
