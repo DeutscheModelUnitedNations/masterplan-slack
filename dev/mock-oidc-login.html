@@ -1,0 +1,49 @@
+<!doctype html>
+<!--
+	Login-Seite des Mock-OIDC-Servers (nur Entwicklung, siehe docker-compose.dev.yaml).
+	Beliebige E-Mail eintippen oder eine Test-Person anklicken - die E-Mail wird als
+	sub und als email-Claim (verifiziert) an die App gegeben, genau wie ein echter Provider.
+-->
+<html lang="de">
+<head>
+	<meta charset="utf-8" />
+	<title>Mock-Login · TMK-Bot</title>
+	<style>
+		body { font-family: system-ui, sans-serif; max-width: 26rem; margin: 4rem auto; padding: 0 1rem; color: #0a2540; }
+		h1 { font-size: 1.3rem; } p { color: #555; font-size: .9rem; }
+		input, button { font: inherit; padding: .55rem .7rem; width: 100%; box-sizing: border-box; margin-top: .4rem; }
+		button { cursor: pointer; border: 1px solid #0a2540; background: #fff; }
+		button[type=submit] { background: #0a2540; color: #fff; }
+		.picks { display: grid; gap: .3rem; margin-top: 1.5rem; }
+	</style>
+</head>
+<body>
+	<h1>Mock-Login (Entwicklung)</h1>
+	<p>Kein echtes Passwort – du meldest dich als die eingegebene E-Mail an.</p>
+	<form method="post" id="f">
+		<input type="email" id="email" required placeholder="v.nachname@dmun.de" autofocus />
+		<input type="hidden" name="username" id="username" />
+		<input type="hidden" name="claims" id="claims" />
+		<button type="submit">Anmelden</button>
+	</form>
+	<div class="picks" id="picks"></div>
+	<script>
+		// Test-Personen: in ADMIN_EMAILS (.env) bzw. per Rollen-Ansicht berechtigen.
+		const PICKS = ['admin@dev.test', 'planung@dev.test', 'versand@dev.test', 'lesen@dev.test', 'niemand@dev.test'];
+		const f = document.getElementById('f');
+		const email = document.getElementById('email');
+		f.addEventListener('submit', () => {
+			const e = email.value.trim().toLowerCase();
+			document.getElementById('username').value = e;
+			document.getElementById('claims').value = JSON.stringify({ email: e, email_verified: true });
+		});
+		for (const p of PICKS) {
+			const b = document.createElement('button');
+			b.type = 'button';
+			b.textContent = p;
+			b.onclick = () => { email.value = p; f.requestSubmit(); };
+			document.getElementById('picks').append(b);
+		}
+	</script>
+</body>
+</html>

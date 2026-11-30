@@ -19,6 +19,7 @@
 		visibleViews: View[];
 		roleLabel: string;
 		canCreateConference: boolean;
+		canLogout: boolean;
 		email: string | null;
 		conferences: Conference[];
 		selectedConferenceId: number | null;
@@ -31,6 +32,7 @@
 		visibleViews,
 		roleLabel,
 		canCreateConference,
+		canLogout,
 		email,
 		conferences,
 		selectedConferenceId,
@@ -144,5 +146,11 @@
 			<i class="fa-solid {theme.resolved === 'dark' ? 'fa-sun' : 'fa-moon'}" aria-hidden="true"></i>
 			{theme.resolved === 'dark' ? 'Helles Design' : 'Dunkles Design'}
 		</button>
+		{#if canLogout}
+			<a class="btn btn-ghost btn-sm self-start" href="/auth/logout" data-sveltekit-reload>
+				<i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+				Abmelden
+			</a>
+		{/if}
 	</div>
 </aside>

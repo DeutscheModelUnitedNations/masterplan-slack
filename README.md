@@ -52,7 +52,19 @@ Der Login läuft über eine vorgeschaltete Traefik-Middleware
 Google ein und reicht die E-Mail im Header `X-Forwarded-User` an die App
 durch – dafür muss die Traefik-Middleware
 `authResponseHeaders=X-Forwarded-User` konfiguriert haben, sonst kommt der
-Header nie an. Die App selbst macht **kein** eigenes Login.
+Header nie an.
+
+Alternativ macht die App den Login **selbst per OpenID Connect**, sobald
+`OIDC_ISSUER` gesetzt ist (Authorization Code Flow mit PKCE, E-Mail aus dem
+`userinfo`-Endpoint, Session als signiertes Cookie für 7 Tage, Abmelden in der
+Seitenleiste). Beim Provider als Redirect-URI `https://<app>/auth/callback`
+eintragen. Der Header wird dann ignoriert.
+
+**Lokal mit Mock-Login:** `npm run dev:oidc` startet MySQL und einen
+Mock-OIDC-Provider (`docker-compose.dev.yaml`) und die App mit den Werten aus
+`.env.oidc` auf http://localhost:8888. Auf der Login-Seite des Mocks eine
+beliebige E-Mail eingeben oder eine Test-Person anklicken; `admin@dev.test` ist
+Global Admin, die übrigen über die Ansicht „Rollen“ berechtigen.
 
 - **Global Admin**, wenn die E-Mail in `ADMIN_EMAILS` steht (kommagetrennt).
   Hat immer alle Berechtigungen und lässt sich in der App nicht entziehen.
@@ -202,6 +214,8 @@ ausschließlich als Umgebungsvariable setzen.
 | `SLACK_TOKEN_MUNBW` / `_MUNBB` / `_MUNSH` / `_DMUN` | Slack-Bot-Token je Workspace |
 | `TEST_CHANNEL_MUNBW` / `_MUNBB` / `_MUNSH` / `_DMUN` | Channel-ID für Testversand je Workspace |
 | `AUTH_EMAIL_HEADER` | Header mit der Login-E-Mail (Default `X-Forwarded-User`) |
+| `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | Eigener OIDC-Login statt Header (optional) |
+| `SESSION_SECRET` | Signiert das Session-Cookie beim OIDC-Login, mind. 32 Zeichen |
 | `ADMIN_EMAILS` | Kommagetrennte Liste der Global Admins (haben immer alle Berechtigungen) |
 | `DATABASE_URL` | MySQL-Verbindung als URL (`mysql://user:pass@host:port/db`), hat Vorrang vor den einzelnen `DB_*`-Variablen |
 | `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASSWORD` / `DB_NAME` | MySQL-Zugangsdaten (Alternative zu `DATABASE_URL`) |

@@ -614,6 +614,7 @@
 			{visibleViews}
 			{roleLabel}
 			canCreateConference={can(access, 'conferences.manage')}
+			canLogout={data.canLogout}
 			email={data.email}
 			conferences={sidebarConferences}
 			selectedConferenceId={sidebarConferenceId}

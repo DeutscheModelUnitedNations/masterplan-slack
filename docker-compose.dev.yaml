@@ -1,0 +1,29 @@
+# Nur Entwicklung: MySQL + Mock-OIDC-Provider. Die App selbst läuft auf dem Host:
+#   npm run dev:oidc   (startet diese Container und `vite dev --mode oidc`, Werte aus .env.oidc)
+# Login-Seite des Mocks: dev/mock-oidc-login.html - beliebige E-Mail oder Test-Person anklicken.
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      - MYSQL_RANDOM_ROOT_PASSWORD=yes
+      - MYSQL_DATABASE=masterplan
+      - MYSQL_USER=masterplan
+      - MYSQL_PASSWORD=masterplan
+    ports:
+      - 3307:3306
+    volumes:
+      - masterplan-dev-mysql:/var/lib/mysql
+
+  # Issuer: http://localhost:9400/default - Browser und App erreichen ihn unter derselben URL,
+  # deshalb läuft die App für diesen Modus nicht im Container.
+  mock-oidc:
+    image: ghcr.io/navikt/mock-oauth2-server:2.1.10
+    environment:
+      - 'JSON_CONFIG={"interactiveLogin":true,"loginPagePath":"/login.html"}'
+    ports:
+      - 9400:8080
+    volumes:
+      - ./dev/mock-oidc-login.html:/login.html:ro
+
+volumes:
+  masterplan-dev-mysql:
