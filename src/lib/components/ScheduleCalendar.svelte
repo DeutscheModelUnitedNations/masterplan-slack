@@ -22,7 +22,8 @@
 		onDelete?: (id: number) => void;
 	} = $props();
 
-	const HOUR_HEIGHT = 64; // px pro Stunde in der Zeitachse
+	// px pro Stunde: 30 Minuten (Standardlänge ohne Endzeit) = 48px = zwei Textzeilen.
+	const HOUR_HEIGHT = 96;
 
 	interface LayoutEvent {
 		id: number;
@@ -232,21 +233,24 @@
 					{@const phase = phaseOf(ev)}
 					<button
 						type="button"
-						class="absolute border text-left px-2 py-1 overflow-hidden transition-colors
+						class="absolute border text-left px-1.5 py-0.5 overflow-hidden transition-colors
 						       {phase === 'current'
 							? 'border-error bg-error/15 hover:bg-error/25 ring-2 ring-error/40 z-[1]'
 							: 'border-primary/40 bg-primary/10 hover:bg-primary/20'}
 						       {phase === 'past' ? 'opacity-45' : ''}"
 						style="top: {(ev.start - gridStartHour * 60) / 60 * HOUR_HEIGHT}px;
-						       height: {Math.max((ev.end - ev.start) / 60 * HOUR_HEIGHT, 26)}px;
+						       height: {Math.max((ev.end - ev.start) / 60 * HOUR_HEIGHT, 24)}px;
 						       left: calc({(ev.col / ev.totalCols) * 100}% + 2px);
 						       width: calc({100 / ev.totalCols}% - 4px);"
+						title="{ev.item.time}{ev.hasEnd ? `–${ev.item.endTime}` : ''} {ev.item.title}"
 						onclick={() => (selected = ev.item)}
 					>
-						<div class="text-xs font-mono text-primary leading-tight">
-							{ev.item.time}{#if ev.hasEnd}–{ev.item.endTime}{/if}
-						</div>
-						<div class="text-sm font-medium leading-tight truncate">{ev.item.title}</div>
+						<!-- Zeit und Titel in einem Textfluss: kurze Kästen zeigen so wenigstens die erste Zeile ganz,
+						     längere umbrechen statt abzuschneiden. Volltext per Tooltip und Klick. -->
+						<p class="text-sm leading-snug break-words">
+							<span class="font-mono text-xs text-primary">{ev.item.time}{#if ev.hasEnd}–{ev.item.endTime}{/if}</span>
+							<span class="font-medium">{ev.item.title}</span>
+						</p>
 					</button>
 				{/each}
 				{#if nowInGrid}
