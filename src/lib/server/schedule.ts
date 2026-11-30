@@ -109,6 +109,42 @@ export async function deletePerson(id: number): Promise<void> {
 	await pool.execute('DELETE FROM people WHERE id = ?', [id]);
 }
 
+// Doppelt angelegte Person (z.B. Tippfehler im Import) in eine andere derselben Konferenz
+// überführen: Zeitplan-Einteilungen und Gruppen wandern mit, die E-Mail nur, wenn das Ziel keine
+// hat. Danach wird die doppelte Person gelöscht - alles in einer Transaktion.
+export async function mergePerson(sourceId: number, targetId: number): Promise<void> {
+	const pool = await db();
+	const conn = await pool.getConnection();
+	try {
+		await conn.beginTransaction();
+		const [rows] = await conn.query<RowDataPacket[]>('SELECT id, email FROM people WHERE id IN (?, ?) FOR UPDATE', [
+			sourceId,
+			targetId
+		]);
+		const source = rows.find((r) => r.id === sourceId);
+		const target = rows.find((r) => r.id === targetId);
+		await conn.execute(
+			'INSERT IGNORE INTO schedule_assignments (item_id, person_id) SELECT item_id, ? FROM schedule_assignments WHERE person_id = ?',
+			[targetId, sourceId]
+		);
+		await conn.execute(
+			'INSERT IGNORE INTO person_group_members (group_id, person_id) SELECT group_id, ? FROM person_group_members WHERE person_id = ?',
+			[targetId, sourceId]
+		);
+		// Erst löschen, dann die E-Mail übernehmen - sonst kollidiert sie mit dem Unique-Key.
+		await conn.execute('DELETE FROM people WHERE id = ?', [sourceId]);
+		if (!target?.email && source?.email) {
+			await conn.execute('UPDATE people SET email = ? WHERE id = ?', [source.email, targetId]);
+		}
+		await conn.commit();
+	} catch (e) {
+		await conn.rollback();
+		throw e;
+	} finally {
+		conn.release();
+	}
+}
+
 // Alle Personen-Eintraege (einer pro Konferenz) mit genau dieser, explizit
 // hinterlegten E-Mail - neueste Konferenz zuerst. Bewusst kein Raten ueber das
 // Namensschema: ein falscher Treffer wuerde fremde Zeitplaene aller Jahrgaenge

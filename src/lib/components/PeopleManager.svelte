@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Person } from '$lib/types';
-	import { expectedLocalPart } from '$lib/matching';
+	import { expectedLocalPart, nameSimilarity } from '$lib/matching';
 
 	let {
 		people,
@@ -67,6 +67,45 @@
 		reload();
 	}
 
+	// ---- Zusammenführen (doppelt angelegte Person, z.B. Tippfehler im Import) ----
+	let mergingId = $state<number | null>(null);
+	let mergeIntoId = $state<number | null>(null);
+	let mergeError = $state('');
+	// Ähnlichste Namen zuerst - der Doppelgänger steht so meist ganz oben und ist vorausgewählt.
+	const mergeCandidates = $derived.by(() => {
+		const source = people.find((p) => p.id === mergingId);
+		if (!source) return [];
+		return people
+			.filter((p) => p.id !== source.id)
+			.map((p) => ({ ...p, score: nameSimilarity(source.name, p.name) }))
+			.sort((a, b) => b.score - a.score);
+	});
+
+	function startMerge(p: Person) {
+		mergingId = p.id;
+		mergeError = '';
+		editingId = null;
+		mergeIntoId = mergeCandidates[0]?.id ?? null;
+	}
+
+	async function confirmMerge() {
+		const source = people.find((p) => p.id === mergingId);
+		const target = people.find((p) => p.id === mergeIntoId);
+		if (!source || !target) return;
+		if (!confirm(`„${source.name}“ in „${target.name}“ zusammenführen? Einteilungen und Gruppen gehen auf „${target.name}“ über, „${source.name}“ wird gelöscht.`)) return;
+		const res = await fetch(`/api/people/${source.id}/merge`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ intoId: target.id })
+		});
+		if (!res.ok) {
+			mergeError = (await res.json().catch(() => null))?.message ?? 'Zusammenführen fehlgeschlagen.';
+			return;
+		}
+		mergingId = null;
+		reload();
+	}
+
 	async function removePerson(id: number) {
 		if (!confirm('Person wirklich löschen? Zuordnungen im Zeitplan gehen dabei verloren.')) return;
 		await fetch(`/api/people/${id}`, { method: 'DELETE' });
@@ -102,6 +141,14 @@
 						<span class="flex-1 truncate">{p.name}</span>
 						<span class="text-xs text-base-content/50 truncate">{p.email ?? ''}</span>
 						{#if canEdit}
+							<button
+								class="btn btn-ghost btn-xs"
+								onclick={() => startMerge(p)}
+								aria-label="Mit anderer Person zusammenführen"
+								title="Mit anderer Person zusammenführen"
+							>
+								<i class="fa-solid fa-code-merge"></i>
+							</button>
 							<button class="btn btn-ghost btn-xs" onclick={() => startEdit(p)} aria-label="Bearbeiten">
 								<i class="fa-solid fa-pen"></i>
 							</button>
@@ -115,6 +162,21 @@
 						{/if}
 					{/if}
 				</div>
+				{#if mergingId === p.id}
+					<div class="bg-base-200 flex flex-wrap items-center gap-2 p-2 text-sm">
+						<span>„{p.name}“ zusammenführen in</span>
+						<select class="select select-bordered select-sm flex-1" bind:value={mergeIntoId} aria-label="Zielperson">
+							{#each mergeCandidates as c (c.id)}
+								<option value={c.id}>{c.name}{c.email ? ` · ${c.email}` : ''}</option>
+							{/each}
+						</select>
+						<button class="btn btn-primary btn-xs" onclick={confirmMerge} disabled={mergeIntoId == null}>Zusammenführen</button>
+						<button class="btn btn-ghost btn-xs" onclick={() => (mergingId = null)} aria-label="Abbrechen">
+							<i class="fa-solid fa-xmark"></i>
+						</button>
+						{#if mergeError}<p class="text-error w-full text-xs">{mergeError}</p>{/if}
+					</div>
+				{/if}
 			{:else}
 				<p class="text-sm text-base-content/60">
 					{conferenceId ? 'Noch keine Personen angelegt.' : 'Erst eine Konferenz auswählen.'}
