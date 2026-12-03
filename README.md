@@ -76,6 +76,10 @@ Mock-OIDC-Provider (`docker-compose.dev.yaml`) und die App mit den Werten aus
 beliebige E-Mail eingeben oder eine Test-Person anklicken; `admin@dev.test` ist
 Global Admin, die übrigen über die Ansicht „Rollen“ berechtigen.
 
+Anonymisierte Testdaten (nicht im Repo, `dev/seed.sql`) ersetzen die komplette
+Dev-Datenbank inkl. Rollen für `planung@`, `versand@` und `lesen@dev.test`:
+`docker compose -f docker-compose.dev.yaml exec -T mysql mysql -umasterplan -pmasterplan masterplan < dev/seed.sql`
+
 - **Global Admin**, wenn die E-Mail in `ADMIN_EMAILS` steht (kommagetrennt).
   Hat immer alle Berechtigungen und lässt sich in der App nicht entziehen.
 - **Rollen** bündeln einzelne Berechtigungen (Liste in `src/lib/permissions.ts`,
