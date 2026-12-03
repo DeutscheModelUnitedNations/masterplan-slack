@@ -72,10 +72,20 @@ export interface ScheduleDay {
 	sortOrder: number;
 }
 
+// Reichweite von Gruppen und Orten: nur diese Veranstaltung, alle des Jahrgangs
+// (Marke + Jahr, z.B. VBT und Konferenz) oder - nur Orte - alle Jahrgänge der Marke.
+export type Scope = 'event' | 'year' | 'brand';
+export const SCOPES: { id: Scope; label: string }[] = [
+	{ id: 'event', label: 'Nur diese Veranstaltung' },
+	{ id: 'year', label: 'Ganzer Jahrgang' },
+	{ id: 'brand', label: 'Alle Jahrgänge der Marke' }
+];
+
 export interface Location {
 	id: number;
 	conferenceId: number;
 	name: string;
+	scope: Scope;
 	lat: number | null;
 	lng: number | null;
 }
@@ -97,6 +107,7 @@ export interface Group {
 	id: number;
 	conferenceId: number;
 	name: string;
+	scope: Scope;
 	personIds: number[];
 }
 

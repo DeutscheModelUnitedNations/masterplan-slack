@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Group, Person } from '$lib/types';
+	import { SCOPES, type Group, type Person } from '$lib/types';
 
 	let {
 		groups,
@@ -32,6 +32,15 @@
 		reload();
 	}
 
+	async function setScope(id: number, scope: string) {
+		await fetch(`/api/groups/${id}`, {
+			method: 'PATCH',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ scope })
+		});
+		reload();
+	}
+
 	async function toggleMember(groupId: number, personId: number, member: boolean) {
 		await fetch(`/api/groups/${groupId}/members`, {
 			method: 'POST',
@@ -61,6 +70,18 @@
 							<span class="flex-1 truncate">{group.name}</span>
 							<span class="text-xs text-base-content/50">{group.personIds.length} Personen</span>
 						</button>
+						{#if canEdit}
+						<select
+							class="select select-xs w-auto"
+							title="Reichweite"
+							value={group.scope}
+							onchange={(e) => setScope(group.id, (e.target as HTMLSelectElement).value)}
+						>
+							{#each SCOPES.filter((s) => s.id !== 'brand') as s (s.id)}<option value={s.id}>{s.label}</option>{/each}
+						</select>
+					{:else if group.scope !== 'event'}
+						<span class="badge badge-sm badge-ghost">{SCOPES.find((s) => s.id === group.scope)?.label}</span>
+					{/if}
 						{#if canEdit}
 							<button
 								type="button"

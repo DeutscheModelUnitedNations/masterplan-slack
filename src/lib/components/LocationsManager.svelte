@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Location } from '$lib/types';
+	import { SCOPES, type Location } from '$lib/types';
 	import LocationMap from './LocationMap.svelte';
 
 	let {
@@ -34,6 +34,15 @@
 		} finally {
 			searching = false;
 		}
+	}
+
+	async function setScope(id: number, scope: string) {
+		await fetch(`/api/locations/${id}`, {
+			method: 'PATCH',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ scope })
+		});
+		reload();
 	}
 
 	function pickResult(r: GeocodeResult) {
@@ -78,6 +87,18 @@
 					<span class="text-xs text-base-content/50">
 						{loc.lat != null && loc.lng != null ? `${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}` : 'keine Koordinaten'}
 					</span>
+					{#if canEdit}
+						<select
+							class="select select-xs w-auto"
+							title="Reichweite"
+							value={loc.scope}
+							onchange={(e) => setScope(loc.id, (e.target as HTMLSelectElement).value)}
+						>
+							{#each SCOPES as s (s.id)}<option value={s.id}>{s.label}</option>{/each}
+						</select>
+					{:else if loc.scope !== 'event'}
+						<span class="badge badge-sm badge-ghost">{SCOPES.find((s) => s.id === loc.scope)?.label}</span>
+					{/if}
 					{#if canEdit}
 						<button
 							class="btn btn-ghost btn-xs text-error"

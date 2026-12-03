@@ -2,9 +2,28 @@ import { error } from '@sveltejs/kit';
 import type { RowDataPacket } from 'mysql2';
 import { bestSlackMatch, matchQuality } from '$lib/matching';
 import { BRANDS, EVENT_KINDS, type Conference, type Group, type Location, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackUser } from '$lib/types';
-import { db, movePerson, POOL_EXPR, POOL_OF_CONFERENCE } from './db';
+import { db, movePerson, POOL_EXPR, POOL_OF_CONFERENCE, scopeMatch } from './db';
 
 // ---- Zugehörigkeit ------------------------------------------------------------
+
+export const SCOPED_TABLES = { group: 'person_groups', location: 'locations' } as const;
+
+function ownersOf(table: string): string {
+	return `SELECT v.id AS c FROM ${table} r JOIN conferences o ON o.id = r.conference_id
+	        JOIN conferences v ON ${scopeMatch('r', 'o', 'v')} WHERE r.id = ? ORDER BY v.id = o.id DESC`;
+}
+
+// Zeilen einer Tabelle mit Reichweite, die in Veranstaltung ? sichtbar sind (Alias r).
+export function visibleIn(table: string, columns: string): string {
+	return `SELECT ${columns} FROM ${table} r JOIN conferences o ON o.id = r.conference_id
+	        JOIN conferences v ON v.id = ? WHERE ${scopeMatch('r', 'o', 'v')}`;
+}
+
+export async function setScope(kind: keyof typeof SCOPED_TABLES, id: number, scope: unknown): Promise<void> {
+	if (scope !== 'event' && scope !== 'year' && !(scope === 'brand' && kind === 'location')) error(400, 'Ungültige Reichweite.');
+	const pool = await db();
+	await pool.execute(`UPDATE ${SCOPED_TABLES[kind]} SET scope = ? WHERE id = ?`, [scope, id]);
+}
 
 // Zu welcher Konferenz ein Datensatz gehört - für die Berechtigungsprüfung pro Veranstaltung.
 // Personen gehören zu allen Veranstaltungen ihres Pools (Marke + Jahrgang), daher eine Liste.
@@ -12,9 +31,10 @@ const OWNER_SQL = {
 	person: `SELECT c.id AS c FROM people p JOIN conferences c ON ${POOL_EXPR} = p.pool WHERE p.id = ?`,
 	day: 'SELECT conference_id AS c FROM schedule_days WHERE id = ?',
 	item: 'SELECT d.conference_id AS c FROM schedule_items i JOIN schedule_days d ON d.id = i.day_id WHERE i.id = ?',
-	location: 'SELECT conference_id AS c FROM locations WHERE id = ?',
-	group: 'SELECT conference_id AS c FROM person_groups WHERE id = ?'
-} as const;
+	// Gruppen/Orte mit Reichweite gehören zu allen Veranstaltungen, in denen sie sichtbar sind.
+	location: ownersOf('locations'),
+	group: ownersOf('person_groups')
+};
 export type OwnedKind = keyof typeof OWNER_SQL;
 
 export async function conferenceIdsOf(kind: OwnedKind, id: number): Promise<number[]> {
@@ -93,6 +113,15 @@ export async function updateConference(id: number, fields: ConferenceFields): Pr
 export async function deleteConference(id: number): Promise<void> {
 	const pool = await db();
 	const [[row]] = await pool.query<RowDataPacket[]>(`SELECT ${POOL_EXPR} AS pool FROM conferences c WHERE c.id = ?`, [id]);
+	// Gruppen/Orte mit Reichweite an eine andere Veranstaltung übergeben, in der sie sichtbar sind.
+	for (const table of Object.values(SCOPED_TABLES)) {
+		await pool.execute(
+			`UPDATE ${table} r JOIN conferences o ON o.id = r.conference_id
+			 SET r.conference_id = COALESCE((SELECT v.id FROM conferences v WHERE v.id <> o.id AND ${scopeMatch('r', 'o', 'v')} LIMIT 1), r.conference_id)
+			 WHERE r.conference_id = ? AND r.scope <> 'event'`,
+			[id]
+		);
+	}
 	await pool.execute('DELETE FROM conferences WHERE id = ?', [id]);
 	if (!row) return;
 	const [others] = await pool.query<RowDataPacket[]>(`SELECT 1 FROM conferences c WHERE ${POOL_EXPR} = ? LIMIT 1`, [row.pool]);
@@ -172,13 +201,11 @@ export async function findPeopleForEmail(email: string): Promise<{ person: Perso
 
 export async function listLocations(conferenceId?: number): Promise<Location[]> {
 	const pool = await db();
+	const cols = 'r.id, r.conference_id, r.name, r.scope, r.lat, r.lng';
 	const [rows] = conferenceId
-		? await pool.query<RowDataPacket[]>(
-				'SELECT id, conference_id, name, lat, lng FROM locations WHERE conference_id = ? ORDER BY name',
-				[conferenceId]
-			)
-		: await pool.query<RowDataPacket[]>('SELECT id, conference_id, name, lat, lng FROM locations ORDER BY name');
-	return rows.map((r) => ({ id: r.id, conferenceId: r.conference_id, name: r.name, lat: r.lat, lng: r.lng }));
+		? await pool.query<RowDataPacket[]>(visibleIn('locations', cols) + ' ORDER BY r.name', [conferenceId])
+		: await pool.query<RowDataPacket[]>(`SELECT ${cols} FROM locations r ORDER BY r.name`);
+	return rows.map((r) => ({ id: r.id, conferenceId: r.conference_id, name: r.name, scope: r.scope, lat: r.lat, lng: r.lng }));
 }
 
 export async function createLocation(
@@ -192,7 +219,7 @@ export async function createLocation(
 		'INSERT INTO locations (conference_id, name, lat, lng) VALUES (?, ?, ?, ?)',
 		[conferenceId, name, lat, lng]
 	);
-	return { id: result.insertId, conferenceId, name, lat, lng };
+	return { id: result.insertId, conferenceId, name, scope: 'event', lat, lng };
 }
 
 export async function updateLocation(id: number, name: string, lat: number | null, lng: number | null): Promise<void> {
@@ -209,12 +236,10 @@ export async function deleteLocation(id: number): Promise<void> {
 
 export async function listGroups(conferenceId?: number): Promise<Group[]> {
 	const pool = await db();
+	const cols = 'r.id, r.conference_id, r.name, r.scope';
 	const [groups] = conferenceId
-		? await pool.query<RowDataPacket[]>(
-				'SELECT id, conference_id, name FROM person_groups WHERE conference_id = ? ORDER BY name',
-				[conferenceId]
-			)
-		: await pool.query<RowDataPacket[]>('SELECT id, conference_id, name FROM person_groups ORDER BY name');
+		? await pool.query<RowDataPacket[]>(visibleIn('person_groups', cols) + ' ORDER BY r.name', [conferenceId])
+		: await pool.query<RowDataPacket[]>(`SELECT ${cols} FROM person_groups r ORDER BY r.name`);
 	if (groups.length === 0) return [];
 
 	const [members] = await pool.query<RowDataPacket[]>(
@@ -227,7 +252,13 @@ export async function listGroups(conferenceId?: number): Promise<Group[]> {
 		list.push(m.person_id);
 		byGroup.set(m.group_id, list);
 	}
-	return groups.map((g) => ({ id: g.id, conferenceId: g.conference_id, name: g.name, personIds: byGroup.get(g.id) ?? [] }));
+	return groups.map((g) => ({
+		id: g.id,
+		conferenceId: g.conference_id,
+		name: g.name,
+		scope: g.scope,
+		personIds: byGroup.get(g.id) ?? []
+	}));
 }
 
 export async function createGroup(conferenceId: number, name: string): Promise<Group> {
@@ -236,7 +267,7 @@ export async function createGroup(conferenceId: number, name: string): Promise<G
 		'INSERT INTO person_groups (conference_id, name) VALUES (?, ?)',
 		[conferenceId, name]
 	);
-	return { id: result.insertId, conferenceId, name, personIds: [] };
+	return { id: result.insertId, conferenceId, name, scope: 'event', personIds: [] };
 }
 
 export async function renameGroup(id: number, name: string): Promise<void> {
@@ -320,7 +351,7 @@ export async function listItems(dayId: number): Promise<ScheduleItem[]> {
 	const pool = await db();
 	const [items] = await pool.query<RowDataPacket[]>(
 		`SELECT si.id, si.day_id, si.time, si.end_time, si.title, si.team_info, si.sort_order,
-		        l.id AS loc_id, l.conference_id AS loc_conference_id, l.name AS loc_name, l.lat AS loc_lat, l.lng AS loc_lng
+		        l.id AS loc_id, l.conference_id AS loc_conference_id, l.name AS loc_name, l.scope AS loc_scope, l.lat AS loc_lat, l.lng AS loc_lng
 		 FROM schedule_items si
 		 LEFT JOIN locations l ON l.id = si.location_id
 		 WHERE si.day_id = ?
@@ -348,7 +379,7 @@ export async function listItems(dayId: number): Promise<ScheduleItem[]> {
 		title: i.title,
 		locationId: i.loc_id,
 		location: i.loc_id
-			? { id: i.loc_id, conferenceId: i.loc_conference_id, name: i.loc_name, lat: i.loc_lat, lng: i.loc_lng }
+			? { id: i.loc_id, conferenceId: i.loc_conference_id, name: i.loc_name, scope: i.loc_scope, lat: i.loc_lat, lng: i.loc_lng }
 			: null,
 		teamInfo: Boolean(i.team_info),
 		sortOrder: i.sort_order,

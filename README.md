@@ -45,8 +45,13 @@ unter „Konferenzen & Daten“.
 
 **Personen** gehören zu Marke + Jahrgang, nicht zu einer einzelnen Veranstaltung:
 VBT, Konferenz und EPL-WE von z.B. MUNBW 2027 teilen sich dieselben Personen
-(samt E-Mail). Gruppen, Orte und Ablaufplan bleiben pro Veranstaltung. Ohne Marke
-oder Jahrgang hat eine Veranstaltung eigene Personen.
+(samt E-Mail). Der Ablaufplan bleibt pro Veranstaltung. Ohne Marke oder Jahrgang
+hat eine Veranstaltung eigene Personen.
+
+**Gruppen und Orte** haben eine Reichweite: nur diese Veranstaltung (Standard),
+der ganze Jahrgang oder – nur Orte – alle Jahrgänge der Marke. Wird die
+Veranstaltung gelöscht, der sie gehören, wandern sie an eine andere, in der sie
+sichtbar sind.
 
 ---
 

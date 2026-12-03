@@ -6,7 +6,7 @@ import type { PoolConnection, ResultSetHeader } from 'mysql2/promise';
 import type { ImportPayload, ImportSummary, RawSheet } from '$lib/import';
 import { expectedLocalPart } from '$lib/matching';
 import { db, POOL_EXPR, POOL_OF_CONFERENCE } from './db';
-import { listDays, listGroups, listItems, listLocations, listPeople, normalizeDate } from './schedule';
+import { listDays, listGroups, visibleIn, listItems, listLocations, listPeople, normalizeDate } from './schedule';
 
 // ---- Einlesen ----------------------------------------------------------------
 
@@ -192,7 +192,7 @@ export async function importIntoConference(conferenceId: number, payload: Import
 		};
 
 		const [locationRows] = await conn.query<RowDataPacket[]>(
-			'SELECT id, name, lat FROM locations WHERE conference_id = ?',
+			visibleIn('locations', 'r.id, r.name, r.lat'),
 			[conferenceId]
 		);
 		const locationIds = new Map(locationRows.map((r) => [key(r.name), r.id as number]));
@@ -217,7 +217,7 @@ export async function importIntoConference(conferenceId: number, payload: Import
 		for (const l of payload.locations) await locationId(l.name, l.lat, l.lng);
 
 		const [groupRows] = await conn.query<RowDataPacket[]>(
-			'SELECT id, name FROM person_groups WHERE conference_id = ?',
+			visibleIn('person_groups', 'r.id, r.name'),
 			[conferenceId]
 		);
 		const groupIds = new Map(groupRows.map((r) => [key(r.name), r.id as number]));

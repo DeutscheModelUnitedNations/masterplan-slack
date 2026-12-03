@@ -117,7 +117,18 @@ const STARTER_ROLES: [string, string[]][] = [
 
 // Pool einer Veranstaltung: Marke + Jahrgang, ohne beides ein eigener Pool pro Veranstaltung.
 // Als SQL-Ausdruck über einen Alias "c" auf conferences.
-export const POOL_EXPR = `IF(c.brand IS NOT NULL AND c.year IS NOT NULL, CONCAT(c.brand, '-', c.year), CONCAT('c', c.id))`;
+const poolExpr = (c: string) =>
+	`IF(${c}.brand IS NOT NULL AND ${c}.year IS NOT NULL, CONCAT(${c}.brand, '-', ${c}.year), CONCAT('c', ${c}.id))`;
+export const POOL_EXPR = poolExpr('c');
+
+// Reichweite von Gruppen/Orten (Spalte scope): 'event' nur die eigene Veranstaltung, 'year' alle
+// des Pools (Marke + Jahrgang), 'brand' alle Jahrgänge der Marke. Ohne Marke bleibt es bei 'event'.
+// Bedingung: ist Zeile r (Besitzer-Veranstaltung owner) in Veranstaltung viewer sichtbar?
+export function scopeMatch(r: string, owner: string, viewer: string): string {
+	return `(${viewer}.id = ${owner}.id
+		OR (${r}.scope = 'year' AND ${poolExpr(viewer)} = ${poolExpr(owner)})
+		OR (${r}.scope = 'brand' AND ${owner}.brand IS NOT NULL AND ${viewer}.brand = ${owner}.brand))`;
+}
 export const POOL_OF_CONFERENCE = `SELECT ${POOL_EXPR} FROM conferences c WHERE c.id = ?`;
 
 type Executor = Pick<mysql.Pool, 'execute' | 'query'>;
@@ -223,6 +234,8 @@ async function ensureSchema(): Promise<void> {
 			// Programmpunkte aus alten Masterplänen sind teils länger als 255 Zeichen.
 			await widenToTextIfNeeded('schedule_items', 'title');
 			await migratePeopleToPools();
+			await addColumnIfMissing('person_groups', 'scope', "scope VARCHAR(8) NOT NULL DEFAULT 'event' AFTER name");
+			await addColumnIfMissing('locations', 'scope', "scope VARCHAR(8) NOT NULL DEFAULT 'event' AFTER name");
 			const [roleCount] = await pool.query<RowDataPacket[]>('SELECT COUNT(*) AS cnt FROM roles');
 			if (roleCount[0].cnt === 0) {
 				for (const [name, permissions] of STARTER_ROLES) {
