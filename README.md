@@ -81,7 +81,8 @@ Global Admin, die übrigen über die Ansicht „Rollen“ berechtigen.
 - **Rollen** bündeln einzelne Berechtigungen (Liste in `src/lib/permissions.ts`,
   z.B. `schedule.edit`, `people.read`, `slack.send_live`, `roles.manage`) und
   werden in der Ansicht „Rollen“ per E-Mail zugewiesen – entweder für **alle
-  Veranstaltungen** oder für **genau eine**. `….edit` schließt `….read` ein,
+  Veranstaltungen** oder für **einen Jahrgang** (Marke + Jahr, z.B. MUNBW 2027 –
+  gilt dann für VBT, Konferenz und EPL-WE gleichermaßen). `….edit` schließt `….read` ein,
   `slack.send_live` schließt `slack.send_test` ein. Beim ersten Start werden die
   Startrollen *Planung*, *Versand* und *Lesen* angelegt; danach frei editierbar.
 - Rollen ändern darf nur, wer `roles.manage` für alle Veranstaltungen hat;

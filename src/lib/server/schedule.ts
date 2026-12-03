@@ -125,7 +125,10 @@ export async function deleteConference(id: number): Promise<void> {
 	await pool.execute('DELETE FROM conferences WHERE id = ?', [id]);
 	if (!row) return;
 	const [others] = await pool.query<RowDataPacket[]>(`SELECT 1 FROM conferences c WHERE ${POOL_EXPR} = ? LIMIT 1`, [row.pool]);
-	if (others.length === 0) await pool.execute('DELETE FROM people WHERE pool = ?', [row.pool]);
+	if (others.length === 0) {
+		await pool.execute('DELETE FROM people WHERE pool = ?', [row.pool]);
+		await pool.execute('DELETE FROM role_assignments WHERE pool = ?', [row.pool]);
+	}
 }
 
 // ---- Personen -------------------------------------------------------------

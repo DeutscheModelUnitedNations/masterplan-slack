@@ -54,6 +54,15 @@ export interface Conference {
 	year: number | null;
 }
 
+// Pool = Marke + Jahrgang (z.B. "munbw-2027"): teilen sich Personen und Rollen-Zuweisungen.
+// Muss zu POOL_EXPR in lib/server/db.ts passen.
+export function poolOf(c: Conference): string {
+	return c.brand && c.year ? `${c.brand}-${c.year}` : `c${c.id}`;
+}
+export function poolLabel(c: Conference): string {
+	return c.brand && c.year ? `${BRANDS.find((b) => b.id === c.brand)?.label} ${c.year}` : c.name;
+}
+
 export interface Person {
 	id: number;
 	conferenceId: number;

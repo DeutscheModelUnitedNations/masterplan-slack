@@ -96,15 +96,14 @@ const SCHEMA_STATEMENTS = [
 		permissions TEXT NOT NULL,
 		UNIQUE KEY uniq_role_name (name)
 	) ENGINE=InnoDB`,
-	// conference_id NULL = Rolle gilt für alle Veranstaltungen.
+	// pool = Marke + Jahrgang wie bei people (alle Veranstaltungen davon), NULL = alle Veranstaltungen.
 	`CREATE TABLE IF NOT EXISTS role_assignments (
 		id INT AUTO_INCREMENT PRIMARY KEY,
 		email VARCHAR(255) NOT NULL,
 		role_id INT NOT NULL,
-		conference_id INT NULL,
+		pool VARCHAR(32) NULL,
 		KEY idx_role_assignments_email (email),
-		FOREIGN KEY (role_id) REFERENCES roles(id) ON DELETE CASCADE,
-		FOREIGN KEY (conference_id) REFERENCES conferences(id) ON DELETE CASCADE
+		FOREIGN KEY (role_id) REFERENCES roles(id) ON DELETE CASCADE
 	) ENGINE=InnoDB`
 ];
 
@@ -195,6 +194,24 @@ async function migratePeopleToPools(): Promise<void> {
 	}
 }
 
+// Altbestand: role_assignments.conference_id -> pool der Veranstaltung.
+async function migrateAssignmentsToPools(): Promise<void> {
+	const [fks] = await pool.query<RowDataPacket[]>(
+		`SELECT constraint_name AS n FROM information_schema.key_column_usage
+		 WHERE table_schema = DATABASE() AND table_name = 'role_assignments' AND column_name = 'conference_id'
+		   AND referenced_table_name IS NOT NULL`
+	);
+	const [cols] = await pool.query<RowDataPacket[]>(
+		`SELECT COUNT(*) AS cnt FROM information_schema.columns
+		 WHERE table_schema = DATABASE() AND table_name = 'role_assignments' AND column_name = 'conference_id'`
+	);
+	if (cols[0].cnt === 0) return;
+	await addColumnIfMissing('role_assignments', 'pool', 'pool VARCHAR(32) NULL AFTER role_id');
+	await pool.query(`UPDATE role_assignments a JOIN conferences c ON c.id = a.conference_id SET a.pool = ${POOL_EXPR}`);
+	for (const fk of fks) await pool.query(`ALTER TABLE role_assignments DROP FOREIGN KEY \`${fk.n}\``);
+	await pool.query('ALTER TABLE role_assignments DROP COLUMN conference_id');
+}
+
 // MySQL kennt kein "ADD COLUMN IF NOT EXISTS" (anders als MariaDB) - daher
 // vor dem ALTER erst per information_schema pruefen, ob die Spalte schon da ist.
 async function addColumnIfMissing(table: string, column: string, definition: string): Promise<void> {
@@ -234,6 +251,7 @@ async function ensureSchema(): Promise<void> {
 			// Programmpunkte aus alten Masterplänen sind teils länger als 255 Zeichen.
 			await widenToTextIfNeeded('schedule_items', 'title');
 			await migratePeopleToPools();
+			await migrateAssignmentsToPools();
 			await addColumnIfMissing('person_groups', 'scope', "scope VARCHAR(16) NOT NULL DEFAULT 'event' AFTER name");
 			await addColumnIfMissing('locations', 'scope', "scope VARCHAR(16) NOT NULL DEFAULT 'event' AFTER name");
 			const [roleCount] = await pool.query<RowDataPacket[]>('SELECT COUNT(*) AS cnt FROM roles');

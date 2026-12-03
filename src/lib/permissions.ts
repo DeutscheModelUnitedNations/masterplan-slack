@@ -110,6 +110,6 @@ export interface RoleAssignment {
 	id: number;
 	email: string;
 	roleId: number;
-	// null = für alle Veranstaltungen
-	conferenceId: number | null;
+	// Marke + Jahrgang (siehe poolOf in types.ts), null = für alle Veranstaltungen
+	pool: string | null;
 }

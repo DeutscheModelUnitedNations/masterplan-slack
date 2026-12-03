@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { NO_ACCESS, PERMISSIONS, can, type Access, type Permission, type Role, type RoleAssignment } from '$lib/permissions';
 import { isGlobalAdmin } from './auth';
-import { db } from './db';
+import { db, POOL_EXPR } from './db';
 
 function parsePermissions(raw: unknown): Permission[] {
 	let list: unknown = raw;
@@ -21,13 +21,17 @@ export async function loadAccess(email: string | null): Promise<Access> {
 	if (!email) return NO_ACCESS;
 	const pool = await db();
 	const [rows] = await pool.query<RowDataPacket[]>(
-		`SELECT a.conference_id, r.permissions FROM role_assignments a
-		 JOIN roles r ON r.id = a.role_id WHERE a.email = ?`,
+		// Eine Zuweisung pro Pool gilt für jede Veranstaltung darin - eine Zeile je Veranstaltung.
+		`SELECT a.pool, c.id AS conference_id, r.permissions FROM role_assignments a
+		 JOIN roles r ON r.id = a.role_id
+		 LEFT JOIN conferences c ON a.pool IS NOT NULL AND ${POOL_EXPR} = a.pool
+		 WHERE a.email = ?`,
 		[email]
 	);
 	const global = new Set<Permission>();
 	const byConference: Record<number, Set<Permission>> = {};
 	for (const r of rows) {
+		if (r.pool != null && r.conference_id == null) continue; // Pool ohne Veranstaltung
 		const target = r.conference_id == null ? global : (byConference[r.conference_id] ??= new Set());
 		for (const p of parsePermissions(r.permissions)) target.add(p);
 	}
@@ -106,44 +110,55 @@ export async function deleteRole(access: Access, id: number): Promise<void> {
 }
 
 function toAssignment(r: RowDataPacket): RoleAssignment {
-	return { id: r.id, email: r.email, roleId: r.role_id, conferenceId: r.conference_id ?? null };
+	return { id: r.id, email: r.email, roleId: r.role_id, pool: r.pool ?? null };
 }
+
+// Rechte sind innerhalb eines Pools überall gleich - eine beliebige Veranstaltung darin reicht zum Prüfen.
+// Spalte "cid": irgendeine Veranstaltung des Pools (null bei pool NULL oder verwaistem Pool).
+const ASSIGNMENT_SQL = `SELECT a.id, a.email, a.role_id, a.pool,
+	(SELECT MIN(c.id) FROM conferences c WHERE ${POOL_EXPR} = a.pool) AS cid FROM role_assignments a`;
+const canManage = (access: Access, r: RowDataPacket) =>
+	r.pool == null ? can(access, 'roles.manage') : r.cid != null && can(access, 'roles.manage', r.cid);
 
 // Nur Zuweisungen aus Geltungsbereichen, in denen der Nutzer roles.manage hat.
 export async function listAssignments(access: Access): Promise<RoleAssignment[]> {
 	const pool = await db();
-	const [rows] = await pool.query<RowDataPacket[]>(
-		'SELECT id, email, role_id, conference_id FROM role_assignments ORDER BY email, id'
-	);
-	return rows.map(toAssignment).filter((a) => can(access, 'roles.manage', a.conferenceId));
+	const [rows] = await pool.query<RowDataPacket[]>(`${ASSIGNMENT_SQL} ORDER BY a.email, a.id`);
+	return rows.filter((r) => canManage(access, r)).map(toAssignment);
 }
 
 export async function createAssignment(
 	access: Access,
 	email: unknown,
 	roleId: number,
-	conferenceId: number | null
+	scope: unknown
 ): Promise<RoleAssignment> {
 	const normalized = typeof email === 'string' ? email.trim().toLowerCase() : '';
 	if (!/^[^@\s]+@[^@\s]+$/.test(normalized)) error(400, 'Ungültige E-Mail-Adresse.');
+	const pool = await db();
+	let conferenceId: number | null = null;
+	if (scope != null && scope !== '') {
+		const [rows] = await pool.query<RowDataPacket[]>(`SELECT MIN(c.id) AS cid FROM conferences c WHERE ${POOL_EXPR} = ?`, [
+			String(scope)
+		]);
+		conferenceId = rows[0]?.cid ?? null;
+		if (conferenceId == null) error(400, 'Unbekannter Jahrgang.');
+	}
 	if (!can(access, 'roles.manage', conferenceId)) error(403, 'Keine Berechtigung für diesen Geltungsbereich.');
 	requireCanGrant(access, (await getRole(roleId)).permissions, conferenceId);
 
-	const pool = await db();
+	const poolKey = conferenceId == null ? null : String(scope);
 	const [result] = await pool.execute<ResultSetHeader>(
-		'INSERT INTO role_assignments (email, role_id, conference_id) VALUES (?, ?, ?)',
-		[normalized, roleId, conferenceId]
+		'INSERT INTO role_assignments (email, role_id, pool) VALUES (?, ?, ?)',
+		[normalized, roleId, poolKey]
 	);
-	return { id: result.insertId, email: normalized, roleId, conferenceId };
+	return { id: result.insertId, email: normalized, roleId, pool: poolKey };
 }
 
 export async function deleteAssignment(access: Access, id: number): Promise<void> {
 	const pool = await db();
-	const [rows] = await pool.query<RowDataPacket[]>(
-		'SELECT id, email, role_id, conference_id FROM role_assignments WHERE id = ?',
-		[id]
-	);
+	const [rows] = await pool.query<RowDataPacket[]>(`${ASSIGNMENT_SQL} WHERE a.id = ?`, [id]);
 	if (rows.length === 0) error(404, 'Zuweisung nicht gefunden.');
-	if (!can(access, 'roles.manage', toAssignment(rows[0]).conferenceId)) error(403, 'Keine Berechtigung.');
+	if (!canManage(access, rows[0])) error(403, 'Keine Berechtigung.');
 	await pool.execute('DELETE FROM role_assignments WHERE id = ?', [id]);
 }
