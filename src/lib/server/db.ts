@@ -122,12 +122,12 @@ const poolExpr = (c: string) =>
 export const POOL_EXPR = poolExpr('c');
 
 // Reichweite von Gruppen/Orten (Spalte scope): 'event' nur die eigene Veranstaltung, 'year' alle
-// des Pools (Marke + Jahrgang), 'brand' alle Jahrgänge der Marke. Ohne Marke bleibt es bei 'event'.
+// des Pools (Marke + Jahrgang), 'conference' alle Jahrgänge der Konferenz (= Marke, z.B. MUNBW). Ohne Marke bleibt es bei 'event'.
 // Bedingung: ist Zeile r (Besitzer-Veranstaltung owner) in Veranstaltung viewer sichtbar?
 export function scopeMatch(r: string, owner: string, viewer: string): string {
 	return `(${viewer}.id = ${owner}.id
 		OR (${r}.scope = 'year' AND ${poolExpr(viewer)} = ${poolExpr(owner)})
-		OR (${r}.scope = 'brand' AND ${owner}.brand IS NOT NULL AND ${viewer}.brand = ${owner}.brand))`;
+		OR (${r}.scope = 'conference' AND ${owner}.brand IS NOT NULL AND ${viewer}.brand = ${owner}.brand))`;
 }
 export const POOL_OF_CONFERENCE = `SELECT ${POOL_EXPR} FROM conferences c WHERE c.id = ?`;
 

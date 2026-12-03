@@ -49,7 +49,7 @@ VBT, Konferenz und EPL-WE von z.B. MUNBW 2027 teilen sich dieselben Personen
 hat eine Veranstaltung eigene Personen.
 
 **Gruppen und Orte** haben eine Reichweite: nur diese Veranstaltung (Standard),
-der ganze Jahrgang oder – nur Orte – alle Jahrgänge der Marke. Wird die
+der ganze Jahrgang oder – nur Orte – alle Jahrgänge der Konferenz (z.B. alle MUN-SH). Wird die
 Veranstaltung gelöscht, der sie gehören, wandern sie an eine andere, in der sie
 sichtbar sind.
 

@@ -77,7 +77,7 @@
 							value={group.scope}
 							onchange={(e) => setScope(group.id, (e.target as HTMLSelectElement).value)}
 						>
-							{#each SCOPES.filter((s) => s.id !== 'brand') as s (s.id)}<option value={s.id}>{s.label}</option>{/each}
+							{#each SCOPES.filter((s) => s.id !== 'conference') as s (s.id)}<option value={s.id}>{s.label}</option>{/each}
 						</select>
 					{:else if group.scope !== 'event'}
 						<span class="badge badge-sm badge-ghost">{SCOPES.find((s) => s.id === group.scope)?.label}</span>

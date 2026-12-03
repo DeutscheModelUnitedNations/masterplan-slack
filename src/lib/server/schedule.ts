@@ -20,7 +20,7 @@ export function visibleIn(table: string, columns: string): string {
 }
 
 export async function setScope(kind: keyof typeof SCOPED_TABLES, id: number, scope: unknown): Promise<void> {
-	if (scope !== 'event' && scope !== 'year' && !(scope === 'brand' && kind === 'location')) error(400, 'Ungültige Reichweite.');
+	if (scope !== 'event' && scope !== 'year' && !(scope === 'conference' && kind === 'location')) error(400, 'Ungültige Reichweite.');
 	const pool = await db();
 	await pool.execute(`UPDATE ${SCOPED_TABLES[kind]} SET scope = ? WHERE id = ?`, [scope, id]);
 }
