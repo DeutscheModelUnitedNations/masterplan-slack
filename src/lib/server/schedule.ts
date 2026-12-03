@@ -2,13 +2,14 @@ import { error } from '@sveltejs/kit';
 import type { RowDataPacket } from 'mysql2';
 import { bestSlackMatch, matchQuality } from '$lib/matching';
 import { BRANDS, EVENT_KINDS, type Conference, type Group, type Location, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackUser } from '$lib/types';
-import { db } from './db';
+import { db, movePerson, POOL_EXPR, POOL_OF_CONFERENCE } from './db';
 
 // ---- Zugehörigkeit ------------------------------------------------------------
 
 // Zu welcher Konferenz ein Datensatz gehört - für die Berechtigungsprüfung pro Veranstaltung.
+// Personen gehören zu allen Veranstaltungen ihres Pools (Marke + Jahrgang), daher eine Liste.
 const OWNER_SQL = {
-	person: 'SELECT conference_id AS c FROM people WHERE id = ?',
+	person: `SELECT c.id AS c FROM people p JOIN conferences c ON ${POOL_EXPR} = p.pool WHERE p.id = ?`,
 	day: 'SELECT conference_id AS c FROM schedule_days WHERE id = ?',
 	item: 'SELECT d.conference_id AS c FROM schedule_items i JOIN schedule_days d ON d.id = i.day_id WHERE i.id = ?',
 	location: 'SELECT conference_id AS c FROM locations WHERE id = ?',
@@ -16,11 +17,11 @@ const OWNER_SQL = {
 } as const;
 export type OwnedKind = keyof typeof OWNER_SQL;
 
-export async function conferenceIdOf(kind: OwnedKind, id: number): Promise<number> {
+export async function conferenceIdsOf(kind: OwnedKind, id: number): Promise<number[]> {
 	const pool = await db();
 	const [rows] = await pool.query<RowDataPacket[]>(OWNER_SQL[kind], [id]);
 	if (rows.length === 0) error(404, 'Nicht gefunden.');
-	return rows[0].c;
+	return rows.map((r) => r.c);
 }
 
 // ---- Konferenzen -------------------------------------------------------------
@@ -63,8 +64,11 @@ export async function createConference(fields: ConferenceFields): Promise<Confer
 	return { id: result.insertId, ...fields };
 }
 
+// Wechselt eine Veranstaltung durch Marke/Jahrgang den Pool, nimmt sie ihre Personen nur mit, wenn
+// sie die letzte im alten Pool war - sonst gehören die Personen weiter den übrigen Veranstaltungen.
 export async function updateConference(id: number, fields: ConferenceFields): Promise<void> {
 	const pool = await db();
+	const [[before]] = await pool.query<RowDataPacket[]>(`SELECT ${POOL_EXPR} AS pool FROM conferences c WHERE c.id = ?`, [id]);
 	await pool.execute('UPDATE conferences SET name = ?, brand = ?, kind = ?, year = ? WHERE id = ?', [
 		fields.name,
 		fields.brand,
@@ -72,11 +76,27 @@ export async function updateConference(id: number, fields: ConferenceFields): Pr
 		fields.year,
 		id
 	]);
+	if (!before) return;
+	const [[after]] = await pool.query<RowDataPacket[]>(`SELECT ${POOL_EXPR} AS pool FROM conferences c WHERE c.id = ?`, [id]);
+	if (after.pool === before.pool) return;
+	const [others] = await pool.query<RowDataPacket[]>(`SELECT 1 FROM conferences c WHERE ${POOL_EXPR} = ? LIMIT 1`, [before.pool]);
+	if (others.length > 0) return;
+	try {
+		await pool.execute('UPDATE people SET pool = ? WHERE pool = ?', [after.pool, before.pool]);
+	} catch (e) {
+		if ((e as { code?: string }).code !== 'ER_DUP_ENTRY') throw e;
+		error(409, 'Gespeichert, aber die Personen konnten nicht mitwandern: im neuen Jahrgang gibt es schon gleichnamige.');
+	}
 }
 
+// Personen eines Pools verschwinden erst mit seiner letzten Veranstaltung.
 export async function deleteConference(id: number): Promise<void> {
 	const pool = await db();
+	const [[row]] = await pool.query<RowDataPacket[]>(`SELECT ${POOL_EXPR} AS pool FROM conferences c WHERE c.id = ?`, [id]);
 	await pool.execute('DELETE FROM conferences WHERE id = ?', [id]);
+	if (!row) return;
+	const [others] = await pool.query<RowDataPacket[]>(`SELECT 1 FROM conferences c WHERE ${POOL_EXPR} = ? LIMIT 1`, [row.pool]);
+	if (others.length === 0) await pool.execute('DELETE FROM people WHERE pool = ?', [row.pool]);
 }
 
 // ---- Personen -------------------------------------------------------------
@@ -84,17 +104,17 @@ export async function deleteConference(id: number): Promise<void> {
 export async function listPeople(conferenceId: number): Promise<Person[]> {
 	const pool = await db();
 	const [rows] = await pool.query<RowDataPacket[]>(
-		'SELECT id, conference_id, name, email FROM people WHERE conference_id = ? ORDER BY name',
+		`SELECT id, name, email FROM people WHERE pool = (${POOL_OF_CONFERENCE}) ORDER BY name`,
 		[conferenceId]
 	);
-	return rows.map((r) => ({ id: r.id, conferenceId: r.conference_id, name: r.name, email: r.email }));
+	return rows.map((r) => ({ id: r.id, conferenceId, name: r.name, email: r.email }));
 }
 
 export async function createPerson(conferenceId: number, name: string, email: string | null): Promise<Person> {
 	const pool = await db();
 	const [result] = await pool.execute<import('mysql2').ResultSetHeader>(
-		'INSERT INTO people (conference_id, name, email) VALUES (?, ?, ?)',
-		[conferenceId, name, email || null]
+		`INSERT INTO people (pool, name, email) SELECT ${POOL_EXPR}, ?, ? FROM conferences c WHERE c.id = ?`,
+		[name, email || null, conferenceId]
 	);
 	return { id: result.insertId, conferenceId, name, email };
 }
@@ -109,7 +129,7 @@ export async function deletePerson(id: number): Promise<void> {
 	await pool.execute('DELETE FROM people WHERE id = ?', [id]);
 }
 
-// Doppelt angelegte Person (z.B. Tippfehler im Import) in eine andere derselben Konferenz
+// Doppelt angelegte Person (z.B. Tippfehler im Import) in eine andere desselben Pools
 // überführen: Zeitplan-Einteilungen und Gruppen wandern mit, die E-Mail nur, wenn das Ziel keine
 // hat. Danach wird die doppelte Person gelöscht - alles in einer Transaktion.
 export async function mergePerson(sourceId: number, targetId: number): Promise<void> {
@@ -117,25 +137,8 @@ export async function mergePerson(sourceId: number, targetId: number): Promise<v
 	const conn = await pool.getConnection();
 	try {
 		await conn.beginTransaction();
-		const [rows] = await conn.query<RowDataPacket[]>('SELECT id, email FROM people WHERE id IN (?, ?) FOR UPDATE', [
-			sourceId,
-			targetId
-		]);
-		const source = rows.find((r) => r.id === sourceId);
-		const target = rows.find((r) => r.id === targetId);
-		await conn.execute(
-			'INSERT IGNORE INTO schedule_assignments (item_id, person_id) SELECT item_id, ? FROM schedule_assignments WHERE person_id = ?',
-			[targetId, sourceId]
-		);
-		await conn.execute(
-			'INSERT IGNORE INTO person_group_members (group_id, person_id) SELECT group_id, ? FROM person_group_members WHERE person_id = ?',
-			[targetId, sourceId]
-		);
-		// Erst löschen, dann die E-Mail übernehmen - sonst kollidiert sie mit dem Unique-Key.
-		await conn.execute('DELETE FROM people WHERE id = ?', [sourceId]);
-		if (!target?.email && source?.email) {
-			await conn.execute('UPDATE people SET email = ? WHERE id = ?', [source.email, targetId]);
-		}
+		await conn.query('SELECT id FROM people WHERE id IN (?, ?) FOR UPDATE', [sourceId, targetId]);
+		await movePerson(conn, sourceId, targetId);
 		await conn.commit();
 	} catch (e) {
 		await conn.rollback();
@@ -145,16 +148,16 @@ export async function mergePerson(sourceId: number, targetId: number): Promise<v
 	}
 }
 
-// Alle Personen-Eintraege (einer pro Konferenz) mit genau dieser, explizit
+// Alle Veranstaltungen, in deren Pool eine Person mit genau dieser, explizit
 // hinterlegten E-Mail - neueste Konferenz zuerst. Bewusst kein Raten ueber das
 // Namensschema: ein falscher Treffer wuerde fremde Zeitplaene aller Jahrgaenge
 // offenlegen. Ohne hinterlegte E-Mail gibt es keinen Zugriff.
 export async function findPeopleForEmail(email: string): Promise<{ person: Person; conference: Conference }[]> {
 	const pool = await db();
 	const [rows] = await pool.query<RowDataPacket[]>(
-		`SELECT p.id, p.conference_id, p.name, p.email,
+		`SELECT p.id, c.id AS conference_id, p.name, p.email,
 		        c.name AS conference_name, c.brand, c.kind, c.year
-		   FROM people p JOIN conferences c ON c.id = p.conference_id
+		   FROM people p JOIN conferences c ON ${POOL_EXPR} = p.pool
 		  WHERE LOWER(TRIM(p.email)) = ?
 		  ORDER BY c.year IS NULL, c.year DESC, c.id DESC`,
 		[email.trim().toLowerCase()]

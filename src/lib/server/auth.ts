@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import { can, canSomewhere, type Permission } from '$lib/permissions';
-import { conferenceIdOf, type OwnedKind } from './schedule';
+import { conferenceIdsOf, type OwnedKind } from './schedule';
 
 // Die Auth-Middleware "dmun-team-auth" ist traefik-forward-auth
 // (github.com/thomseddon/traefik-forward-auth) mit Google als Provider. Sie
@@ -44,15 +44,16 @@ export function requireSomewhere(locals: App.Locals, perm: Permission): void {
 
 // Für Routen mit Datensatz-ID: Konferenz nachschlagen, prüfen, Konferenz-ID zurückgeben.
 export async function requireOn(locals: App.Locals, perm: Permission, kind: OwnedKind, id: number): Promise<number> {
-	const conferenceId = await conferenceIdOf(kind, id);
-	requirePermission(locals, perm, conferenceId);
+	// Personen gehören zu mehreren Veranstaltungen (ihrem Pool) - eine davon mit Recht reicht.
+	const conferenceId = (await conferenceIdsOf(kind, id)).find((c) => can(locals.access, perm, c));
+	if (conferenceId == null) error(403, DENIED);
 	return conferenceId;
 }
 
 // Verweise im Request-Body (Person, Tag, Ort) müssen in derselben Konferenz liegen -
 // sonst könnte man mit Rechten für A Daten von B verknüpfen.
 export async function requireSameConference(kind: OwnedKind, id: number, conferenceId: number): Promise<void> {
-	if ((await conferenceIdOf(kind, id)) !== conferenceId) error(400, 'Gehört zu einer anderen Veranstaltung.');
+	if (!(await conferenceIdsOf(kind, id)).includes(conferenceId)) error(400, 'Gehört zu einer anderen Veranstaltung.');
 }
 
 export function conferenceIdParam(value: unknown): number {

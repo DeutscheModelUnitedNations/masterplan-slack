@@ -5,7 +5,7 @@ import type { RowDataPacket } from 'mysql2';
 import type { PoolConnection, ResultSetHeader } from 'mysql2/promise';
 import type { ImportPayload, ImportSummary, RawSheet } from '$lib/import';
 import { expectedLocalPart } from '$lib/matching';
-import { db } from './db';
+import { db, POOL_EXPR, POOL_OF_CONFERENCE } from './db';
 import { listDays, listGroups, listItems, listLocations, listPeople, normalizeDate } from './schedule';
 
 // ---- Einlesen ----------------------------------------------------------------
@@ -157,7 +157,7 @@ export async function importIntoConference(conferenceId: number, payload: Import
 
 		// Personen: vorhandene per Name wiederverwenden, fehlende anlegen.
 		const [peopleRows] = await conn.query<RowDataPacket[]>(
-			'SELECT id, name, email FROM people WHERE conference_id = ?',
+			`SELECT id, name, email FROM people WHERE pool = (${POOL_OF_CONFERENCE})`,
 			[conferenceId]
 		);
 		const peopleIds = new Map(peopleRows.map((r) => [key(r.name), r.id as number]));
@@ -178,7 +178,11 @@ export async function importIntoConference(conferenceId: number, payload: Import
 			const { id, created } = await ensureByName(peopleIds, name, () => {
 				const finalEmail = email || guessEmail(name);
 				if (finalEmail) usedEmails.add(finalEmail.toLowerCase());
-				return insert('INSERT INTO people (conference_id, name, email) VALUES (?, ?, ?)', [conferenceId, name.trim(), finalEmail]);
+				return insert(`INSERT INTO people (pool, name, email) SELECT ${POOL_EXPR}, ?, ? FROM conferences c WHERE c.id = ?`, [
+					name.trim(),
+					finalEmail,
+					conferenceId
+				]);
 			});
 			if (created) summary.newPeople++;
 			else if (email && !peopleWithEmail.has(id)) {

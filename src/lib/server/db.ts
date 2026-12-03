@@ -28,14 +28,15 @@ const SCHEMA_STATEMENTS = [
 		id INT AUTO_INCREMENT PRIMARY KEY,
 		name VARCHAR(255) NOT NULL
 	) ENGINE=InnoDB`,
+	// Personen gehören nicht zu einer Veranstaltung, sondern zu einem Pool aus Marke und
+	// Jahrgang (z.B. "munbw-2027"), den sich VBT, Konferenz usw. teilen - siehe POOL_OF_CONFERENCE.
 	`CREATE TABLE IF NOT EXISTS people (
 		id INT AUTO_INCREMENT PRIMARY KEY,
-		conference_id INT NOT NULL,
+		pool VARCHAR(32) NOT NULL,
 		name VARCHAR(255) NOT NULL,
 		email VARCHAR(255) NULL,
-		UNIQUE KEY uniq_people_conference_name (conference_id, name),
-		UNIQUE KEY uniq_people_conference_email (conference_id, email),
-		FOREIGN KEY (conference_id) REFERENCES conferences(id) ON DELETE CASCADE
+		UNIQUE KEY uniq_people_pool_name (pool, name),
+		UNIQUE KEY uniq_people_pool_email (pool, email)
 	) ENGINE=InnoDB`,
 	`CREATE TABLE IF NOT EXISTS schedule_days (
 		id INT AUTO_INCREMENT PRIMARY KEY,
@@ -114,6 +115,75 @@ const STARTER_ROLES: [string, string[]][] = [
 	['Lesen', ['schedule.read', 'people.read', 'groups.read', 'locations.read']]
 ];
 
+// Pool einer Veranstaltung: Marke + Jahrgang, ohne beides ein eigener Pool pro Veranstaltung.
+// Als SQL-Ausdruck über einen Alias "c" auf conferences.
+export const POOL_EXPR = `IF(c.brand IS NOT NULL AND c.year IS NOT NULL, CONCAT(c.brand, '-', c.year), CONCAT('c', c.id))`;
+export const POOL_OF_CONFERENCE = `SELECT ${POOL_EXPR} FROM conferences c WHERE c.id = ?`;
+
+type Executor = Pick<mysql.Pool, 'execute' | 'query'>;
+
+// Einteilungen und Gruppen von source auf target umhängen, source löschen, E-Mail übernehmen,
+// falls target keine hat. Ohne eigene Transaktion - das macht der Aufrufer.
+export async function movePerson(q: Executor, sourceId: number, targetId: number): Promise<void> {
+	const [rows] = await q.query<RowDataPacket[]>('SELECT id, email FROM people WHERE id IN (?, ?)', [sourceId, targetId]);
+	const source = rows.find((r) => r.id === sourceId);
+	const target = rows.find((r) => r.id === targetId);
+	await q.execute(
+		'INSERT IGNORE INTO schedule_assignments (item_id, person_id) SELECT item_id, ? FROM schedule_assignments WHERE person_id = ?',
+		[targetId, sourceId]
+	);
+	await q.execute(
+		'INSERT IGNORE INTO person_group_members (group_id, person_id) SELECT group_id, ? FROM person_group_members WHERE person_id = ?',
+		[targetId, sourceId]
+	);
+	// Erst löschen, dann die E-Mail übernehmen - sonst kollidiert sie mit dem Unique-Key.
+	await q.execute('DELETE FROM people WHERE id = ?', [sourceId]);
+	if (!target?.email && source?.email) {
+		await q.execute('UPDATE people SET email = ? WHERE id = ?', [source.email, targetId]);
+	}
+}
+
+// Altbestand: people.conference_id -> people.pool. Gleichnamige Personen eines Pools werden
+// zusammengeführt (die älteste bleibt), doppelte E-Mails bei den übrigen geleert.
+async function migratePeopleToPools(): Promise<void> {
+	const [cols] = await pool.query<RowDataPacket[]>(
+		`SELECT COUNT(*) AS cnt FROM information_schema.columns
+		 WHERE table_schema = DATABASE() AND table_name = 'people' AND column_name = 'conference_id'`
+	);
+	if (cols[0].cnt === 0) return;
+	const conn = await pool.getConnection();
+	try {
+		await addColumnIfMissing('people', 'pool', 'pool VARCHAR(32) NULL AFTER id'); // idempotent, falls ein Lauf abbrach
+		await conn.query(`UPDATE people p JOIN conferences c ON c.id = p.conference_id SET p.pool = ${POOL_EXPR}`);
+		const [dups] = await conn.query<RowDataPacket[]>(
+			`SELECT p.id, k.keep FROM people p
+			 JOIN (SELECT pool, name, MIN(id) AS keep FROM people GROUP BY pool, name HAVING COUNT(*) > 1) k
+			   ON k.pool = p.pool AND k.name = p.name AND p.id <> k.keep`
+		);
+		for (const d of dups) await movePerson(conn, d.id, d.keep);
+		await conn.query(
+			`UPDATE people p JOIN (SELECT pool, email, MIN(id) AS keep FROM people WHERE email IS NOT NULL
+			   GROUP BY pool, email HAVING COUNT(*) > 1) k
+			   ON k.pool = p.pool AND k.email = p.email AND p.id <> k.keep
+			 SET p.email = NULL`
+		);
+		const [fks] = await conn.query<RowDataPacket[]>(
+			`SELECT constraint_name AS n FROM information_schema.key_column_usage
+			 WHERE table_schema = DATABASE() AND table_name = 'people' AND column_name = 'conference_id'
+			   AND referenced_table_name IS NOT NULL`
+		);
+		for (const fk of fks) await conn.query(`ALTER TABLE people DROP FOREIGN KEY \`${fk.n}\``);
+		await conn.query(
+			`ALTER TABLE people MODIFY pool VARCHAR(32) NOT NULL,
+			   DROP INDEX uniq_people_conference_name, DROP INDEX uniq_people_conference_email,
+			   DROP COLUMN conference_id,
+			   ADD UNIQUE KEY uniq_people_pool_name (pool, name), ADD UNIQUE KEY uniq_people_pool_email (pool, email)`
+		);
+	} finally {
+		conn.release();
+	}
+}
+
 // MySQL kennt kein "ADD COLUMN IF NOT EXISTS" (anders als MariaDB) - daher
 // vor dem ALTER erst per information_schema pruefen, ob die Spalte schon da ist.
 async function addColumnIfMissing(table: string, column: string, definition: string): Promise<void> {
@@ -152,6 +222,7 @@ async function ensureSchema(): Promise<void> {
 			await addColumnIfMissing('conferences', 'year', 'year SMALLINT NULL AFTER kind');
 			// Programmpunkte aus alten Masterplänen sind teils länger als 255 Zeichen.
 			await widenToTextIfNeeded('schedule_items', 'title');
+			await migratePeopleToPools();
 			const [roleCount] = await pool.query<RowDataPacket[]>('SELECT COUNT(*) AS cnt FROM roles');
 			if (roleCount[0].cnt === 0) {
 				for (const [name, permissions] of STARTER_ROLES) {

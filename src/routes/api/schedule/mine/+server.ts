@@ -13,7 +13,7 @@ export async function GET({ locals, url }) {
 
 	const requested = Number(url.searchParams.get('conferenceId'));
 	const entry = entries.find((e) => e.conference.id === requested) ?? entries[0];
-	const days = await getPersonalSchedule(entry.person.id, entry.person.conferenceId);
+	const days = await getPersonalSchedule(entry.person.id, entry.conference.id);
 
 	return json({
 		match: { name: entry.person.name, conferenceId: entry.conference.id, conferenceName: entry.conference.name },

@@ -43,6 +43,11 @@ Slack-Workspace; die Seitenleiste wählt Marke → Jahrgang (neuester und
 vorheriger fest, ältere unter „Ältere“) → Veranstaltung. Gepflegt wird das
 unter „Konferenzen & Daten“.
 
+**Personen** gehören zu Marke + Jahrgang, nicht zu einer einzelnen Veranstaltung:
+VBT, Konferenz und EPL-WE von z.B. MUNBW 2027 teilen sich dieselben Personen
+(samt E-Mail). Gruppen, Orte und Ablaufplan bleiben pro Veranstaltung. Ohne Marke
+oder Jahrgang hat eine Veranstaltung eigene Personen.
+
 ---
 
 ## Rollen & Login
