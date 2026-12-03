@@ -4,6 +4,7 @@ import ExcelJS from 'exceljs';
 import type { RowDataPacket } from 'mysql2';
 import type { PoolConnection, ResultSetHeader } from 'mysql2/promise';
 import type { ImportPayload, ImportSummary, RawSheet } from '$lib/import';
+import { expectedLocalPart } from '$lib/matching';
 import { db } from './db';
 import { listDays, listGroups, listItems, listLocations, listPeople, normalizeDate } from './schedule';
 
@@ -161,10 +162,24 @@ export async function importIntoConference(conferenceId: number, payload: Import
 		);
 		const peopleIds = new Map(peopleRows.map((r) => [key(r.name), r.id as number]));
 		const peopleWithEmail = new Set(peopleRows.filter((r) => r.email).map((r) => r.id as number));
+		const usedEmails = new Set(
+			[...peopleRows.map((r) => r.email), ...payload.people.map((p) => p.email)]
+				.filter(Boolean)
+				.map((e) => String(e).toLowerCase())
+		);
+		// Neue Personen ohne E-Mail bekommen v.nachname@dmun.de - nur bei Vor- und Nachname
+		// und nur, wenn die Adresse in der Konferenz noch frei ist (UNIQUE-Key).
+		const guessEmail = (name: string) => {
+			if (name.trim().split(/\s+/).length < 2) return null;
+			const guess = `${expectedLocalPart(name)}@dmun.de`;
+			return usedEmails.has(guess) ? null : guess;
+		};
 		const personId = async (name: string, email: string | null = null) => {
-			const { id, created } = await ensureByName(peopleIds, name, () =>
-				insert('INSERT INTO people (conference_id, name, email) VALUES (?, ?, ?)', [conferenceId, name.trim(), email])
-			);
+			const { id, created } = await ensureByName(peopleIds, name, () => {
+				const finalEmail = email || guessEmail(name);
+				if (finalEmail) usedEmails.add(finalEmail.toLowerCase());
+				return insert('INSERT INTO people (conference_id, name, email) VALUES (?, ?, ?)', [conferenceId, name.trim(), finalEmail]);
+			});
 			if (created) summary.newPeople++;
 			else if (email && !peopleWithEmail.has(id)) {
 				await conn.execute('UPDATE people SET email = ? WHERE id = ?', [email, id]);
