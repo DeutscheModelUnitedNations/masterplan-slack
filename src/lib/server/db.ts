@@ -234,8 +234,8 @@ async function ensureSchema(): Promise<void> {
 			// Programmpunkte aus alten Masterplänen sind teils länger als 255 Zeichen.
 			await widenToTextIfNeeded('schedule_items', 'title');
 			await migratePeopleToPools();
-			await addColumnIfMissing('person_groups', 'scope', "scope VARCHAR(8) NOT NULL DEFAULT 'event' AFTER name");
-			await addColumnIfMissing('locations', 'scope', "scope VARCHAR(8) NOT NULL DEFAULT 'event' AFTER name");
+			await addColumnIfMissing('person_groups', 'scope', "scope VARCHAR(16) NOT NULL DEFAULT 'event' AFTER name");
+			await addColumnIfMissing('locations', 'scope', "scope VARCHAR(16) NOT NULL DEFAULT 'event' AFTER name");
 			const [roleCount] = await pool.query<RowDataPacket[]>('SELECT COUNT(*) AS cnt FROM roles');
 			if (roleCount[0].cnt === 0) {
 				for (const [name, permissions] of STARTER_ROLES) {
