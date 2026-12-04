@@ -2,6 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import EventManager from '$lib/components/EventManager.svelte';
 	import { client } from '$lib/api/rumbleClient/client';
+	import { fetchDays } from '$lib/api/schedule';
 	import PeopleManager from '$lib/components/PeopleManager.svelte';
 	import LocationsManager from '$lib/components/LocationsManager.svelte';
 	import GroupsManager from '$lib/components/GroupsManager.svelte';
@@ -355,10 +356,8 @@
 	let sendDays = $state<ScheduleDay[]>([]);
 	$effect(() => {
 		if (view !== 'versand' || !selectedEventId) return;
-		fetch(`/api/schedule/days?eventId=${selectedEventId}`)
-			.then((r) => r.json())
-			.then((d) => {
-				sendDays = d.days;
+		fetchDays(selectedEventId).then((days) => {
+				sendDays = days;
 				if (!sendDays.some((x) => x.id === selectedDayId)) selectedDayId = pickInitialDay(sendDays)?.id ?? null;
 			});
 	});

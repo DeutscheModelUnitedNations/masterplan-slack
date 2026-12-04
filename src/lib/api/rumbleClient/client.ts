@@ -417,14 +417,44 @@ export type LocationsWhereInputArgument = {
 };
 		
 export type Mutation = {
+  createDay: (p: {
+    date?: String | null | undefined,
+    eventId: Int,
+    label: String
+  }) => Scheduledays,
   createEvent: (p: {
     kind: String,
     name?: String | null | undefined,
     project: String,
     year: Int
   }) => Events,
+  createItem: (p: {
+    dayIds: Int[],
+    endTime?: String | null | undefined,
+    locationId?: Int | null | undefined,
+    teamInfo?: Boolean | null | undefined,
+    time?: String | null | undefined,
+    timeNote?: String | null | undefined,
+    title: String
+  }) => Int[],
+  deleteDay: (p: {
+    id: Int
+  }) => Boolean,
   deleteEvent: (p: {
     id: Int
+  }) => Boolean,
+  deleteItem: (p: {
+    id: Int
+  }) => Boolean,
+  setAssignment: (p: {
+    assigned: Boolean,
+    itemId: Int,
+    personId: Int
+  }) => Boolean,
+  updateDay: (p: {
+    date?: String | null | undefined,
+    id: Int,
+    label: String
   }) => Boolean,
   updateEvent: (p: {
     id: Int,
@@ -432,6 +462,16 @@ export type Mutation = {
     name?: String | null | undefined,
     project: String,
     year: Int
+  }) => Boolean,
+  updateItem: (p: {
+    dayId: Int,
+    endTime?: String | null | undefined,
+    id: Int,
+    locationId?: Int | null | undefined,
+    teamInfo?: Boolean | null | undefined,
+    time?: String | null | undefined,
+    timeNote?: String | null | undefined,
+    title: String
   }) => Boolean    
 };
 		
@@ -485,6 +525,9 @@ export type PhoneNumber = string;
 export type ProjectEnum = "dmun" | "munbw" | "munsh";
 		
 export type Query = {
+  days: (p: {
+    eventId: Int
+  }) => Scheduledays[],
   edition: (p: {
     id: ID
   }) => Editions,
@@ -494,7 +537,10 @@ export type Query = {
     orderBy?: EditionsOrderInputArgument | null | undefined,
     where?: EditionsWhereInputArgument | null | undefined
   }) => Editions[],
-  events: () => Events[]    
+  events: () => Events[],
+  items: (p: {
+    dayId: Int
+  }) => Scheduleitems[]    
 };
 		
 export type Roleassignments = {

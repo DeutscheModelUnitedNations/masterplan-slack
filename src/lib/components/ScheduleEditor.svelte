@@ -5,6 +5,8 @@
 	import ScheduleCalendar from './ScheduleCalendar.svelte';
 	import DayTabs from './DayTabs.svelte';
 	import { pickInitialDay } from '$lib/utils/dates';
+	import { client } from '$lib/api/rumbleClient/client';
+	import { fetchDays, fetchItems } from '$lib/api/schedule';
 
 	let {
 		people,
@@ -36,9 +38,7 @@
 			days = [];
 			return;
 		}
-		const res = await fetch(`/api/schedule/days?eventId=${eventId}`);
-		const data = await res.json();
-		days = data.days;
+		days = await fetchDays(eventId);
 		if (selectedDayId != null && !days.some((d) => d.id === selectedDayId)) selectedDayId = null;
 		if (selectedDayId == null && days.length > 0) selectedDayId = pickInitialDay(days)!.id;
 	}
@@ -49,9 +49,7 @@
 			return;
 		}
 		loadingItems = true;
-		const res = await fetch(`/api/schedule/items?dayId=${selectedDayId}`);
-		const data = await res.json();
-		items = data.items;
+		items = await fetchItems(selectedDayId);
 		loadingItems = false;
 	}
 
@@ -80,21 +78,16 @@
 
 	async function addDay() {
 		if (!newDayLabel.trim() || !eventId) return;
-		const res = await fetch('/api/schedule/days', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ eventId, label: newDayLabel.trim(), date: newDayDate || null })
-		});
-		const data = await res.json();
+		const day = await client.mutate.createDay({ __args: { eventId, label: newDayLabel.trim(), date: newDayDate || null }, id: true });
 		newDayLabel = '';
 		newDayDate = '';
 		await loadDays();
-		selectedDayId = data.day.id;
+		selectedDayId = day.id;
 	}
 
 	async function removeDay(id: number) {
 		if (!confirm('Tag inkl. aller Programmpunkte wirklich löschen?')) return;
-		await fetch(`/api/schedule/days/${id}`, { method: 'DELETE' });
+		await client.mutate.deleteDay({ __args: { id } });
 		if (selectedDayId === id) selectedDayId = null;
 		await loadDays();
 	}
@@ -113,11 +106,7 @@
 
 	async function saveDay() {
 		if (!selectedDay || !editDayLabel.trim()) return;
-		await fetch(`/api/schedule/days/${selectedDay.id}`, {
-			method: 'PATCH',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ label: editDayLabel.trim(), date: editDayDate || null })
-		});
+		await client.mutate.updateDay({ __args: { id: selectedDay.id, label: editDayLabel.trim(), date: editDayDate || null } });
 		showDayModal = false;
 		await loadDays();
 	}
@@ -194,34 +183,23 @@
 
 	async function saveItem() {
 		if (!selectedDayId) return;
-		const body = {
-			dayId: selectedDayId,
+		const input = {
 			time: itemTime || null,
 			endTime: itemEndTime || null,
 			timeNote: itemTimeNote.trim() || null,
 			title: itemTitle.trim(),
 			locationId: itemLocationId,
-			teamInfo: itemTeamInfo,
-			...(editingItem ? {} : { repeatOnDayIds: [...repeatOnDayIds] })
+			teamInfo: itemTeamInfo
 		};
 
 		let itemId = editingItem?.id;
 		let repeatedIds: number[] = [];
 		if (editingItem) {
-			await fetch(`/api/schedule/items/${editingItem.id}`, {
-				method: 'PATCH',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(body)
-			});
+			await client.mutate.updateItem({ __args: { id: editingItem.id, dayId: selectedDayId, ...input } });
 		} else {
-			const res = await fetch('/api/schedule/items', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(body)
-			});
-			const data = await res.json();
-			itemId = data.id;
-			repeatedIds = data.repeatedIds ?? [];
+			const dayIds = [selectedDayId, ...[...repeatOnDayIds].filter((d) => d !== selectedDayId)];
+			// (die Client-Typen kennen Listen von Skalaren als Rückgabe nicht, daher der Cast)
+			[itemId, ...repeatedIds] = (await client.mutate.createItem({ __args: { dayIds, ...input } } as never)) as unknown as number[];
 		}
 
 		const before = new Set(editingItem?.personIds ?? []);
@@ -240,16 +218,12 @@
 	}
 
 	function setAssignment(itemId: number, personId: number, assigned: boolean) {
-		return fetch(`/api/schedule/items/${itemId}/assignment`, {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ personId, assigned })
-		});
+		return client.mutate.setAssignment({ __args: { itemId, personId, assigned } });
 	}
 
 	async function removeItem(id: number) {
 		if (!confirm('Programmpunkt wirklich löschen?')) return;
-		await fetch(`/api/schedule/items/${id}`, { method: 'DELETE' });
+		await client.mutate.deleteItem({ __args: { id } });
 		await loadItems();
 	}
 
