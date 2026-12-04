@@ -6,6 +6,8 @@
 <script lang="ts">
 	import { PERMISSION_GROUPS, can, type Access, type Permission, type Role, type RoleAssignment } from '$lib/permissions';
 	import { editionLabel, type Event } from '$lib/types';
+	import { client } from '$lib/api/rumbleClient/client';
+	import { errorMessage } from '$lib/api/call';
 
 	let { access, events }: { access: Access; events: Event[] } = $props();
 
@@ -25,22 +27,27 @@
 	]);
 
 	async function load() {
-		const res = await fetch('/api/roles');
-		if (!res.ok) return;
-		({ roles, assignments, globalAdmins } = await res.json());
+		const [r, a, g] = await Promise.all([
+			client.query.roles({ id: true, name: true, permissions: true }),
+			client.query.roleAssignments({ id: true, email: true, roleId: true, editionId: true }),
+			client.query.globalAdmins()
+		]).catch(() => [[], [], []] as const);
+		roles = r.map((x) => ({ ...x, permissions: [...x.permissions] })) as Role[];
+		assignments = a.map((x) => ({ ...x }));
+		globalAdmins = [...(g as unknown as string[])];
 	}
 	$effect(() => {
 		load();
 	});
 
-	async function call(url: string, method: string, body?: unknown) {
+	// Änderung ausführen, Fehlermeldung des Servers oben zeigen, danach neu laden.
+	async function call(work: () => Promise<unknown>) {
 		error = '';
-		const res = await fetch(url, {
-			method,
-			headers: { 'content-type': 'application/json' },
-			body: body === undefined ? undefined : JSON.stringify(body)
-		});
-		if (!res.ok) error = (await res.json().catch(() => null))?.message ?? 'Es ist ein Fehler aufgetreten.';
+		try {
+			await work();
+		} catch (e) {
+			error = errorMessage(e);
+		}
 		await load();
 	}
 
@@ -50,7 +57,7 @@
 
 	let newRoleName = $state('');
 	async function addRole() {
-		await call('/api/roles', 'POST', { name: newRoleName, permissions: [] });
+		await call(() => client.mutate.createRole({ __args: { name: newRoleName, permissions: [] }, id: true }));
 		newRoleName = '';
 	}
 
@@ -61,11 +68,11 @@
 		if (!scopes.some((s) => s.id === newScope)) newScope = scopes[0]?.id ?? '';
 	});
 	async function addAssignment() {
-		await call('/api/roles/assignments', 'POST', {
-			email: newEmail,
-			roleId: newRoleId,
-			editionId: newScope ? Number(newScope) : null
-		});
+		const roleId = newRoleId;
+		if (roleId == null) return;
+		await call(() =>
+			client.mutate.createRoleAssignment({ __args: { email: newEmail, roleId, editionId: newScope ? Number(newScope) : null }, id: true })
+		);
 		if (!error) newEmail = '';
 	}
 
@@ -110,7 +117,7 @@
 								<button
 									class="btn btn-ghost btn-xs text-error"
 									aria-label="Zuweisung entfernen"
-									onclick={() => call(`/api/roles/assignments/${a.id}`, 'DELETE')}
+									onclick={() => call(() => client.mutate.deleteRoleAssignment({ __args: { id: a.id } }))}
 								>
 									<i class="fa-solid fa-trash"></i>
 								</button>
@@ -157,11 +164,11 @@
 				<div class="flex items-center gap-2">
 					<input class="input input-bordered input-sm flex-1 font-bold" bind:value={role.name} disabled={!editRoles} aria-label="Rollenname" />
 					{#if editRoles}
-						<button class="btn btn-primary btn-sm" onclick={() => call(`/api/roles/${role.id}`, 'PATCH', role)}>Speichern</button>
+						<button class="btn btn-primary btn-sm" onclick={() => call(() => client.mutate.updateRole({ __args: { id: role.id, name: role.name, permissions: role.permissions } }))}>Speichern</button>
 						<button
 							class="btn btn-ghost btn-sm text-error"
 							aria-label="Rolle löschen"
-							onclick={() => confirm(`Rolle „${role.name}“ und alle ihre Zuweisungen löschen?`) && call(`/api/roles/${role.id}`, 'DELETE')}
+							onclick={() => confirm(`Rolle „${role.name}“ und alle ihre Zuweisungen löschen?`) && call(() => client.mutate.deleteRole({ __args: { id: role.id } }))}
 						>
 							<i class="fa-solid fa-trash"></i>
 						</button>

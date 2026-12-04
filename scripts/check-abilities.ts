@@ -1,0 +1,148 @@
+// Prüft die Zugriffsregeln der GraphQL-API gegen den laufenden Dev-Server (bun run dev:oidc):
+//   bun --env-file=.env.oidc scripts/check-abilities.ts [http://localhost:8888]
+// Legt eigene Testdaten in den Jahrgängen 2091 an (über die API als Global Admin aus ADMIN_EMAILS),
+// meldet sich über den Mock-OIDC als verschiedene Nutzer:innen an und räumt danach wieder auf.
+// Keine echten Daten nötig, keine werden gelesen.
+
+const BASE = process.argv[2] ?? 'http://localhost:8888';
+const ADMIN = (process.env.ADMIN_EMAILS ?? '').split(',')[0]?.trim();
+if (!ADMIN) throw new Error('ADMIN_EMAILS fehlt (z.B. --env-file=.env.oidc)');
+
+type Session = { cookies: Map<string, string> };
+type Result = { data?: Record<string, any>; errors?: { message: string }[] };
+
+async function request(s: Session, url: string, init: RequestInit = {}): Promise<Response> {
+	const headers = new Headers(init.headers);
+	headers.set('cookie', [...s.cookies].map(([k, v]) => `${k}=${v}`).join('; '));
+	const res = await fetch(url, { ...init, headers, redirect: 'manual' });
+	for (const c of res.headers.getSetCookie()) {
+		const [pair] = c.split(';');
+		const i = pair.indexOf('=');
+		s.cookies.set(pair.slice(0, i), pair.slice(i + 1));
+	}
+	return res;
+}
+
+// Login wie im Browser: App -> /login -> Mock-Anmeldeseite (Formular) -> Callback -> App.
+async function login(email: string): Promise<Session> {
+	const s: Session = { cookies: new Map() };
+	let url = `${BASE}/ablauf`;
+	for (let i = 0; i < 10; i++) {
+		const isMockLogin = url.includes('/authorize');
+		const res = isMockLogin
+			? await request(s, url, {
+					method: 'POST',
+					headers: { 'content-type': 'application/x-www-form-urlencoded' },
+					body: new URLSearchParams({ username: email, claims: JSON.stringify({ email, email_verified: true }) })
+				})
+			: await request(s, url);
+		const next = res.headers.get('location');
+		if (!next) {
+			if (res.status !== 200) throw new Error(`Login für ${email} endete mit ${res.status} bei ${url}`);
+			return s;
+		}
+		url = new URL(next, url).toString();
+	}
+	throw new Error(`Login für ${email}: zu viele Weiterleitungen`);
+}
+
+async function gql(s: Session, query: string, variables: Record<string, unknown> = {}): Promise<Result> {
+	const res = await request(s, `${BASE}/api/graphql`, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ query, variables })
+	});
+	return res.json();
+}
+
+// Für Aufbau und Aufräumen: Fehler hier sind ein Problem des Checks, nicht der Regeln.
+async function must(s: Session, query: string, variables: Record<string, unknown> = {}) {
+	const r = await gql(s, query, variables);
+	if (r.errors) throw new Error(`${query.trim().split('\n')[0]}: ${r.errors[0].message}`);
+	return r.data!;
+}
+
+let failures = 0;
+function check(name: string, ok: boolean, detail?: unknown) {
+	console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok || detail === undefined ? '' : `  -> ${JSON.stringify(detail)}`}`);
+	if (!ok) failures++;
+}
+const ids = (rows: { id: number }[] | undefined) => (rows ?? []).map((r) => r.id).sort((a, b) => a - b);
+
+const admin = await login(ADMIN);
+const created = { events: [] as number[], roles: [] as number[] };
+const event = async (project: string, kind: string) => {
+	const { createEvent } = await must(admin, `mutation($p: String!, $k: String!) { createEvent(project: $p, year: 2091, kind: $k) { id editionId } }`, { p: project, k: kind });
+	created.events.push(createEvent.id);
+	return createEvent as { id: number; editionId: number };
+};
+const role = async (name: string, permissions: string[]) => {
+	const { createRole } = await must(admin, `mutation($n: String!, $p: [String!]!) { createRole(name: $n, permissions: $p) { id } }`, { n: name, p: permissions });
+	created.roles.push(createRole.id);
+	return createRole.id as number;
+};
+const assign = (email: string, roleId: number, editionId: number | null) =>
+	must(admin, `mutation($e: String!, $r: Int!, $ed: Int) { createRoleAssignment(email: $e, roleId: $r, editionId: $ed) { id } }`, { e: email, r: roleId, ed: editionId });
+
+try {
+	// ---- Testdaten: DMUN 2091 (Konferenz + VBT, ein Jahrgang) und MUN-SH 2091 ----
+	const dmun = await event('dmun', 'konferenz');
+	const dmunVbt = await event('dmun', 'vbt');
+	const munsh = await event('munsh', 'konferenz');
+	const { createPerson: pDmun } = await must(admin, `mutation($e: Int!) { createPerson(eventId: $e, name: "Check Person A", email: "check.a@example.invalid") { id } }`, { e: dmun.id });
+	const { createPerson: pMunsh } = await must(admin, `mutation($e: Int!) { createPerson(eventId: $e, name: "Check Person B") { id } }`, { e: munsh.id });
+	const { createDay: day } = await must(admin, `mutation($e: Int!) { createDay(eventId: $e, label: "Check-Tag") { id } }`, { e: dmun.id });
+	const [itemId] = (await must(admin, `mutation($d: [Int!]!) { createItem(dayIds: $d, title: "Check-Punkt", time: "09:00") }`, { d: [day.id] })).createItem;
+	const { createLocation: locYear } = await must(admin, `mutation($e: Int!) { createLocation(eventId: $e, name: "Check-Ort Jahrgang") { id } }`, { e: dmun.id });
+	await must(admin, `mutation($id: Int!) { setLocationScope(id: $id, scope: "year") }`, { id: locYear.id });
+	const { createLocation: locEvent } = await must(admin, `mutation($e: Int!) { createLocation(eventId: $e, name: "Check-Ort Veranstaltung") { id } }`, { e: dmun.id });
+
+	const reader = await role('Check Lesen', ['schedule.read', 'people.read', 'groups.read', 'locations.read']);
+	const manager = await role('Check Rollenverwaltung', ['roles.manage', 'schedule.read']);
+	const planner = await role('Check Planung', ['schedule.edit', 'people.edit']);
+	await assign('check.reader@example.invalid', reader, dmun.editionId);
+	await assign('check.manager@example.invalid', manager, dmun.editionId);
+
+	// ---- Ohne Rolle: nichts außer „Mein Plan“ ----
+	const nobody = await login('check.nobody@example.invalid');
+	const n = await gql(nobody, `query($e: Int!, $d: Int!) { events { id } days(eventId: $e) { id } items(dayId: $d) { id } people(eventId: $e) { id } locations(eventId: $e) { id } groups(eventId: $e) { id } roles { id } roleAssignments { id } }`, { e: dmun.id, d: day.id });
+	check('ohne Rolle: sieht keine Daten', !n.errors && Object.values(n.data ?? {}).every((v) => Array.isArray(v) && v.length === 0), n);
+	check('ohne Rolle: kann nichts anlegen', !!(await gql(nobody, `mutation($e: Int!) { createDay(eventId: $e, label: "x") { id } }`, { e: dmun.id })).errors);
+
+	// ---- Leserolle im Jahrgang DMUN 2091 ----
+	const r = await login('check.reader@example.invalid');
+	const rEvents = ids((await gql(r, `{ events { id } }`)).data?.events);
+	check('Jahrgangsrolle: sieht genau die Veranstaltungen ihres Jahrgangs', JSON.stringify(rEvents) === JSON.stringify([dmun.id, dmunVbt.id].sort((a, b) => a - b)), rEvents);
+	const rPeople = await gql(r, `query($a: Int!, $b: Int!) { a: people(eventId: $a) { id } b: people(eventId: $b) { id } }`, { a: dmunVbt.id, b: munsh.id });
+	check('Jahrgangsrolle: Personen des Jahrgangs auch in der VBT', ids(rPeople.data?.a).includes(pDmun.id), rPeople);
+	check('Jahrgangsrolle: keine Personen aus MUN-SH', (rPeople.data?.b ?? []).length === 0, rPeople);
+	const rLoc = ids((await gql(r, `query($e: Int!) { locations(eventId: $e) { id } }`, { e: dmunVbt.id })).data?.locations);
+	check('Ort mit Reichweite Jahrgang ist in der VBT sichtbar', rLoc.includes(locYear.id), rLoc);
+	check('Ort nur für die Veranstaltung ist in der VBT nicht sichtbar', !rLoc.includes(locEvent.id), rLoc);
+	check('Leserolle: kann keine Person anlegen', !!(await gql(r, `mutation($e: Int!) { createPerson(eventId: $e, name: "x") { id } }`, { e: dmun.id })).errors);
+	check('Leserolle: sieht keine Rollen', ((await gql(r, `{ roles { id } }`)).data?.roles ?? []).length === 0);
+
+	// ---- Rollenverwaltung nur für einen Jahrgang: Weitergabe gedeckelt ----
+	const m = await login('check.manager@example.invalid');
+	const grant = (roleId: number, editionId: number | null) =>
+		gql(m, `mutation($e: String!, $r: Int!, $ed: Int) { createRoleAssignment(email: $e, roleId: $r, editionId: $ed) { id } }`, { e: 'check.other@example.invalid', r: roleId, ed: editionId });
+	check('Deckel: Rolle mit Rechten, die man nicht hat, wird verweigert', !!(await grant(planner, dmun.editionId)).errors);
+	check('Deckel: Zuweisung für alle Veranstaltungen wird verweigert', !!(await grant(manager, null)).errors);
+	check('Deckel: Zuweisung in einem fremden Jahrgang wird verweigert', !!(await grant(manager, munsh.editionId)).errors);
+	const own = await grant(manager, dmun.editionId);
+	check('Deckel: eigene Rechte im eigenen Jahrgang weitergeben geht', !own.errors, own);
+	check('Rollenverwaltung im Jahrgang: neue Rolle anlegen wird verweigert', !!(await gql(m, `mutation { createRole(name: "Check X", permissions: []) { id } }`)).errors);
+	const mAssignments = (await gql(m, `{ roleAssignments { email editionId } }`)).data?.roleAssignments ?? [];
+	check('Rollenverwaltung im Jahrgang: sieht nur Zuweisungen ihres Jahrgangs', mAssignments.length > 0 && mAssignments.every((a: { editionId: number | null }) => a.editionId === dmun.editionId), mAssignments);
+
+	// ---- Querverweise: Person aus einer anderen Veranstaltung ----
+	check('fremde Person lässt sich keinem Programmpunkt zuordnen', !!(await gql(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`, { i: itemId, p: pMunsh.id })).errors);
+	check('Person aus demselben Jahrgang (VBT-Sicht) lässt sich zuordnen', !(await gql(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`, { i: itemId, p: pDmun.id })).errors);
+} finally {
+	// Veranstaltungen löschen nimmt Tage, Orte, Personen, Jahrgänge und deren Zuweisungen mit.
+	for (const id of created.events) await gql(admin, `mutation($id: Int!) { deleteEvent(id: $id) }`, { id });
+	for (const id of created.roles) await gql(admin, `mutation($id: Int!) { deleteRole(id: $id) }`, { id });
+}
+
+console.log(failures ? `\n${failures} Prüfung(en) fehlgeschlagen` : '\nalle Prüfungen ok');
+process.exit(failures ? 1 : 0);

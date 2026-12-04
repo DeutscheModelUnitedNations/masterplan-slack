@@ -458,6 +458,15 @@ export type Mutation = {
     eventId: Int,
     name: String
   }) => People,
+  createRole: (p: {
+    name: String,
+    permissions: String[]
+  }) => Roles,
+  createRoleAssignment: (p: {
+    editionId?: Int | null | undefined,
+    email: String,
+    roleId: Int
+  }) => Roleassignments,
   deleteDay: (p: {
     id: Int
   }) => Boolean,
@@ -474,6 +483,12 @@ export type Mutation = {
     id: Int
   }) => Boolean,
   deletePerson: (p: {
+    id: Int
+  }) => Boolean,
+  deleteRole: (p: {
+    id: Int
+  }) => Boolean,
+  deleteRoleAssignment: (p: {
     id: Int
   }) => Boolean,
   mergePerson: (p: {
@@ -534,6 +549,11 @@ export type Mutation = {
     email?: String | null | undefined,
     id: Int,
     name: String
+  }) => Boolean,
+  updateRole: (p: {
+    id: Int,
+    name: String,
+    permissions: String[]
   }) => Boolean    
 };
 		
@@ -603,6 +623,7 @@ export type Query = {
   geocode: (p: {
     q: String
   }) => GeocodeResult[],
+  globalAdmins: String[],
   groups: (p: {
     eventId: Int
   }) => Groups[],
@@ -614,7 +635,9 @@ export type Query = {
   }) => Locations[],
   people: (p: {
     eventId: Int
-  }) => People[]    
+  }) => People[],
+  roleAssignments: () => Roleassignments[],
+  roles: () => Roles[]    
 };
 		
 export type Roleassignments = {

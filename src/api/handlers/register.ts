@@ -1,6 +1,7 @@
 import './event';
 import './schedule';
 import './places';
+import './roles';
 
 import { building, dev } from '$app/environment';
 import { clientCreator } from '$api/rumble';
