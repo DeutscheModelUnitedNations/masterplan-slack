@@ -30,3 +30,6 @@ todo.txt
 
 # anonymisierte Seed-Daten, nicht ins Repo
 dev/seed.sql
+
+# exportierte Masterpläne (echte Namen), nicht ins Repo
+dev/*.xlsx

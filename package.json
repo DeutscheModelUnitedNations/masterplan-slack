@@ -10,7 +10,11 @@
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
+		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+		"db:generate": "drizzle-kit generate",
+		"db:migrate": "bun ./src/api/db/migrate.ts",
+		"db:seed": "bun ./src/api/db/seed.ts",
+		"db:studio": "drizzle-kit studio"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-node": "^5.5.7",
@@ -18,7 +22,9 @@
 		"@sveltejs/vite-plugin-svelte": "^7.1.2",
 		"@tailwindcss/vite": "^4.1.16",
 		"@types/leaflet": "^1.9.22",
+		"@types/pg": "^8.23.1",
 		"daisyui": "^5.1.14",
+		"drizzle-kit": "1.0.0-rc.5",
 		"svelte": "^5.56.1",
 		"svelte-check": "^4.6.0",
 		"tailwindcss": "^4.1.16",
@@ -28,8 +34,10 @@
 	"dependencies": {
 		"@deutschemodelunitednations/corporate-identity": "^2.1.0",
 		"@slack/web-api": "^7.11.0",
+		"drizzle-orm": "1.0.0-rc.5",
 		"exceljs": "^4.4.0",
 		"leaflet": "^1.9.4",
-		"mysql2": "^3.15.2"
+		"mysql2": "^3.15.2",
+		"pg": "^8.23.1"
 	}
 }

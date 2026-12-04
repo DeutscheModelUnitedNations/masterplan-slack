@@ -14,6 +14,17 @@ services:
     volumes:
       - masterplan-dev-mysql:/var/lib/mysql
 
+  postgres:
+    image: postgres:17
+    environment:
+      - POSTGRES_DB=masterplan
+      - POSTGRES_USER=masterplan
+      - POSTGRES_PASSWORD=masterplan
+    ports:
+      - 5434:5432
+    volumes:
+      - masterplan-dev-postgres:/var/lib/postgresql/data
+
   # Issuer: http://localhost:9400/default - Browser und App erreichen ihn unter derselben URL,
   # deshalb läuft die App für diesen Modus nicht im Container.
   mock-oidc:
@@ -27,3 +38,4 @@ services:
 
 volumes:
   masterplan-dev-mysql:
+  masterplan-dev-postgres:

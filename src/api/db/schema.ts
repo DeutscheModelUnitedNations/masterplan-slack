@@ -1,0 +1,202 @@
+import { sql } from 'drizzle-orm';
+import {
+	boolean,
+	check,
+	date,
+	doublePrecision,
+	foreignKey,
+	index,
+	integer,
+	pgEnum,
+	primaryKey,
+	smallint,
+	snakeCase,
+	text,
+	time,
+	unique
+} from 'drizzle-orm/pg-core';
+
+// Projekt: bestimmt Akzentfarbe, Logo und Slack-Workspace (siehe PROJECTS in $lib/types).
+export const project = pgEnum('project', ['dmun', 'munsh', 'munbw']);
+// Art der Veranstaltung innerhalb eines Jahrgangs.
+export const eventKind = pgEnum('event_kind', ['konferenz', 'vbt', 'epl']);
+// Reichweite von Gruppen und Orten: nur die eigene Veranstaltung, der ganze Jahrgang oder - nur
+// Orte - alle Jahrgänge des Projekts.
+export const scope = pgEnum('scope', ['event', 'year', 'project']);
+
+const id = () => integer().primaryKey().generatedAlwaysAsIdentity();
+const lowercase = (name: string, column: { name: string } & object) =>
+	check(name, sql`${column} = lower(${column})`);
+
+// Jahrgang = Projekt + Jahr (z.B. MUNBW 2027). VBT, Konferenz und EPL eines Jahrgangs teilen sich
+// Personen und Rollen-Zuweisungen. Entsteht mit seiner ersten Veranstaltung und verschwindet mit der
+// letzten (siehe services/events.ts).
+export const editions = snakeCase.table(
+	'editions',
+	{
+		id: id(),
+		project: project().notNull(),
+		year: smallint().notNull()
+	},
+	(t) => [unique('editions_project_year').on(t.project, t.year), check('editions_year', sql`${t.year} between 2000 and 2100`)]
+);
+
+// Eine Veranstaltung (Konferenz, VBT, EPL-WE) eines Jahrgangs. Der Name ist optional - ohne wird
+// er aus Projekt, Jahr und Art gebildet (eventLabel in $lib/types).
+export const events = snakeCase.table(
+	'events',
+	{
+		id: id(),
+		editionId: integer()
+			.notNull()
+			.references(() => editions.id, { onDelete: 'restrict' }),
+		kind: eventKind().notNull(),
+		name: text()
+	},
+	(t) => [index('events_edition').on(t.editionId)]
+);
+
+// Personen gehören zum Jahrgang, nicht zur einzelnen Veranstaltung. Die E-Mail ist der einzige
+// Schlüssel fürs Login ("Mein Plan") - klein geschrieben, damit der Vergleich nicht an Groß-/
+// Kleinschreibung scheitert.
+export const people = snakeCase.table(
+	'people',
+	{
+		id: id(),
+		editionId: integer()
+			.notNull()
+			.references(() => editions.id, { onDelete: 'cascade' }),
+		name: text().notNull(),
+		email: text()
+	},
+	(t) => [
+		unique('people_edition_name').on(t.editionId, t.name),
+		unique('people_edition_email').on(t.editionId, t.email),
+		index('people_email').on(t.email),
+		lowercase('people_email_lowercase', t.email)
+	]
+);
+
+export const scheduleDays = snakeCase.table(
+	'schedule_days',
+	{
+		id: id(),
+		eventId: integer()
+			.notNull()
+			.references(() => events.id, { onDelete: 'cascade' }),
+		label: text().notNull(),
+		// ISO-Datum als String - kein Date-Objekt, das sich mit der Server-Zeitzone verschiebt.
+		date: date({ mode: 'string' }),
+		sortOrder: integer().notNull().default(0)
+	},
+	// Ziel des zusammengesetzten Fremdschlüssels von schedule_items
+	(t) => [unique('schedule_days_id_event').on(t.id, t.eventId)]
+);
+
+export const locations = snakeCase.table(
+	'locations',
+	{
+		id: id(),
+		eventId: integer()
+			.notNull()
+			.references(() => events.id, { onDelete: 'cascade' }),
+		name: text().notNull(),
+		scope: scope().notNull().default('event'),
+		lat: doublePrecision(),
+		lng: doublePrecision()
+	},
+	(t) => [index('locations_event').on(t.eventId)]
+);
+
+// event_id steht doppelt (auch am Tag), damit Zugriffsregeln ohne Umweg über den Tag filtern
+// können. Der zusammengesetzte Fremdschlüssel hält beide gleich.
+export const scheduleItems = snakeCase.table(
+	'schedule_items',
+	{
+		id: id(),
+		dayId: integer().notNull(),
+		eventId: integer()
+			.notNull()
+			.references(() => events.id, { onDelete: 'cascade' }),
+		// null = ohne Uhrzeit; timeNote ("danach", "open end") wird statt/neben der Zeit angezeigt
+		time: time({ precision: 0 }),
+		endTime: time({ precision: 0 }),
+		timeNote: text(),
+		title: text().notNull(),
+		locationId: integer().references(() => locations.id, { onDelete: 'set null' }),
+		teamInfo: boolean().notNull().default(false),
+		sortOrder: integer().notNull().default(0)
+	},
+	(t) => [
+		foreignKey({ name: 'schedule_items_day', columns: [t.dayId, t.eventId], foreignColumns: [scheduleDays.id, scheduleDays.eventId] }).onDelete(
+			'cascade'
+		),
+		index('schedule_items_day').on(t.dayId),
+		index('schedule_items_event').on(t.eventId)
+	]
+);
+
+export const scheduleAssignments = snakeCase.table(
+	'schedule_assignments',
+	{
+		itemId: integer()
+			.notNull()
+			.references(() => scheduleItems.id, { onDelete: 'cascade' }),
+		personId: integer()
+			.notNull()
+			.references(() => people.id, { onDelete: 'cascade' })
+	},
+	(t) => [primaryKey({ columns: [t.itemId, t.personId] }), index('schedule_assignments_person').on(t.personId)]
+);
+
+export const groups = snakeCase.table(
+	'groups',
+	{
+		id: id(),
+		eventId: integer()
+			.notNull()
+			.references(() => events.id, { onDelete: 'cascade' }),
+		name: text().notNull(),
+		scope: scope().notNull().default('event')
+	},
+	(t) => [unique('groups_event_name').on(t.eventId, t.name), check('groups_scope', sql`${t.scope} <> 'project'`)]
+);
+
+export const groupMembers = snakeCase.table(
+	'group_members',
+	{
+		groupId: integer()
+			.notNull()
+			.references(() => groups.id, { onDelete: 'cascade' }),
+		personId: integer()
+			.notNull()
+			.references(() => people.id, { onDelete: 'cascade' })
+	},
+	(t) => [primaryKey({ columns: [t.groupId, t.personId] }), index('group_members_person').on(t.personId)]
+);
+
+// Rollen = Bündel von Berechtigungen (siehe $lib/permissions). Der Global Admin steht nicht hier,
+// sondern kommt aus ADMIN_EMAILS.
+export const roles = snakeCase.table('roles', {
+	id: id(),
+	name: text().notNull().unique('roles_name'),
+	permissions: text().array().notNull().default(sql`'{}'`)
+});
+
+// edition_id NULL = für alle Veranstaltungen.
+export const roleAssignments = snakeCase.table(
+	'role_assignments',
+	{
+		id: id(),
+		email: text().notNull(),
+		roleId: integer()
+			.notNull()
+			.references(() => roles.id, { onDelete: 'cascade' }),
+		editionId: integer().references(() => editions.id, { onDelete: 'cascade' })
+	},
+	(t) => [
+		unique('role_assignments_unique').on(t.email, t.roleId, t.editionId).nullsNotDistinct(),
+		index('role_assignments_email').on(t.email),
+		lowercase('role_assignments_email_lowercase', t.email)
+	]
+);
