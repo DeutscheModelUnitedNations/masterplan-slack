@@ -1,42 +1,46 @@
-version: "3.1"
-
 services:
   masterplan-slack:
     image: masterplan-slack
     build: .
     environment:
       - SLACK_TOKEN_MUNBW=${SLACK_TOKEN_MUNBW}
-      - SLACK_TOKEN_MUNBB=${SLACK_TOKEN_MUNBB}
       - SLACK_TOKEN_MUNSH=${SLACK_TOKEN_MUNSH}
       - SLACK_TOKEN_DMUN=${SLACK_TOKEN_DMUN}
       - TEST_CHANNEL_MUNBW=${TEST_CHANNEL_MUNBW}
-      - TEST_CHANNEL_MUNBB=${TEST_CHANNEL_MUNBB}
       - TEST_CHANNEL_MUNSH=${TEST_CHANNEL_MUNSH}
       - TEST_CHANNEL_DMUN=${TEST_CHANNEL_DMUN}
-      - AUTH_EMAIL_HEADER=${AUTH_EMAIL_HEADER:-X-Forwarded-User}
+      - AUTH_PROVIDER=${AUTH_PROVIDER:-oidc}
+      - AUTH_OIDC_ISSUER=${AUTH_OIDC_ISSUER:-}
+      - AUTH_OIDC_ID=${AUTH_OIDC_ID:-}
+      - AUTH_OIDC_SECRET=${AUTH_OIDC_SECRET:-}
+      - AUTH_GOOGLE_ID=${AUTH_GOOGLE_ID:-}
+      - AUTH_GOOGLE_SECRET=${AUTH_GOOGLE_SECRET:-}
+      - AUTH_GOOGLE_HOSTED_DOMAIN=${AUTH_GOOGLE_HOSTED_DOMAIN:-}
+      - AUTH_SECRET=${AUTH_SECRET}
+      - ORIGIN=${ORIGIN:-http://localhost:8080}
       - ADMIN_EMAILS=${ADMIN_EMAILS}
       - GOOGLEAUTH_EMAIL=${GOOGLEAUTH_EMAIL:-}
       - GOOGLEAUTH_SECRET=${GOOGLEAUTH_SECRET:-}
-      - DB_HOST=mysql
-      - DB_PORT=3306
-      - DB_USER=${DB_USER:-masterplan}
-      - DB_PASSWORD=${DB_PASSWORD}
-      - DB_NAME=${DB_NAME:-masterplan}
+      - DATABASE_URL=postgres://masterplan:${POSTGRES_PASSWORD}@postgres:5432/masterplan
       - TZ=Europe/Berlin
     ports:
       - 8080:8888
     depends_on:
-      - mysql
+      postgres:
+        condition: service_healthy
 
-  mysql:
-    image: mysql:8.4
+  postgres:
+    image: postgres:17
     environment:
-      - MYSQL_RANDOM_ROOT_PASSWORD=yes
-      - MYSQL_DATABASE=${DB_NAME:-masterplan}
-      - MYSQL_USER=${DB_USER:-masterplan}
-      - MYSQL_PASSWORD=${DB_PASSWORD}
+      - POSTGRES_DB=masterplan
+      - POSTGRES_USER=masterplan
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U masterplan"]
+      interval: 5s
+      retries: 10
     volumes:
-      - masterplan-mysql:/var/lib/mysql
+      - masterplan-postgres:/var/lib/postgresql/data
 
 volumes:
-  masterplan-mysql:
+  masterplan-postgres:

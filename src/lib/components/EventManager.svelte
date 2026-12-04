@@ -1,19 +1,20 @@
 <!--
-	Veranstaltungen anlegen und pflegen. Jede Veranstaltung hat Marke (Farben, Logo, Slack-Workspace),
-	Art (Konferenz, VBT, EPL-WE) und Jahrgang – daraus baut die Seitenleiste ihre Auswahl.
-	Ohne eigenen Namen wird er aus diesen drei Angaben gebildet, z.B. „MUN-SH 2027 VBT“.
+	Veranstaltungen anlegen und pflegen. Jede Veranstaltung hat Projekt (Farben, Logo, Slack-Workspace),
+	Jahrgang und Art (Konferenz, VBT, EPL-WE) – daraus baut die Seitenleiste ihre Auswahl. Ein eigener
+	Name ist optional, sonst gilt z.B. „MUN-SH 2027 VBT“. Projekt/Jahr lassen sich nur ändern, solange
+	die Veranstaltung die einzige ihres Jahrgangs ist (prüft der Server).
 -->
 <script lang="ts">
-	import { BRANDS, EVENT_KINDS, type Brand, type Conference, type EventKind } from '$lib/types';
+	import { EVENT_KINDS, PROJECTS, eventLabel, type Event, type EventKind, type Project } from '$lib/types';
 
 	let {
-		conferences,
+		events,
 		selectedId = $bindable(null),
 		canEdit,
 		canCreate,
 		reload
 	}: {
-		conferences: Conference[];
+		events: Event[];
 		selectedId: number | null;
 		// canEdit: die gewählte Veranstaltung bearbeiten/löschen; canCreate: neue anlegen (braucht Recht für alle).
 		canEdit: boolean;
@@ -21,36 +22,25 @@
 		reload: () => Promise<void>;
 	} = $props();
 
-	type Fields = { name: string; brand: Brand | ''; kind: EventKind | ''; year: string };
-	const empty = (): Fields => ({ name: '', brand: '', kind: 'konferenz', year: String(new Date().getFullYear() + 1) });
+	type Fields = { name: string; project: Project; kind: EventKind; year: string };
+	const empty = (): Fields => ({ name: '', project: 'dmun', kind: 'konferenz', year: String(new Date().getFullYear() + 1) });
 
 	let draft = $state<Fields>(empty());
 	let edit = $state<Fields>(empty());
 	let saving = $state(false);
 	let error = $state('');
 
-	const selected = $derived(conferences.find((c) => c.id === selectedId) ?? null);
+	const selected = $derived(events.find((e) => e.id === selectedId) ?? null);
 	// Beim Wechsel der Auswahl das Bearbeiten-Formular mit deren Werten füllen.
 	$effect(() => {
-		const c = selected;
-		edit = c
-			? { name: c.name, brand: c.brand ?? '', kind: c.kind ?? '', year: c.year ? String(c.year) : '' }
-			: empty();
+		const e = selected;
+		edit = e ? { name: e.name ?? '', project: e.project, kind: e.kind, year: String(e.year) } : empty();
 	});
 
-	function autoName(f: Fields): string {
-		const brand = BRANDS.find((b) => b.id === f.brand)?.label;
-		const kind = EVENT_KINDS.find((k) => k.id === f.kind);
-		return [brand, f.year, kind && kind.id !== 'konferenz' ? kind.label : ''].filter(Boolean).join(' ');
-	}
+	const autoName = (f: Fields) => eventLabel({ project: f.project, kind: f.kind, year: Number(f.year) || 0, name: null });
 
 	function body(f: Fields) {
-		return JSON.stringify({
-			name: f.name.trim() || autoName(f),
-			brand: f.brand || null,
-			kind: f.kind || null,
-			year: f.year || null
-		});
+		return JSON.stringify({ name: f.name.trim() || null, project: f.project, kind: f.kind, year: f.year });
 	}
 
 	async function send(url: string, method: string, payload?: string) {
@@ -65,23 +55,23 @@
 		return res.json();
 	}
 
-	async function addConference() {
-		const data = await send('/api/conferences', 'POST', body(draft));
+	async function addEvent() {
+		const data = await send('/api/events', 'POST', body(draft));
 		if (!data) return;
 		draft = empty();
 		await reload();
-		selectedId = data.conference.id;
+		selectedId = data.event.id;
 	}
 
-	async function saveConference() {
+	async function saveEvent() {
 		if (selectedId == null) return;
-		if (await send(`/api/conferences/${selectedId}`, 'PATCH', body(edit))) await reload();
+		if (await send(`/api/events/${selectedId}`, 'PATCH', body(edit))) await reload();
 	}
 
-	async function removeConference() {
+	async function removeEvent() {
 		if (selectedId == null) return;
-		if (!confirm('Veranstaltung inkl. aller Personen, Tage, Orte und Gruppen wirklich löschen?')) return;
-		await send(`/api/conferences/${selectedId}`, 'DELETE');
+		if (!confirm('Veranstaltung inkl. aller Tage, Orte und Gruppen wirklich löschen? Ist sie die letzte ihres Jahrgangs, verschwinden auch dessen Personen.')) return;
+		await send(`/api/events/${selectedId}`, 'DELETE');
 		selectedId = null;
 		await reload();
 	}
@@ -90,18 +80,16 @@
 {#snippet fieldsFor(f: Fields)}
 	<div class="grid gap-3 sm:grid-cols-3">
 		<label class="flex flex-col gap-1">
-			<span class="text-sm font-bold">Marke</span>
-			<select class="select select-bordered select-sm" bind:value={f.brand}>
-				<option value="">Keine</option>
-				{#each BRANDS as b (b.id)}
-					<option value={b.id}>{b.label}</option>
+			<span class="text-sm font-bold">Projekt</span>
+			<select class="select select-bordered select-sm" bind:value={f.project}>
+				{#each PROJECTS as p (p.id)}
+					<option value={p.id}>{p.label}</option>
 				{/each}
 			</select>
 		</label>
 		<label class="flex flex-col gap-1">
 			<span class="text-sm font-bold">Art</span>
 			<select class="select select-bordered select-sm" bind:value={f.kind}>
-				<option value="">Sonstige</option>
 				{#each EVENT_KINDS as k (k.id)}
 					<option value={k.id}>{k.long}</option>
 				{/each}
@@ -113,8 +101,8 @@
 		</label>
 	</div>
 	<label class="flex flex-col gap-1">
-		<span class="text-sm font-bold">Name</span>
-		<input class="input input-bordered input-sm" placeholder={autoName(f) || 'z.B. MUNBW 2027'} bind:value={f.name} />
+		<span class="text-sm font-bold">Eigener Name <span class="font-normal opacity-70">(optional)</span></span>
+		<input class="input input-bordered input-sm" placeholder={autoName(f)} bind:value={f.name} />
 	</label>
 {/snippet}
 
@@ -125,8 +113,8 @@
 		{#if selected}
 			{@render fieldsFor(edit)}
 			<div class="flex flex-wrap gap-2">
-				<button class="btn btn-primary btn-sm" onclick={saveConference} disabled={saving}>Speichern</button>
-				<button class="btn btn-ghost btn-sm text-error" onclick={removeConference} disabled={saving}>
+				<button class="btn btn-primary btn-sm" onclick={saveEvent} disabled={saving}>Speichern</button>
+				<button class="btn btn-ghost btn-sm text-error" onclick={removeEvent} disabled={saving}>
 					<i class="fa-solid fa-trash" aria-hidden="true"></i> Löschen
 				</button>
 			</div>
@@ -140,7 +128,7 @@
 	<section class="bg-base-200 flex flex-col gap-4 p-6">
 		<h2 class="text-primary text-xl leading-none font-light">Neue Veranstaltung</h2>
 		{@render fieldsFor(draft)}
-		<button class="btn btn-primary btn-sm self-start" onclick={addConference} disabled={saving || !(draft.name.trim() || autoName(draft))}>
+		<button class="btn btn-primary btn-sm self-start" onclick={addEvent} disabled={saving}>
 			<i class="fa-solid fa-plus" aria-hidden="true"></i> Anlegen
 		</button>
 	</section>

@@ -4,22 +4,22 @@
 	let {
 		groups,
 		people,
-		conferenceId,
+		eventId,
 		canEdit,
 		reload
-	}: { groups: Group[]; people: Person[]; conferenceId: number | null; canEdit: boolean; reload: () => void } = $props();
+	}: { groups: Group[]; people: Person[]; eventId: number | null; canEdit: boolean; reload: () => void } = $props();
 
 	let newName = $state('');
 	let saving = $state(false);
 	let expandedId = $state<number | null>(null);
 
 	async function addGroup() {
-		if (!newName.trim() || !conferenceId) return;
+		if (!newName.trim() || !eventId) return;
 		saving = true;
 		await fetch('/api/groups', {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ conferenceId, name: newName.trim() })
+			body: JSON.stringify({ eventId, name: newName.trim() })
 		});
 		newName = '';
 		saving = false;
@@ -77,7 +77,7 @@
 							value={group.scope}
 							onchange={(e) => setScope(group.id, (e.target as HTMLSelectElement).value)}
 						>
-							{#each SCOPES.filter((s) => s.id !== 'conference') as s (s.id)}<option value={s.id}>{s.label}</option>{/each}
+							{#each SCOPES.filter((s) => s.id !== 'project') as s (s.id)}<option value={s.id}>{s.label}</option>{/each}
 						</select>
 					{:else if group.scope !== 'event'}
 						<span class="badge badge-sm badge-ghost">{SCOPES.find((s) => s.id === group.scope)?.label}</span>
@@ -112,7 +112,7 @@
 				</div>
 			{:else}
 				<p class="text-sm text-base-content/60">
-					{conferenceId ? 'Noch keine Gruppen angelegt.' : 'Erst eine Konferenz auswählen.'}
+					{eventId ? 'Noch keine Gruppen angelegt.' : 'Erst eine Veranstaltung auswählen.'}
 				</p>
 			{/each}
 		</div>
@@ -123,12 +123,12 @@
 				class="input input-bordered input-sm flex-1"
 				placeholder="Name, z.B. GV"
 				bind:value={newName}
-				disabled={!conferenceId}
+				disabled={!eventId}
 			/>
 			<button
 				class="btn btn-primary btn-sm"
 				onclick={addGroup}
-				disabled={saving || !newName.trim() || !conferenceId}
+				disabled={saving || !newName.trim() || !eventId}
 				aria-label="Gruppe hinzufügen"
 			>
 				<i class="fa-solid fa-plus"></i>

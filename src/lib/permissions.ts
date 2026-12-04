@@ -1,9 +1,9 @@
 // Berechtigungen und Rollen - geteilt von Server (Prüfung) und Client (Navigation, Rollen-Editor),
 // daher ohne Server-Imports. Eine Rolle ist nur ein Bündel dieser Strings; zugewiesen wird sie
-// per E-Mail entweder für alle Veranstaltungen oder für genau eine.
+// per E-Mail entweder für alle Veranstaltungen oder für einen Jahrgang (alle seine Veranstaltungen).
 
 export const PERMISSION_GROUPS = [
-	{ label: 'Veranstaltungen', permissions: [{ id: 'conferences.manage', label: 'anlegen, bearbeiten, löschen' }] },
+	{ label: 'Veranstaltungen', permissions: [{ id: 'events.manage', label: 'anlegen, bearbeiten, löschen' }] },
 	{
 		label: 'Ablaufplan',
 		permissions: [
@@ -67,11 +67,11 @@ export interface Access {
 	globalAdmin: boolean;
 	// Aus Rollen, die für alle Veranstaltungen zugewiesen sind.
 	global: Permission[];
-	// Aus Rollen für einzelne Veranstaltungen, nach conference_id.
-	byConference: Record<number, Permission[]>;
+	// Aus Rollen für einen Jahrgang, aufgefächert auf seine Veranstaltungen (nach event id).
+	byEvent: Record<number, Permission[]>;
 }
 
-export const NO_ACCESS: Access = { globalAdmin: false, global: [], byConference: {} };
+export const NO_ACCESS: Access = { globalAdmin: false, global: [], byEvent: {} };
 
 function has(list: Permission[] | undefined, perm: Permission): boolean {
 	if (!list) return false;
@@ -79,25 +79,25 @@ function has(list: Permission[] | undefined, perm: Permission): boolean {
 	return list.includes(perm) || (!!implied && list.includes(implied));
 }
 
-// Ohne conferenceId zählt nur, was für alle Veranstaltungen gilt (z.B. Veranstaltung anlegen).
-export function can(access: Access, perm: Permission, conferenceId?: number | null): boolean {
+// Ohne eventId zählt nur, was für alle Veranstaltungen gilt (z.B. Veranstaltung anlegen).
+export function can(access: Access, perm: Permission, eventId?: number | null): boolean {
 	if (access.globalAdmin || has(access.global, perm)) return true;
-	return conferenceId != null && has(access.byConference[conferenceId], perm);
+	return eventId != null && has(access.byEvent[eventId], perm);
 }
 
 // Für Dinge ohne Veranstaltungsbezug (Slack-Status, Geocoding, Datei einlesen):
 // reicht die Berechtigung für irgendeine Veranstaltung.
 export function canSomewhere(access: Access, perm: Permission): boolean {
-	return can(access, perm) || Object.values(access.byConference).some((list) => has(list, perm));
+	return can(access, perm) || Object.values(access.byEvent).some((list) => has(list, perm));
 }
 
 // Gehört zum Orga-Team, sieht also mehr als „Mein Plan“.
 export function isStaff(access: Access): boolean {
-	return access.globalAdmin || access.global.length > 0 || Object.keys(access.byConference).length > 0;
+	return access.globalAdmin || access.global.length > 0 || Object.keys(access.byEvent).length > 0;
 }
 
-export function canSeeConference(access: Access, conferenceId: number): boolean {
-	return access.globalAdmin || access.global.length > 0 || (access.byConference[conferenceId]?.length ?? 0) > 0;
+export function canSeeEvent(access: Access, eventId: number): boolean {
+	return access.globalAdmin || access.global.length > 0 || (access.byEvent[eventId]?.length ?? 0) > 0;
 }
 
 export interface Role {
@@ -110,6 +110,6 @@ export interface RoleAssignment {
 	id: number;
 	email: string;
 	roleId: number;
-	// Marke + Jahrgang (siehe poolOf in types.ts), null = für alle Veranstaltungen
-	pool: string | null;
+	// Jahrgang, null = für alle Veranstaltungen
+	editionId: number | null;
 }

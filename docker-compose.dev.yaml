@@ -1,25 +1,17 @@
-# Nur Entwicklung: MySQL + Mock-OIDC-Provider. Die App selbst läuft auf dem Host:
-#   npm run dev:oidc   (startet diese Container und `vite dev --mode oidc`, Werte aus .env.oidc)
+# Nur Entwicklung: Postgres + Mock-OIDC-Provider. Die App selbst läuft auf dem Host:
+#   bun run dev:oidc   (startet diese Container, migriert und startet `vite dev --mode oidc`, Werte aus .env.oidc)
 # Login-Seite des Mocks: dev/mock-oidc-login.html - beliebige E-Mail oder Test-Person anklicken.
 services:
-  mysql:
-    image: mysql:8.4
-    environment:
-      - MYSQL_RANDOM_ROOT_PASSWORD=yes
-      - MYSQL_DATABASE=masterplan
-      - MYSQL_USER=masterplan
-      - MYSQL_PASSWORD=masterplan
-    ports:
-      - 3307:3306
-    volumes:
-      - masterplan-dev-mysql:/var/lib/mysql
-
   postgres:
     image: postgres:17
     environment:
       - POSTGRES_DB=masterplan
       - POSTGRES_USER=masterplan
       - POSTGRES_PASSWORD=masterplan
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U masterplan"]
+      interval: 2s
+      retries: 15
     ports:
       - 5434:5432
     volumes:
@@ -37,5 +29,4 @@ services:
       - ./dev/mock-oidc-login.html:/login.html:ro
 
 volumes:
-  masterplan-dev-mysql:
   masterplan-dev-postgres:

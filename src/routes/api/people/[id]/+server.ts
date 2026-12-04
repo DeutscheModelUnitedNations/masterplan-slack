@@ -1,18 +1,18 @@
 import { json } from '@sveltejs/kit';
-import { requireOn } from '$lib/server/auth';
-import { deletePerson, updatePerson } from '$lib/server/schedule';
+import { idParam, requireOn } from '$api/services/guard';
+import { deletePerson, updatePerson } from '$api/services/people';
 
 export async function PATCH({ request, params, locals }) {
-	const id = Number(params.id);
-	await requireOn(locals, 'people.edit', 'person', id);
-	const { name, email } = (await request.json()) as { name: string; email: string | null };
-	await updatePerson(id, name.trim(), email?.trim() || null);
+	const id = idParam(params.id);
+	await requireOn(locals.access, 'people.edit', 'person', id);
+	const { name, email } = await request.json();
+	await updatePerson(id, name, email);
 	return json({ ok: true });
 }
 
 export async function DELETE({ params, locals }) {
-	const id = Number(params.id);
-	await requireOn(locals, 'people.edit', 'person', id);
+	const id = idParam(params.id);
+	await requireOn(locals.access, 'people.edit', 'person', id);
 	await deletePerson(id);
 	return json({ ok: true });
 }

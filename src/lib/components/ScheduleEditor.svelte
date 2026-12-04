@@ -10,7 +10,7 @@
 		people,
 		locations,
 		groups,
-		conferenceId,
+		eventId,
 		selectedDayId = $bindable(null),
 		refreshKey = 0,
 		canEdit
@@ -18,7 +18,7 @@
 		people: Person[];
 		locations: Location[];
 		groups: Group[];
-		conferenceId: number | null;
+		eventId: number | null;
 		selectedDayId: number | null;
 		// Hochzaehlen, um Tage/Punkte neu zu laden (z.B. nach einem Import).
 		refreshKey?: number;
@@ -32,11 +32,11 @@
 	let loadingItems = $state(false);
 
 	async function loadDays() {
-		if (!conferenceId) {
+		if (!eventId) {
 			days = [];
 			return;
 		}
-		const res = await fetch(`/api/schedule/days?conferenceId=${conferenceId}`);
+		const res = await fetch(`/api/schedule/days?eventId=${eventId}`);
 		const data = await res.json();
 		days = data.days;
 		if (selectedDayId != null && !days.some((d) => d.id === selectedDayId)) selectedDayId = null;
@@ -56,7 +56,7 @@
 	}
 
 	$effect(() => {
-		conferenceId;
+		eventId;
 		selectedDayId = null;
 		loadDays();
 	});
@@ -79,11 +79,11 @@
 	let selectedDay = $derived(days.find((d) => d.id === selectedDayId) ?? null);
 
 	async function addDay() {
-		if (!newDayLabel.trim() || !conferenceId) return;
+		if (!newDayLabel.trim() || !eventId) return;
 		const res = await fetch('/api/schedule/days', {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ conferenceId, label: newDayLabel.trim(), date: newDayDate || null })
+			body: JSON.stringify({ eventId, label: newDayLabel.trim(), date: newDayDate || null })
 		});
 		const data = await res.json();
 		newDayLabel = '';
@@ -127,6 +127,7 @@
 	let editingItem = $state<ScheduleItem | null>(null);
 	let itemTime = $state('');
 	let itemEndTime = $state('');
+	let itemTimeNote = $state('');
 	let itemTitle = $state('');
 	let itemLocationId = $state<number | null>(null);
 	let itemTeamInfo = $state(false);
@@ -140,6 +141,7 @@
 		editingItem = null;
 		itemTime = '';
 		itemEndTime = '';
+		itemTimeNote = '';
 		itemTitle = '';
 		itemLocationId = null;
 		itemTeamInfo = false;
@@ -152,8 +154,9 @@
 
 	function openEditItem(item: ScheduleItem) {
 		editingItem = item;
-		itemTime = item.time;
+		itemTime = item.time ?? '';
 		itemEndTime = item.endTime ?? '';
+		itemTimeNote = item.timeNote ?? '';
 		itemTitle = item.title;
 		itemLocationId = item.locationId;
 		itemTeamInfo = item.teamInfo;
@@ -193,8 +196,9 @@
 		if (!selectedDayId) return;
 		const body = {
 			dayId: selectedDayId,
-			time: itemTime.trim(),
-			endTime: itemEndTime.trim() || null,
+			time: itemTime || null,
+			endTime: itemEndTime || null,
+			timeNote: itemTimeNote.trim() || null,
 			title: itemTitle.trim(),
 			locationId: itemLocationId,
 			teamInfo: itemTeamInfo,
@@ -255,8 +259,8 @@
 <div class="flex flex-col">
 	<div class="flex flex-col gap-4">
 
-		{#if !conferenceId}
-			<p class="text-sm text-base-content/60">Erst eine Konferenz auswählen.</p>
+		{#if !eventId}
+			<p class="text-sm text-base-content/60">Erst eine Veranstaltung auswählen.</p>
 		{:else}
 			<DayTabs {days} bind:selectedId={selectedDayId} />
 
@@ -340,11 +344,15 @@
 			<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
 				<fieldset class="fieldset">
 					<legend class="fieldset-legend">Von</legend>
-					<input class="input input-bordered w-full" placeholder="09:00" bind:value={itemTime} />
+					<input class="input input-bordered w-full" type="time" bind:value={itemTime} />
 				</fieldset>
 				<fieldset class="fieldset">
 					<legend class="fieldset-legend">Bis (optional)</legend>
-					<input class="input input-bordered w-full" placeholder="10:30" bind:value={itemEndTime} />
+					<input class="input input-bordered w-full" type="time" bind:value={itemEndTime} />
+				</fieldset>
+				<fieldset class="fieldset col-span-2 sm:col-span-4">
+					<legend class="fieldset-legend">Zeit-Hinweis (optional, z.B. „danach“, „open end“)</legend>
+					<input class="input input-bordered w-full" bind:value={itemTimeNote} />
 				</fieldset>
 				<fieldset class="fieldset col-span-2">
 					<legend class="fieldset-legend">Programmpunkt</legend>

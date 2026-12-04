@@ -2,7 +2,7 @@
 // (ein Blatt pro Tag, erst Kopfspalten wie Uhrzeit/Programmpunkt/Ort, danach
 // eine Spalte pro Person mit "1") die Spalten und baut daraus ein ImportPayload.
 // Laeuft im Browser, damit die Zuordnung vor dem Speichern angepasst werden kann;
-// der Server liefert nur die rohen Zellen (siehe server/spreadsheet.ts).
+// der Server liefert nur die rohen Zellen (siehe src/api/services/spreadsheet.ts).
 
 export interface RawSheet {
 	name: string;
@@ -11,12 +11,13 @@ export interface RawSheet {
 
 export type SheetRole = 'day' | 'groups' | 'locations' | 'people' | 'ignore';
 
-export const HEAD_FIELDS = ['time', 'endTime', 'title', 'location', 'teamInfo', 'date', 'group'] as const;
+export const HEAD_FIELDS = ['time', 'endTime', 'timeNote', 'title', 'location', 'teamInfo', 'date', 'group'] as const;
 export type HeadField = (typeof HEAD_FIELDS)[number];
 
 export const HEAD_FIELD_LABELS: Record<HeadField, string> = {
 	time: 'Uhrzeit',
 	endTime: 'Bis',
+	timeNote: 'Zeit-Hinweis',
 	title: 'Programmpunkt',
 	location: 'Ort',
 	teamInfo: 'Team-Info',
@@ -33,8 +34,10 @@ export interface DaySheetMapping {
 }
 
 export interface ImportItem {
-	time: string;
+	// "HH:MM" oder null; nicht erkannte Zeitangaben ("danach", "open end") landen in timeNote
+	time: string | null;
 	endTime: string | null;
+	timeNote: string | null;
 	title: string;
 	location: string | null;
 	teamInfo: boolean;
@@ -80,6 +83,7 @@ function norm(s: string): string {
 const HEADER_PATTERNS: Record<HeadField, RegExp> = {
 	time: /^(uhrzeit|zeit|von|beginn|start|time|wann)$/,
 	endTime: /^(bis|ende|end|end time|endzeit)$/,
+	timeNote: /^(zeit ?hinweis|zeit ?notiz)$/,
 	title: /^(programmpunkt|programm|was|titel|title|aktivitat|beschreibung|event|punkt|termin)$/,
 	location: /^(ort|location|raum|wo|venue)$/,
 	teamInfo: /^(team ?info|teammitglieder)$/,
@@ -174,28 +178,29 @@ function hhmm(h: number, m: number): string | null {
 	return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
-// "09:00", "9.00 Uhr", "09:00 - 10:30", "9-10 Uhr", 0.375 (Tagesbruchteil)
-export function parseTimeRange(raw: string): { time: string; endTime: string | null } {
+// "09:00", "9.00 Uhr", "15,45", "09:00 - 10:30", "9-10 Uhr", 0.375 (Tagesbruchteil).
+// "-", "–", "." heißen "keine Zeit"; anderer Text ("danach", "open end") wird zum Hinweis.
+export function parseTimeRange(raw: string): { time: string | null; endTime: string | null; note: string | null } {
 	const s = raw.trim().replace(/^\d{4}-\d{2}-\d{2}\s*/, '');
-	if (!s) return { time: '', endTime: null };
+	if (!s || /^[-–.]+$/.test(s)) return { time: null, endTime: null, note: null };
 
 	const num = Number(s);
 	if (!Number.isNaN(num) && num > 0 && num < 1) {
 		const total = Math.round(num * 24 * 60);
-		return { time: hhmm(Math.floor(total / 60), total % 60) ?? s, endTime: null };
+		const time = hhmm(Math.floor(total / 60), total % 60);
+		return time ? { time, endTime: null, note: null } : { time: null, endTime: null, note: s };
 	}
 
-	const times = [...s.matchAll(/(\d{1,2})[:.](\d{2})(?!\d)/g)]
+	const times = [...s.matchAll(/(\d{1,2})[:.,](\d{2})(?!\d)/g)]
 		.map((m) => hhmm(Number(m[1]), Number(m[2])))
 		.filter((t): t is string => t != null);
-	if (times.length > 0) return { time: times[0], endTime: times[1] ?? null };
+	if (times.length > 0) return { time: times[0], endTime: times[1] ?? null, note: null };
 
 	const hours = /^(\d{1,2})\s*(?:uhr)?\s*(?:(?:-|–|bis)\s*(\d{1,2})\s*(?:uhr)?)?$/i.exec(s);
-	if (hours) {
-		return { time: hhmm(Number(hours[1]), 0) ?? s, endTime: hours[2] ? hhmm(Number(hours[2]), 0) : null };
-	}
-	// Nicht erkannt: Text behalten, der Kalender zeigt den Punkt dann "ohne Zeit".
-	return { time: s, endTime: null };
+	const start = hours && hhmm(Number(hours[1]), 0);
+	if (start) return { time: start, endTime: hours[2] ? hhmm(Number(hours[2]), 0) : null, note: null };
+	// Nicht erkannt: als Hinweis behalten, der Kalender zeigt den Punkt dann "ohne Zeit".
+	return { time: null, endTime: null, note: s };
 }
 
 export function isAssigned(raw: string): boolean {
@@ -281,7 +286,8 @@ export function parseDaySheet(
 
 		const range = parseTimeRange(cell(row, columns.time));
 		const endRaw = cell(row, columns.endTime);
-		const endTime = endRaw ? parseTimeRange(endRaw).time || null : range.endTime;
+		const end = endRaw ? parseTimeRange(endRaw) : { time: range.endTime, note: null };
+		const timeNote = [range.note, end.note, cell(row, columns.timeNote)].filter(Boolean).join(' · ') || null;
 
 		const people = new Set(persons.filter((p) => isAssigned(row[p.col] ?? '')).map((p) => p.name));
 		// Gruppen-Mapping-Spalte wie im alten Tool: "Vorstand;Presse" oder "Alle".
@@ -292,7 +298,8 @@ export function parseDaySheet(
 
 		items.push({
 			time: range.time,
-			endTime,
+			endTime: end.time,
+			timeNote,
 			title,
 			location: emptyish(cell(row, columns.location)) ? null : cell(row, columns.location),
 			teamInfo: isAssigned(cell(row, columns.teamInfo)),

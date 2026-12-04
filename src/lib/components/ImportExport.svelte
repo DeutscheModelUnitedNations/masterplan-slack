@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Group, Person } from '$lib/types';
+	import { timeLabel, type Group, type Person } from '$lib/types';
 	import {
 		HEAD_FIELDS,
 		HEAD_FIELD_LABELS,
@@ -18,8 +18,8 @@
 	} from '$lib/import';
 
 	let {
-		conferenceId,
-		conferenceName,
+		eventId,
+		eventName,
 		people,
 		groups,
 		googleAccount,
@@ -27,8 +27,8 @@
 		canExport,
 		onImported
 	}: {
-		conferenceId: number | null;
-		conferenceName: string;
+		eventId: number | null;
+		eventName: string;
 		people: Person[];
 		groups: Group[];
 		googleAccount: string | null;
@@ -137,14 +137,14 @@
 	let totalItems = $derived(payload.days.reduce((sum, d) => sum + d.items.length, 0));
 
 	async function doImport() {
-		if (!conferenceId) return;
+		if (!eventId) return;
 		importing = true;
 		errorMsg = null;
 		try {
 			const res = await fetch('/api/import', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ conferenceId, payload: $state.snapshot(payload) })
+				body: JSON.stringify({ eventId, payload: $state.snapshot(payload) })
 			});
 			const data = await res.json();
 			if (!res.ok) throw new Error(data.message ?? 'Import fehlgeschlagen.');
@@ -161,8 +161,8 @@
 <div class="flex flex-col">
 	<div class="flex flex-col gap-4">
 		<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">Import / Export</h2>
-		{#if !conferenceId}
-			<p class="text-sm text-base-content/60">Erst eine Konferenz auswählen.</p>
+		{#if !eventId}
+			<p class="text-sm text-base-content/60">Erst eine Veranstaltung auswählen.</p>
 		{:else}
 			<p class="text-sm text-base-content/60">
 				Masterpläne aus Google Sheets oder Excel übernehmen – ein Blatt pro Tag, danach eine Spalte pro Person.
@@ -174,7 +174,7 @@
 					</button>
 				{/if}
 				{#if canExport}
-					<a class="btn btn-outline btn-sm" href="/api/export?conferenceId={conferenceId}" download>
+					<a class="btn btn-outline btn-sm" href="/api/export?eventId={eventId}" download>
 						<i class="fa-solid fa-file-export"></i> Exportieren
 					</a>
 				{/if}
@@ -188,7 +188,7 @@
 		<div class="modal-box max-w-4xl">
 			<h3 class="font-bold text-lg mb-1">Masterplan importieren</h3>
 			<p class="text-sm text-base-content/60 mb-4">
-				Ziel: <strong>{conferenceName}</strong>. Personen, Orte und Gruppen werden über den Namen zugeordnet und
+				Ziel: <strong>{eventName}</strong>. Personen, Orte und Gruppen werden über den Namen zugeordnet und
 				fehlende automatisch angelegt.
 			</p>
 
@@ -326,7 +326,7 @@
 												<tbody>
 													{#each parsed.day.items.slice(0, 8) as item, k (k)}
 														<tr>
-															<td class="font-mono whitespace-nowrap">{item.time}{#if item.endTime}–{item.endTime}{/if}</td>
+															<td class="font-mono whitespace-nowrap">{timeLabel(item)}</td>
 															<td>{item.title}</td>
 															<td>{item.location ?? ''}</td>
 															<td class="text-base-content/60">

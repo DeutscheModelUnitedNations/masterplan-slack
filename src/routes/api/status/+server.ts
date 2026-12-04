@@ -1,9 +1,9 @@
 import { json } from '@sveltejs/kit';
-import { requireSomewhere } from '$lib/server/auth';
-import { getStatus } from '$lib/server/slack';
+import { requireSomewhere } from '$api/services/guard';
+import { getStatus } from '$api/services/slack';
+import { workspaceParam } from '$api/services/slackParams';
 
-export async function GET({ locals }) {
-	requireSomewhere(locals, 'slack.send_test');
-	const status = await getStatus();
-	return json({ status });
+export async function GET({ url, locals }) {
+	requireSomewhere(locals.access, 'slack.send_test');
+	return json({ status: await getStatus(workspaceParam(url.searchParams.get('workspace')) ?? 'DMUN') });
 }

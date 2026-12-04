@@ -1,22 +1,16 @@
-import { error, json } from '@sveltejs/kit';
-import { conferenceIdParam, requireOneOf, requirePermission } from '$lib/server/auth';
-import { createDay, listDays } from '$lib/server/schedule';
+import { json } from '@sveltejs/kit';
+import { idParam, requireOneOf, requirePermission } from '$api/services/guard';
+import { createDay, listDays } from '$api/services/schedule';
 
 // Der Slack-Versand wählt auch einen Tag - slack.send_test reicht daher auch.
 export async function GET({ url, locals }) {
-	const conferenceId = conferenceIdParam(url.searchParams.get('conferenceId'));
-	requireOneOf(locals, ['schedule.read', 'slack.send_test'], conferenceId);
-	return json({ days: await listDays(conferenceId) });
+	const eventId = idParam(url.searchParams.get('eventId'), 'eventId');
+	requireOneOf(locals.access, ['schedule.read', 'slack.send_test'], eventId);
+	return json({ days: await listDays(eventId) });
 }
 
 export async function POST({ request, locals }) {
-	const { conferenceId, label, date } = (await request.json()) as {
-		conferenceId: number;
-		label: string;
-		date?: string | null;
-	};
-	requirePermission(locals, 'schedule.edit', conferenceIdParam(conferenceId));
-	if (!label?.trim()) error(400, 'Bezeichnung fehlt.');
-	const day = await createDay(conferenceId, label.trim(), date ?? null);
-	return json({ day });
+	const { eventId, label, date } = await request.json();
+	requirePermission(locals.access, 'schedule.edit', idParam(eventId, 'eventId'));
+	return json({ day: await createDay(eventId, label, date) });
 }

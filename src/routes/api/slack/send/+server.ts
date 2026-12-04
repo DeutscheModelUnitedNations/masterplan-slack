@@ -1,20 +1,23 @@
 import { json } from '@sveltejs/kit';
-import { conferenceIdParam, requirePermission } from '$lib/server/auth';
-import { sendMessages, summarizeSend } from '$lib/server/slack';
+import { workspaceOf } from '$lib/types';
+import { getEvent } from '$api/services/events';
+import { idParam, requirePermission } from '$api/services/guard';
+import { sendMessages, summarizeSend } from '$api/services/slack';
+import { workspaceParam } from '$api/services/slackParams';
 
-// Echter Versand braucht slack.send_live für die Veranstaltung, deren Plan verschickt wird.
+// Echter Versand braucht slack.send_live für die Veranstaltung, deren Plan verschickt wird. Der
+// Workspace folgt ihrem Projekt, außer er wird für diese Anfrage ausdrücklich gewählt.
 export async function POST({ request, locals }) {
-	const { entries, test, conferenceId } = (await request.json()) as {
+	const { entries, test, eventId, workspace } = (await request.json()) as {
 		entries: { recipient: string; text: string }[];
 		test: boolean;
-		conferenceId: number;
+		eventId: number;
+		workspace?: string;
 	};
-	requirePermission(locals, test === false ? 'slack.send_live' : 'slack.send_test', conferenceIdParam(conferenceId));
+	const id = idParam(eventId, 'eventId');
+	requirePermission(locals.access, test === false ? 'slack.send_live' : 'slack.send_test', id);
+	if (entries.length === 0) return json({ message: 'Es sind keine Empfänger zum Senden ausgewählt.' });
 
-	if (entries.length === 0) {
-		return json({ message: 'Es sind keine Empfänger zum Senden ausgewählt.' });
-	}
-
-	const results = await sendMessages(entries, test !== false);
-	return json({ message: summarizeSend(results) });
+	const ws = workspaceParam(workspace) ?? workspaceOf((await getEvent(id)).project);
+	return json({ message: summarizeSend(await sendMessages(ws, entries, test !== false)) });
 }

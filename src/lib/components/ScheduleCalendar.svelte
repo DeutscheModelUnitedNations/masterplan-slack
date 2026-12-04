@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Person, ScheduleItem } from '$lib/types';
+	import { timeLabel, type Person, type ScheduleItem } from '$lib/types';
 	import LocationMap from './LocationMap.svelte';
 	import { parseMinutes, toISODate } from '$lib/utils/dates';
 
@@ -221,7 +221,7 @@
 						class="flex items-center gap-2 text-left text-sm border border-base-300 px-2 py-1 hover:bg-base-200"
 						onclick={() => (selected = item)}
 					>
-						<span class="badge badge-ghost badge-sm shrink-0">ohne Zeit</span>
+						<span class="badge badge-ghost badge-sm shrink-0">{item.timeNote ?? 'ohne Zeit'}</span>
 						<span class="font-medium truncate">{item.title}</span>
 						{#if item.teamInfo}<span class="badge badge-ghost badge-xs shrink-0">Team-Info</span>{/if}
 					</button>
@@ -298,7 +298,7 @@
 		<div class="modal-box">
 			<h3 class="font-bold text-lg mb-1">{selected.title}</h3>
 			<p class="text-sm text-base-content/60 mb-3 font-mono">
-				{selected.time || '–'}{#if selected.endTime}–{selected.endTime}{/if}
+				{timeLabel(selected) || '–'}
 			</p>
 
 			{#if selected.teamInfo}

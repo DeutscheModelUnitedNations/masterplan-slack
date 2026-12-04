@@ -1,6 +1,6 @@
-export type Workspace = 'MUNBW' | 'MUNBB' | 'MUN-SH' | 'DMUN';
+export type Workspace = 'DMUN' | 'MUN-SH' | 'MUNBW';
 
-export const WORKSPACES: Workspace[] = ['MUNBW', 'MUNBB', 'MUN-SH', 'DMUN'];
+export const WORKSPACES: Workspace[] = ['DMUN', 'MUN-SH', 'MUNBW'];
 
 export interface SlackStatus {
 	connected: boolean;
@@ -28,13 +28,15 @@ export interface MessageEntry {
 	messageBody: string;
 }
 
-// Marke bestimmt Akzentfarbe, Logo und den passenden Slack-Workspace.
-export type Brand = 'dmun' | 'munsh' | 'munbw';
-export const BRANDS: { id: Brand; label: string; workspace: Workspace }[] = [
+// Projekt (DMUN e.V. und seine Konferenzen) bestimmt Akzentfarbe, Logo und den Slack-Workspace.
+export type Project = 'dmun' | 'munsh' | 'munbw';
+export const PROJECTS: { id: Project; label: string; workspace: Workspace }[] = [
 	{ id: 'dmun', label: 'DMUN', workspace: 'DMUN' },
 	{ id: 'munsh', label: 'MUN-SH', workspace: 'MUN-SH' },
 	{ id: 'munbw', label: 'MUNBW', workspace: 'MUNBW' }
 ];
+export const projectLabel = (p: Project) => PROJECTS.find((x) => x.id === p)?.label ?? p;
+export const workspaceOf = (p: Project) => PROJECTS.find((x) => x.id === p)?.workspace ?? 'DMUN';
 
 // Art der Veranstaltung innerhalb eines Jahrgangs.
 export type EventKind = 'konferenz' | 'vbt' | 'epl';
@@ -44,37 +46,42 @@ export const EVENT_KINDS: { id: EventKind; label: string; long: string }[] = [
 	{ id: 'epl', label: 'EPL-WE', long: 'EPL-Wochenende' }
 ];
 
-// Eine "Konferenz" in der DB ist eine Veranstaltung: z.B. MUN-SH 2027 Konferenz,
-// MUN-SH 2027 VBT. Marke, Art und Jahrgang sind optional (alte Datensaetze).
-export interface Conference {
+// Eine Veranstaltung (z.B. MUN-SH 2027 VBT) gehört zu genau einem Jahrgang (Projekt + Jahr).
+// VBT, Konferenz und EPL eines Jahrgangs teilen sich Personen und Rollen-Zuweisungen.
+export interface Event {
 	id: number;
-	name: string;
-	brand: Brand | null;
-	kind: EventKind | null;
-	year: number | null;
+	editionId: number;
+	project: Project;
+	year: number;
+	kind: EventKind;
+	// Eigener Name, nur für Sonderfälle - sonst gilt eventLabel().
+	name: string | null;
 }
 
-// Pool = Marke + Jahrgang (z.B. "munbw-2027"): teilen sich Personen und Rollen-Zuweisungen.
-// Muss zu POOL_EXPR in lib/server/db.ts passen.
-export function poolOf(c: Conference): string {
-	return c.brand && c.year ? `${c.brand}-${c.year}` : `c${c.id}`;
+// "MUNBW 2027" - der Jahrgang.
+export function editionLabel(e: Pick<Event, 'project' | 'year'>): string {
+	return `${projectLabel(e.project)} ${e.year}`;
 }
-export function poolLabel(c: Conference): string {
-	return c.brand && c.year ? `${BRANDS.find((b) => b.id === c.brand)?.label} ${c.year}` : c.name;
+
+// Anzeigename: eigener Name oder "MUNBW 2027" / "MUNBW 2027 VBT".
+export function eventLabel(e: Pick<Event, 'project' | 'year' | 'kind' | 'name'>): string {
+	if (e.name?.trim()) return e.name.trim();
+	const kind = e.kind === 'konferenz' ? '' : ` ${EVENT_KINDS.find((k) => k.id === e.kind)?.label ?? ''}`;
+	return `${editionLabel(e)}${kind}`;
 }
 
 export interface Person {
 	id: number;
-	conferenceId: number;
+	editionId: number;
 	name: string;
-	// Einziger Schluessel fuers Login: nur wer hier genau seine Login-E-Mail
-	// hinterlegt hat, sieht diesen Zeitplan - siehe findPeopleForEmail().
+	// Einziger Schlüssel fürs Login: nur wer hier genau seine Login-E-Mail hinterlegt hat, sieht
+	// diesen Zeitplan - siehe findPeopleForEmail(). Immer klein geschrieben.
 	email: string | null;
 }
 
 export interface ScheduleDay {
 	id: number;
-	conferenceId: number;
+	eventId: number;
 	label: string;
 	// ISO-Datum (YYYY-MM-DD) oder null, wenn der Tag (noch) keinem Kalendertag zugeordnet ist.
 	date: string | null;
@@ -82,17 +89,17 @@ export interface ScheduleDay {
 }
 
 // Reichweite von Gruppen und Orten: nur diese Veranstaltung, alle des Jahrgangs
-// (Marke + Jahr, z.B. VBT und Konferenz) oder - nur Orte - alle Jahrgänge der Marke.
-export type Scope = 'event' | 'year' | 'conference';
+// (z.B. VBT und Konferenz) oder - nur Orte - alle Jahrgänge des Projekts.
+export type Scope = 'event' | 'year' | 'project';
 export const SCOPES: { id: Scope; label: string }[] = [
 	{ id: 'event', label: 'Nur diese Veranstaltung' },
 	{ id: 'year', label: 'Ganzer Jahrgang' },
-	{ id: 'conference', label: 'Alle Jahrgänge der Konferenz' }
+	{ id: 'project', label: 'Alle Jahrgänge des Projekts' }
 ];
 
 export interface Location {
 	id: number;
-	conferenceId: number;
+	eventId: number;
 	name: string;
 	scope: Scope;
 	lat: number | null;
@@ -102,8 +109,11 @@ export interface Location {
 export interface ScheduleItem {
 	id: number;
 	dayId: number;
-	time: string;
+	// "HH:MM" oder null (ohne Uhrzeit)
+	time: string | null;
 	endTime: string | null;
+	// Freitext statt/neben der Uhrzeit, z.B. "danach", "open end"
+	timeNote: string | null;
 	title: string;
 	locationId: number | null;
 	location: Location | null;
@@ -112,9 +122,16 @@ export interface ScheduleItem {
 	personIds: number[];
 }
 
+// Uhrzeit-Spalte für Anzeige und Slack-Nachricht: "09:00–10:30", "danach", "09:00 (danach)".
+export function timeLabel(item: Pick<ScheduleItem, 'time' | 'endTime' | 'timeNote'>): string {
+	const range = item.time ? (item.endTime ? `${item.time}–${item.endTime}` : item.time) : '';
+	if (!item.timeNote) return range;
+	return range ? `${range} (${item.timeNote})` : item.timeNote;
+}
+
 export interface Group {
 	id: number;
-	conferenceId: number;
+	eventId: number;
 	name: string;
 	scope: Scope;
 	personIds: number[];

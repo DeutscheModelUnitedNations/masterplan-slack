@@ -4,10 +4,10 @@
 
 	let {
 		locations,
-		conferenceId,
+		eventId,
 		canEdit,
 		reload
-	}: { locations: Location[]; conferenceId: number | null; canEdit: boolean; reload: () => void } = $props();
+	}: { locations: Location[]; eventId: number | null; canEdit: boolean; reload: () => void } = $props();
 
 	let newName = $state('');
 	let newLat = $state<number | null>(null);
@@ -55,12 +55,12 @@
 	}
 
 	async function addLocation() {
-		if (!newName.trim() || !conferenceId) return;
+		if (!newName.trim() || !eventId) return;
 		saving = true;
 		await fetch('/api/locations', {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ conferenceId, name: newName.trim(), lat: newLat, lng: newLng })
+			body: JSON.stringify({ eventId, name: newName.trim(), lat: newLat, lng: newLng })
 		});
 		newName = '';
 		newLat = null;
@@ -111,7 +111,7 @@
 				</div>
 			{:else}
 				<p class="text-sm text-base-content/60">
-					{conferenceId ? 'Noch keine Locations angelegt.' : 'Erst eine Konferenz auswählen.'}
+					{eventId ? 'Noch keine Locations angelegt.' : 'Erst eine Veranstaltung auswählen.'}
 				</p>
 			{/each}
 		</div>
@@ -123,7 +123,7 @@
 				class="input input-bordered input-sm w-full"
 				placeholder="z.B. Plenarsaal"
 				bind:value={newName}
-				disabled={!conferenceId}
+				disabled={!eventId}
 			/>
 		</fieldset>
 
@@ -134,13 +134,13 @@
 					class="input input-bordered input-sm flex-1"
 					placeholder="z.B. Rathausplatz 1, Stuttgart"
 					bind:value={addressQuery}
-					disabled={!conferenceId}
+					disabled={!eventId}
 					onkeydown={(e) => e.key === 'Enter' && searchAddress()}
 				/>
 				<button
 					class="btn btn-outline btn-sm"
 					onclick={searchAddress}
-					disabled={!conferenceId || searching || addressQuery.trim().length < 3}
+					disabled={!eventId || searching || addressQuery.trim().length < 3}
 					aria-label="Adresse suchen"
 				>
 					{#if searching}
@@ -170,7 +170,7 @@
 			<button
 				class="btn btn-ghost btn-xs"
 				onclick={() => (showPicker = !showPicker)}
-				disabled={!conferenceId}
+				disabled={!eventId}
 			>
 				<i class="fa-solid fa-map-location-dot"></i>
 				{showPicker ? 'Karte ausblenden' : 'Koordinate stattdessen auf Karte setzen'}
@@ -178,7 +178,7 @@
 			<button
 				class="btn btn-primary btn-sm"
 				onclick={addLocation}
-				disabled={saving || !newName.trim() || !conferenceId}
+				disabled={saving || !newName.trim() || !eventId}
 				aria-label="Location hinzufügen"
 			>
 				<i class="fa-solid fa-plus"></i>

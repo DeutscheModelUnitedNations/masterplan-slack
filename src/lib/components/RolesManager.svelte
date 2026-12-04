@@ -1,13 +1,13 @@
 <!--
 	Rollen bündeln Berechtigungen; Zuweisungen geben eine Rolle per E-Mail für alle Veranstaltungen
-	oder einen Jahrgang (Marke + Jahr, also alle Veranstaltungen darin). Rollen selbst ändern nur, wer
+	oder einen Jahrgang (Projekt + Jahr, also alle Veranstaltungen darin). Rollen selbst ändern nur, wer
 	roles.manage für alle hat; Zuweisungen auch, wer es nur für einen Jahrgang hat. Der Server lässt nur Rechte weitergeben, die man selbst hat.
 -->
 <script lang="ts">
 	import { PERMISSION_GROUPS, can, type Access, type Permission, type Role, type RoleAssignment } from '$lib/permissions';
-	import { poolLabel, poolOf, type Conference } from '$lib/types';
+	import { editionLabel, type Event } from '$lib/types';
 
-	let { access, conferences }: { access: Access; conferences: Conference[] } = $props();
+	let { access, events }: { access: Access; events: Event[] } = $props();
 
 	let roles = $state<Role[]>([]);
 	let assignments = $state<RoleAssignment[]>([]);
@@ -16,12 +16,12 @@
 
 	const editRoles = $derived(can(access, 'roles.manage'));
 	// Geltungsbereiche, in denen zugewiesen werden darf: '' = alle Veranstaltungen, sonst ein Jahrgang.
-	const pools = $derived([
-		...new Map(conferences.map((c) => [poolOf(c), { id: poolOf(c), name: poolLabel(c), conferenceId: c.id }])).values()
+	const editions = $derived([
+		...new Map(events.map((e) => [e.editionId, { id: String(e.editionId), name: editionLabel(e), eventId: e.id }])).values()
 	]);
 	const scopes = $derived([
 		...(editRoles ? [{ id: '', name: 'Alle Veranstaltungen' }] : []),
-		...pools.filter((p) => can(access, 'roles.manage', p.conferenceId))
+		...editions.filter((p) => can(access, 'roles.manage', p.eventId))
 	]);
 
 	async function load() {
@@ -64,14 +64,14 @@
 		await call('/api/roles/assignments', 'POST', {
 			email: newEmail,
 			roleId: newRoleId,
-			pool: newScope || null
+			editionId: newScope ? Number(newScope) : null
 		});
 		if (!error) newEmail = '';
 	}
 
 	const roleName = (id: number) => roles.find((r) => r.id === id)?.name ?? '?';
-	const scopeName = (pool: string | null) =>
-		pool == null ? 'Alle Veranstaltungen' : (pools.find((p) => p.id === pool)?.name ?? pool);
+	const scopeName = (editionId: number | null) =>
+		editionId == null ? 'Alle Veranstaltungen' : (editions.find((p) => p.id === String(editionId))?.name ?? `Jahrgang ${editionId}`);
 </script>
 
 <div class="flex flex-col gap-8">
@@ -105,7 +105,7 @@
 						<tr>
 							<td>{a.email}</td>
 							<td>{roleName(a.roleId)}</td>
-							<td>{scopeName(a.pool)}</td>
+							<td>{scopeName(a.editionId)}</td>
 							<td class="text-right">
 								<button
 									class="btn btn-ghost btn-xs text-error"

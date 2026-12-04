@@ -1,0 +1,216 @@
+import { error } from '@sveltejs/kit';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { bestSlackMatch, matchQuality } from '$lib/matching';
+import { timeLabel, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackUser } from '$lib/types';
+import { db, schema, type Executor } from '$api/db/db';
+import { listPeople } from './people';
+
+const { locations, scheduleAssignments, scheduleDays, scheduleItems } = schema;
+
+// ---- Tage -------------------------------------------------------------------
+
+export function normalizeDate(date: unknown): string | null {
+	return typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
+}
+
+function requireLabel(label: unknown): string {
+	const l = typeof label === 'string' ? label.trim() : '';
+	if (!l) error(400, 'Bezeichnung fehlt.');
+	return l;
+}
+
+// Datierte Tage chronologisch, undatierte danach in Anlage-Reihenfolge.
+export async function listDays(eventId: number, q: Executor = db): Promise<ScheduleDay[]> {
+	return q
+		.select({ id: scheduleDays.id, eventId: scheduleDays.eventId, label: scheduleDays.label, date: scheduleDays.date, sortOrder: scheduleDays.sortOrder })
+		.from(scheduleDays)
+		.where(eq(scheduleDays.eventId, eventId))
+		.orderBy(sql`${scheduleDays.date} asc nulls last`, asc(scheduleDays.sortOrder), asc(scheduleDays.id));
+}
+
+export async function getDay(id: number): Promise<ScheduleDay> {
+	const [day] = await db.select().from(scheduleDays).where(eq(scheduleDays.id, id));
+	if (!day) error(404, 'Tag nicht gefunden.');
+	return day;
+}
+
+export async function createDay(eventId: number, label: unknown, date: unknown, q: Executor = db): Promise<ScheduleDay> {
+	const [row] = await q
+		.insert(scheduleDays)
+		.values({
+			eventId,
+			label: requireLabel(label),
+			date: normalizeDate(date),
+			sortOrder: sql`(select coalesce(max(${scheduleDays.sortOrder}), -1) + 1 from ${scheduleDays} where ${scheduleDays.eventId} = ${eventId})`
+		})
+		.returning();
+	return row;
+}
+
+export async function updateDay(id: number, label: unknown, date: unknown): Promise<void> {
+	await db.update(scheduleDays).set({ label: requireLabel(label), date: normalizeDate(date) }).where(eq(scheduleDays.id, id));
+}
+
+export async function deleteDay(id: number): Promise<void> {
+	await db.delete(scheduleDays).where(eq(scheduleDays.id, id));
+}
+
+// ---- Uhrzeiten ----------------------------------------------------------------
+
+// "9:00", "09:00", "09:00:00" -> "09:00"; leer -> null; alles andere ist ein Fehler.
+export function parseTime(value: unknown): string | null {
+	const s = typeof value === 'string' ? value.trim() : '';
+	if (!s) return null;
+	const m = /^(\d{1,2})[:.](\d{2})(?::\d{2})?$/.exec(s);
+	if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) error(400, `Ungültige Uhrzeit: ${s}`);
+	return `${m[1].padStart(2, '0')}:${m[2]}`;
+}
+
+const hhmm = (t: string | null) => (t ? t.slice(0, 5) : null);
+const note = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null);
+
+// ---- Programmpunkte + Zuordnungen -------------------------------------------
+
+export async function listItems(dayIds: number[], q: Executor = db): Promise<ScheduleItem[]> {
+	if (dayIds.length === 0) return [];
+	const rows = await q
+		.select({ item: scheduleItems, location: locations })
+		.from(scheduleItems)
+		.leftJoin(locations, eq(locations.id, scheduleItems.locationId))
+		.where(inArray(scheduleItems.dayId, dayIds))
+		.orderBy(asc(scheduleItems.sortOrder), asc(scheduleItems.id));
+	if (rows.length === 0) return [];
+	const assignments = await q
+		.select()
+		.from(scheduleAssignments)
+		.where(
+			inArray(
+				scheduleAssignments.itemId,
+				rows.map((r) => r.item.id)
+			)
+		);
+	return rows.map(({ item, location }) => ({
+		id: item.id,
+		dayId: item.dayId,
+		time: hhmm(item.time),
+		endTime: hhmm(item.endTime),
+		timeNote: item.timeNote,
+		title: item.title,
+		locationId: item.locationId,
+		location,
+		teamInfo: item.teamInfo,
+		sortOrder: item.sortOrder,
+		personIds: assignments.filter((a) => a.itemId === item.id).map((a) => a.personId)
+	}));
+}
+
+export interface ItemInput {
+	time?: unknown;
+	endTime?: unknown;
+	timeNote?: unknown;
+	title?: unknown;
+	locationId?: number | null;
+	teamInfo?: unknown;
+}
+
+function itemValues(input: ItemInput) {
+	const title = typeof input.title === 'string' ? input.title.trim() : '';
+	if (!title) error(400, 'Programmpunkt fehlt.');
+	return {
+		time: parseTime(input.time),
+		endTime: parseTime(input.endTime),
+		timeNote: note(input.timeNote),
+		title,
+		locationId: input.locationId || null,
+		teamInfo: Boolean(input.teamInfo)
+	};
+}
+
+export async function createItem(day: Pick<ScheduleDay, 'id' | 'eventId'>, input: ItemInput, q: Executor = db, sortOrder?: number): Promise<number> {
+	const [row] = await q
+		.insert(scheduleItems)
+		.values({
+			...itemValues(input),
+			dayId: day.id,
+			eventId: day.eventId,
+			sortOrder: sortOrder ?? sql`(select coalesce(max(${scheduleItems.sortOrder}), -1) + 1 from ${scheduleItems} where ${scheduleItems.dayId} = ${day.id})`
+		})
+		.returning({ id: scheduleItems.id });
+	return row.id;
+}
+
+// Wiederkehrende Programmpunkte: derselbe Punkt wird 1:1 auf mehreren Tagen angelegt, statt ein
+// eigenes Wiederholungsregel-Modell einzuführen.
+export async function createItemOnDays(days: Pick<ScheduleDay, 'id' | 'eventId'>[], input: ItemInput): Promise<number[]> {
+	return db.transaction(async (tx) => {
+		const ids: number[] = [];
+		for (const day of days) ids.push(await createItem(day, input, tx));
+		return ids;
+	});
+}
+
+// dayId: Punkt auf einen anderen Tag derselben Veranstaltung verschieben.
+export async function updateItem(id: number, dayId: number, input: ItemInput): Promise<void> {
+	await db.update(scheduleItems).set({ ...itemValues(input), dayId }).where(eq(scheduleItems.id, id));
+}
+
+export async function deleteItem(id: number): Promise<void> {
+	await db.delete(scheduleItems).where(eq(scheduleItems.id, id));
+}
+
+export async function setAssignment(itemId: number, personId: number, assigned: boolean): Promise<void> {
+	if (assigned) await db.insert(scheduleAssignments).values({ itemId, personId }).onConflictDoNothing();
+	else await db.delete(scheduleAssignments).where(and(eq(scheduleAssignments.itemId, itemId), eq(scheduleAssignments.personId, personId)));
+}
+
+// ---- Nachrichten aus dem Zeitplan bauen -------------------------------------
+
+function formatMessageBody(items: ScheduleItem[], people: Person[], showTeamColumn: boolean): string {
+	const peopleById = new Map(people.map((p) => [p.id, p.name]));
+	const header = ['Uhrzeit', 'Programmpunkt', 'Ort', ...(showTeamColumn ? ['Team'] : [])];
+	const rows = items.map((item) => {
+		const team =
+			showTeamColumn && item.teamInfo ? `(${item.personIds.map((id) => peopleById.get(id)).filter(Boolean).join(',')})` : '';
+		return [timeLabel(item) || '-', item.title || '-', item.location?.name || '-', ...(showTeamColumn ? [team] : [])];
+	});
+	return [header.join('\t'), ...rows.map((r) => r.join('\t'))].join('\n');
+}
+
+function formatDateDE(iso: string): string {
+	const [y, m, d] = iso.split('-');
+	return `${d}.${m}.${y}`;
+}
+
+export async function buildMessagesForDay(dayId: number, slackUsers: SlackUser[]): Promise<MessageEntry[]> {
+	const day = await getDay(dayId);
+	const [items, people] = await Promise.all([listItems([dayId]), listPeople(day.eventId)]);
+	const showTeamColumn = items.some((i) => i.teamInfo);
+
+	return people.map((person) => {
+		const relevantItems = items.filter((i) => i.personIds.includes(person.id));
+		const bm = bestSlackMatch(person.name, slackUsers);
+		return {
+			personName: person.name,
+			nameSlack: bm.name,
+			matchScore: bm.score,
+			matchQuality: matchQuality(bm.score),
+			nItems: relevantItems.length,
+			include: true,
+			messageHead: `Zeitplan für ${person.name}\nTag: ${day.label}${day.date ? ` (${formatDateDE(day.date)})` : ''}`,
+			messageBody: formatMessageBody(relevantItems, people, showTeamColumn)
+		} satisfies MessageEntry;
+	});
+}
+
+// ---- „Mein Plan“ --------------------------------------------------------------
+
+export interface PersonalScheduleDay {
+	day: ScheduleDay;
+	items: ScheduleItem[];
+}
+
+export async function getPersonalSchedule(personId: number, eventId: number): Promise<PersonalScheduleDay[]> {
+	const days = await listDays(eventId);
+	const items = (await listItems(days.map((d) => d.id))).filter((i) => i.personIds.includes(personId));
+	return days.map((day) => ({ day, items: items.filter((i) => i.dayId === day.id) })).filter((d) => d.items.length > 0);
+}

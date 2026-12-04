@@ -18,7 +18,9 @@ export default defineConfig({
 			},
 
 			// Standalone Node-Server fuer den Docker-Build, siehe Dockerfile.
-			adapter: adapter()
+			adapter: adapter(),
+			// Server-Code (Datenbank, Dienste, später GraphQL) liegt unter src/api, wie im Delegator.
+			alias: { $api: 'src/api' }
 		})
 	]
 });

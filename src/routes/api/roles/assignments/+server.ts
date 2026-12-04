@@ -1,10 +1,11 @@
 import { json } from '@sveltejs/kit';
-import { createAssignment } from '$lib/server/roles';
+import { idParam } from '$api/services/guard';
+import { createAssignment } from '$api/services/roles';
 
 // Berechtigung (roles.manage im Geltungsbereich, nur eigene Rechte weitergeben) prüft createAssignment.
+// editionId: Jahrgang, null = alle Veranstaltungen.
 export async function POST({ request, locals }) {
-	// pool: Marke + Jahrgang (z.B. "munbw-2027"), null/leer = alle Veranstaltungen.
-	const { email, roleId, pool } = (await request.json()) as { email: string; roleId: number; pool: string | null };
-	const assignment = await createAssignment(locals.access, email, Number(roleId), pool);
+	const { email, roleId, editionId } = await request.json();
+	const assignment = await createAssignment(locals.access, email, idParam(roleId, 'roleId'), editionId == null || editionId === '' ? null : idParam(editionId, 'editionId'));
 	return json({ assignment });
 }

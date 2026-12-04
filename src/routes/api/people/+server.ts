@@ -1,21 +1,16 @@
 import { json } from '@sveltejs/kit';
-import { conferenceIdParam, requireOneOf, requirePermission } from '$lib/server/auth';
-import { createPerson, listPeople } from '$lib/server/schedule';
+import { idParam, requireOneOf, requirePermission } from '$api/services/guard';
+import { createPerson, listPeople } from '$api/services/people';
 
 // Der Ablaufplan braucht die Personenliste zum Einteilen - schedule.read reicht daher auch.
 export async function GET({ url, locals }) {
-	const conferenceId = conferenceIdParam(url.searchParams.get('conferenceId'));
-	requireOneOf(locals, ['people.read', 'schedule.read'], conferenceId);
-	return json({ people: await listPeople(conferenceId) });
+	const eventId = idParam(url.searchParams.get('eventId'), 'eventId');
+	requireOneOf(locals.access, ['people.read', 'schedule.read'], eventId);
+	return json({ people: await listPeople(eventId) });
 }
 
 export async function POST({ request, locals }) {
-	const { conferenceId, name, email } = (await request.json()) as {
-		conferenceId: number;
-		name: string;
-		email: string | null;
-	};
-	requirePermission(locals, 'people.edit', conferenceIdParam(conferenceId));
-	const person = await createPerson(conferenceId, name.trim(), email?.trim() || null);
-	return json({ person });
+	const { eventId, name, email } = await request.json();
+	requirePermission(locals.access, 'people.edit', idParam(eventId, 'eventId'));
+	return json({ person: await createPerson(eventId, name, email) });
 }

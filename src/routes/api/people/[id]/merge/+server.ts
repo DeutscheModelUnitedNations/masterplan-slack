@@ -1,14 +1,13 @@
-import { error, json } from '@sveltejs/kit';
-import { requireOn, requireSameConference } from '$lib/server/auth';
-import { mergePerson } from '$lib/server/schedule';
+import { json } from '@sveltejs/kit';
+import { idParam, requireOn, requireSameEvent } from '$api/services/guard';
+import { mergePerson } from '$api/services/people';
 
 // Person [id] in intoId überführen und löschen (siehe mergePerson).
 export async function POST({ request, params, locals }) {
-	const id = Number(params.id);
-	const conferenceId = await requireOn(locals, 'people.edit', 'person', id);
-	const { intoId } = (await request.json()) as { intoId: number };
-	if (!intoId || intoId === id) error(400, 'Bitte eine andere Person als Ziel wählen.');
-	await requireSameConference('person', intoId, conferenceId);
+	const id = idParam(params.id);
+	const eventId = await requireOn(locals.access, 'people.edit', 'person', id);
+	const intoId = idParam((await request.json()).intoId, 'intoId');
+	await requireSameEvent('person', intoId, eventId);
 	await mergePerson(id, intoId);
 	return json({ ok: true });
 }

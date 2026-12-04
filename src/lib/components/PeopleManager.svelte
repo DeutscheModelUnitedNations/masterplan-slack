@@ -4,10 +4,10 @@
 
 	let {
 		people,
-		conferenceId,
+		eventId,
 		canEdit,
 		reload
-	}: { people: Person[]; conferenceId: number | null; canEdit: boolean; reload: () => void } = $props();
+	}: { people: Person[]; eventId: number | null; canEdit: boolean; reload: () => void } = $props();
 
 	let newName = $state('');
 	let newEmail = $state('');
@@ -36,12 +36,12 @@
 	let editEmailValid = $derived(isValidEmail(editEmail));
 
 	async function addPerson() {
-		if (!newName.trim() || !conferenceId || !newEmailValid) return;
+		if (!newName.trim() || !eventId || !newEmailValid) return;
 		saving = true;
 		await fetch('/api/people', {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ conferenceId, name: newName.trim(), email: newEmail.trim() || null })
+			body: JSON.stringify({ eventId, name: newName.trim(), email: newEmail.trim() || null })
 		});
 		newName = '';
 		newEmail = '';
@@ -179,14 +179,14 @@
 				{/if}
 			{:else}
 				<p class="text-sm text-base-content/60">
-					{conferenceId ? 'Noch keine Personen angelegt.' : 'Erst eine Konferenz auswählen.'}
+					{eventId ? 'Noch keine Personen angelegt.' : 'Erst eine Veranstaltung auswählen.'}
 				</p>
 			{/each}
 		</div>
 
 		{#if canEdit}
 		<div class="flex gap-2">
-			<input class="input input-bordered input-sm flex-1" placeholder="Name" bind:value={newName} disabled={!conferenceId} />
+			<input class="input input-bordered input-sm flex-1" placeholder="Name" bind:value={newName} disabled={!eventId} />
 			<input
 				class="input input-bordered input-sm flex-1 {newEmailValid ? '' : 'input-error'}"
 				placeholder="E-Mail (optional)"
@@ -195,12 +195,12 @@
 					emailTouched = true;
 					newEmail = (e.target as HTMLInputElement).value;
 				}}
-				disabled={!conferenceId}
+				disabled={!eventId}
 			/>
 			<button
 				class="btn btn-primary btn-sm"
 				onclick={addPerson}
-				disabled={saving || !newName.trim() || !conferenceId || !newEmailValid}
+				disabled={saving || !newName.trim() || !eventId || !newEmailValid}
 				aria-label="Person hinzufügen"
 			>
 				<i class="fa-solid fa-plus"></i>

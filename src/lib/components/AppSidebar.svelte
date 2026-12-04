@@ -1,43 +1,41 @@
 <!--
-	Die Seitenleiste nach dem Vorbild des Mitgliedshubs: Logo der Marke, Konferenzwahl, Navigation,
+	Die Seitenleiste nach dem Vorbild des Mitgliedshubs: Logo des Projekts, Veranstaltungswahl, Navigation,
 	unten wer angemeldet ist. `data-theme="dark"` hält sie auch im hellen Modus dunkel – in der CI ist
 	`base-100` des dunklen Themes genau das DMUN-Navy, Kontraste und Hover bleiben die von daisyUI.
 	Welche Punkte erscheinen, entscheidet die Seite anhand der Berechtigungen (`visibleViews`).
 -->
 <script lang="ts">
 	import { page } from '$app/state';
-	import type { Brand, Conference, View } from '$lib/types';
+	import { eventLabel, projectLabel, type Event, type Project, type View } from '$lib/types';
 	import EventSwitcher from './EventSwitcher.svelte';
 	import { theme } from '$lib/utils/theme.svelte';
 
 	interface Props {
 		view: View;
-		brand: Brand;
+		project: Project;
 		visibleViews: View[];
 		roleLabel: string;
-		canCreateConference: boolean;
-		canLogout: boolean;
+		canCreateEvent: boolean;
 		email: string | null;
-		conferences: Conference[];
-		selectedConferenceId: number | null;
-		onSelectConference: (id: number) => void;
+		events: Event[];
+		selectedEventId: number | null;
+		onSelectEvent: (id: number) => void;
 	}
 
 	let {
 		view,
-		brand,
+		project,
 		visibleViews,
 		roleLabel,
-		canCreateConference,
-		canLogout,
+		canCreateEvent,
 		email,
-		conferences,
-		selectedConferenceId,
-		onSelectConference
+		events,
+		selectedEventId,
+		onSelectEvent
 	}: Props = $props();
 
 	// Weiße Logos vom DMUN-CDN; die Schutzzone steckt schon in der Datei.
-	const LOGO: Record<Brand, string> = { dmun: 'dmun', munsh: 'mun-sh', munbw: 'munbw' };
+	const LOGO: Record<Project, string> = { dmun: 'dmun', munsh: 'mun-sh', munbw: 'munbw' };
 
 	type Item = { id: View; label: string; icon: string };
 	const groups: { title?: string; items: Item[] }[] = [
@@ -55,7 +53,7 @@
 			title: 'Versand',
 			items: [
 				{ id: 'versand', label: 'Slack-Versand', icon: 'fa-paper-plane' },
-				{ id: 'daten', label: 'Konferenzen & Daten', icon: 'fa-file-spreadsheet' }
+				{ id: 'daten', label: 'Veranstaltungen & Daten', icon: 'fa-file-spreadsheet' }
 			]
 		},
 		{ title: 'Verwaltung', items: [{ id: 'rollen', label: 'Rollen', icon: 'fa-user-shield' }] }
@@ -80,19 +78,19 @@
 <aside data-theme="dark" class="bg-base-100 text-base-content flex min-h-full w-72 flex-col gap-4 pt-7 pb-6">
 	<div class="flex flex-col gap-1 px-6">
 		<img
-			src="https://cdn.dmun.de/cdn/logos/{LOGO[brand]}-darkmode.svg"
-			alt={brand === 'dmun' ? 'DMUN' : brand === 'munsh' ? 'MUN-SH' : 'MUNBW'}
+			src="https://cdn.dmun.de/cdn/logos/{LOGO[project]}-darkmode.svg"
+			alt={projectLabel(project)}
 			class="h-14 w-auto self-start"
 		/>
 		<span class="text-xs tracking-widest uppercase opacity-70">TMK-Bot · Masterplan</span>
 	</div>
 
-	{#if conferences.length === 1}
-		<div class="bg-base-200 mx-5 px-4 py-3 font-bold">{conferences[0].name}</div>
-	{:else if conferences.length > 1}
-		<EventSwitcher {conferences} selectedId={selectedConferenceId} onSelect={onSelectConference} />
-	{:else if canCreateConference}
-		<p class="mx-6 text-sm opacity-70">Noch keine Veranstaltung – unter „Konferenzen &amp; Daten“ anlegen.</p>
+	{#if events.length === 1}
+		<div class="bg-base-200 mx-5 px-4 py-3 font-bold">{eventLabel(events[0])}</div>
+	{:else if events.length > 1}
+		<EventSwitcher {events} selectedId={selectedEventId} onSelect={onSelectEvent} />
+	{:else if canCreateEvent}
+		<p class="mx-6 text-sm opacity-70">Noch keine Veranstaltung – unter „Veranstaltungen &amp; Daten“ anlegen.</p>
 	{/if}
 
 	<nav aria-label="Navigation">
@@ -143,11 +141,9 @@
 			<i class="fa-solid {theme.resolved === 'dark' ? 'fa-sun' : 'fa-moon'}" aria-hidden="true"></i>
 			{theme.resolved === 'dark' ? 'Helles Design' : 'Dunkles Design'}
 		</button>
-		{#if canLogout}
-			<a class="btn btn-ghost btn-sm self-start" href="/auth/logout" data-sveltekit-reload>
-				<i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
-				Abmelden
-			</a>
-		{/if}
+		<a class="btn btn-ghost btn-sm self-start" href="/logout" data-sveltekit-reload>
+			<i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+			Abmelden
+		</a>
 	</div>
 </aside>

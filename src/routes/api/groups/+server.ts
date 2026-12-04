@@ -1,17 +1,16 @@
 import { json } from '@sveltejs/kit';
-import { conferenceIdParam, requireOneOf, requirePermission } from '$lib/server/auth';
-import { createGroup, listGroups } from '$lib/server/schedule';
+import { idParam, requireOneOf, requirePermission } from '$api/services/guard';
+import { createGroup, listGroups } from '$api/services/places';
 
 // Der Ablaufplan teilt auch ganze Gruppen ein - schedule.read reicht daher auch.
 export async function GET({ url, locals }) {
-	const conferenceId = conferenceIdParam(url.searchParams.get('conferenceId'));
-	requireOneOf(locals, ['groups.read', 'schedule.read'], conferenceId);
-	return json({ groups: await listGroups(conferenceId) });
+	const eventId = idParam(url.searchParams.get('eventId'), 'eventId');
+	requireOneOf(locals.access, ['groups.read', 'schedule.read'], eventId);
+	return json({ groups: await listGroups(eventId) });
 }
 
 export async function POST({ request, locals }) {
-	const { conferenceId, name } = (await request.json()) as { conferenceId: number; name: string };
-	requirePermission(locals, 'groups.edit', conferenceIdParam(conferenceId));
-	const group = await createGroup(conferenceId, name.trim());
-	return json({ group });
+	const { eventId, name } = await request.json();
+	requirePermission(locals.access, 'groups.edit', idParam(eventId, 'eventId'));
+	return json({ group: await createGroup(eventId, name) });
 }

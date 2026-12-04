@@ -1,0 +1,94 @@
+import { error } from '@sveltejs/kit';
+import { eq, inArray, sql } from 'drizzle-orm';
+import type { Event, Person } from '$lib/types';
+import { db, schema, type Executor } from '$api/db/db';
+import { getEvent, listEvents } from './events';
+
+const { groupMembers, people, scheduleAssignments } = schema;
+
+// Leer = keine E-Mail; sonst klein geschrieben, damit der Login-Vergleich nicht an Groß-/
+// Kleinschreibung scheitert.
+export function normalizeEmail(email: unknown): string | null {
+	const e = typeof email === 'string' ? email.trim().toLowerCase() : '';
+	if (!e) return null;
+	if (!/^[^@\s]+@[^@\s]+$/.test(e)) error(400, 'Ungültige E-Mail-Adresse.');
+	return e;
+}
+
+export function requireName(name: unknown): string {
+	const n = typeof name === 'string' ? name.trim() : '';
+	if (!n) error(400, 'Name fehlt.');
+	return n;
+}
+
+function rethrowDuplicate(e: unknown): never {
+	const code = (e as { cause?: { code?: string }; code?: string }).cause?.code ?? (e as { code?: string }).code;
+	if (code === '23505') error(400, 'Name oder E-Mail gibt es in diesem Jahrgang schon.');
+	throw e;
+}
+
+export async function listPeople(eventId: number): Promise<Person[]> {
+	const { editionId } = await getEvent(eventId);
+	return db.query.people.findMany({ where: { editionId }, orderBy: { name: 'asc' } });
+}
+
+export async function createPerson(eventId: number, name: unknown, email: unknown): Promise<Person> {
+	const { editionId } = await getEvent(eventId);
+	try {
+		const [row] = await db.insert(people).values({ editionId, name: requireName(name), email: normalizeEmail(email) }).returning();
+		return row;
+	} catch (e) {
+		rethrowDuplicate(e);
+	}
+}
+
+export async function updatePerson(id: number, name: unknown, email: unknown): Promise<void> {
+	try {
+		await db.update(people).set({ name: requireName(name), email: normalizeEmail(email) }).where(eq(people.id, id));
+	} catch (e) {
+		rethrowDuplicate(e);
+	}
+}
+
+export async function deletePerson(id: number): Promise<void> {
+	await db.delete(people).where(eq(people.id, id));
+}
+
+// Einteilungen und Gruppen von source auf target umhängen, source löschen, E-Mail übernehmen,
+// falls target keine hat.
+async function movePerson(q: Executor, sourceId: number, targetId: number): Promise<void> {
+	const rows = await q.select().from(people).where(inArray(people.id, [sourceId, targetId])).for('update');
+	const source = rows.find((r) => r.id === sourceId);
+	const target = rows.find((r) => r.id === targetId);
+	if (!source || !target) error(404, 'Person nicht gefunden.');
+	if (source.editionId !== target.editionId) error(400, 'Gehört zu einem anderen Jahrgang.');
+	await q.execute(sql`
+		insert into ${scheduleAssignments} (item_id, person_id)
+		select item_id, ${targetId} from ${scheduleAssignments} where person_id = ${sourceId}
+		on conflict do nothing`);
+	await q.execute(sql`
+		insert into ${groupMembers} (group_id, person_id)
+		select group_id, ${targetId} from ${groupMembers} where person_id = ${sourceId}
+		on conflict do nothing`);
+	// Erst löschen, dann die E-Mail übernehmen - sonst kollidiert sie mit dem Unique-Key.
+	await q.delete(people).where(eq(people.id, sourceId));
+	if (!target.email && source.email) await q.update(people).set({ email: source.email }).where(eq(people.id, targetId));
+}
+
+// Doppelt angelegte Person (z.B. Tippfehler im Import) in eine andere desselben Jahrgangs
+// überführen - alles in einer Transaktion.
+export async function mergePerson(sourceId: number, targetId: number): Promise<void> {
+	if (sourceId === targetId) error(400, 'Bitte eine andere Person als Ziel wählen.');
+	await db.transaction((tx) => movePerson(tx, sourceId, targetId));
+}
+
+// Alle Veranstaltungen, in deren Jahrgang eine Person mit genau dieser, explizit hinterlegten
+// E-Mail steht - neuester Jahrgang zuerst. Bewusst kein Raten über das Namensschema: ein falscher
+// Treffer würde fremde Zeitpläne aller Jahrgänge offenlegen. Ohne hinterlegte E-Mail kein Zugriff.
+export async function findPeopleForEmail(email: string): Promise<{ person: Person; event: Event }[]> {
+	const normalized = email.trim().toLowerCase();
+	const persons = await db.query.people.findMany({ where: { email: normalized } });
+	if (persons.length === 0) return [];
+	const byEdition = new Map(persons.map((p) => [p.editionId, p]));
+	return (await listEvents()).filter((e) => byEdition.has(e.editionId)).map((event) => ({ person: byEdition.get(event.editionId)!, event }));
+}

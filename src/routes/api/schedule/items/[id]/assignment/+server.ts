@@ -1,12 +1,12 @@
 import { json } from '@sveltejs/kit';
-import { requireOn, requireSameConference } from '$lib/server/auth';
-import { setAssignment } from '$lib/server/schedule';
+import { idParam, requireOn, requireSameEvent } from '$api/services/guard';
+import { setAssignment } from '$api/services/schedule';
 
 export async function POST({ request, params, locals }) {
-	const id = Number(params.id);
-	const conferenceId = await requireOn(locals, 'schedule.edit', 'item', id);
-	const { personId, assigned } = (await request.json()) as { personId: number; assigned: boolean };
-	await requireSameConference('person', personId, conferenceId);
-	await setAssignment(id, personId, assigned);
+	const id = idParam(params.id);
+	const eventId = await requireOn(locals.access, 'schedule.edit', 'item', id);
+	const { personId, assigned } = await request.json();
+	await requireSameEvent('person', idParam(personId, 'personId'), eventId);
+	await setAssignment(id, personId, Boolean(assigned));
 	return json({ ok: true });
 }

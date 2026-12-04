@@ -1,16 +1,15 @@
-import { error } from '@sveltejs/kit';
-import { conferenceIdParam, requirePermission } from '$lib/server/auth';
-import { listConferences } from '$lib/server/schedule';
-import { exportConference } from '$lib/server/spreadsheet';
+import { eventLabel } from '$lib/types';
+import { idParam, requirePermission } from '$api/services/guard';
+import { getEvent } from '$api/services/events';
+import { exportEvent } from '$api/services/spreadsheet';
 
 export async function GET({ url, locals }) {
-	const conferenceId = conferenceIdParam(url.searchParams.get('conferenceId'));
-	requirePermission(locals, 'data.export', conferenceId);
-	const conference = (await listConferences()).find((c) => c.id === conferenceId);
-	if (!conference) error(404, 'Konferenz nicht gefunden.');
+	const eventId = idParam(url.searchParams.get('eventId'), 'eventId');
+	requirePermission(locals.access, 'data.export', eventId);
+	const event = await getEvent(eventId);
 
-	const filename = `${conference.name.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'masterplan'}.xlsx`;
-	return new Response(await exportConference(conferenceId), {
+	const filename = `${eventLabel(event).replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'masterplan'}.xlsx`;
+	return new Response(await exportEvent(eventId), {
 		headers: {
 			'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 			'content-disposition': `attachment; filename="masterplan.xlsx"; filename*=UTF-8''${encodeURIComponent(filename)}`

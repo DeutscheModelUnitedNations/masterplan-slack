@@ -1,14 +1,15 @@
-import { error, json } from '@sveltejs/kit';
-import { requireOn } from '$lib/server/auth';
-import { getUsers } from '$lib/server/slack';
-import { buildMessagesForDay } from '$lib/server/schedule';
+import { json } from '@sveltejs/kit';
+import { workspaceOf } from '$lib/types';
+import { getEvent } from '$api/services/events';
+import { idParam, requireOn } from '$api/services/guard';
+import { buildMessagesForDay } from '$api/services/schedule';
+import { getUsers } from '$api/services/slack';
+import { workspaceParam } from '$api/services/slackParams';
 
 export async function POST({ request, locals }) {
-	const { dayId } = (await request.json()) as { dayId: number };
-	if (!dayId) error(400, 'dayId fehlt.');
-	await requireOn(locals, 'slack.send_test', 'day', dayId);
-
-	const users = await getUsers();
-	const messages = await buildMessagesForDay(dayId, users);
-	return json({ messages });
+	const body = await request.json();
+	const dayId = idParam(body.dayId, 'dayId');
+	const eventId = await requireOn(locals.access, 'slack.send_test', 'day', dayId);
+	const ws = workspaceParam(body.workspace) ?? workspaceOf((await getEvent(eventId)).project);
+	return json({ messages: await buildMessagesForDay(dayId, await getUsers(ws)) });
 }
