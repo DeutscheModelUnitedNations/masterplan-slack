@@ -422,6 +422,17 @@ export type LocationsWhereInputArgument = {
   scope?: ScopeEnum | null | undefined    
 };
 		
+export type MessageEntry = {
+  include: Boolean,
+  matchQuality: String,
+  matchScore: Float,
+  messageBody: String,
+  messageHead: String,
+  nItems: Int,
+  nameSlack: String | null,
+  personName: String    
+};
+		
 export type Mutation = {
   createDay: (p: {
     date?: String | null | undefined,
@@ -491,14 +502,27 @@ export type Mutation = {
   deleteRoleAssignment: (p: {
     id: Int
   }) => Boolean,
+  importMasterplan: (p: {
+    eventId: Int,
+    payload: JSON
+  }) => JSON,
   mergePerson: (p: {
     id: Int,
     intoId: Int
   }) => Boolean,
+  refreshSlack: (p?: {
+    workspace?: String | null | undefined
+  }) => SlackStatus,
   renameGroup: (p: {
     id: Int,
     name: String
   }) => Boolean,
+  sendMessages: (p: {
+    entries: SendEntry[],
+    eventId: Int,
+    test?: Boolean | null | undefined,
+    workspace?: String | null | undefined
+  }) => String,
   setAssignment: (p: {
     assigned: Boolean,
     itemId: Int,
@@ -607,6 +631,10 @@ export type PhoneNumber = string;
 export type ProjectEnum = "dmun" | "munbw" | "munsh";
 		
 export type Query = {
+  buildMessages: (p: {
+    dayId: Int,
+    workspace?: String | null | undefined
+  }) => MessageEntry[],
   days: (p: {
     eventId: Int
   }) => Scheduledays[],
@@ -633,11 +661,20 @@ export type Query = {
   locations: (p: {
     eventId: Int
   }) => Locations[],
+  mySchedule: (p?: {
+    eventId?: Int | null | undefined
+  }) => JSON,
   people: (p: {
     eventId: Int
   }) => People[],
   roleAssignments: () => Roleassignments[],
-  roles: () => Roles[]    
+  roles: () => Roles[],
+  slackStatus: (p?: {
+    workspace?: String | null | undefined
+  }) => SlackStatus,
+  slackUsers: (p?: {
+    workspace?: String | null | undefined
+  }) => SlackUser[]    
 };
 		
 export type Roleassignments = {
@@ -837,6 +874,24 @@ export type ScheduleitemsWhereInputArgument = {
 };
 		
 export type ScopeEnum = "event" | "project" | "year";
+		
+export type SendEntry = {
+  recipient: String,
+  text: String    
+};
+		
+export type SlackStatus = {
+  age: String | null,
+  connected: Boolean,
+  team: String | null,
+  user: String | null,
+  workspace: String    
+};
+		
+export type SlackUser = {
+  id: String,
+  realName: String    
+};
 		
 export type SortingParameter = "asc" | "desc";
 		

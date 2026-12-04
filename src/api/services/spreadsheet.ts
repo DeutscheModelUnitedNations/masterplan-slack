@@ -311,7 +311,17 @@ export async function exportEvent(eventId: number): Promise<ArrayBuffer> {
 	// Gleiches Format wie das Mapping-Blatt der alten Google-Sheets.
 	const groupSheet = workbook.addWorksheet('Gruppen');
 	groupSheet.addRow(['Gruppe', 'Personen']);
-	groupList.forEach((g) => groupSheet.addRow([g.name, g.personIds.map((id) => peopleById.get(id)).filter(Boolean).join(';')]));
+	// Mitglieder alphabetisch, damit Export -> Import -> Export dieselbe Datei ergibt.
+	groupList.forEach((g) =>
+		groupSheet.addRow([
+			g.name,
+			g.personIds
+				.map((id) => peopleById.get(id))
+				.filter((n): n is string => !!n)
+				.sort((a, b) => a.localeCompare(b, 'de'))
+				.join(';')
+		])
+	);
 	styleHeader(groupSheet);
 
 	return (await workbook.xlsx.writeBuffer()) as ArrayBuffer;

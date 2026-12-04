@@ -3,7 +3,8 @@
 	import { onMount, untrack } from 'svelte';
 	import EventManager from '$lib/components/EventManager.svelte';
 	import { client } from '$lib/api/rumbleClient/client';
-	import { fetchDays } from '$lib/api/schedule';
+	import { fetchDays, isoDate } from '$lib/api/schedule';
+	import { errorMessage } from '$lib/api/call';
 	import PeopleManager from '$lib/components/PeopleManager.svelte';
 	import LocationsManager from '$lib/components/LocationsManager.svelte';
 	import GroupsManager from '$lib/components/GroupsManager.svelte';
@@ -31,18 +32,6 @@
 	// Berechtigung für die gerade gewählte Veranstaltung.
 	const allowed = (perm: Permission) => can(access, perm, selectedEventId);
 
-	async function postJSON<T>(url: string, body: unknown): Promise<T> {
-		const res = await fetch(url, {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify(body)
-		});
-		if (!res.ok) {
-			const err = await res.json().catch(() => ({ message: 'Es ist ein Fehler aufgetreten.' }));
-			throw new Error(err.message ?? 'Es ist ein Fehler aufgetreten.');
-		}
-		return res.json();
-	}
 
 	// ---- Veranstaltung + Personen/Orte/Gruppen (Orga-Team) -----------------
 	let events = $state<Event[]>([]);
@@ -106,12 +95,14 @@
 		workspaceOverride ?? workspaceOf(events.find((e) => e.id === selectedEventId)?.project ?? 'dmun')
 	);
 
+	const STATUS = { connected: true, team: true, user: true, age: true, workspace: true } as const;
+
 	async function refreshStatus() {
-		status = (await (await fetch(`/api/status?workspace=${encodeURIComponent(workspace)}`)).json()).status;
+		status = { ...(await client.query.slackStatus({ __args: { workspace }, ...STATUS })) } as SlackStatus;
 	}
 
 	async function loadUsers() {
-		users = (await (await fetch(`/api/slack/users?workspace=${encodeURIComponent(workspace)}`)).json()).users;
+		users = [...(await client.query.slackUsers({ __args: { workspace }, id: true, realName: true }))];
 	}
 
 	function changeWorkspace(ws: Workspace) {
@@ -121,7 +112,7 @@
 
 	async function refreshSlack() {
 		refreshing = true;
-		status = (await postJSON<{ status: SlackStatus }>('/api/slack/refresh', { workspace })).status;
+		status = { ...(await client.mutate.refreshSlack({ __args: { workspace }, ...STATUS })) } as SlackStatus;
 		await loadUsers();
 		refreshing = false;
 	}
@@ -162,11 +153,18 @@
 		if (!selectedDayId) return;
 		building = true;
 		try {
-			const data = await postJSON<{ messages: MessageEntry[] }>('/api/schedule/build', {
-				dayId: selectedDayId,
-				workspace
+			const rows = await client.query.buildMessages({
+				__args: { dayId: selectedDayId, workspace },
+				personName: true,
+				nameSlack: true,
+				matchScore: true,
+				matchQuality: true,
+				nItems: true,
+				include: true,
+				messageHead: true,
+				messageBody: true
 			});
-			messages = data.messages;
+			messages = rows.map((m) => ({ ...m })) as MessageEntry[];
 			picks = {};
 			includes = {};
 		} finally {
@@ -222,15 +220,13 @@
 		}));
 		sending = true;
 		try {
-			const data = await postJSON<{ message: string }>('/api/slack/send', {
-				entries,
-				test: testMode || !allowed('slack.send_live'),
-				eventId: selectedEventId,
-				workspace
-			});
-			sendStatus = data.message;
+			const eventId = selectedEventId;
+			if (eventId == null) return;
+			sendStatus = (await client.mutate.sendMessages({
+				__args: { entries, test: testMode || !allowed('slack.send_live'), eventId, workspace }
+			} as never)) as unknown as string;
 		} catch (e) {
-			sendStatus = e instanceof Error ? e.message : 'Versand fehlgeschlagen.';
+			sendStatus = errorMessage(e, 'Versand fehlgeschlagen.');
 		} finally {
 			sending = false;
 		}
@@ -254,11 +250,15 @@
 	let mySelected = $derived(myDays.find((d) => d.day.id === myDayId) ?? null);
 
 	async function loadMySchedule(eventId?: number) {
-		const res = await fetch(`/api/schedule/mine${eventId ? `?eventId=${eventId}` : ''}`);
-		const data = await res.json();
+		const data = (await client.query.mySchedule({ __args: { eventId: eventId ?? null } } as never)) as unknown as {
+			match: { name: string; eventId: number } | null;
+			events: Event[];
+			days: { day: ScheduleDay; items: ScheduleItem[] }[];
+		};
 		myMatch = data.match;
 		myEvents = data.events;
-		myDays = data.days;
+		// Der Date-Exchange macht aus Datumstexten im JSON Date-Objekte; die App rechnet mit "YYYY-MM-DD".
+		myDays = data.days.map((d) => ({ ...d, day: { ...d.day, date: isoDate(d.day.date) } }));
 		myDayId = pickInitialDay(myDays.map((d) => d.day))?.id ?? null;
 		myLoaded = true;
 	}

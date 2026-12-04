@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { timeLabel, type Group, type Person } from '$lib/types';
+	import { client } from '$lib/api/rumbleClient/client';
+	import { errorMessage } from '$lib/api/call';
 	import {
 		HEAD_FIELDS,
 		HEAD_FIELD_LABELS,
@@ -141,17 +143,11 @@
 		importing = true;
 		errorMsg = null;
 		try {
-			const res = await fetch('/api/import', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ eventId, payload: $state.snapshot(payload) })
-			});
-			const data = await res.json();
-			if (!res.ok) throw new Error(data.message ?? 'Import fehlgeschlagen.');
-			summary = data.summary;
+			const id = eventId;
+			summary = (await client.mutate.importMasterplan({ __args: { eventId: id, payload: $state.snapshot(payload) } } as never)) as unknown as typeof summary;
 			onImported();
 		} catch (e) {
-			errorMsg = e instanceof Error ? e.message : 'Import fehlgeschlagen.';
+			errorMsg = errorMessage(e, 'Import fehlgeschlagen.');
 		} finally {
 			importing = false;
 		}
