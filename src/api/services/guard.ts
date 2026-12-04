@@ -9,11 +9,6 @@ export function requirePermission(access: Access, perm: Permission, eventId?: nu
 	if (!can(access, perm, eventId)) error(403, DENIED);
 }
 
-// Eine der Berechtigungen reicht (z.B. Personenliste für den Ablaufplan-Editor).
-export function requireOneOf(access: Access, perms: Permission[], eventId: number): void {
-	if (!perms.some((p) => can(access, p, eventId))) error(403, DENIED);
-}
-
 export function requireSomewhere(access: Access, perm: Permission): void {
 	if (!canSomewhere(access, perm)) error(403, DENIED);
 }

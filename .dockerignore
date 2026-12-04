@@ -1,0 +1,10 @@
+# Nie ins Image (auch nicht in die Build-Stufe): Geheimnisse, Dev-Daten, lokale Artefakte.
+.env
+.env.*
+dev
+docs
+.git
+node_modules
+build
+.svelte-kit
+www

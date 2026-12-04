@@ -10,7 +10,7 @@ import { requireName } from './people';
 
 const { editions, events, groupMembers, groups, locations } = schema;
 
-export function parseScope(kind: 'location' | 'group', scope: unknown): Scope {
+function parseScope(kind: 'location' | 'group', scope: unknown): Scope {
 	if (scope === 'event' || scope === 'year' || (scope === 'project' && kind === 'location')) return scope;
 	error(400, 'Ungültige Reichweite.');
 }

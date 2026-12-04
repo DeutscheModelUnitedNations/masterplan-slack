@@ -9,7 +9,7 @@ const { locations, scheduleAssignments, scheduleDays, scheduleItems } = schema;
 
 // ---- Tage -------------------------------------------------------------------
 
-export function normalizeDate(date: unknown): string | null {
+function normalizeDate(date: unknown): string | null {
 	return typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
 }
 

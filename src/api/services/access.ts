@@ -13,7 +13,7 @@ export function globalAdminEmails(): string[] {
 		.filter(Boolean);
 }
 
-export function isGlobalAdmin(email: string | null): boolean {
+function isGlobalAdmin(email: string | null): boolean {
 	return !!email && globalAdminEmails().includes(email);
 }
 

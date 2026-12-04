@@ -3,7 +3,7 @@
 Eine SvelteKit-Anwendung für DMUN e.V., die aus einem zentral gepflegten
 **Zeitplan** für jede Person einen **individuellen Ausschnitt** erzeugt und
 ihn per Slack-Direktnachricht verschickt. Admins pflegen Personen, Tage und
-Programmpunkte direkt in der App (Daten liegen in MySQL), prüfen die
+Programmpunkte direkt in der App (Daten liegen in PostgreSQL), prüfen die
 Slack-Treffer und versenden alles in einem Durchgang. Alle anderen
 eingeloggten Nutzer sehen ausschließlich ihren eigenen Zeitplan.
 
@@ -30,26 +30,29 @@ bei denen sie dabei waren.
 
 ### Oberfläche & Corporate Design
 
-Aufbau wie der DMUN-Mitgliedshub: links eine dunkle Seitenleiste mit Logo der
-Marke, Veranstaltungsauswahl und Navigation (Mein Plan · Planung: Ablaufplan,
-Personen, Gruppen, Orte · Versand: Slack-Versand, Konferenzen & Daten), rechts
+Aufbau wie der DMUN-Mitgliedshub: links eine dunkle Seitenleiste mit Logo des
+Projekts, Veranstaltungsauswahl und Navigation (Mein Plan · Planung: Ablaufplan,
+Personen, Gruppen, Orte · Versand: Slack-Versand, Veranstaltungen & Daten), rechts
 die jeweilige Seite. Farben, Schrift (Outfit) und daisyUI-Themes kommen aus
 dem Paket `@deutschemodelunitednations/corporate-identity`.
 
-Jede Veranstaltung hat eine **Marke** (DMUN, MUN-SH, MUNBW), eine **Art**
-(Konferenz, VBT/Vorbereitungswochenende, EPL-WE) und einen **Jahrgang**. Die
-Marke bestimmt Akzentfarbe (Türkis, Rot, Orange), Logo und den
-Slack-Workspace; die Seitenleiste wählt Marke → Jahrgang (neuester und
-vorheriger fest, ältere unter „Ältere“) → Veranstaltung. Gepflegt wird das
-unter „Konferenzen & Daten“.
+Jede Veranstaltung hat ein **Projekt** (DMUN, MUN-SH, MUNBW), eine **Art**
+(Konferenz, VBT/Vorbereitungswochenende, EPL-WE) und ein **Jahr** – alle drei
+sind Pflicht, ein eigener Name ist optional (sonst z.B. „MUNBW 2027 VBT“).
+Projekt + Jahr bilden den **Jahrgang**. Das Projekt bestimmt Akzentfarbe
+(Türkis, Rot, Orange), Logo und den Slack-Workspace; die Seitenleiste wählt
+Projekt → Jahrgang (neuester und vorheriger fest, ältere unter „Ältere“) →
+Veranstaltung. Gepflegt wird das unter „Veranstaltungen & Daten“. Projekt oder
+Jahr einer Veranstaltung lassen sich nur ändern, solange sie die einzige ihres
+Jahrgangs ist – dann zieht der ganze Jahrgang samt Personen und Rollen mit um.
 
-**Personen** gehören zu Marke + Jahrgang, nicht zu einer einzelnen Veranstaltung:
+**Personen** gehören zum Jahrgang, nicht zu einer einzelnen Veranstaltung:
 VBT, Konferenz und EPL-WE von z.B. MUNBW 2027 teilen sich dieselben Personen
-(samt E-Mail). Der Ablaufplan bleibt pro Veranstaltung. Ohne Marke oder Jahrgang
-hat eine Veranstaltung eigene Personen.
+(samt E-Mail). Der Ablaufplan bleibt pro Veranstaltung. E-Mails werden klein
+geschrieben gespeichert und verglichen.
 
 **Gruppen und Orte** haben eine Reichweite: nur diese Veranstaltung (Standard),
-der ganze Jahrgang oder – nur Orte – alle Jahrgänge der Konferenz (z.B. alle MUN-SH). Wird die
+der ganze Jahrgang oder – nur Orte – alle Jahrgänge des Projekts (z.B. alle MUN-SH). Wird die
 Veranstaltung gelöscht, der sie gehören, wandern sie an eine andere, in der sie
 sichtbar sind.
 
@@ -57,40 +60,33 @@ sichtbar sind.
 
 ## Rollen & Login
 
-Der Login läuft über eine vorgeschaltete Traefik-Middleware
-(`traefik-forward-auth`, Google als Provider). Sie loggt Nutzer:innen per
-Google ein und reicht die E-Mail im Header `X-Forwarded-User` an die App
-durch – dafür muss die Traefik-Middleware
-`authResponseHeaders=X-Forwarded-User` konfiguriert haben, sonst kommt der
-Header nie an.
+Den Login macht die App selbst über **Auth.js** (wie der Mitgliedshub), je nach
+`AUTH_PROVIDER` mit einem beliebigen **OIDC-Anbieter** (`oidc`) oder mit
+**Google-Konten** (`google`, optional auf eine Domain beschränkt). Beim Anbieter
+als Redirect-URI `https://<app>/auth/callback/oidc` bzw.
+`https://<app>/auth/callback/google` eintragen. Die Sitzung ist ein
+verschlüsseltes Cookie (7 Tage, `AUTH_SECRET`); die App braucht daraus nur die
+bestätigte E-Mail-Adresse. Abmelden geht über die Seitenleiste.
 
-Alternativ macht die App den Login **selbst per OpenID Connect**, sobald
-`OIDC_ISSUER` gesetzt ist (Authorization Code Flow mit PKCE, E-Mail aus dem
-`userinfo`-Endpoint, Session als signiertes Cookie für 7 Tage, Abmelden in der
-Seitenleiste). Beim Provider als Redirect-URI `https://<app>/auth/callback`
-eintragen. Der Header wird dann ignoriert.
-
-**Lokal mit Mock-Login:** `npm run dev:oidc` startet MySQL und einen
-Mock-OIDC-Provider (`docker-compose.dev.yaml`) und die App mit den Werten aus
-`.env.oidc` auf http://localhost:8888. Auf der Login-Seite des Mocks eine
-beliebige E-Mail eingeben oder eine Test-Person anklicken; `admin@dev.test` ist
-Global Admin, die übrigen über die Ansicht „Rollen“ berechtigen.
-
-Anonymisierte Testdaten (nicht im Repo, `dev/seed.sql`) ersetzen die komplette
-Dev-Datenbank inkl. Rollen für `planung@`, `versand@` und `lesen@dev.test`:
-`docker compose -f docker-compose.dev.yaml exec -T mysql mysql -umasterplan -pmasterplan masterplan < dev/seed.sql`
+**Lokal mit Mock-Login:** `bun run dev:oidc` startet PostgreSQL und einen
+Mock-OIDC-Provider (`docker-compose.dev.yaml`), spielt die Migrationen ein und
+startet die App mit den Werten aus `.env.oidc` auf http://localhost:8888. Auf der
+Login-Seite des Mocks eine beliebige E-Mail eingeben oder eine Test-Person
+anklicken; `admin@dev.test` ist Global Admin, die übrigen über die Ansicht
+„Rollen“ berechtigen. Testdaten am einfachsten als `.xlsx` über
+„Veranstaltungen & Daten“ importieren – echte Masterpläne gehören nie ins Repo.
 
 - **Global Admin**, wenn die E-Mail in `ADMIN_EMAILS` steht (kommagetrennt).
   Hat immer alle Berechtigungen und lässt sich in der App nicht entziehen.
 - **Rollen** bündeln einzelne Berechtigungen (Liste in `src/lib/permissions.ts`,
   z.B. `schedule.edit`, `people.read`, `slack.send_live`, `roles.manage`) und
   werden in der Ansicht „Rollen“ per E-Mail zugewiesen – entweder für **alle
-  Veranstaltungen** oder für **einen Jahrgang** (Marke + Jahr, z.B. MUNBW 2027 –
+  Veranstaltungen** oder für **einen Jahrgang** (Projekt + Jahr, z.B. MUNBW 2027 –
   gilt dann für VBT, Konferenz und EPL-WE gleichermaßen). `….edit` schließt `….read` ein,
   `slack.send_live` schließt `slack.send_test` ein. Beim ersten Start werden die
   Startrollen *Planung*, *Versand* und *Lesen* angelegt; danach frei editierbar.
 - Rollen ändern darf nur, wer `roles.manage` für alle Veranstaltungen hat;
-  zuweisen auch, wer es nur für eine hat – und niemand kann Berechtigungen
+  zuweisen auch, wer es nur für einen Jahrgang hat – und niemand kann Berechtigungen
   vergeben, die er/sie im jeweiligen Geltungsbereich nicht selbst hat.
 - **Alle** sehen außerdem ihren eigenen Zeitplan, zugeordnet über ihre
   Login-E-Mail (siehe unten). Wer keine Rolle hat, sieht nur den.
@@ -99,7 +95,7 @@ Dev-Datenbank inkl. Rollen für `planung@`, `versand@` und `lesen@dev.test`:
 
 Beim Login zählt **nur eine explizit hinterlegte E-Mail**: Jede Person, bei
 der genau die Login-E-Mail eingetragen ist, gehört zu diesem Login – über
-alle Konferenzen hinweg. Wer bei mehreren Konferenzen (oder Jahrgängen)
+alle Jahrgänge hinweg. Wer bei mehreren Veranstaltungen (oder Jahrgängen)
 dabei war, sieht also alle davon und wählt oben aus, welche angezeigt wird;
 neueste zuerst. Geraten wird nicht mehr: ein falscher Treffer würde fremde
 Zeitpläne aller Jahrgänge offenlegen. Ohne hinterlegte E-Mail sieht die
@@ -146,12 +142,12 @@ echten Versand eine **Bestätigungsabfrage** mit Übersicht (Anzahl sicherer,
 unsicherer, schlechter Treffer und leerer Zeitpläne).
 
 ### Mehrere Workspaces
-Die App kann zwischen vier Slack-Workspaces wechseln: **MUNBW**, **MUNBB**,
-**MUN-SH** und **DMUN**. Beim Wechsel werden Token und Test-Channel des
-jeweiligen Workspace übernommen. Wird eine Veranstaltung mit Marke gewählt,
-springt der Workspace automatisch auf den passenden; von Hand lässt er sich
-unter „Slack-Versand“ ändern (z.B. auf MUNBB). Alle Slack-Funktionen sind nur
-für Admins erreichbar.
+Die App kennt drei Slack-Workspaces: **MUNBW**, **MUN-SH** und **DMUN**, jeweils
+mit eigenem Token und Test-Channel. Welcher gilt, folgt dem Projekt der
+gewählten Veranstaltung – pro Anfrage, es gibt keinen serverweiten „aktuellen“
+Workspace. Unter „Slack-Versand“ lässt er sich von Hand umstellen; das gilt bis
+zum nächsten Wechsel der Veranstaltung. Die Slack-Funktionen brauchen
+`slack.send_test`, echter Versand `slack.send_live` für die Veranstaltung.
 
 ### Locations mit Karte
 Locations haben einen Namen und optional eine Koordinate (Klick auf die
@@ -178,7 +174,7 @@ Bestehende Masterpläne lassen sich übernehmen, statt sie abzutippen – im
 gleichen Format wie die bisherigen Google Sheets:
 
 - **ein Blatt pro Tag**, zuerst Kopfspalten (`Uhrzeit`, `Bis`,
-  `Programmpunkt`, `Ort`, `Team Info`, optional `Datum`), danach **eine
+  `Programmpunkt`, `Ort`, `Team Info`, optional `Datum` und `Zeit-Hinweis`), danach **eine
   Spalte pro Person** mit `1` (oder `x`) für "nimmt teil". Spalten, die mit
   `Summe`, `Mapping` oder `Gruppe` beginnen, zählen nicht als Person.
 - eine Spalte `Mapping`/`Gruppe` im Tagesblatt wie im alten Tool: dort
@@ -197,8 +193,14 @@ Dialog pro Blatt die erkannten Spalten und eine Vorschau; beides lässt sich
 anpassen. Personen, Orte und Gruppen werden über den Namen zugeordnet und
 fehlende angelegt. Ein erneuter Import ersetzt gleichnamige Tage.
 
+Uhrzeiten werden als echte Zeiten gespeichert: `9:00`, `09:00` und `15,45`
+werden erkannt, `-` oder leer heißt „keine Uhrzeit“, anderer Text (z.B.
+„danach“, „open end“) landet im **Zeit-Hinweis**, der neben oder statt der
+Uhrzeit angezeigt wird.
+
 Der Export schreibt eine `.xlsx` in genau diesem Format – sie lässt sich
-also z.B. als Vorlage für eine neue Konferenz wieder importieren.
+also z.B. als Vorlage für eine neue Veranstaltung wieder importieren
+(Export → Import → Export ergibt dieselbe Datei).
 
 ---
 
@@ -212,8 +214,7 @@ Die App benötigt pro Workspace ein **Bot-Token** (beginnt mit `xoxb-`).
    `channels:read`, `groups:read`, `im:read`, `mpim:read`, `im:write`.
 3. **App installieren** – *„Install to Workspace"* → *„Allow"*.
 4. **Token kopieren** – das **Bot User OAuth Token** in die passende
-   Umgebungsvariable eintragen (`SLACK_TOKEN_MUNBW`, `_MUNBB`, `_MUNSH` oder
-   `_DMUN`).
+   Umgebungsvariable eintragen (`SLACK_TOKEN_MUNBW`, `_MUNSH` oder `_DMUN`).
 5. **Bot in den Test-Channel einladen** – `/invite @DeinAppName`, die
    Channel-ID gehört in die passende `TEST_CHANNEL_*`-Variable.
 
@@ -226,14 +227,16 @@ ausschließlich als Umgebungsvariable setzen.
 
 | Variable | Zweck |
 |----------|-------|
-| `SLACK_TOKEN_MUNBW` / `_MUNBB` / `_MUNSH` / `_DMUN` | Slack-Bot-Token je Workspace |
-| `TEST_CHANNEL_MUNBW` / `_MUNBB` / `_MUNSH` / `_DMUN` | Channel-ID für Testversand je Workspace |
-| `AUTH_EMAIL_HEADER` | Header mit der Login-E-Mail (Default `X-Forwarded-User`) |
-| `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | Eigener OIDC-Login statt Header (optional) |
-| `SESSION_SECRET` | Signiert das Session-Cookie beim OIDC-Login, mind. 32 Zeichen |
+| `SLACK_TOKEN_MUNBW` / `_MUNSH` / `_DMUN` | Slack-Bot-Token je Workspace |
+| `TEST_CHANNEL_MUNBW` / `_MUNSH` / `_DMUN` | Channel-ID für Testversand je Workspace |
+| `AUTH_PROVIDER` | `oidc` (Standard) oder `google` |
+| `AUTH_OIDC_ISSUER` / `AUTH_OIDC_ID` / `AUTH_OIDC_SECRET` | OIDC-Anbieter |
+| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` / `AUTH_GOOGLE_HOSTED_DOMAIN` | Google-Login, optional auf eine Domain beschränkt |
+| `AUTH_SECRET` | Verschlüsselt das Session-Cookie (z.B. `openssl rand -base64 48`) |
+| `ORIGIN` | Öffentliche Adresse der App (hinter einem Proxy wichtig) |
 | `ADMIN_EMAILS` | Kommagetrennte Liste der Global Admins (haben immer alle Berechtigungen) |
-| `DATABASE_URL` | MySQL-Verbindung als URL (`mysql://user:pass@host:port/db`), hat Vorrang vor den einzelnen `DB_*`-Variablen |
-| `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASSWORD` / `DB_NAME` | MySQL-Zugangsdaten (Alternative zu `DATABASE_URL`) |
+| `DATABASE_URL` | PostgreSQL-Verbindung (`postgres://user:pass@host:port/db`); in `docker-compose.yaml` aus `POSTGRES_PASSWORD` gebaut |
+| `GOOGLEAUTH_EMAIL` / `GOOGLEAUTH_SECRET` | Optional: Service-Account für den Sheets-Import |
 | `TZ` | Zeitzone des Containers (`Europe/Berlin`) |
 
 ---
@@ -245,15 +248,17 @@ cp .env.example .env   # ausfuellen
 docker compose up --build
 ```
 
-Startet die App **und** eine MySQL-Datenbank (Volume `masterplan-mysql`) für
-lokales Testen. Die App ist unter `http://localhost:8080` erreichbar. Diese
-`docker-compose.yaml` ist bewusst ohne Traefik gehalten, damit sie überall
-einfach hochfährt.
+Startet die App **und** eine PostgreSQL-Datenbank (Volume `masterplan-postgres`).
+Beim Start spielt der Container die Migrationen ein und legt – solange es noch
+keine Rolle gibt – die Startrollen an. Die App ist unter `http://localhost:8080`
+erreichbar. Diese `docker-compose.yaml` ist bewusst ohne Traefik gehalten, damit
+sie überall einfach hochfährt.
 
 ### Echtes Deployment (hinter Traefik)
 
-Die Traefik-Labels (Middleware `dmun-team-auth`, Host-Regel, TLS) liegen in
-einem eigenen Overlay, das nur beim scharfen Deployment dazukommt:
+Host-Regel und TLS liegen in einem eigenen Overlay, das nur beim scharfen
+Deployment dazukommt (eine Forward-Auth-Middleware braucht es nicht mehr, den
+Login macht die App selbst):
 
 ```bash
 docker compose -f docker-compose.yaml -f docker-compose.prod.yaml up -d --build
@@ -264,15 +269,17 @@ Setzt ein extern erreichbares `traefik`-Docker-Netzwerk voraus.
 ### Lokale Entwicklung
 
 ```bash
-npm install
-npm run dev
+bun install
+bun run dev:oidc        # Postgres + Mock-Login + Migrationen + Dev-Server (Port 8888)
+bun run check           # svelte-check (TypeScript)
+bun run check:abilities # Zugriffsregeln gegen den laufenden Dev-Server prüfen
 ```
 
-Braucht eine erreichbare MySQL-Instanz (Env-Vars s. o., z. B. per
-`docker compose up mysql`) sowie – um Admin- bzw. Nutzeransicht zu testen –
-einen `X-Forwarded-User`-Header, den man ohne die vorgeschaltete
-Traefik-Middleware z. B. per Browser-Extension (etwa ModHeader) oder per
-`curl` setzt.
+Technik: SvelteKit mit einer GraphQL-API unter `/api/graphql` (rumble =
+Drizzle + Pothos, Zugriffsregeln in `src/api/rules.ts`), PostgreSQL über
+Drizzle (Schema `src/api/db/schema.ts`, Migrationen in `drizzle/`, neue per
+`bun run db:generate`). Nur Datei-Upload (`/api/import/read`) und der
+xlsx-Export (`/api/export`) sind normale HTTP-Routen.
 
 ---
 
@@ -288,4 +295,4 @@ Traefik-Middleware z. B. per Browser-Extension (etwa ModHeader) oder per
 ---
 
 *Ursprünglich als R-/Shiny-Anwendung von Maximilian Ilzhöfer für DMUN e.V.,
-seither auf SvelteKit/MySQL portiert.*
+seither auf SvelteKit/PostgreSQL portiert.*

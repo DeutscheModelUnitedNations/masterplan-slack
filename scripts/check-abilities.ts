@@ -135,9 +135,20 @@ try {
 	const mAssignments = (await gql(m, `{ roleAssignments { email editionId } }`)).data?.roleAssignments ?? [];
 	check('Rollenverwaltung im Jahrgang: sieht nur Zuweisungen ihres Jahrgangs', mAssignments.length > 0 && mAssignments.every((a: { editionId: number | null }) => a.editionId === dmun.editionId), mAssignments);
 
+	// ---- „Mein Plan“: nur über die exakt hinterlegte E-Mail, ohne Rolle ----
+	await must(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`, { i: itemId, p: pDmun.id });
+	const mine = (await gql(await login('check.a@example.invalid'), `{ mySchedule }`)).data?.mySchedule;
+	check('Mein Plan: Person sieht ihren Plan', mine?.match?.name === 'Check Person A' && mine.days?.[0]?.items?.[0]?.title === 'Check-Punkt', mine);
+	check('Mein Plan: alle Veranstaltungen ihres Jahrgangs, keine fremden', JSON.stringify(ids(mine?.events)) === JSON.stringify([dmun.id, dmunVbt.id].sort((a, b) => a - b)), mine?.events);
+	const notMine = (await gql(await login('check.a.other@example.invalid'), `{ mySchedule }`)).data?.mySchedule;
+	check('Mein Plan: ähnliche E-Mail sieht nichts', notMine?.match === null && notMine.days.length === 0, notMine);
+
 	// ---- Querverweise: Person aus einer anderen Veranstaltung ----
 	check('fremde Person lässt sich keinem Programmpunkt zuordnen', !!(await gql(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`, { i: itemId, p: pMunsh.id })).errors);
-	check('Person aus demselben Jahrgang (VBT-Sicht) lässt sich zuordnen', !(await gql(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`, { i: itemId, p: pDmun.id })).errors);
+	const { createDay: vbtDay } = await must(admin, `mutation($e: Int!) { createDay(eventId: $e, label: "Check-VBT-Tag") { id } }`, { e: dmunVbt.id });
+	const [vbtItem] = (await must(admin, `mutation($d: [Int!]!) { createItem(dayIds: $d, title: "Check-VBT-Punkt") }`, { d: [vbtDay.id] })).createItem;
+	check('Person aus demselben Jahrgang lässt sich in der VBT zuordnen', !(await gql(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`, { i: vbtItem, p: pDmun.id })).errors);
+	check('Tag einer anderen Veranstaltung lässt sich nicht als Ziel wählen', !!(await gql(admin, `mutation($i: Int!, $d: Int!) { updateItem(id: $i, dayId: $d, title: "x") }`, { i: itemId, d: vbtDay.id })).errors);
 } finally {
 	// Veranstaltungen löschen nimmt Tage, Orte, Personen, Jahrgänge und deren Zuweisungen mit.
 	for (const id of created.events) await gql(admin, `mutation($id: Int!) { deleteEvent(id: $id) }`, { id });

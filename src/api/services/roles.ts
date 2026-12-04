@@ -26,7 +26,7 @@ function rethrowDuplicate(e: unknown): never {
 	throw e;
 }
 
-export async function listRoles(): Promise<Role[]> {
+async function listRoles(): Promise<Role[]> {
 	const rows = await db.select().from(roles).orderBy(asc(roles.name));
 	return rows.map((r) => ({ id: r.id, name: r.name, permissions: parsePermissions(r.permissions) }));
 }
@@ -75,13 +75,6 @@ async function canManage(access: Access, editionId: number | null): Promise<bool
 	if (editionId == null) return can(access, 'roles.manage');
 	const eventId = await anyEventOf(editionId);
 	return eventId != null && can(access, 'roles.manage', eventId);
-}
-
-// Nur Zuweisungen aus Geltungsbereichen, in denen der Nutzer roles.manage hat.
-export async function listAssignments(access: Access): Promise<RoleAssignment[]> {
-	const rows = await db.select().from(roleAssignments).orderBy(asc(roleAssignments.email), asc(roleAssignments.id));
-	const allowed = await Promise.all(rows.map((r) => canManage(access, r.editionId)));
-	return rows.filter((_, i) => allowed[i]);
 }
 
 export async function createAssignment(access: Access, email: unknown, roleId: number, editionId: number | null): Promise<RoleAssignment> {

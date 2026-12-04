@@ -91,7 +91,7 @@ async function runAction(event: RequestEvent, path: string, body: URLSearchParam
 }
 
 // Nur Pfade dieser App - sonst wäre /login?returnTo=https://böse.example ein offener Redirect.
-export function safeReturnTo(value: string | null): string {
+function safeReturnTo(value: string | null): string {
 	return value && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\') ? value : '/';
 }
 
