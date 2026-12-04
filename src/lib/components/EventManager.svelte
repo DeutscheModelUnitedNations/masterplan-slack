@@ -5,6 +5,8 @@
 	die Veranstaltung die einzige ihres Jahrgangs ist (prüft der Server).
 -->
 <script lang="ts">
+	import { client } from '$lib/api/rumbleClient/client';
+	import { errorMessage } from '$lib/api/call';
 	import { EVENT_KINDS, PROJECTS, eventLabel, type Event, type EventKind, type Project } from '$lib/types';
 
 	let {
@@ -39,39 +41,41 @@
 
 	const autoName = (f: Fields) => eventLabel({ project: f.project, kind: f.kind, year: Number(f.year) || 0, name: null });
 
-	function body(f: Fields) {
-		return JSON.stringify({ name: f.name.trim() || null, project: f.project, kind: f.kind, year: f.year });
-	}
+	const args = (f: Fields) => ({ name: f.name.trim() || null, project: f.project, kind: f.kind, year: Number(f.year) });
 
-	async function send(url: string, method: string, payload?: string) {
+	// Führt eine Änderung aus; bei einem Fehler steht die Meldung des Servers im Formular.
+	async function run<T>(action: () => Promise<T>): Promise<T | null> {
 		saving = true;
 		error = '';
-		const res = await fetch(url, { method, headers: { 'content-type': 'application/json' }, body: payload });
-		saving = false;
-		if (!res.ok) {
-			error = (await res.json().catch(() => null))?.message ?? 'Speichern fehlgeschlagen.';
+		try {
+			return await action();
+		} catch (e) {
+			error = errorMessage(e, 'Speichern fehlgeschlagen.');
 			return null;
+		} finally {
+			saving = false;
 		}
-		return res.json();
 	}
 
 	async function addEvent() {
-		const data = await send('/api/events', 'POST', body(draft));
-		if (!data) return;
+		const created = await run(() => client.mutate.createEvent({ __args: args(draft), id: true }));
+		if (!created) return;
 		draft = empty();
 		await reload();
-		selectedId = data.event.id;
+		selectedId = created.id;
 	}
 
 	async function saveEvent() {
-		if (selectedId == null) return;
-		if (await send(`/api/events/${selectedId}`, 'PATCH', body(edit))) await reload();
+		const id = selectedId;
+		if (id == null) return;
+		if (await run(async () => (await client.mutate.updateEvent({ __args: { id, ...args(edit) } }), true))) await reload();
 	}
 
 	async function removeEvent() {
-		if (selectedId == null) return;
+		const id = selectedId;
+		if (id == null) return;
 		if (!confirm('Veranstaltung inkl. aller Tage, Orte und Gruppen wirklich löschen? Ist sie die letzte ihres Jahrgangs, verschwinden auch dessen Personen.')) return;
-		await send(`/api/events/${selectedId}`, 'DELETE');
+		await run(async () => (await client.mutate.deleteEvent({ __args: { id } }), true));
 		selectedId = null;
 		await reload();
 	}

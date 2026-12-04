@@ -35,9 +35,13 @@
 		"@auth/core": "0.41.3",
 		"@auth/sveltekit": "^1.11.3",
 		"@deutschemodelunitednations/corporate-identity": "^2.1.0",
+		"@m1212e/rumble": "0.35.0",
 		"@slack/web-api": "^7.11.0",
+		"@urql/core": "^6.0.3",
 		"drizzle-orm": "1.0.0-rc.5",
 		"exceljs": "^4.4.0",
+		"graphql": "^17.1.0",
+		"graphql-yoga": "^6.1.0",
 		"leaflet": "^1.9.4",
 		"pg": "^8.23.1"
 	}

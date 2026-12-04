@@ -1,7 +1,21 @@
 import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
-import { defineConfig } from 'vite';
+import { defineConfig, type ViteDevServer } from 'vite';
+
+// rumble baut das Schema im Modulzustand von src/api/rumble.ts; ein einzeln neu geladener Handler
+// registrierte seine Felder in den alten Builder. Deshalb bei Änderungen unter src/api/ neu starten
+// (nicht unter src/lib/api/ - dort schreibt der Start den Client, das liefe endlos). Wie im Mitgliedshub.
+function restartOnApiChange() {
+	return {
+		name: 'restart-on-api-change',
+		handleHotUpdate({ file, server }: { file: string; server: ViteDevServer }) {
+			if (!file.includes('/src/api/')) return;
+			server.restart();
+			return [];
+		}
+	};
+}
 
 export default defineConfig({
 	server: {
@@ -9,6 +23,7 @@ export default defineConfig({
 		host: '0.0.0.0'
 	},
 	plugins: [
+		restartOnApiChange(),
 		tailwindcss(),
 		sveltekit({
 			compilerOptions: {

@@ -8,7 +8,6 @@ import {
 	index,
 	integer,
 	pgEnum,
-	primaryKey,
 	smallint,
 	snakeCase,
 	text,
@@ -139,6 +138,8 @@ export const scheduleItems = snakeCase.table(
 export const scheduleAssignments = snakeCase.table(
 	'schedule_assignments',
 	{
+		// Eigene id statt zusammengesetztem Schlüssel: rumble braucht eine einzelne Schlüsselspalte.
+		id: id(),
 		itemId: integer()
 			.notNull()
 			.references(() => scheduleItems.id, { onDelete: 'cascade' }),
@@ -146,7 +147,7 @@ export const scheduleAssignments = snakeCase.table(
 			.notNull()
 			.references(() => people.id, { onDelete: 'cascade' })
 	},
-	(t) => [primaryKey({ columns: [t.itemId, t.personId] }), index('schedule_assignments_person').on(t.personId)]
+	(t) => [unique('schedule_assignments_item_person').on(t.itemId, t.personId), index('schedule_assignments_person').on(t.personId)]
 );
 
 export const groups = snakeCase.table(
@@ -165,6 +166,7 @@ export const groups = snakeCase.table(
 export const groupMembers = snakeCase.table(
 	'group_members',
 	{
+		id: id(),
 		groupId: integer()
 			.notNull()
 			.references(() => groups.id, { onDelete: 'cascade' }),
@@ -172,7 +174,7 @@ export const groupMembers = snakeCase.table(
 			.notNull()
 			.references(() => people.id, { onDelete: 'cascade' })
 	},
-	(t) => [primaryKey({ columns: [t.groupId, t.personId] }), index('group_members_person').on(t.personId)]
+	(t) => [unique('group_members_group_person').on(t.groupId, t.personId), index('group_members_person').on(t.personId)]
 );
 
 // Rollen = Bündel von Berechtigungen (siehe $lib/permissions). Der Global Admin steht nicht hier,

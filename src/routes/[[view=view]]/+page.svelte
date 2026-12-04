@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import EventManager from '$lib/components/EventManager.svelte';
+	import { client } from '$lib/api/rumbleClient/client';
 	import PeopleManager from '$lib/components/PeopleManager.svelte';
 	import LocationsManager from '$lib/components/LocationsManager.svelte';
 	import GroupsManager from '$lib/components/GroupsManager.svelte';
@@ -59,7 +60,9 @@
 	}
 
 	async function loadEvents() {
-		events = (await (await fetch('/api/events')).json()).events;
+		const rows = await client.query.events({ id: true, editionId: true, project: true, year: true, kind: true, name: true });
+		// Neuester Jahrgang zuerst, wie die Seitenleiste vorwählt.
+		events = ([...rows] as Event[]).sort((a, b) => b.year - a.year || a.project.localeCompare(b.project) || a.id - b.id);
 		eventsLoaded = true;
 		// Aus der URL vorgewählt, aber nur, wenn man die Veranstaltung auch sehen darf.
 		if (!events.some((e) => e.id === selectedEventId)) selectedEventId = events[0]?.id ?? null;

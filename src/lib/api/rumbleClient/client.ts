@@ -1,0 +1,797 @@
+// This file is auto-generated. Do not edit manually.
+// @generated
+/* eslint-disable */
+// biome-ignore-all lint: This file is auto-generated
+// biome-ignore-all assist: This file is auto-generated
+// biome-ignore-all syntax: This file is auto-generated
+import { urqlClient } from "../client";
+import { Client, fetchExchange } from '@urql/core';
+import { cacheExchange } from '@urql/exchange-graphcache';
+import { nativeDateExchange } from '@m1212e/rumble/client';
+import { schema } from './schema';
+import { makeLiveQuery, makeMutation, makeSubscription, makeQuery } from '@m1212e/rumble/client';
+
+export type Address = {
+  countryCode: String | null,
+  locality: String | null,
+  postalCode: String | null,
+  region: String | null,
+  streetAddress: String | null    
+};
+		
+export type AddressInput = {
+  countryCode: String,
+  locality?: String | null | undefined,
+  postalCode?: String | null | undefined,
+  region?: String | null | undefined,
+  streetAddress: String    
+};
+		
+export type BigInt = unknown;
+		
+export type BigIntWhereInputArgument = {
+  AND?: BigIntWhereInputArgument[] | undefined,
+  NOT?: BigIntWhereInputArgument | null | undefined,
+  OR?: BigIntWhereInputArgument[] | undefined,
+  eq?: BigInt | null | undefined,
+  gt?: BigInt | null | undefined,
+  gte?: BigInt | null | undefined,
+  in?: BigInt[] | undefined,
+  isNotNull?: Boolean | null | undefined,
+  isNull?: Boolean | null | undefined,
+  lt?: BigInt | null | undefined,
+  lte?: BigInt | null | undefined,
+  ne?: BigInt | null | undefined,
+  notIn?: BigInt[] | undefined    
+};
+		
+export type Boolean = boolean;
+		
+export type BooleanWhereInputArgument = {
+  AND?: BooleanWhereInputArgument[] | undefined,
+  NOT?: BooleanWhereInputArgument | null | undefined,
+  OR?: BooleanWhereInputArgument[] | undefined,
+  arrayContained?: Boolean[] | undefined,
+  arrayContains?: Boolean[] | undefined,
+  arrayOverlaps?: Boolean[] | undefined,
+  eq?: Boolean | null | undefined,
+  in?: Boolean[] | undefined,
+  isNotNull?: Boolean | null | undefined,
+  isNull?: Boolean | null | undefined,
+  ne?: Boolean | null | undefined,
+  notIn?: Boolean[] | undefined    
+};
+		
+export type Bytes = unknown;
+		
+export type DateTime = Date;
+		
+export type DateTimeWhereInputArgument = {
+  AND?: DateTimeWhereInputArgument[] | undefined,
+  NOT?: DateTimeWhereInputArgument | null | undefined,
+  OR?: DateTimeWhereInputArgument[] | undefined,
+  arrayContained?: DateTime[] | undefined,
+  arrayContains?: DateTime[] | undefined,
+  arrayOverlaps?: DateTime[] | undefined,
+  eq?: DateTime | null | undefined,
+  gt?: DateTime | null | undefined,
+  gte?: DateTime | null | undefined,
+  in?: DateTime[] | undefined,
+  isNotNull?: Boolean | null | undefined,
+  isNull?: Boolean | null | undefined,
+  lt?: DateTime | null | undefined,
+  lte?: DateTime | null | undefined,
+  ne?: DateTime | null | undefined,
+  notIn?: DateTime[] | undefined    
+};
+		
+export type DateWhereInputArgument = {
+  AND?: DateWhereInputArgument[] | undefined,
+  NOT?: DateWhereInputArgument | null | undefined,
+  OR?: DateWhereInputArgument[] | undefined,
+  arrayContained?: Date[] | undefined,
+  arrayContains?: Date[] | undefined,
+  arrayOverlaps?: Date[] | undefined,
+  eq?: Date | null | undefined,
+  gt?: Date | null | undefined,
+  gte?: Date | null | undefined,
+  ilike?: String | null | undefined,
+  in?: Date[] | undefined,
+  isNotNull?: Boolean | null | undefined,
+  isNull?: Boolean | null | undefined,
+  like?: String | null | undefined,
+  lt?: Date | null | undefined,
+  lte?: Date | null | undefined,
+  ne?: Date | null | undefined,
+  notIlike?: String | null | undefined,
+  notIn?: Date[] | undefined,
+  notLike?: String | null | undefined    
+};
+		
+export type Editions = {
+  events: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: EventsOrderInputArgument | null | undefined,
+    where?: EventsWhereInputArgument | null | undefined
+  }) => Events[],
+  id: Int,
+  people: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: PeopleOrderInputArgument | null | undefined,
+    where?: PeopleWhereInputArgument | null | undefined
+  }) => People[],
+  project: ProjectEnum,
+  roleAssignments: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: RoleassignmentsOrderInputArgument | null | undefined,
+    where?: RoleassignmentsWhereInputArgument | null | undefined
+  }) => Roleassignments[],
+  year: Int    
+};
+		
+export type EditionsOrderInputArgument = {
+  id?: SortingParameter | null | undefined,
+  project?: SortingParameter | null | undefined,
+  year?: SortingParameter | null | undefined    
+};
+		
+export type EditionsWhereInputArgument = {
+  AND?: EditionsWhereInputArgument[] | undefined,
+  NOT?: EditionsWhereInputArgument | null | undefined,
+  OR?: EditionsWhereInputArgument[] | undefined,
+  events?: EventsWhereInputArgument | null | undefined,
+  id?: IntWhereInputArgument | null | undefined,
+  people?: PeopleWhereInputArgument | null | undefined,
+  project?: ProjectEnum | null | undefined,
+  roleAssignments?: RoleassignmentsWhereInputArgument | null | undefined,
+  year?: IntWhereInputArgument | null | undefined    
+};
+		
+export type EmailAddress = string;
+		
+export type EventkindEnum = "epl" | "konferenz" | "vbt";
+		
+export type Events = {
+  days: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: ScheduledaysOrderInputArgument | null | undefined,
+    where?: ScheduledaysWhereInputArgument | null | undefined
+  }) => Scheduledays[],
+  edition: (p?: {
+    orderBy?: EditionsOrderInputArgument | null | undefined,
+    where?: EditionsWhereInputArgument | null | undefined
+  }) => Editions,
+  editionId: Int,
+  groups: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: GroupsOrderInputArgument | null | undefined,
+    where?: GroupsWhereInputArgument | null | undefined
+  }) => Groups[],
+  id: Int,
+  items: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: ScheduleitemsOrderInputArgument | null | undefined,
+    where?: ScheduleitemsWhereInputArgument | null | undefined
+  }) => Scheduleitems[],
+  kind: EventkindEnum,
+  locations: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: LocationsOrderInputArgument | null | undefined,
+    where?: LocationsWhereInputArgument | null | undefined
+  }) => Locations[],
+  name: String | null,
+  project: String,
+  year: Int    
+};
+		
+export type EventsOrderInputArgument = {
+  editionId?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  kind?: SortingParameter | null | undefined,
+  name?: SortingParameter | null | undefined    
+};
+		
+export type EventsWhereInputArgument = {
+  AND?: EventsWhereInputArgument[] | undefined,
+  NOT?: EventsWhereInputArgument | null | undefined,
+  OR?: EventsWhereInputArgument[] | undefined,
+  days?: ScheduledaysWhereInputArgument | null | undefined,
+  edition?: EditionsWhereInputArgument | null | undefined,
+  editionId?: IntWhereInputArgument | null | undefined,
+  groups?: GroupsWhereInputArgument | null | undefined,
+  id?: IntWhereInputArgument | null | undefined,
+  items?: ScheduleitemsWhereInputArgument | null | undefined,
+  kind?: EventkindEnum | null | undefined,
+  locations?: LocationsWhereInputArgument | null | undefined,
+  name?: StringWhereInputArgument | null | undefined    
+};
+		
+export type Float = number;
+		
+export type FloatWhereInputArgument = {
+  AND?: FloatWhereInputArgument[] | undefined,
+  NOT?: FloatWhereInputArgument | null | undefined,
+  OR?: FloatWhereInputArgument[] | undefined,
+  arrayContained?: Float[] | undefined,
+  arrayContains?: Float[] | undefined,
+  arrayOverlaps?: Float[] | undefined,
+  eq?: Float | null | undefined,
+  gt?: Float | null | undefined,
+  gte?: Float | null | undefined,
+  ilike?: String | null | undefined,
+  in?: Float[] | undefined,
+  isNotNull?: Boolean | null | undefined,
+  isNull?: Boolean | null | undefined,
+  like?: String | null | undefined,
+  lt?: Float | null | undefined,
+  lte?: Float | null | undefined,
+  ne?: Float | null | undefined,
+  notIlike?: String | null | undefined,
+  notIn?: Float[] | undefined,
+  notLike?: String | null | undefined    
+};
+		
+export type Groupmembers = {
+  group: (p?: {
+    orderBy?: GroupsOrderInputArgument | null | undefined,
+    where?: GroupsWhereInputArgument | null | undefined
+  }) => Groups,
+  groupId: Int,
+  id: Int,
+  person: (p?: {
+    orderBy?: PeopleOrderInputArgument | null | undefined,
+    where?: PeopleWhereInputArgument | null | undefined
+  }) => People,
+  personId: Int    
+};
+		
+export type GroupmembersOrderInputArgument = {
+  groupId?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  personId?: SortingParameter | null | undefined    
+};
+		
+export type GroupmembersWhereInputArgument = {
+  AND?: GroupmembersWhereInputArgument[] | undefined,
+  NOT?: GroupmembersWhereInputArgument | null | undefined,
+  OR?: GroupmembersWhereInputArgument[] | undefined,
+  group?: GroupsWhereInputArgument | null | undefined,
+  groupId?: IntWhereInputArgument | null | undefined,
+  id?: IntWhereInputArgument | null | undefined,
+  person?: PeopleWhereInputArgument | null | undefined,
+  personId?: IntWhereInputArgument | null | undefined    
+};
+		
+export type Groups = {
+  event: (p?: {
+    orderBy?: EventsOrderInputArgument | null | undefined,
+    where?: EventsWhereInputArgument | null | undefined
+  }) => Events,
+  eventId: Int,
+  id: Int,
+  members: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: GroupmembersOrderInputArgument | null | undefined,
+    where?: GroupmembersWhereInputArgument | null | undefined
+  }) => Groupmembers[],
+  name: String,
+  scope: ScopeEnum    
+};
+		
+export type GroupsOrderInputArgument = {
+  eventId?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  name?: SortingParameter | null | undefined,
+  scope?: SortingParameter | null | undefined    
+};
+		
+export type GroupsWhereInputArgument = {
+  AND?: GroupsWhereInputArgument[] | undefined,
+  NOT?: GroupsWhereInputArgument | null | undefined,
+  OR?: GroupsWhereInputArgument[] | undefined,
+  event?: EventsWhereInputArgument | null | undefined,
+  eventId?: IntWhereInputArgument | null | undefined,
+  id?: IntWhereInputArgument | null | undefined,
+  members?: GroupmembersWhereInputArgument | null | undefined,
+  name?: StringWhereInputArgument | null | undefined,
+  scope?: ScopeEnum | null | undefined    
+};
+		
+export type ID = string;
+		
+export type IDWhereInputArgument = {
+  AND?: IDWhereInputArgument[] | undefined,
+  NOT?: IDWhereInputArgument | null | undefined,
+  OR?: IDWhereInputArgument[] | undefined,
+  arrayContained?: ID[] | undefined,
+  arrayContains?: ID[] | undefined,
+  arrayOverlaps?: ID[] | undefined,
+  eq?: ID | null | undefined,
+  gt?: ID | null | undefined,
+  gte?: ID | null | undefined,
+  ilike?: String | null | undefined,
+  in?: ID[] | undefined,
+  isNotNull?: Boolean | null | undefined,
+  isNull?: Boolean | null | undefined,
+  like?: String | null | undefined,
+  lt?: ID | null | undefined,
+  lte?: ID | null | undefined,
+  ne?: ID | null | undefined,
+  notIlike?: String | null | undefined,
+  notIn?: ID[] | undefined,
+  notLike?: String | null | undefined    
+};
+		
+export type Int = number;
+		
+export type IntWhereInputArgument = {
+  AND?: IntWhereInputArgument[] | undefined,
+  NOT?: IntWhereInputArgument | null | undefined,
+  OR?: IntWhereInputArgument[] | undefined,
+  arrayContained?: Int[] | undefined,
+  arrayContains?: Int[] | undefined,
+  arrayOverlaps?: Int[] | undefined,
+  eq?: Int | null | undefined,
+  gt?: Int | null | undefined,
+  gte?: Int | null | undefined,
+  ilike?: String | null | undefined,
+  in?: Int[] | undefined,
+  isNotNull?: Boolean | null | undefined,
+  isNull?: Boolean | null | undefined,
+  like?: String | null | undefined,
+  lt?: Int | null | undefined,
+  lte?: Int | null | undefined,
+  ne?: Int | null | undefined,
+  notIlike?: String | null | undefined,
+  notIn?: Int[] | undefined,
+  notLike?: String | null | undefined    
+};
+		
+export type JSON = any;
+		
+export type JSONWhereInputArgument = {
+  AND?: JSONWhereInputArgument[] | undefined,
+  NOT?: JSONWhereInputArgument | null | undefined,
+  OR?: JSONWhereInputArgument[] | undefined,
+  arrayContained?: JSON[] | undefined,
+  arrayContains?: JSON[] | undefined,
+  arrayOverlaps?: JSON[] | undefined,
+  eq?: JSON | null | undefined,
+  in?: JSON[] | undefined,
+  isNotNull?: Boolean | null | undefined,
+  isNull?: Boolean | null | undefined,
+  ne?: JSON | null | undefined,
+  notIn?: JSON[] | undefined    
+};
+		
+export type Locale = string;
+		
+export type Locations = {
+  event: (p?: {
+    orderBy?: EventsOrderInputArgument | null | undefined,
+    where?: EventsWhereInputArgument | null | undefined
+  }) => Events,
+  eventId: Int,
+  id: Int,
+  items: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: ScheduleitemsOrderInputArgument | null | undefined,
+    where?: ScheduleitemsWhereInputArgument | null | undefined
+  }) => Scheduleitems[],
+  lat: Float | null,
+  lng: Float | null,
+  name: String,
+  scope: ScopeEnum    
+};
+		
+export type LocationsOrderInputArgument = {
+  eventId?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  lat?: SortingParameter | null | undefined,
+  lng?: SortingParameter | null | undefined,
+  name?: SortingParameter | null | undefined,
+  scope?: SortingParameter | null | undefined    
+};
+		
+export type LocationsWhereInputArgument = {
+  AND?: LocationsWhereInputArgument[] | undefined,
+  NOT?: LocationsWhereInputArgument | null | undefined,
+  OR?: LocationsWhereInputArgument[] | undefined,
+  event?: EventsWhereInputArgument | null | undefined,
+  eventId?: IntWhereInputArgument | null | undefined,
+  id?: IntWhereInputArgument | null | undefined,
+  items?: ScheduleitemsWhereInputArgument | null | undefined,
+  lat?: FloatWhereInputArgument | null | undefined,
+  lng?: FloatWhereInputArgument | null | undefined,
+  name?: StringWhereInputArgument | null | undefined,
+  scope?: ScopeEnum | null | undefined    
+};
+		
+export type Mutation = {
+  createEvent: (p: {
+    kind: String,
+    name?: String | null | undefined,
+    project: String,
+    year: Int
+  }) => Events,
+  deleteEvent: (p: {
+    id: Int
+  }) => Boolean,
+  updateEvent: (p: {
+    id: Int,
+    kind: String,
+    name?: String | null | undefined,
+    project: String,
+    year: Int
+  }) => Boolean    
+};
+		
+export type People = {
+  assignments: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: ScheduleassignmentsOrderInputArgument | null | undefined,
+    where?: ScheduleassignmentsWhereInputArgument | null | undefined
+  }) => Scheduleassignments[],
+  edition: (p?: {
+    orderBy?: EditionsOrderInputArgument | null | undefined,
+    where?: EditionsWhereInputArgument | null | undefined
+  }) => Editions,
+  editionId: Int,
+  email: String | null,
+  id: Int,
+  memberships: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: GroupmembersOrderInputArgument | null | undefined,
+    where?: GroupmembersWhereInputArgument | null | undefined
+  }) => Groupmembers[],
+  name: String    
+};
+		
+export type PeopleOrderInputArgument = {
+  editionId?: SortingParameter | null | undefined,
+  email?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  name?: SortingParameter | null | undefined    
+};
+		
+export type PeopleWhereInputArgument = {
+  AND?: PeopleWhereInputArgument[] | undefined,
+  NOT?: PeopleWhereInputArgument | null | undefined,
+  OR?: PeopleWhereInputArgument[] | undefined,
+  assignments?: ScheduleassignmentsWhereInputArgument | null | undefined,
+  edition?: EditionsWhereInputArgument | null | undefined,
+  editionId?: IntWhereInputArgument | null | undefined,
+  email?: StringWhereInputArgument | null | undefined,
+  id?: IntWhereInputArgument | null | undefined,
+  memberships?: GroupmembersWhereInputArgument | null | undefined,
+  name?: StringWhereInputArgument | null | undefined    
+};
+		
+export type PersonName = string;
+		
+export type PhoneNumber = string;
+		
+export type ProjectEnum = "dmun" | "munbw" | "munsh";
+		
+export type Query = {
+  edition: (p: {
+    id: ID
+  }) => Editions,
+  editions: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: EditionsOrderInputArgument | null | undefined,
+    where?: EditionsWhereInputArgument | null | undefined
+  }) => Editions[],
+  events: () => Events[]    
+};
+		
+export type Roleassignments = {
+  edition: (p?: {
+    orderBy?: EditionsOrderInputArgument | null | undefined,
+    where?: EditionsWhereInputArgument | null | undefined
+  }) => Editions | null,
+  editionId: Int | null,
+  email: String,
+  id: Int,
+  role: (p?: {
+    orderBy?: RolesOrderInputArgument | null | undefined,
+    where?: RolesWhereInputArgument | null | undefined
+  }) => Roles,
+  roleId: Int    
+};
+		
+export type RoleassignmentsOrderInputArgument = {
+  editionId?: SortingParameter | null | undefined,
+  email?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  roleId?: SortingParameter | null | undefined    
+};
+		
+export type RoleassignmentsWhereInputArgument = {
+  AND?: RoleassignmentsWhereInputArgument[] | undefined,
+  NOT?: RoleassignmentsWhereInputArgument | null | undefined,
+  OR?: RoleassignmentsWhereInputArgument[] | undefined,
+  edition?: EditionsWhereInputArgument | null | undefined,
+  editionId?: IntWhereInputArgument | null | undefined,
+  email?: StringWhereInputArgument | null | undefined,
+  id?: IntWhereInputArgument | null | undefined,
+  role?: RolesWhereInputArgument | null | undefined,
+  roleId?: IntWhereInputArgument | null | undefined    
+};
+		
+export type Roles = {
+  assignments: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: RoleassignmentsOrderInputArgument | null | undefined,
+    where?: RoleassignmentsWhereInputArgument | null | undefined
+  }) => Roleassignments[],
+  id: Int,
+  name: String,
+  permissions: String[]    
+};
+		
+export type RolesOrderInputArgument = {
+  id?: SortingParameter | null | undefined,
+  name?: SortingParameter | null | undefined,
+  permissions?: SortingParameter | null | undefined    
+};
+		
+export type RolesWhereInputArgument = {
+  AND?: RolesWhereInputArgument[] | undefined,
+  NOT?: RolesWhereInputArgument | null | undefined,
+  OR?: RolesWhereInputArgument[] | undefined,
+  assignments?: RoleassignmentsWhereInputArgument | null | undefined,
+  id?: IntWhereInputArgument | null | undefined,
+  name?: StringWhereInputArgument | null | undefined,
+  permissions?: StringArrayWhereInputArgument | null | undefined    
+};
+		
+export type Scheduleassignments = {
+  id: Int,
+  item: (p?: {
+    orderBy?: ScheduleitemsOrderInputArgument | null | undefined,
+    where?: ScheduleitemsWhereInputArgument | null | undefined
+  }) => Scheduleitems,
+  itemId: Int,
+  person: (p?: {
+    orderBy?: PeopleOrderInputArgument | null | undefined,
+    where?: PeopleWhereInputArgument | null | undefined
+  }) => People,
+  personId: Int    
+};
+		
+export type ScheduleassignmentsOrderInputArgument = {
+  id?: SortingParameter | null | undefined,
+  itemId?: SortingParameter | null | undefined,
+  personId?: SortingParameter | null | undefined    
+};
+		
+export type ScheduleassignmentsWhereInputArgument = {
+  AND?: ScheduleassignmentsWhereInputArgument[] | undefined,
+  NOT?: ScheduleassignmentsWhereInputArgument | null | undefined,
+  OR?: ScheduleassignmentsWhereInputArgument[] | undefined,
+  id?: IntWhereInputArgument | null | undefined,
+  item?: ScheduleitemsWhereInputArgument | null | undefined,
+  itemId?: IntWhereInputArgument | null | undefined,
+  person?: PeopleWhereInputArgument | null | undefined,
+  personId?: IntWhereInputArgument | null | undefined    
+};
+		
+export type Scheduledays = {
+  date: Date | null,
+  event: (p?: {
+    orderBy?: EventsOrderInputArgument | null | undefined,
+    where?: EventsWhereInputArgument | null | undefined
+  }) => Events,
+  eventId: Int,
+  id: Int,
+  items: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: ScheduleitemsOrderInputArgument | null | undefined,
+    where?: ScheduleitemsWhereInputArgument | null | undefined
+  }) => Scheduleitems[],
+  label: String,
+  sortOrder: Int    
+};
+		
+export type ScheduledaysOrderInputArgument = {
+  date?: SortingParameter | null | undefined,
+  eventId?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  label?: SortingParameter | null | undefined,
+  sortOrder?: SortingParameter | null | undefined    
+};
+		
+export type ScheduledaysWhereInputArgument = {
+  AND?: ScheduledaysWhereInputArgument[] | undefined,
+  NOT?: ScheduledaysWhereInputArgument | null | undefined,
+  OR?: ScheduledaysWhereInputArgument[] | undefined,
+  date?: DateWhereInputArgument | null | undefined,
+  event?: EventsWhereInputArgument | null | undefined,
+  eventId?: IntWhereInputArgument | null | undefined,
+  id?: IntWhereInputArgument | null | undefined,
+  items?: ScheduleitemsWhereInputArgument | null | undefined,
+  label?: StringWhereInputArgument | null | undefined,
+  sortOrder?: IntWhereInputArgument | null | undefined    
+};
+		
+export type Scheduleitems = {
+  assignments: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: ScheduleassignmentsOrderInputArgument | null | undefined,
+    where?: ScheduleassignmentsWhereInputArgument | null | undefined
+  }) => Scheduleassignments[],
+  day: (p?: {
+    orderBy?: ScheduledaysOrderInputArgument | null | undefined,
+    where?: ScheduledaysWhereInputArgument | null | undefined
+  }) => Scheduledays,
+  dayId: Int,
+  endTime: String | null,
+  event: (p?: {
+    orderBy?: EventsOrderInputArgument | null | undefined,
+    where?: EventsWhereInputArgument | null | undefined
+  }) => Events,
+  eventId: Int,
+  id: Int,
+  location: (p?: {
+    orderBy?: LocationsOrderInputArgument | null | undefined,
+    where?: LocationsWhereInputArgument | null | undefined
+  }) => Locations | null,
+  locationId: Int | null,
+  sortOrder: Int,
+  teamInfo: Boolean,
+  time: String | null,
+  timeNote: String | null,
+  title: String    
+};
+		
+export type ScheduleitemsOrderInputArgument = {
+  dayId?: SortingParameter | null | undefined,
+  endTime?: SortingParameter | null | undefined,
+  eventId?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  locationId?: SortingParameter | null | undefined,
+  sortOrder?: SortingParameter | null | undefined,
+  teamInfo?: SortingParameter | null | undefined,
+  time?: SortingParameter | null | undefined,
+  timeNote?: SortingParameter | null | undefined,
+  title?: SortingParameter | null | undefined    
+};
+		
+export type ScheduleitemsWhereInputArgument = {
+  AND?: ScheduleitemsWhereInputArgument[] | undefined,
+  NOT?: ScheduleitemsWhereInputArgument | null | undefined,
+  OR?: ScheduleitemsWhereInputArgument[] | undefined,
+  assignments?: ScheduleassignmentsWhereInputArgument | null | undefined,
+  day?: ScheduledaysWhereInputArgument | null | undefined,
+  dayId?: IntWhereInputArgument | null | undefined,
+  endTime?: StringWhereInputArgument | null | undefined,
+  event?: EventsWhereInputArgument | null | undefined,
+  eventId?: IntWhereInputArgument | null | undefined,
+  id?: IntWhereInputArgument | null | undefined,
+  location?: LocationsWhereInputArgument | null | undefined,
+  locationId?: IntWhereInputArgument | null | undefined,
+  sortOrder?: IntWhereInputArgument | null | undefined,
+  teamInfo?: BooleanWhereInputArgument | null | undefined,
+  time?: StringWhereInputArgument | null | undefined,
+  timeNote?: StringWhereInputArgument | null | undefined,
+  title?: StringWhereInputArgument | null | undefined    
+};
+		
+export type ScopeEnum = "event" | "project" | "year";
+		
+export type SortingParameter = "asc" | "desc";
+		
+export type String = string;
+		
+export type StringArrayWhereInputArgument = {
+  AND?: StringArrayWhereInputArgument[] | undefined,
+  NOT?: StringArrayWhereInputArgument | null | undefined,
+  OR?: StringArrayWhereInputArgument[] | undefined,
+  arrayContained?: String[] | undefined,
+  arrayContains?: String[] | undefined,
+  arrayOverlaps?: String[] | undefined,
+  eq?: String[] | undefined,
+  in?: String[] | undefined,
+  isNotNull?: Boolean | null | undefined,
+  isNull?: Boolean | null | undefined,
+  ne?: String[] | undefined,
+  notIn?: String[] | undefined    
+};
+		
+export type StringWhereInputArgument = {
+  AND?: StringWhereInputArgument[] | undefined,
+  NOT?: StringWhereInputArgument | null | undefined,
+  OR?: StringWhereInputArgument[] | undefined,
+  arrayContained?: String[] | undefined,
+  arrayContains?: String[] | undefined,
+  arrayOverlaps?: String[] | undefined,
+  eq?: String | null | undefined,
+  gt?: String | null | undefined,
+  gte?: String | null | undefined,
+  ilike?: String | null | undefined,
+  in?: String[] | undefined,
+  isNotNull?: Boolean | null | undefined,
+  isNull?: Boolean | null | undefined,
+  like?: String | null | undefined,
+  lt?: String | null | undefined,
+  lte?: String | null | undefined,
+  ne?: String | null | undefined,
+  notIlike?: String | null | undefined,
+  notIn?: String[] | undefined,
+  notLike?: String | null | undefined    
+};
+		
+export type Subscription = {
+  edition: (p: {
+    id: ID
+  }) => Editions,
+  editions: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: EditionsOrderInputArgument | null | undefined,
+    where?: EditionsWhereInputArgument | null | undefined
+  }) => Editions[]    
+};
+		
+export const defaultOptions: ConstructorParameters<Client>[0] = {
+  url: "/api/graphql",
+  fetchSubscriptions: true,
+  exchanges: [cacheExchange({ schema }), nativeDateExchange, fetchExchange],
+  fetchOptions: {
+    credentials: "include",
+  },
+  requestPolicy: "cache-and-network",
+}
+
+export const client = {
+  /**
+   * A query and subscription combination. First queries and if exists, also subscribes to a subscription of the same name.
+   * Combines the results of both, so the result is first the query result and then live updates from the subscription.
+   * Assumes that the query and subscription return the same fields as per default when using the rumble query helpers.
+   * If no subscription with the same name exists, this will just be a query.
+   *
+   * Internally, this does some magic to make the data reactive with Svelte's reactivity system. But it can be used with other frameworks as well.
+   */
+  liveQuery: makeLiveQuery<Query, false>({
+	  urqlClient,
+	  availableSubscriptions: new Set(["edition", "editions"]),
+		schema,
+  }),
+  /**
+   * A mutation that can be used to e.g. create, update or delete data.
+   */
+  mutate: makeMutation<Mutation>({
+	  urqlClient,
+		schema,
+  }),
+  /**
+   * A continuous stream of results that updates when the server sends new data.
+   */
+  subscribe: makeSubscription<Subscription>({
+	  urqlClient,
+		schema,
+  }),
+  /**
+   * A one-time fetch of data.
+   */
+  query: makeQuery<Query, false>({
+	  urqlClient,
+		schema,
+  }),
+}

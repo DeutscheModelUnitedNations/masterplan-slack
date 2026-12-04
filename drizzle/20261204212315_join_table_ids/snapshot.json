@@ -1,0 +1,229 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "780eca1d-0989-400e-895a-6557cba70d9b",
+  "prevIds": [
+    "202592f0-af16-408b-8411-df7694062f51"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "group_members",
+        "id"
+      ],
+      "writes": [
+        "s|col|public.group_members.id",
+        "n|col|public.group_members.id",
+        "e|col|public.group_members.id"
+      ],
+      "reads": [
+        "n|tbl|public.group_members",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "schedule_assignments",
+        "id"
+      ],
+      "writes": [
+        "s|col|public.schedule_assignments.id",
+        "n|col|public.schedule_assignments.id",
+        "e|col|public.schedule_assignments.id"
+      ],
+      "reads": [
+        "n|tbl|public.schedule_assignments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_pk",
+      "statementTarget": [
+        "table",
+        "public",
+        "group_members"
+      ],
+      "writes": [
+        "s|pk|public.group_members"
+      ],
+      "reads": [
+        "n|tbl|public.group_members",
+        "n|sch|public",
+        "n|col|public.group_members.id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.group_members.group_id.person_id"
+      ],
+      "sqlHash": "78d476a79b9f5785"
+    },
+    {
+      "statementType": "alter_pk",
+      "statementTarget": [
+        "table",
+        "public",
+        "schedule_assignments"
+      ],
+      "writes": [
+        "s|pk|public.schedule_assignments"
+      ],
+      "reads": [
+        "n|tbl|public.schedule_assignments",
+        "n|sch|public",
+        "n|col|public.schedule_assignments.id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.schedule_assignments.item_id.person_id"
+      ],
+      "sqlHash": "4a9cbe887e8b4819"
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "group_members"
+      ],
+      "writes": [
+        "s|uq|public.group_members.group_members_group_person",
+        "n|uq|public.group_members.group_members_group_person",
+        "e|uq|public.group_members.group_members_group_person",
+        "n|con|public.group_members.group_members_group_person",
+        "n|rel|public.group_members_group_person"
+      ],
+      "reads": [
+        "n|tbl|public.group_members",
+        "n|sch|public",
+        "n|col|public.group_members.group_id",
+        "n|col|public.group_members.person_id"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "schedule_assignments"
+      ],
+      "writes": [
+        "s|uq|public.schedule_assignments.schedule_assignments_item_person",
+        "n|uq|public.schedule_assignments.schedule_assignments_item_person",
+        "e|uq|public.schedule_assignments.schedule_assignments_item_person",
+        "n|con|public.schedule_assignments.schedule_assignments_item_person",
+        "n|rel|public.schedule_assignments_item_person"
+      ],
+      "reads": [
+        "n|tbl|public.schedule_assignments",
+        "n|sch|public",
+        "n|col|public.schedule_assignments.item_id",
+        "n|col|public.schedule_assignments.person_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "group_members",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "group_members_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "schedule_assignments",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "schedule_assignments_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "group_members",
+        "name": "group_members_group_person",
+        "nameExplicit": true,
+        "columns": [
+          "group_id",
+          "person_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "schedule_assignments",
+        "name": "schedule_assignments_item_person",
+        "nameExplicit": true,
+        "columns": [
+          "item_id",
+          "person_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "pks\u0000[\"public\",\"group_members\",\"group_members_pkey\"]",
+      "set": {
+        "columns": [
+          "id"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "pks\u0000[\"public\",\"schedule_assignments\",\"schedule_assignments_pkey\"]",
+      "set": {
+        "columns": [
+          "id"
+        ]
+      }
+    }
+  ]
+}
