@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { client } from '$lib/api/rumbleClient/client';
+	import { act } from '$lib/api/call';
 	import { SCOPES, type Group, type Person } from '$lib/types';
 
 	let {
@@ -16,37 +18,25 @@
 	async function addGroup() {
 		if (!newName.trim() || !eventId) return;
 		saving = true;
-		await fetch('/api/groups', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ eventId, name: newName.trim() })
-		});
-		newName = '';
+		const id = eventId;
+		const ok = await act(() => client.mutate.createGroup({ __args: { eventId: id, name: newName.trim() }, id: true }));
 		saving = false;
+		if (!ok) return;
+		newName = '';
 		reload();
 	}
 
 	async function removeGroup(id: number) {
 		if (!confirm('Gruppe wirklich löschen?')) return;
-		await fetch(`/api/groups/${id}`, { method: 'DELETE' });
-		reload();
+		if (await act(() => client.mutate.deleteGroup({ __args: { id } }))) reload();
 	}
 
 	async function setScope(id: number, scope: string) {
-		await fetch(`/api/groups/${id}`, {
-			method: 'PATCH',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ scope })
-		});
-		reload();
+		if (await act(() => client.mutate.setGroupScope({ __args: { id, scope } }))) reload();
 	}
 
 	async function toggleMember(groupId: number, personId: number, member: boolean) {
-		await fetch(`/api/groups/${groupId}/members`, {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ personId, member })
-		});
+		await act(() => client.mutate.setGroupMember({ __args: { groupId, personId, member } }));
 		reload();
 	}
 </script>

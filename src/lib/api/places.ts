@@ -1,0 +1,17 @@
+// Personen, Orte und Gruppen einer Veranstaltung über GraphQL, in der Form der App-Typen.
+import type { Group, Location, Person } from '$lib/types';
+import { client } from './rumbleClient/client';
+
+export async function fetchPeople(eventId: number): Promise<Person[]> {
+	return [...(await client.query.people({ __args: { eventId }, id: true, editionId: true, name: true, email: true }))];
+}
+
+export async function fetchLocations(eventId: number): Promise<Location[]> {
+	const rows = await client.query.locations({ __args: { eventId }, id: true, eventId: true, name: true, scope: true, lat: true, lng: true });
+	return rows.map((l) => ({ ...l })) as Location[];
+}
+
+export async function fetchGroups(eventId: number): Promise<Group[]> {
+	const rows = await client.query.groups({ __args: { eventId }, id: true, eventId: true, name: true, scope: true, members: { personId: true } });
+	return rows.map(({ members, ...g }) => ({ ...g, personIds: members.map((m) => m.personId) })) as Group[];
+}

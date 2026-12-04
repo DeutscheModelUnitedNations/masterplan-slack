@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { client } from '$lib/api/rumbleClient/client';
+	import { act } from '$lib/api/call';
 	import { SCOPES, type Location } from '$lib/types';
 	import LocationMap from './LocationMap.svelte';
 
@@ -28,21 +30,14 @@
 		if (addressQuery.trim().length < 3) return;
 		searching = true;
 		try {
-			const res = await fetch(`/api/geocode?q=${encodeURIComponent(addressQuery.trim())}`);
-			const data = await res.json();
-			searchResults = data.results;
+			searchResults = [...(await client.query.geocode({ __args: { q: addressQuery.trim() }, name: true, lat: true, lng: true }))];
 		} finally {
 			searching = false;
 		}
 	}
 
 	async function setScope(id: number, scope: string) {
-		await fetch(`/api/locations/${id}`, {
-			method: 'PATCH',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ scope })
-		});
-		reload();
+		if (await act(() => client.mutate.setLocationScope({ __args: { id, scope } }))) reload();
 	}
 
 	function pickResult(r: GeocodeResult) {
@@ -57,23 +52,20 @@
 	async function addLocation() {
 		if (!newName.trim() || !eventId) return;
 		saving = true;
-		await fetch('/api/locations', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ eventId, name: newName.trim(), lat: newLat, lng: newLng })
-		});
+		const id = eventId;
+		const ok = await act(() => client.mutate.createLocation({ __args: { eventId: id, name: newName.trim(), lat: newLat, lng: newLng }, id: true }));
+		saving = false;
+		if (!ok) return;
 		newName = '';
 		newLat = null;
 		newLng = null;
 		showPicker = false;
-		saving = false;
 		reload();
 	}
 
 	async function removeLocation(id: number) {
 		if (!confirm('Location wirklich löschen? Programmpunkte verlieren dann ihren Ort.')) return;
-		await fetch(`/api/locations/${id}`, { method: 'DELETE' });
-		reload();
+		if (await act(() => client.mutate.deleteLocation({ __args: { id } }))) reload();
 	}
 </script>
 
@@ -154,7 +146,7 @@
 
 		{#if searchResults.length > 0}
 			<div class="flex flex-col gap-1 border border-base-300 p-2 max-h-40 overflow-auto">
-				{#each searchResults as r (r.name)}
+				{#each searchResults as r, i (i)}
 					<button
 						type="button"
 						class="text-left text-xs hover:bg-base-200 rounded p-1 truncate"

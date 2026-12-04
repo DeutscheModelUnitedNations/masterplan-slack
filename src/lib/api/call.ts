@@ -5,3 +5,14 @@ export function errorMessage(e: unknown, fallback = 'Es ist ein Fehler aufgetret
 	const combined = e as Partial<CombinedError> | undefined;
 	return combined?.graphQLErrors?.[0]?.message ?? combined?.networkError?.message ?? fallback;
 }
+
+// Eine Änderung ausführen; schlägt sie fehl, die Meldung des Servers zeigen. true = geklappt.
+export async function act(work: () => Promise<unknown>): Promise<boolean> {
+	try {
+		await work();
+		return true;
+	} catch (e) {
+		alert(errorMessage(e));
+		return false;
+	}
+}

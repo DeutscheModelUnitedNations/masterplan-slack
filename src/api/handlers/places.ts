@@ -1,0 +1,198 @@
+// Personen, Orte, Gruppen und die Adresssuche.
+import { assertFindFirstExists } from '@m1212e/rumble';
+import { db } from '$api/db/db';
+import { schemaBuilder, type ApiContext } from '$api/rumble';
+import { searchAddress, type GeocodeResult } from '$api/services/geocode';
+import { requireOn, requirePermission, requireSameEvent, requireSomewhere } from '$api/services/guard';
+import { viewerOf } from '$api/services/ownership';
+import { createPerson, deletePerson, mergePerson, updatePerson } from '$api/services/people';
+import {
+	createGroup,
+	createLocation,
+	deleteGroup,
+	deleteLocation,
+	renameGroup,
+	setGroupMember,
+	setGroupScope,
+	setLocationScope,
+	updateLocation
+} from '$api/services/places';
+import { GroupRef, LocationRef, PersonRef } from './objects';
+
+// Orte/Gruppen, die in der Veranstaltung sichtbar sind: eigene, im Jahrgang geteilte und
+// (nur Orte) im ganzen Projekt geteilte. Das ist Sichtbarkeit, keine Berechtigung - die
+// Leseregel kommt per merge dazu.
+async function visibleIn(eventId: number) {
+	const v = await viewerOf(eventId);
+	return {
+		OR: [
+			{ eventId },
+			{ scope: 'year' as const, event: { editionId: v.editionId } },
+			{ scope: 'project' as const, event: { edition: { project: v.project } } }
+		]
+	};
+}
+
+const byName = { name: 'asc' as const, id: 'asc' as const };
+const readPerson = async (ctx: ApiContext, id: number) => (await ctx.abilities.people.filter('read')).merge({ where: { id } }).query.single;
+
+const GeocodeRef = schemaBuilder.objectRef<GeocodeResult>('GeocodeResult').implement({
+	fields: (t) => ({ name: t.exposeString('name'), lat: t.exposeFloat('lat'), lng: t.exposeFloat('lng') })
+});
+
+schemaBuilder.queryFields((t) => ({
+	// Personen gehören dem Jahrgang der Veranstaltung (VBT und Konferenz teilen sie).
+	people: t.drizzleField({
+		type: [PersonRef],
+		args: { eventId: t.arg.int({ required: true }) },
+		resolve: async (query, _root, { eventId }, ctx) => {
+			const { editionId } = await viewerOf(eventId);
+			return db.query.people.findMany(query({ ...(await ctx.abilities.people.filter('read')).merge({ where: { editionId } }).query.many, orderBy: byName }));
+		}
+	}),
+	locations: t.drizzleField({
+		type: [LocationRef],
+		args: { eventId: t.arg.int({ required: true }) },
+		resolve: async (query, _root, { eventId }, ctx) =>
+			db.query.locations.findMany(query({ ...(await ctx.abilities.locations.filter('read')).merge({ where: await visibleIn(eventId) }).query.many, orderBy: byName }))
+	}),
+	groups: t.drizzleField({
+		type: [GroupRef],
+		args: { eventId: t.arg.int({ required: true }) },
+		resolve: async (query, _root, { eventId }, ctx) =>
+			db.query.groups.findMany(query({ ...(await ctx.abilities.groups.filter('read')).merge({ where: await visibleIn(eventId) }).query.many, orderBy: byName }))
+	}),
+	geocode: t.field({
+		type: [GeocodeRef],
+		args: { q: t.arg.string({ required: true }) },
+		resolve: async (_root, { q }, ctx) => {
+			requireSomewhere(ctx.access, 'locations.edit');
+			if (q.trim().length < 3) return [];
+			return searchAddress(q.trim()).catch(() => []);
+		}
+	})
+}));
+
+schemaBuilder.mutationFields((t) => {
+	const id = () => t.arg.int({ required: true });
+	const done = async (work: Promise<unknown>) => (await work, true);
+	return {
+		// ---- Personen ----
+		createPerson: t.drizzleField({
+			type: PersonRef,
+			args: { eventId: id(), name: t.arg.string({ required: true }), email: t.arg.string() },
+			resolve: async (query, _root, { eventId, name, email }, ctx) => {
+				requirePermission(ctx.access, 'people.edit', eventId);
+				const person = await createPerson(eventId, name, email);
+				return db.query.people.findFirst(query(await readPerson(ctx, person.id))).then(assertFindFirstExists);
+			}
+		}),
+		updatePerson: t.field({
+			type: 'Boolean',
+			args: { id: id(), name: t.arg.string({ required: true }), email: t.arg.string() },
+			resolve: async (_root, args, ctx) => {
+				await requireOn(ctx.access, 'people.edit', 'person', args.id);
+				return done(updatePerson(args.id, args.name, args.email));
+			}
+		}),
+		deletePerson: t.field({
+			type: 'Boolean',
+			args: { id: id() },
+			resolve: async (_root, args, ctx) => {
+				await requireOn(ctx.access, 'people.edit', 'person', args.id);
+				return done(deletePerson(args.id));
+			}
+		}),
+		// Person `id` in `intoId` überführen (Zuordnungen, Gruppen) und löschen.
+		mergePerson: t.field({
+			type: 'Boolean',
+			args: { id: id(), intoId: id() },
+			resolve: async (_root, args, ctx) => {
+				const eventId = await requireOn(ctx.access, 'people.edit', 'person', args.id);
+				await requireSameEvent('person', args.intoId, eventId);
+				return done(mergePerson(args.id, args.intoId));
+			}
+		}),
+
+		// ---- Orte ----
+		createLocation: t.drizzleField({
+			type: LocationRef,
+			args: { eventId: id(), name: t.arg.string({ required: true }), lat: t.arg.float(), lng: t.arg.float() },
+			resolve: async (query, _root, { eventId, ...input }, ctx) => {
+				requirePermission(ctx.access, 'locations.edit', eventId);
+				const location = await createLocation(eventId, input);
+				return db.query.locations
+					.findFirst(query((await ctx.abilities.locations.filter('read')).merge({ where: { id: location.id } }).query.single))
+					.then(assertFindFirstExists);
+			}
+		}),
+		updateLocation: t.field({
+			type: 'Boolean',
+			args: { id: id(), name: t.arg.string({ required: true }), lat: t.arg.float(), lng: t.arg.float() },
+			resolve: async (_root, { id, ...input }, ctx) => {
+				await requireOn(ctx.access, 'locations.edit', 'location', id);
+				return done(updateLocation(id, input));
+			}
+		}),
+		setLocationScope: t.field({
+			type: 'Boolean',
+			args: { id: id(), scope: t.arg.string({ required: true }) },
+			resolve: async (_root, args, ctx) => {
+				await requireOn(ctx.access, 'locations.edit', 'location', args.id);
+				return done(setLocationScope(args.id, args.scope));
+			}
+		}),
+		deleteLocation: t.field({
+			type: 'Boolean',
+			args: { id: id() },
+			resolve: async (_root, args, ctx) => {
+				await requireOn(ctx.access, 'locations.edit', 'location', args.id);
+				return done(deleteLocation(args.id));
+			}
+		}),
+
+		// ---- Gruppen ----
+		createGroup: t.drizzleField({
+			type: GroupRef,
+			args: { eventId: id(), name: t.arg.string({ required: true }) },
+			resolve: async (query, _root, { eventId, name }, ctx) => {
+				requirePermission(ctx.access, 'groups.edit', eventId);
+				const group = await createGroup(eventId, name);
+				return db.query.groups.findFirst(query((await ctx.abilities.groups.filter('read')).merge({ where: { id: group.id } }).query.single)).then(assertFindFirstExists);
+			}
+		}),
+		renameGroup: t.field({
+			type: 'Boolean',
+			args: { id: id(), name: t.arg.string({ required: true }) },
+			resolve: async (_root, args, ctx) => {
+				await requireOn(ctx.access, 'groups.edit', 'group', args.id);
+				return done(renameGroup(args.id, args.name));
+			}
+		}),
+		setGroupScope: t.field({
+			type: 'Boolean',
+			args: { id: id(), scope: t.arg.string({ required: true }) },
+			resolve: async (_root, args, ctx) => {
+				await requireOn(ctx.access, 'groups.edit', 'group', args.id);
+				return done(setGroupScope(args.id, args.scope));
+			}
+		}),
+		deleteGroup: t.field({
+			type: 'Boolean',
+			args: { id: id() },
+			resolve: async (_root, args, ctx) => {
+				await requireOn(ctx.access, 'groups.edit', 'group', args.id);
+				return done(deleteGroup(args.id));
+			}
+		}),
+		setGroupMember: t.field({
+			type: 'Boolean',
+			args: { groupId: id(), personId: id(), member: t.arg.boolean({ required: true }) },
+			resolve: async (_root, args, ctx) => {
+				const eventId = await requireOn(ctx.access, 'groups.edit', 'group', args.groupId);
+				await requireSameEvent('person', args.personId, eventId);
+				return done(setGroupMember(args.groupId, args.personId, args.member));
+			}
+		})
+	};
+});

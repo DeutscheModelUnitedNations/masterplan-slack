@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fetchGroups, fetchLocations, fetchPeople } from '$lib/api/places';
 	import { onMount, untrack } from 'svelte';
 	import EventManager from '$lib/components/EventManager.svelte';
 	import { client } from '$lib/api/rumbleClient/client';
@@ -74,8 +75,7 @@
 			people = [];
 			return;
 		}
-		const res = await fetch(`/api/people?eventId=${selectedEventId}`);
-		people = res.ok ? (await res.json()).people : [];
+		people = await fetchPeople(selectedEventId).catch(() => []);
 	}
 
 	async function loadLocations() {
@@ -83,8 +83,7 @@
 			locations = [];
 			return;
 		}
-		const res = await fetch(`/api/locations?eventId=${selectedEventId}`);
-		locations = res.ok ? (await res.json()).locations : [];
+		locations = await fetchLocations(selectedEventId).catch(() => []);
 	}
 
 	async function loadGroups() {
@@ -92,8 +91,7 @@
 			groups = [];
 			return;
 		}
-		const res = await fetch(`/api/groups?eventId=${selectedEventId}`);
-		groups = res.ok ? (await res.json()).groups : [];
+		groups = await fetchGroups(selectedEventId).catch(() => []);
 	}
 
 	// ---- Schritt 1: Verbindung -------------------------------------------

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { client } from '$lib/api/rumbleClient/client';
+	import { act, errorMessage } from '$lib/api/call';
 	import type { Person } from '$lib/types';
 	import { expectedLocalPart, nameSimilarity } from '$lib/matching';
 
@@ -38,15 +40,13 @@
 	async function addPerson() {
 		if (!newName.trim() || !eventId || !newEmailValid) return;
 		saving = true;
-		await fetch('/api/people', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ eventId, name: newName.trim(), email: newEmail.trim() || null })
-		});
+		const id = eventId;
+		const ok = await act(() => client.mutate.createPerson({ __args: { eventId: id, name: newName.trim(), email: newEmail.trim() || null }, id: true }));
+		saving = false;
+		if (!ok) return;
 		newName = '';
 		newEmail = '';
 		emailTouched = false;
-		saving = false;
 		reload();
 	}
 
@@ -58,11 +58,8 @@
 
 	async function saveEdit() {
 		if (editingId == null || !editEmailValid) return;
-		await fetch(`/api/people/${editingId}`, {
-			method: 'PATCH',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ name: editName.trim(), email: editEmail.trim() || null })
-		});
+		const id = editingId;
+		if (!(await act(() => client.mutate.updatePerson({ __args: { id, name: editName.trim(), email: editEmail.trim() || null } })))) return;
 		editingId = null;
 		reload();
 	}
@@ -93,13 +90,10 @@
 		const target = people.find((p) => p.id === mergeIntoId);
 		if (!source || !target) return;
 		if (!confirm(`„${source.name}“ in „${target.name}“ zusammenführen? Einteilungen und Gruppen gehen auf „${target.name}“ über, „${source.name}“ wird gelöscht.`)) return;
-		const res = await fetch(`/api/people/${source.id}/merge`, {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ intoId: target.id })
-		});
-		if (!res.ok) {
-			mergeError = (await res.json().catch(() => null))?.message ?? 'Zusammenführen fehlgeschlagen.';
+		try {
+			await client.mutate.mergePerson({ __args: { id: source.id, intoId: target.id } });
+		} catch (e) {
+			mergeError = errorMessage(e, 'Zusammenführen fehlgeschlagen.');
 			return;
 		}
 		mergingId = null;
@@ -108,8 +102,7 @@
 
 	async function removePerson(id: number) {
 		if (!confirm('Person wirklich löschen? Zuordnungen im Zeitplan gehen dabei verloren.')) return;
-		await fetch(`/api/people/${id}`, { method: 'DELETE' });
-		reload();
+		if (await act(() => client.mutate.deletePerson({ __args: { id } }))) reload();
 	}
 </script>
 

@@ -238,6 +238,12 @@ export type FloatWhereInputArgument = {
   notLike?: String | null | undefined    
 };
 		
+export type GeocodeResult = {
+  lat: Float,
+  lng: Float,
+  name: String    
+};
+		
 export type Groupmembers = {
   group: (p?: {
     orderBy?: GroupsOrderInputArgument | null | undefined,
@@ -428,6 +434,10 @@ export type Mutation = {
     project: String,
     year: Int
   }) => Events,
+  createGroup: (p: {
+    eventId: Int,
+    name: String
+  }) => Groups,
   createItem: (p: {
     dayIds: Int[],
     endTime?: String | null | undefined,
@@ -437,19 +447,60 @@ export type Mutation = {
     timeNote?: String | null | undefined,
     title: String
   }) => Int[],
+  createLocation: (p: {
+    eventId: Int,
+    lat?: Float | null | undefined,
+    lng?: Float | null | undefined,
+    name: String
+  }) => Locations,
+  createPerson: (p: {
+    email?: String | null | undefined,
+    eventId: Int,
+    name: String
+  }) => People,
   deleteDay: (p: {
     id: Int
   }) => Boolean,
   deleteEvent: (p: {
     id: Int
   }) => Boolean,
+  deleteGroup: (p: {
+    id: Int
+  }) => Boolean,
   deleteItem: (p: {
     id: Int
+  }) => Boolean,
+  deleteLocation: (p: {
+    id: Int
+  }) => Boolean,
+  deletePerson: (p: {
+    id: Int
+  }) => Boolean,
+  mergePerson: (p: {
+    id: Int,
+    intoId: Int
+  }) => Boolean,
+  renameGroup: (p: {
+    id: Int,
+    name: String
   }) => Boolean,
   setAssignment: (p: {
     assigned: Boolean,
     itemId: Int,
     personId: Int
+  }) => Boolean,
+  setGroupMember: (p: {
+    groupId: Int,
+    member: Boolean,
+    personId: Int
+  }) => Boolean,
+  setGroupScope: (p: {
+    id: Int,
+    scope: String
+  }) => Boolean,
+  setLocationScope: (p: {
+    id: Int,
+    scope: String
   }) => Boolean,
   updateDay: (p: {
     date?: String | null | undefined,
@@ -472,6 +523,17 @@ export type Mutation = {
     time?: String | null | undefined,
     timeNote?: String | null | undefined,
     title: String
+  }) => Boolean,
+  updateLocation: (p: {
+    id: Int,
+    lat?: Float | null | undefined,
+    lng?: Float | null | undefined,
+    name: String
+  }) => Boolean,
+  updatePerson: (p: {
+    email?: String | null | undefined,
+    id: Int,
+    name: String
   }) => Boolean    
 };
 		
@@ -538,9 +600,21 @@ export type Query = {
     where?: EditionsWhereInputArgument | null | undefined
   }) => Editions[],
   events: () => Events[],
+  geocode: (p: {
+    q: String
+  }) => GeocodeResult[],
+  groups: (p: {
+    eventId: Int
+  }) => Groups[],
   items: (p: {
     dayId: Int
-  }) => Scheduleitems[]    
+  }) => Scheduleitems[],
+  locations: (p: {
+    eventId: Int
+  }) => Locations[],
+  people: (p: {
+    eventId: Int
+  }) => People[]    
 };
 		
 export type Roleassignments = {

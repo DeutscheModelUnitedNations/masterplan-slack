@@ -22,6 +22,8 @@
 	let container: HTMLDivElement;
 	let map: import('leaflet').Map | undefined;
 	let marker: import('leaflet').Marker | undefined;
+	// Wird die Karte entfernt, während Leaflet noch lädt, gibt es den Container nicht mehr.
+	let destroyed = false;
 
 	onMount(async () => {
 		const L = (await import('leaflet')).default;
@@ -31,6 +33,7 @@
 		const icon = (await import('leaflet/dist/images/marker-icon.png')).default;
 		const shadow = (await import('leaflet/dist/images/marker-shadow.png')).default;
 		L.Icon.Default.mergeOptions({ iconRetinaUrl: iconRetina, iconUrl: icon, shadowUrl: shadow });
+		if (destroyed) return;
 
 		const start: [number, number] = lat != null && lng != null ? [lat, lng] : FALLBACK;
 		map = L.map(container).setView(start, lat != null && lng != null ? 15 : 6);
@@ -54,6 +57,7 @@
 	});
 
 	onDestroy(() => {
+		destroyed = true;
 		map?.remove();
 	});
 
