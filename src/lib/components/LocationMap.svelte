@@ -32,6 +32,8 @@
 		const iconRetina = (await import('leaflet/dist/images/marker-icon-2x.png')).default;
 		const icon = (await import('leaflet/dist/images/marker-icon.png')).default;
 		const shadow = (await import('leaflet/dist/images/marker-shadow.png')).default;
+		// Ohne leeren imagePath setzt Leaflet seinen erkannten CSS-Pfad vor die URLs (Marker als kaputtes Bild).
+		L.Icon.Default.imagePath = '';
 		L.Icon.Default.mergeOptions({ iconRetinaUrl: iconRetina, iconUrl: icon, shadowUrl: shadow });
 		if (destroyed) return;
 
