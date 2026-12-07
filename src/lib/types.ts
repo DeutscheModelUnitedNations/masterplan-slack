@@ -122,6 +122,8 @@ export interface ScheduleItem {
 	location: Location | null;
 	// Gesetzt = Shuttle von hier nach locationId (siehe $lib/shuttles)
 	fromLocationId: number | null;
+	// Was die Slack-Nachricht zu diesem Shuttle nennt (siehe SHUTTLE_DETAILS)
+	shuttleDetail: 'line' | 'driver' | 'roles' | 'all';
 	// Voller Pfad "Landtag › Plenarsaal" bzw. bei Shuttles "Hotel → Landtag", für Anzeige und Slack
 	locationLabel: string | null;
 	teamInfo: boolean;

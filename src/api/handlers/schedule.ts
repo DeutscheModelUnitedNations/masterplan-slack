@@ -35,6 +35,8 @@ schemaBuilder.mutationFields((t) => {
 		locationId: t.arg.int(),
 		// gesetzt = Shuttle von hier nach locationId
 		fromLocationId: t.arg.int(),
+		// nur bei Shuttles: line | driver | roles | all (Standard), siehe SHUTTLE_DETAILS
+		shuttleDetail: t.arg.string(),
 		teamInfo: t.arg.boolean()
 	};
 	const sameEventLocations = async (input: { locationId?: number | null; fromLocationId?: number | null }, eventId: number) => {

@@ -63,7 +63,7 @@ wo ist, Shuttles koordinieren (wer ist schon gefahren?) und Orte verschachteln k
 - Abhak-Seite (Handy): Shuttles des Tages, losgefahren / angekommen, nicht mitgefahren, Person hinzufügen.
 - Lagebild: Orte als Baum mit Personen, „unterwegs“, „nicht erfasst“, Warnungen; Gruppenfilter;
   aktualisiert alle 20 s.
-- Slack-Versand: Auswahl „Shuttle-Details“ – nur die Zeile · Zeile + Fahrer · Mitfahrende sehen
+- Pro Shuttle (im Editor): „In der Slack-Nachricht“ – nur die Zeile · Zeile + Fahrer · Mitfahrende sehen
   Fahrer, Fahrer sehen Mitfahrende · **Fahrer + alle Mitfahrenden für alle** (Standard).
 
 ## Bewusst nicht drin

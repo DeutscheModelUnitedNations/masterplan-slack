@@ -497,6 +497,7 @@ export type Mutation = {
     endTime?: String | null | undefined,
     fromLocationId?: Int | null | undefined,
     locationId?: Int | null | undefined,
+    shuttleDetail?: String | null | undefined,
     teamInfo?: Boolean | null | undefined,
     time?: String | null | undefined,
     timeNote?: String | null | undefined,
@@ -640,6 +641,7 @@ export type Mutation = {
     fromLocationId?: Int | null | undefined,
     id: Int,
     locationId?: Int | null | undefined,
+    shuttleDetail?: String | null | undefined,
     teamInfo?: Boolean | null | undefined,
     time?: String | null | undefined,
     timeNote?: String | null | undefined,
@@ -793,7 +795,6 @@ export type ProjectEnum = "dmun" | "munbw" | "munsh";
 export type Query = {
   buildMessages: (p: {
     dayId: Int,
-    shuttleDetail?: String | null | undefined,
     workspace?: String | null | undefined
   }) => MessageEntry[],
   dayStarts: (p: {
@@ -1027,6 +1028,7 @@ export type Scheduleitems = {
     where?: LocationsWhereInputArgument | null | undefined
   }) => Locations | null,
   locationId: Int | null,
+  shuttleDetail: ShuttledetailEnum,
   sortOrder: Int,
   teamInfo: Boolean,
   time: String | null,
@@ -1045,6 +1047,7 @@ export type ScheduleitemsOrderInputArgument = {
   fromLocationId?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
   locationId?: SortingParameter | null | undefined,
+  shuttleDetail?: SortingParameter | null | undefined,
   sortOrder?: SortingParameter | null | undefined,
   teamInfo?: SortingParameter | null | undefined,
   time?: SortingParameter | null | undefined,
@@ -1071,6 +1074,7 @@ export type ScheduleitemsWhereInputArgument = {
   id?: IntWhereInputArgument | null | undefined,
   location?: LocationsWhereInputArgument | null | undefined,
   locationId?: IntWhereInputArgument | null | undefined,
+  shuttleDetail?: ShuttledetailEnum | null | undefined,
   sortOrder?: IntWhereInputArgument | null | undefined,
   teamInfo?: BooleanWhereInputArgument | null | undefined,
   time?: StringWhereInputArgument | null | undefined,
@@ -1084,6 +1088,8 @@ export type SendEntry = {
   recipient: String,
   text: String    
 };
+		
+export type ShuttledetailEnum = "all" | "driver" | "line" | "roles";
 		
 export type SlackStatus = {
   age: String | null,

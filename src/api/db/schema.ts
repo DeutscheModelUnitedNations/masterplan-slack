@@ -24,6 +24,8 @@ export const eventKind = pgEnum('event_kind', ['konferenz', 'vbt', 'epl']);
 // Reichweite von Gruppen und Orten: nur die eigene Veranstaltung, der ganze Jahrgang oder - nur
 // Orte - alle Jahrgänge des Projekts.
 export const scope = pgEnum('scope', ['event', 'year', 'project']);
+// Was die Slack-Nachricht zu einem Shuttle zusätzlich nennt (siehe SHUTTLE_DETAILS in $lib/shuttles).
+export const shuttleDetail = pgEnum('shuttle_detail', ['line', 'driver', 'roles', 'all']);
 
 const id = () => integer().primaryKey().generatedAlwaysAsIdentity();
 const lowercase = (name: string, column: { name: string } & object) =>
@@ -132,6 +134,7 @@ export const scheduleItems = snakeCase.table(
 		locationId: integer().references(() => locations.id, { onDelete: 'set null' }),
 		// Gesetzt = Shuttle von hier nach locationId. Wo eine Person ist, ergibt sich aus ihren Shuttles.
 		fromLocationId: integer().references(() => locations.id, { onDelete: 'set null' }),
+		shuttleDetail: shuttleDetail().notNull().default('all'),
 		// Shuttle-Status mit Login-E-Mail, wer getippt hat (zum Nachvollziehen und Zurücknehmen).
 		departedAt: timestamp({ withTimezone: true }),
 		departedBy: text(),

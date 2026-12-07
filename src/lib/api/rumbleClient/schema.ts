@@ -3875,6 +3875,14 @@ export const schema = {
                 }
               },
               {
+                "name": "shuttleDetail",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              {
                 "name": "teamInfo",
                 "type": {
                   "kind": "SCALAR",
@@ -5124,6 +5132,14 @@ export const schema = {
                 }
               },
               {
+                "name": "shuttleDetail",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              {
                 "name": "teamInfo",
                 "type": {
                   "kind": "SCALAR",
@@ -6247,14 +6263,6 @@ export const schema = {
                     "kind": "SCALAR",
                     "ofType": null
                   }
-                }
-              },
-              {
-                "name": "shuttleDetail",
-                "type": {
-                  "kind": "SCALAR",
-                  "name": "String",
-                  "ofType": null
                 }
               },
               {
@@ -8086,6 +8094,18 @@ export const schema = {
             "args": []
           },
           {
+            "name": "shuttleDetail",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "ShuttledetailEnum",
+                "kind": "ENUM",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "sortOrder",
             "type": {
               "kind": "NON_NULL",
@@ -8220,6 +8240,14 @@ export const schema = {
           },
           {
             "name": "locationId",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "shuttleDetail",
             "type": {
               "kind": "ENUM",
               "name": "SortingParameter",
@@ -8429,6 +8457,14 @@ export const schema = {
             }
           },
           {
+            "name": "shuttleDetail",
+            "type": {
+              "kind": "ENUM",
+              "name": "ShuttledetailEnum",
+              "ofType": null
+            }
+          },
+          {
             "name": "sortOrder",
             "type": {
               "kind": "INPUT_OBJECT",
@@ -8510,6 +8546,24 @@ export const schema = {
                 "ofType": null
               }
             }
+          }
+        ]
+      },
+      {
+        "kind": "ENUM",
+        "name": "ShuttledetailEnum",
+        "enumValues": [
+          {
+            "name": "all"
+          },
+          {
+            "name": "driver"
+          },
+          {
+            "name": "line"
+          },
+          {
+            "name": "roles"
           }
         ]
       },

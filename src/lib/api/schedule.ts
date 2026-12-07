@@ -27,6 +27,7 @@ export async function fetchItems(dayId: number, locations: Location[]): Promise<
 		title: true,
 		locationId: true,
 		fromLocationId: true,
+		shuttleDetail: true,
 		departedAt: true,
 		arrivedAt: true,
 		teamInfo: true,

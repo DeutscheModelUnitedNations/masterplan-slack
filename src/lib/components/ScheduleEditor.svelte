@@ -6,7 +6,7 @@
 	import DayTabs from './DayTabs.svelte';
 	import { pickInitialDay } from '$lib/utils/dates';
 	import { indexLocations, locationCoords, locationTree } from '$lib/locations';
-	import { isShuttle, overlaps } from '$lib/shuttles';
+	import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, overlaps, type ShuttleDetail } from '$lib/shuttles';
 	import { PLANNING_KINDS, type Warning } from '$lib/positions';
 	import { toISODate } from '$lib/utils/dates';
 	import { client } from '$lib/api/rumbleClient/client';
@@ -140,6 +140,7 @@
 	let itemLocationId = $state<number | null>(null);
 	let itemShuttle = $state(false);
 	let itemFromLocationId = $state<number | null>(null);
+	let itemShuttleDetail = $state<ShuttleDetail>(DEFAULT_SHUTTLE_DETAIL);
 	let itemDriverIds = $state<Set<number>>(new Set());
 	let itemTeamInfo = $state(false);
 	let itemPersonIds = $state<Set<number>>(new Set());
@@ -157,6 +158,7 @@
 		itemLocationId = null;
 		itemShuttle = false;
 		itemFromLocationId = null;
+		itemShuttleDetail = DEFAULT_SHUTTLE_DETAIL;
 		itemDriverIds = new Set();
 		itemTeamInfo = false;
 		itemPersonIds = new Set();
@@ -175,6 +177,7 @@
 		itemLocationId = item.locationId;
 		itemShuttle = isShuttle(item);
 		itemFromLocationId = item.fromLocationId;
+		itemShuttleDetail = item.shuttleDetail;
 		itemDriverIds = new Set(item.driverIds);
 		itemTeamInfo = item.teamInfo;
 		itemPersonIds = new Set(item.personIds);
@@ -242,6 +245,7 @@
 			title: itemTitle.trim(),
 			locationId: itemLocationId,
 			fromLocationId: itemShuttle ? itemFromLocationId : null,
+			shuttleDetail: itemShuttleDetail,
 			teamInfo: itemTeamInfo
 		};
 
@@ -411,6 +415,14 @@
 							{#each locationTree(locations) as { loc, depth } (loc.id)}
 								<option value={loc.id}>{'\u00a0\u00a0'.repeat(depth)}{loc.name}</option>
 							{/each}
+						</select>
+					</fieldset>
+				{/if}
+				{#if itemShuttle}
+					<fieldset class="fieldset col-span-2 sm:col-span-4 order-last">
+						<legend class="fieldset-legend">In der Slack-Nachricht</legend>
+						<select class="select select-bordered w-full" bind:value={itemShuttleDetail}>
+							{#each SHUTTLE_DETAILS as d (d.id)}<option value={d.id}>{d.label}</option>{/each}
 						</select>
 					</fieldset>
 				{/if}

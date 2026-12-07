@@ -1,0 +1,79 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c40af715-f3a4-4ebe-a8c4-4c90091d0bf6",
+  "prevIds": [
+    "948169f0-770b-44b4-9a6c-006f3020ab8d"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "shuttle_detail"
+      ],
+      "writes": [
+        "s|enum|public.shuttle_detail",
+        "n|enum|public.shuttle_detail",
+        "e|enum|public.shuttle_detail",
+        "n|type|public.shuttle_detail"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "schedule_items",
+        "shuttle_detail"
+      ],
+      "writes": [
+        "s|col|public.schedule_items.shuttle_detail",
+        "n|col|public.schedule_items.shuttle_detail",
+        "e|col|public.schedule_items.shuttle_detail"
+      ],
+      "reads": [
+        "n|tbl|public.schedule_items",
+        "n|sch|public",
+        "n|enum|public.shuttle_detail"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "shuttle_detail",
+        "values": [
+          "line",
+          "driver",
+          "roles",
+          "all"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "schedule_items",
+        "name": "shuttle_detail",
+        "type": "shuttle_detail",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'all'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

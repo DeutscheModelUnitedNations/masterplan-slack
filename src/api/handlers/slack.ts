@@ -2,8 +2,6 @@
 // Veranstaltung; die Seite schickt ihn mit (von Hand gewählt gilt er nur für die Anfrage).
 import type { MessageEntry, SlackStatus, SlackUser } from '$lib/types';
 import { workspaceOf } from '$lib/types';
-import { error } from '@sveltejs/kit';
-import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, type ShuttleDetail } from '$lib/shuttles';
 import { schemaBuilder } from '$api/rumble';
 import { getEvent } from '$api/services/events';
 import { requireOn, requirePermission, requireSomewhere } from '$api/services/guard';
@@ -60,16 +58,14 @@ schemaBuilder.queryFields((t) => ({
 		}
 	}),
 	// Pro Person der Auszug für einen Tag, mit dem besten Slack-Treffer zum Namen.
-	// shuttleDetail: was zu Shuttles dazugeschrieben wird (siehe SHUTTLE_DETAILS).
+	// Was zu Shuttles dazugeschrieben wird, steht am Shuttle selbst (shuttleDetail).
 	buildMessages: t.field({
 		type: [MessageRef],
-		args: { dayId: t.arg.int({ required: true }), workspace: t.arg.string(), shuttleDetail: t.arg.string() },
-		resolve: async (_root, { dayId, workspace, shuttleDetail }, ctx) => {
-			const detail = (shuttleDetail ?? DEFAULT_SHUTTLE_DETAIL) as ShuttleDetail;
-			if (!SHUTTLE_DETAILS.some((d) => d.id === detail)) error(400, 'Unbekannte Shuttle-Auswahl.');
+		args: { dayId: t.arg.int({ required: true }), workspace: t.arg.string() },
+		resolve: async (_root, { dayId, workspace }, ctx) => {
 			const eventId = await requireOn(ctx.access, 'slack.send_test', 'day', dayId);
 			const w = workspaceParam(workspace) ?? workspaceOf((await getEvent(eventId)).project);
-			return buildMessagesForDay(dayId, await getUsers(w), detail);
+			return buildMessagesForDay(dayId, await getUsers(w));
 		}
 	})
 }));

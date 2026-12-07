@@ -26,8 +26,8 @@ export function overlaps(a: Timed, b: Timed): boolean {
 	return as === bs || (as < be && bs < ae);
 }
 
-// Was die Slack-Nachricht zu einem Shuttle zusätzlich zeigt (Auswahl im Versand).
-export type ShuttleDetail = 'line' | 'driver' | 'roles' | 'all';
+// Was die Slack-Nachricht zu einem Shuttle zusätzlich zeigt - pro Shuttle im Editor gewählt.
+export type ShuttleDetail = ScheduleItem['shuttleDetail'];
 export const SHUTTLE_DETAILS: { id: ShuttleDetail; label: string }[] = [
 	{ id: 'line', label: 'Nur die Zeile' },
 	{ id: 'driver', label: 'Zeile + Fahrer:innen' },
