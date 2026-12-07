@@ -15,6 +15,7 @@
 
 	let newName = $state('');
 	let newLat = $state<number | null>(null);
+	let newAddress = $state('');
 	let newLng = $state<number | null>(null);
 	let newParentId = $state<number | null>(null);
 	const tree = $derived(locationTree(locations));
@@ -51,6 +52,7 @@
 	function pickResult(r: GeocodeResult) {
 		newLat = r.lat;
 		newLng = r.lng;
+		newAddress = r.name;
 		if (!newName.trim()) newName = r.name.split(',')[0];
 		searchResults = [];
 		addressQuery = '';
@@ -63,7 +65,7 @@
 		const id = eventId;
 		const parentId = newParentId;
 		const ok = await act(async () => {
-			const created = await client.mutate.createLocation({ __args: { eventId: id, name: newName.trim(), lat: newLat, lng: newLng }, id: true });
+			const created = await client.mutate.createLocation({ __args: { eventId: id, name: newName.trim(), lat: newLat, lng: newLng, address: newAddress.trim() || null }, id: true });
 			if (parentId != null) await client.mutate.setLocationParent({ __args: { id: created.id, parentId } });
 		});
 		saving = false;
@@ -71,6 +73,7 @@
 		newName = '';
 		newLat = null;
 		newLng = null;
+		newAddress = '';
 		newParentId = null;
 		showPicker = false;
 		reload();
@@ -176,6 +179,11 @@
 					{/if}
 				</button>
 			</div>
+		</fieldset>
+
+		<fieldset class="fieldset">
+			<legend class="fieldset-legend">Adresse (optional, für „Route starten“)</legend>
+			<input class="input input-bordered input-sm" placeholder="wird aus der Suche übernommen" bind:value={newAddress} disabled={!eventId} />
 		</fieldset>
 
 		{#if searchResults.length > 0}

@@ -391,6 +391,7 @@ export type JSONWhereInputArgument = {
 export type Locale = string;
 		
 export type Locations = {
+  address: String | null,
   children: (p?: {
     limit?: Int | null | undefined,
     offset?: Int | null | undefined,
@@ -433,6 +434,7 @@ export type Locations = {
 };
 		
 export type LocationsOrderInputArgument = {
+  address?: SortingParameter | null | undefined,
   eventId?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
   lat?: SortingParameter | null | undefined,
@@ -446,6 +448,7 @@ export type LocationsWhereInputArgument = {
   AND?: LocationsWhereInputArgument[] | undefined,
   NOT?: LocationsWhereInputArgument | null | undefined,
   OR?: LocationsWhereInputArgument[] | undefined,
+  address?: StringWhereInputArgument | null | undefined,
   children?: LocationsWhereInputArgument | null | undefined,
   dayStarts?: PersondaystartsWhereInputArgument | null | undefined,
   event?: EventsWhereInputArgument | null | undefined,
@@ -504,6 +507,7 @@ export type Mutation = {
     title: String
   }) => Int[],
   createLocation: (p: {
+    address?: String | null | undefined,
     eventId: Int,
     lat?: Float | null | undefined,
     lng?: Float | null | undefined,

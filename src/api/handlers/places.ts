@@ -138,7 +138,7 @@ schemaBuilder.mutationFields((t) => {
 		// ---- Orte ----
 		createLocation: t.drizzleField({
 			type: LocationRef,
-			args: { eventId: id(), name: t.arg.string({ required: true }), lat: t.arg.float(), lng: t.arg.float() },
+			args: { eventId: id(), name: t.arg.string({ required: true }), lat: t.arg.float(), lng: t.arg.float(), address: t.arg.string() },
 			resolve: async (query, _root, { eventId, ...input }, ctx) => {
 				requirePermission(ctx.access, 'locations.edit', eventId);
 				const location = await createLocation(eventId, input);

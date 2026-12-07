@@ -40,6 +40,7 @@ export async function listLocations(eventId: number, q: Executor = db): Promise<
 			scope: locations.scope,
 			lat: locations.lat,
 			lng: locations.lng,
+			address: locations.address,
 			parentId: locations.parentId
 		})
 		.from(locations)
@@ -49,10 +50,11 @@ export async function listLocations(eventId: number, q: Executor = db): Promise<
 		.orderBy(asc(locations.name));
 }
 
-export async function createLocation(eventId: number, input: { name: unknown; lat?: unknown; lng?: unknown }): Promise<Location> {
+export async function createLocation(eventId: number, input: { name: unknown; lat?: unknown; lng?: unknown; address?: unknown }): Promise<Location> {
+	const address = typeof input.address === 'string' && input.address.trim() ? input.address.trim().slice(0, 300) : null;
 	const [row] = await db
 		.insert(locations)
-		.values({ eventId, name: requireName(input.name), lat: coordinate(input.lat, 90), lng: coordinate(input.lng, 180) })
+		.values({ eventId, name: requireName(input.name), lat: coordinate(input.lat, 90), lng: coordinate(input.lng, 180), address })
 		.returning();
 	return row;
 }

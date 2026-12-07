@@ -104,6 +104,8 @@ export interface Location {
 	scope: Scope;
 	lat: number | null;
 	lng: number | null;
+	// Postanschrift (aus der Adresssuche), sonst geerbt wie die Koordinaten
+	address: string | null;
 	// Übergeordneter Ort (Landtag › Plenarsaal), siehe $lib/locations
 	parentId: number | null;
 }

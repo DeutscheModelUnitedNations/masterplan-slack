@@ -2,7 +2,7 @@
 // Veranstaltung ist klein, deshalb wird hier einfach über eine Map gelaufen.
 import type { Location } from './types';
 
-type Loc = Pick<Location, 'id' | 'name' | 'parentId' | 'lat' | 'lng'>;
+type Loc = Pick<Location, 'id' | 'name' | 'parentId' | 'lat' | 'lng'> & { address?: string | null };
 export type LocationIndex = Map<number, Loc>;
 
 export const indexLocations = (list: Loc[]): LocationIndex => new Map(list.map((l) => [l.id, l]));
@@ -32,6 +32,11 @@ export function locationCoords(id: number, index: LocationIndex): { lat: number;
 		.reverse()
 		.find((l) => l.lat != null && l.lng != null);
 	return withCoords ? { lat: withCoords.lat!, lng: withCoords.lng! } : null;
+}
+
+// Eigene Adresse, sonst die des nächsten Eltern-Orts mit Adresse.
+export function locationAddress(id: number, index: LocationIndex): string | null {
+	return ancestry(id, index).reverse().find((l) => l.address)?.address ?? null;
 }
 
 // Liegt `a` in `b`, `b` in `a`, oder sind beide gleich? Dann gilt der Ort als derselbe (keine Warnung).

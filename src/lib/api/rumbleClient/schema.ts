@@ -3001,6 +3001,15 @@ export const schema = {
         "name": "Locations",
         "fields": [
           {
+            "name": "address",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
             "name": "children",
             "type": {
               "kind": "NON_NULL",
@@ -3342,6 +3351,14 @@ export const schema = {
         "name": "LocationsOrderInputArgument",
         "inputFields": [
           {
+            "name": "address",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
             "name": "eventId",
             "type": {
               "kind": "ENUM",
@@ -3437,6 +3454,14 @@ export const schema = {
                   "ofType": null
                 }
               }
+            }
+          },
+          {
+            "name": "address",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "StringWhereInputArgument",
+              "ofType": null
             }
           },
           {
@@ -3930,6 +3955,14 @@ export const schema = {
               }
             },
             "args": [
+              {
+                "name": "address",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
               {
                 "name": "eventId",
                 "type": {

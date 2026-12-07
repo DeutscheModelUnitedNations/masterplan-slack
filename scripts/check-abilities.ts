@@ -95,7 +95,8 @@ try {
 	const [itemId] = (await must(admin, `mutation($d: [Int!]!) { createItem(dayIds: $d, title: "Check-Punkt", time: "09:00") }`, { d: [day.id] })).createItem;
 	const { createLocation: locYear } = await must(admin, `mutation($e: Int!) { createLocation(eventId: $e, name: "Check-Ort Jahrgang") { id } }`, { e: dmun.id });
 	await must(admin, `mutation($id: Int!) { setLocationScope(id: $id, scope: "year") }`, { id: locYear.id });
-	const { createLocation: locEvent } = await must(admin, `mutation($e: Int!) { createLocation(eventId: $e, name: "Check-Ort Veranstaltung") { id } }`, { e: dmun.id });
+	const { createLocation: locEvent } = await must(admin, `mutation($e: Int!) { createLocation(eventId: $e, name: "Check-Ort Veranstaltung", address: "  Musterweg 1  ") { id address } }`, { e: dmun.id });
+	check('Ort: Adresse wird getrimmt gespeichert', locEvent.address === 'Musterweg 1', locEvent);
 
 	const reader = await role('Check Lesen', ['schedule.read', 'people.read', 'groups.read', 'locations.read']);
 	const manager = await role('Check Rollenverwaltung', ['roles.manage', 'schedule.read']);

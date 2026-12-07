@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { bestSlackMatch, matchQuality } from '$lib/matching';
 import { timeLabel, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackUser } from '$lib/types';
-import { indexLocations, locationCoords } from '$lib/locations';
+import { indexLocations, locationAddress, locationCoords } from '$lib/locations';
 import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, itemLocationLabel, shuttleDetailText, type ShuttleDetail } from '$lib/shuttles';
 import { db, schema, type Executor } from '$api/db/db';
 import { listPeople } from './people';
@@ -101,7 +101,7 @@ export async function listItems(dayIds: number[], q: Executor = db): Promise<Sch
 		timeNote: item.timeNote,
 		title: item.title,
 		locationId: item.locationId,
-		location: location && { ...location, ...(locationCoords(location.id, index) ?? {}) },
+		location: location && { ...location, ...(locationCoords(location.id, index) ?? {}), address: locationAddress(location.id, index) },
 		fromLocationId: item.fromLocationId,
 		shuttleDetail: item.shuttleDetail,
 		locationLabel: itemLocationLabel(item, index),

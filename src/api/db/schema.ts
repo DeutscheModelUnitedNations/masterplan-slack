@@ -109,6 +109,8 @@ export const locations = snakeCase.table(
 		scope: scope().notNull().default('event'),
 		lat: doublePrecision(),
 		lng: doublePrecision(),
+		// Postanschrift für Anzeige und Routenführung („Mein Plan“); ohne eigene gilt die des Eltern-Orts.
+		address: text(),
 		// Übergeordneter Ort (Landtag › Plenarsaal), beliebig tief. Gelöschter Eltern-Ort macht die
 		// Kinder zu obersten Orten statt sie mitzulöschen. Zyklen und Reichweite prüft services/places.ts.
 		parentId: integer().references((): AnyPgColumn => locations.id, { onDelete: 'set null' })
