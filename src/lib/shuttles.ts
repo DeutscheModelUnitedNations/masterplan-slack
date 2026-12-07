@@ -25,3 +25,29 @@ export function overlaps(a: Timed, b: Timed): boolean {
 	const be = parseMinutes(b.endTime) ?? bs;
 	return as === bs || (as < be && bs < ae);
 }
+
+// Was die Slack-Nachricht zu einem Shuttle zusätzlich zeigt (Auswahl im Versand).
+export type ShuttleDetail = 'line' | 'driver' | 'roles' | 'all';
+export const SHUTTLE_DETAILS: { id: ShuttleDetail; label: string }[] = [
+	{ id: 'line', label: 'Nur die Zeile' },
+	{ id: 'driver', label: 'Zeile + Fahrer:innen' },
+	{ id: 'roles', label: 'Mitfahrende sehen Fahrer:innen, Fahrer:innen sehen Mitfahrende' },
+	{ id: 'all', label: 'Fahrer:innen + alle Mitfahrenden für alle' }
+];
+export const DEFAULT_SHUTTLE_DETAIL: ShuttleDetail = 'all';
+
+// Zusatz für Person `personId` zu einem Shuttle, z.B. "Fahrer: Anna; Mitfahrende: Ben, Cem".
+export function shuttleDetailText(
+	item: Pick<ScheduleItem, 'personIds' | 'driverIds'>,
+	personId: number,
+	detail: ShuttleDetail,
+	nameOf: (id: number) => string | undefined
+): string {
+	const list = (ids: number[]) => ids.map(nameOf).filter(Boolean).join(', ') || '–';
+	const drivers = `Fahrer: ${list(item.driverIds)}`;
+	const passengers = `Mitfahrende: ${list(item.personIds.filter((id) => !item.driverIds.includes(id)))}`;
+	if (detail === 'driver') return drivers;
+	if (detail === 'roles') return item.driverIds.includes(personId) ? passengers : drivers;
+	if (detail === 'all') return `${drivers}; ${passengers}`;
+	return '';
+}

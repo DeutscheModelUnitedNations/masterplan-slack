@@ -793,6 +793,7 @@ export type ProjectEnum = "dmun" | "munbw" | "munsh";
 export type Query = {
   buildMessages: (p: {
     dayId: Int,
+    shuttleDetail?: String | null | undefined,
     workspace?: String | null | undefined
   }) => MessageEntry[],
   dayStarts: (p: {

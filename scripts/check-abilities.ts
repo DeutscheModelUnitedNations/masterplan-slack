@@ -229,6 +229,14 @@ try {
 	check('Lagebild: stumme Warnung ist markiert', (await lageOf(sh)).data?.lagebild?.warnings?.find((w: { key: string }) => w.key === mutable)?.muted === true);
 	check('Shuttle-Rolle: Verspätungsschwelle ändern geht', !(await gql(sh, `mutation($e: Int!) { setShuttleLateMinutes(eventId: $e, minutes: 15) }`, { e: dmun.id })).errors);
 	check('Ungültige Verspätungsschwelle wird verweigert', !!(await gql(sh, `mutation($e: Int!) { setShuttleLateMinutes(eventId: $e, minutes: 999) }`, { e: dmun.id })).errors);
+	const body = async (detail: string) =>
+		(await must(admin, `query($d: Int!, $s: String) { buildMessages(dayId: $d, shuttleDetail: $s) { personName messageBody } }`, { d: day.id, s: detail })).buildMessages.find(
+			(m: { personName: string }) => m.personName === 'Check Person A'
+		)?.messageBody as string;
+	check('Slack: Fahrer:in sieht Mitfahrende (Auswahl „roles“)', (await body('roles'))?.includes('Mitfahrende: Check Person C'), await body('roles'));
+	check('Slack: Standard zeigt Fahrer:innen und Mitfahrende', (await body('all'))?.includes('Fahrer: Check Person A; Mitfahrende: Check Person C'), await body('all'));
+	check('Slack: „Nur die Zeile“ ohne Namen', !(await body('line'))?.includes('Fahrer:'), await body('line'));
+	check('Slack: unbekannte Shuttle-Auswahl wird verweigert', !!(await gql(admin, `query($d: Int!) { buildMessages(dayId: $d, shuttleDetail: "x") { personName } }`, { d: day.id })).errors);
 	check('Shuttle-Rolle: Person entfernen geht', !(await passengerSet(sh, pC.id, false)).errors);
 	check('Fahrer:in: Ankunft zurücknehmen geht', !(await arrived(drv, false)).errors);
 

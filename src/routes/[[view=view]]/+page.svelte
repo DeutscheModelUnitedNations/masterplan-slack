@@ -19,7 +19,7 @@
 	import RolesManager from '$lib/components/RolesManager.svelte';
 	import Lagebild from '$lib/components/Lagebild.svelte';
 	import ShuttleCard from '$lib/components/ShuttleCard.svelte';
-	import { isShuttle } from '$lib/shuttles';
+	import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, type ShuttleDetail } from '$lib/shuttles';
 	import { can, canSomewhere, isStaff, type Permission } from '$lib/permissions';
 	import { pickInitialDay } from '$lib/utils/dates';
 	import { WORKSPACES, eventLabel, workspaceOf, type Event, type Group, type Location, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackStatus, type SlackUser, type View, type Workspace } from '$lib/types';
@@ -151,13 +151,14 @@
 	let picks = $state<Record<number, string>>({});
 	let includes = $state<Record<number, boolean>>({});
 	let building = $state(false);
+	let shuttleDetail = $state<ShuttleDetail>(DEFAULT_SHUTTLE_DETAIL);
 
 	async function build() {
 		if (!selectedDayId) return;
 		building = true;
 		try {
 			const rows = await client.query.buildMessages({
-				__args: { dayId: selectedDayId, workspace },
+				__args: { dayId: selectedDayId, workspace, shuttleDetail },
 				personName: true,
 				nameSlack: true,
 				matchScore: true,
@@ -505,6 +506,12 @@
 						<button class="btn btn-outline btn-sm" onclick={excludeEmpty} disabled={!hasEmpty}>
 							<i class="fa-solid fa-eraser"></i> Leere Zeitpläne ausschließen
 						</button>
+						<label class="flex items-center gap-2 text-sm">
+							<span><i class="fa-solid fa-van-shuttle"></i> Shuttle-Details</span>
+							<select class="select select-bordered select-sm" bind:value={shuttleDetail}>
+								{#each SHUTTLE_DETAILS as d (d.id)}<option value={d.id}>{d.label}</option>{/each}
+							</select>
+						</label>
 						<button class="btn btn-primary" onclick={build} disabled={!selectedDayId || building}>
 							{#if building}
 								<span class="loading loading-spinner loading-sm"></span>

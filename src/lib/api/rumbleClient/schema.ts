@@ -6250,6 +6250,14 @@ export const schema = {
                 }
               },
               {
+                "name": "shuttleDetail",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              {
                 "name": "workspace",
                 "type": {
                   "kind": "SCALAR",

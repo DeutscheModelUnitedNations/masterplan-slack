@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { bestSlackMatch, matchQuality } from '$lib/matching';
 import { timeLabel, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackUser } from '$lib/types';
 import { indexLocations, locationCoords } from '$lib/locations';
-import { itemLocationLabel } from '$lib/shuttles';
+import { DEFAULT_SHUTTLE_DETAIL, isShuttle, itemLocationLabel, shuttleDetailText, type ShuttleDetail } from '$lib/shuttles';
 import { db, schema, type Executor } from '$api/db/db';
 import { listPeople } from './people';
 
@@ -186,13 +186,17 @@ export async function setAssignment(itemId: number, personId: number, assigned: 
 
 // ---- Nachrichten aus dem Zeitplan bauen -------------------------------------
 
-function formatMessageBody(items: ScheduleItem[], people: Person[], showTeamColumn: boolean): string {
+function formatMessageBody(items: ScheduleItem[], people: Person[], showTeamColumn: boolean, personId: number, detail: ShuttleDetail): string {
 	const peopleById = new Map(people.map((p) => [p.id, p.name]));
+	const title = (item: ScheduleItem) => {
+		const extra = isShuttle(item) ? shuttleDetailText(item, personId, detail, (id) => peopleById.get(id)) : '';
+		return extra ? `${item.title || 'Shuttle'} (${extra})` : item.title || '-';
+	};
 	const header = ['Uhrzeit', 'Programmpunkt', 'Ort', ...(showTeamColumn ? ['Team'] : [])];
 	const rows = items.map((item) => {
 		const team =
 			showTeamColumn && item.teamInfo ? `(${item.personIds.map((id) => peopleById.get(id)).filter(Boolean).join(',')})` : '';
-		return [timeLabel(item) || '-', item.title || '-', item.locationLabel || '-', ...(showTeamColumn ? [team] : [])];
+		return [timeLabel(item) || '-', title(item), item.locationLabel || '-', ...(showTeamColumn ? [team] : [])];
 	});
 	return [header.join('\t'), ...rows.map((r) => r.join('\t'))].join('\n');
 }
@@ -202,7 +206,7 @@ function formatDateDE(iso: string): string {
 	return `${d}.${m}.${y}`;
 }
 
-export async function buildMessagesForDay(dayId: number, slackUsers: SlackUser[]): Promise<MessageEntry[]> {
+export async function buildMessagesForDay(dayId: number, slackUsers: SlackUser[], detail: ShuttleDetail = DEFAULT_SHUTTLE_DETAIL): Promise<MessageEntry[]> {
 	const day = await getDay(dayId);
 	const [items, people] = await Promise.all([listItems([dayId]), listPeople(day.eventId)]);
 	const showTeamColumn = items.some((i) => i.teamInfo);
@@ -218,7 +222,7 @@ export async function buildMessagesForDay(dayId: number, slackUsers: SlackUser[]
 			nItems: relevantItems.length,
 			include: true,
 			messageHead: `Zeitplan für ${person.name}\nTag: ${day.label}${day.date ? ` (${formatDateDE(day.date)})` : ''}`,
-			messageBody: formatMessageBody(relevantItems, people, showTeamColumn)
+			messageBody: formatMessageBody(relevantItems, people, showTeamColumn, person.id, detail)
 		} satisfies MessageEntry;
 	});
 }
