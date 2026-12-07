@@ -18,7 +18,8 @@
 		locations,
 		canEdit,
 		onChange,
-		planned = new Map()
+		planned = new Map(),
+		bare = false
 	}: {
 		day: ScheduleDay;
 		days: ScheduleDay[];
@@ -29,6 +30,8 @@
 		onChange?: () => void;
 		// Tagesbeginn laut Lagebild (ohne eigenen Startort: Ende des Vortags bzw. Start der ersten Fahrt)
 		planned?: Map<number, number | null>;
+		// ohne eigene Überschrift (eingebettet, z.B. aufklappbar im Lagebild)
+		bare?: boolean;
 	} = $props();
 
 	let starts = $state<Map<number, number>>(new Map());
@@ -80,7 +83,7 @@
 </script>
 
 <section class="flex flex-col gap-3">
-	<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">Startorte · {day.label}</h2>
+	{#if !bare}<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">Startorte · {day.label}</h2>{/if}
 	<p class="text-base-content/60 -mt-1 text-sm">
 		Wo jede Person den Tag beginnt. Ohne Startort gilt, wo sie am Vortag aufgehört hat, sonst der Start ihres ersten Shuttles.
 	</p>

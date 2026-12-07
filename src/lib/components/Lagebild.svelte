@@ -140,15 +140,25 @@
 		for (const p of positions) if (p.kind === 'transit') map.set(p.itemId, [...(map.get(p.itemId) ?? []), p.personId]);
 		return map;
 	});
+	// Karten: je oberster Ort mit seinen besetzten Unterorten (locationTree ist in Baum-Reihenfolge).
+	const cards = $derived.by(() => {
+		const out: { root: Location; subs: { loc: Location; depth: number }[] }[] = [];
+		for (const t of locationTree(locations).filter(({ loc }) => total.get(loc.id))) {
+			if (t.depth === 0) out.push({ root: t.loc, subs: [] });
+			else out.at(-1)?.subs.push(t);
+		}
+		return out;
+	});
+	const atCount = $derived(positions.filter((p) => p.kind === 'at').length);
+	const transitCount = $derived(positions.filter((p) => p.kind === 'transit').length);
+	const byTime = (a: ScheduleItem, b: ScheduleItem) => (a.time ?? '99').localeCompare(b.time ?? '99') || a.sortOrder - b.sortOrder;
+	const moving = $derived((lage?.shuttles ?? []).filter((s) => s.departedAt && !s.arrivedAt).sort(byTime));
+	const upcoming = $derived((lage?.shuttles ?? []).filter((s) => !s.departedAt).sort(byTime));
+	const done = $derived((lage?.shuttles ?? []).filter((s) => s.arrivedAt).sort(byTime));
 	const unknown = $derived(positions.filter((p) => p.kind === 'unknown').map((p) => p.personId));
 	const warnings = $derived((lage?.warnings ?? []).filter((w) => inFilter(w.personId)));
 	const active = $derived(warnings.filter((w) => !w.muted));
 	const muted = $derived(warnings.filter((w) => w.muted));
-	const names = (ids: number[]) =>
-		ids
-			.map((id) => nameOf.get(id) ?? `#${id}`)
-			.sort((a, b) => a.localeCompare(b, 'de'))
-			.join(', ');
 
 	async function mute(key: string, on: boolean) {
 		if (eventId && (await act(() => client.mutate.muteWarning({ __args: { eventId: eventId!, key, muted: on } })))) load();
@@ -159,6 +169,30 @@
 	}
 	const clock = (d: Date) => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 </script>
+
+{#snippet figure(label: string, value: number, tone: string)}
+	<div class="bg-base-100 flex flex-col gap-1 px-5 py-4">
+		<span class="text-xs font-bold tracking-widest uppercase opacity-70">{label}</span>
+		<span class="text-3xl font-light {tone}">{value}</span>
+	</div>
+{/snippet}
+
+{#snippet chips(ids: number[])}
+	{@const sorted = [...ids].sort((a, b) => (nameOf.get(a) ?? '').localeCompare(nameOf.get(b) ?? '', 'de'))}
+	{#snippet list()}
+		<div class="flex flex-wrap gap-1">
+			{#each sorted as id (id)}<span class="badge badge-sm bg-base-100">{nameOf.get(id) ?? `#${id}`}</span>{/each}
+		</div>
+	{/snippet}
+	{#if sorted.length <= 24}
+		{@render list()}
+	{:else}
+		<details>
+			<summary class="cursor-pointer text-sm opacity-70">{sorted.length} Namen anzeigen</summary>
+			<div class="mt-2">{@render list()}</div>
+		</details>
+	{/if}
+{/snippet}
 
 {#if !eventId}
 	<p class="text-base-content/60 text-sm">Erst eine Veranstaltung auswählen.</p>
@@ -210,98 +244,154 @@
 				now={loadedAt && day.date === toISODate(loadedAt) ? loadedAt.getHours() * 60 + loadedAt.getMinutes() : null}
 			/>
 		{:else}
-			<section class="flex flex-col gap-2" aria-label="Warnungen">
-				<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">
-					Warnungen {#if active.length}<span class="badge badge-warning align-middle">{active.length}</span>{/if}
-				</h2>
-				{#each active as w (w.key)}
-					<div class="bg-warning/15 flex items-start gap-3 px-4 py-2 text-sm">
-						<i class="fa-solid fa-triangle-exclamation text-warning mt-0.5" aria-hidden="true"></i>
-						<span class="flex-1">
-							{#each w.parts ?? [w.text] as part, pi (pi)}
-								{#if typeof part === 'string'}{part}{:else if linkable(w, part)}<button
-										type="button"
-										class="link link-hover font-semibold"
-										title={'personId' in part ? 'Tagesverlauf dieser Person' : editsItem(w) ? 'Bearbeiten' : 'Fahrt öffnen'}
-										onclick={() => follow(w, part)}>{part.text}</button
-									>{:else}{part.text}{/if}
+			<div class="bg-base-300 grid grid-cols-2 gap-px sm:grid-cols-4" aria-label="Kennzahlen">
+				{@render figure('Vor Ort', atCount, '')}
+				{@render figure('Unterwegs', transitCount, transitCount ? 'text-warning' : '')}
+				{@render figure('Nicht erfasst', unknown.length, '')}
+				{@render figure('Warnungen', active.length, active.length ? 'text-warning' : '')}
+			</div>
+
+			{#if active.length || muted.length}
+				<section class="flex flex-col gap-2" aria-label="Warnungen">
+					<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">Warnungen</h2>
+					{#each active as w (w.key)}
+						<div class="bg-warning/10 border-warning flex items-start gap-3 border-l-4 px-4 py-2.5 text-sm">
+							<i class="fa-solid fa-triangle-exclamation text-warning mt-0.5" aria-hidden="true"></i>
+							<span class="flex-1">
+								{#each w.parts ?? [w.text] as part, pi (pi)}
+									{#if typeof part === 'string'}{part}{:else if linkable(w, part)}<button
+											type="button"
+											class="link link-hover font-semibold"
+											title={'personId' in part ? 'Tagesverlauf dieser Person' : editsItem(w) ? 'Bearbeiten' : 'Fahrt öffnen'}
+											onclick={() => follow(w, part)}>{part.text}</button
+										>{:else}{part.text}{/if}
+								{/each}
+							</span>
+							{#if canEdit}
+								<button class="btn btn-ghost btn-xs" onclick={() => mute(w.key, true)} title="Diese Warnung stummschalten">
+									<i class="fa-solid fa-bell-slash"></i> Stumm
+								</button>
+							{/if}
+						</div>
+					{/each}
+					{#if muted.length}
+						<details class="text-sm">
+							<summary class="text-base-content/60 cursor-pointer">Stumm ({muted.length})</summary>
+							{#each muted as w (w.key)}
+								<div class="flex items-start gap-3 px-4 py-1 opacity-70">
+									<span class="flex-1">{w.text}</span>
+									{#if canEdit}<button class="btn btn-ghost btn-xs" onclick={() => mute(w.key, false)}>Wieder anzeigen</button>{/if}
+								</div>
 							{/each}
-						</span>
-						{#if canEdit}
-							<button class="btn btn-ghost btn-xs" onclick={() => mute(w.key, true)} title="Diese Warnung stummschalten">
-								<i class="fa-solid fa-bell-slash"></i> Stumm
-							</button>
-						{/if}
-					</div>
-				{:else}
-					<p class="text-base-content/60 text-sm">Keine Warnungen.</p>
-				{/each}
-				{#if muted.length}
-					<details class="text-sm">
-						<summary class="text-base-content/60 cursor-pointer">Stumm ({muted.length})</summary>
-						{#each muted as w (w.key)}
-							<div class="flex items-start gap-3 px-4 py-1 opacity-70">
-								<span class="flex-1">{w.text}</span>
-								{#if canEdit}<button class="btn btn-ghost btn-xs" onclick={() => mute(w.key, false)}>Wieder anzeigen</button>{/if}
+						</details>
+					{/if}
+				</section>
+			{/if}
+
+			<section class="flex flex-col gap-3" aria-label="Wer ist wo">
+				<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">Wer ist wo</h2>
+				<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+					{#each [...transit] as [itemId, ids] (itemId)}
+						{@const sh = lage.shuttles.find((s) => s.id === itemId)}
+						<article class="bg-warning/10 border-warning flex flex-col gap-3 border-l-4 p-4">
+							<div class="flex items-start justify-between gap-3">
+								<div class="flex flex-col">
+									<span class="text-warning text-xs font-bold tracking-widest uppercase">
+										<i class="fa-solid fa-van-shuttle mr-1" aria-hidden="true"></i>Unterwegs{#if sh?.departedAt} seit {clock(sh.departedAt)}{/if}
+									</span>
+									<span class="font-semibold">{sh?.locationLabel ?? 'Shuttle'}</span>
+								</div>
+								<span class="text-3xl leading-none font-light">{ids.length}</span>
 							</div>
-						{/each}
+							{@render chips(ids)}
+						</article>
+					{/each}
+					{#each cards as { root, subs } (root.id)}
+						<article class="bg-base-200 flex flex-col gap-3 p-4">
+							<div class="flex items-start justify-between gap-3">
+								<span class="text-lg font-semibold"><i class="fa-solid fa-location-dot text-primary mr-1.5" aria-hidden="true"></i>{root.name}</span>
+								<span class="text-3xl leading-none font-light">{total.get(root.id)}</span>
+							</div>
+							{#if here.get(root.id)}{@render chips(here.get(root.id)!)}{/if}
+							{#each subs as { loc, depth } (loc.id)}
+								<div class="border-base-300 flex flex-col gap-1.5 border-l-2 pl-3" style:margin-left="{(depth - 1) * 0.75}rem">
+									<div class="flex items-center justify-between gap-2 text-sm">
+										<span class="font-semibold">{loc.name}</span>
+										<span class="badge badge-sm">{total.get(loc.id)}</span>
+									</div>
+									{#if here.get(loc.id)}{@render chips(here.get(loc.id)!)}{/if}
+								</div>
+							{/each}
+						</article>
+					{/each}
+					{#if unknown.length}
+						<article class="border-base-300 flex flex-col gap-3 border-2 border-dashed p-4">
+							<div class="flex items-start justify-between gap-3">
+								<div class="flex flex-col">
+									<span class="font-semibold"><i class="fa-solid fa-circle-question mr-1.5 opacity-50" aria-hidden="true"></i>Nicht erfasst</span>
+									<span class="text-xs opacity-60">kein Startort und kein Shuttle</span>
+								</div>
+								<span class="text-3xl leading-none font-light opacity-60">{unknown.length}</span>
+							</div>
+							{@render chips(unknown)}
+						</article>
+					{/if}
+				</div>
+				{#if !cards.length && !transit.size && !unknown.length}
+					<p class="text-base-content/60 text-sm">Noch niemand erfasst.</p>
+				{/if}
+			</section>
+
+			<section class="flex flex-col gap-3" aria-label="Shuttles">
+				<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">Shuttles · {day.label}</h2>
+				{#if !lage.shuttles.length}
+					<p class="text-base-content/60 text-sm">Keine Shuttles an diesem Tag. Shuttles werden im Ablaufplan angelegt.</p>
+				{/if}
+				{#each [['Unterwegs', moving], ['Als Nächstes', upcoming]] as [title, list] (title)}
+					{#if (list as ScheduleItem[]).length}
+						<span class="text-xs font-bold tracking-widest uppercase opacity-70">{title} · {(list as ScheduleItem[]).length}</span>
+						<div class="grid gap-3 lg:grid-cols-2">
+							{#each list as ScheduleItem[] as item (item.id)}
+								<ShuttleCard {item} editor={canEdit} onChange={load} />
+							{/each}
+						</div>
+					{/if}
+				{/each}
+				{#if done.length}
+					<details>
+						<summary class="cursor-pointer text-xs font-bold tracking-widest uppercase opacity-70">Erledigt · {done.length}</summary>
+						<div class="mt-3 grid gap-3 lg:grid-cols-2">
+							{#each done as item (item.id)}
+								<ShuttleCard {item} editor={canEdit} onChange={load} />
+							{/each}
+						</div>
 					</details>
 				{/if}
-			</section>
-
-			<section class="flex flex-col gap-2" aria-label="Wer ist wo">
-				<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">Wer ist wo</h2>
-				{#each locationTree(locations).filter(({ loc }) => total.get(loc.id)) as { loc, depth } (loc.id)}
-					<div class="flex flex-col text-sm" style:padding-left="{depth * 1.25}rem">
-						<span class="font-semibold">
-							<i class="fa-solid fa-location-dot text-primary mr-1" aria-hidden="true"></i>{loc.name}
-							<span class="badge badge-sm">{total.get(loc.id)}</span>
-						</span>
-						{#if here.get(loc.id)}<span class="text-base-content/70 pl-5">{names(here.get(loc.id)!)}</span>{/if}
-					</div>
-				{/each}
-				{#each [...transit] as [itemId, ids] (itemId)}
-					{@const sh = lage.shuttles.find((s) => s.id === itemId)}
-					<div class="flex flex-col text-sm">
-						<span class="font-semibold">
-							<i class="fa-solid fa-van-shuttle text-warning mr-1" aria-hidden="true"></i>Unterwegs: {sh?.locationLabel ?? 'Shuttle'}
-							<span class="badge badge-sm">{ids.length}</span>
-						</span>
-						<span class="text-base-content/70 pl-5">{names(ids)}</span>
-					</div>
-				{/each}
-				{#if unknown.length}
-					<div class="flex flex-col text-sm">
-						<span class="font-semibold">
-							<i class="fa-solid fa-circle-question text-base-content/50 mr-1" aria-hidden="true"></i>Nicht erfasst (kein Startort, kein Shuttle)
-							<span class="badge badge-sm">{unknown.length}</span>
-						</span>
-						<span class="text-base-content/50 pl-5">{names(unknown)}</span>
-					</div>
-				{/if}
-			</section>
-
-			<section class="flex flex-col gap-3">
-				<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">Shuttles · {day.label}</h2>
-				{#each lage.shuttles as item (item.id)}
-					<ShuttleCard {item} editor={canEdit} onChange={load} />
-				{:else}
-					<p class="text-base-content/60 text-sm">Keine Shuttles an diesem Tag. Shuttles werden im Ablaufplan angelegt.</p>
-				{/each}
 			</section>
 		{/if}
 
 		{#key day.id}
-			{#if mode === 'now'}<DayStarts
-					{day}
-					{days}
-					{people}
-					{groups}
-					{locations}
-					{canEdit}
-					onChange={load}
-					planned={new Map((lage?.starts ?? []).map((s) => [s.personId, s.locationId]))}
-				/>{/if}
+			{#if mode === 'now'}
+				<details class="group">
+					<summary class="text-primary border-base-300 flex cursor-pointer items-center gap-2 border-b pb-3 text-xl leading-none font-light">
+						<i class="fa-solid fa-chevron-right text-sm transition-transform group-open:rotate-90" aria-hidden="true"></i>
+						Startorte · {day.label}
+					</summary>
+					<div class="mt-3">
+						<DayStarts
+							{day}
+							{days}
+							{people}
+							{groups}
+							{locations}
+							{canEdit}
+							onChange={load}
+							bare
+							planned={new Map((lage?.starts ?? []).map((s) => [s.personId, s.locationId]))}
+						/>
+					</div>
+				</details>
+			{/if}
 		{/key}
 	{:else}
 		<p class="text-base-content/60 text-sm">Noch keine Tage angelegt.</p>
