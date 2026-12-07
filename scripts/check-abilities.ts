@@ -215,8 +215,8 @@ try {
 	const status = (await lageOf(sh)).data?.lagebild?.shuttles?.find((i: { id: number }) => i.id === shuttle);
 	check('Shuttle-Rolle: sieht Status (losgefahren, angekommen, nicht mitgefahren)', !!status?.departedAt && !!status.arrivedAt && status.missedIds?.includes(pC.id), status);
 	check('Leserolle ohne Shuttles: Lagebild wird verweigert', !!(await lageOf(r)).errors);
-	// Route (OSRM): nur mit schedule.edit; ungültige Koordinaten gehen gar nicht erst raus.
-	check('Route: Leserolle wird verweigert', !!(await gql(r, `query { drivingRoute(fromLat: 1, fromLng: 1, toLat: 1, toLng: 1) }`)).errors);
+	// Route (OSRM): nur mit schedule.read; ungültige Koordinaten gehen gar nicht erst raus.
+	check('Route: ohne Rolle wird verweigert', !!(await gql(nobody, `query { drivingRoute(fromLat: 1, fromLng: 1, toLat: 1, toLng: 1) }`)).errors);
 	check('Route: ungültige Koordinaten ergeben null', (await must(admin, `query { drivingRoute(fromLat: 91, fromLng: 0, toLat: 0, toLng: 0) }`)).drivingRoute === null);
 	// Lagebild: A fährt (Start Jahrgangs-Ort), ist angekommen -> im Unterort; C hat das Shuttle verpasst
 	// und keinen Startort -> bleibt am Start des Shuttles.

@@ -73,7 +73,7 @@ schemaBuilder.queryFields((t) => ({
 			return searchAddress(q.trim()).catch(() => []);
 		}
 	}),
-	// Autoroute für Shuttles (Karte + Fahrtzeit im Programmpunkt-Dialog). JSON: Route | null (services/routing.ts).
+	// Autoroute für Shuttles (Karte + Fahrtzeit im Dialog und in der Kalender-Detailansicht). JSON: Route | null.
 	// Koordinaten kommen vom Client, der die Orte ohnehin kennt; hier wird nur weitergereicht.
 	drivingRoute: t.field({
 		type: 'JSON',
@@ -85,7 +85,7 @@ schemaBuilder.queryFields((t) => ({
 			toLng: t.arg.float({ required: true })
 		},
 		resolve: async (_root, { fromLat, fromLng, toLat, toLng }, ctx) => {
-			requireSomewhere(ctx.access, 'schedule.edit');
+			requireSomewhere(ctx.access, 'schedule.read');
 			const from = { lat: fromLat, lng: fromLng };
 			const to = { lat: toLat, lng: toLng };
 			if (!validPoint(from) || !validPoint(to)) return null;

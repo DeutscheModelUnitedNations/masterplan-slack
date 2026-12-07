@@ -15,3 +15,13 @@ export async function fetchGroups(eventId: number): Promise<Group[]> {
 	const rows = await client.query.groups({ __args: { eventId }, id: true, eventId: true, name: true, scope: true, members: { personId: true } });
 	return rows.map(({ members, ...g }) => ({ ...g, personIds: members.map((m) => m.personId) })) as Group[];
 }
+
+// Autoroute zwischen zwei Orten (Server -> OSRM); null, wenn keine gefunden oder der Dienst nicht antwortet.
+export type Route = { distance: number; duration: number; coordinates: [number, number][] };
+export async function fetchRoute(from: { lat: number; lng: number }, to: { lat: number; lng: number }): Promise<Route | null> {
+	try {
+		return (await client.query.drivingRoute({ __args: { fromLat: from.lat, fromLng: from.lng, toLat: to.lat, toLng: to.lng } } as never)) as unknown as Route | null;
+	} catch {
+		return null;
+	}
+}

@@ -205,6 +205,7 @@
 			{:else}
 				<ScheduleCalendar
 					{items}
+					{locations}
 					date={selectedDay?.date ?? null}
 					{people}
 					editable={canEdit}

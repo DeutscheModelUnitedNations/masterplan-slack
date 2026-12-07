@@ -12,6 +12,7 @@
 	import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, overlaps, type ShuttleDetail } from '$lib/shuttles';
 	import { plannedFrom } from '$lib/positions';
 	import { client } from '$lib/api/rumbleClient/client';
+	import { fetchRoute, type Route } from '$lib/api/places';
 
 	let {
 		item,
@@ -122,7 +123,6 @@
 	const fromCoords = $derived(itemShuttle && itemFromLocationId != null ? locationCoords(itemFromLocationId, locationIndex) : null);
 
 	// Shuttle: Autoroute zwischen Start und Ziel (über den Server, OSRM) für Karte und Fahrtzeit.
-	type Route = { distance: number; duration: number; coordinates: [number, number][] };
 	let route = $state<Route | null>(null);
 	let routeState = $state<'idle' | 'loading' | 'none'>('idle');
 	$effect(() => {
@@ -134,12 +134,7 @@
 		let stale = false;
 		routeState = 'loading';
 		const timer = setTimeout(async () => {
-			let r: Route | null = null;
-			try {
-				r = (await client.query.drivingRoute({ __args: { fromLat: a.lat, fromLng: a.lng, toLat: b.lat, toLng: b.lng } } as never)) as unknown as Route | null;
-			} catch {
-				r = null;
-			}
+			const r = await fetchRoute(a, b);
 			if (stale) return;
 			route = r;
 			routeState = r ? 'idle' : 'none';

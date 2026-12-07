@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { timeLabel, type Person, type ScheduleItem } from '$lib/types';
+	import { timeLabel, type Location, type Person, type ScheduleItem } from '$lib/types';
+	import { indexLocations, locationCoords } from '$lib/locations';
+	import { isShuttle } from '$lib/shuttles';
+	import { fetchRoute, type Route } from '$lib/api/places';
 	import LocationMap from './LocationMap.svelte';
 	import { parseMinutes, toISODate } from '$lib/utils/dates';
 
@@ -10,7 +13,8 @@
 		editable = false,
 		emptyMessage = 'Noch keine Programmpunkte.',
 		onEdit,
-		onDelete
+		onDelete,
+		locations = []
 	}: {
 		items: ScheduleItem[];
 		// ISO-Datum des Tages - ist es heute, zeigt der Kalender die aktuelle Uhrzeit an.
@@ -20,7 +24,10 @@
 		emptyMessage?: string;
 		onEdit?: (item: ScheduleItem) => void;
 		onDelete?: (id: number) => void;
+		// für die Shuttle-Route in der Detailansicht (Koordinaten des Startorts)
+		locations?: Location[];
 	} = $props();
+
 
 	// px pro Stunde: 30 Minuten (Standardlänge ohne Endzeit) = 48px = zwei Textzeilen.
 	const HOUR_HEIGHT = 96;
@@ -157,6 +164,26 @@
 	});
 
 	let selected = $state<ScheduleItem | null>(null);
+	// Detailansicht eines Shuttles: Route und Fahrtzeit zwischen Start und Ziel.
+	let route = $state<Route | null>(null);
+	$effect(() => {
+		route = null;
+		const item = selected;
+		if (!item || !isShuttle(item) || item.fromLocationId == null || item.location?.lat == null || item.location.lng == null) return;
+		const from = locationCoords(item.fromLocationId, indexLocations(locations));
+		if (!from) return;
+		const to = { lat: item.location.lat, lng: item.location.lng };
+		let stale = false;
+		fetchRoute(from, to).then((r) => {
+			if (!stale) route = r;
+		});
+		return () => {
+			stale = true;
+		};
+	});
+	const routeFrom = $derived(
+		selected && isShuttle(selected) && selected.fromLocationId != null ? locationCoords(selected.fromLocationId, indexLocations(locations)) : null
+	);
 
 	// Zu viel Text für den Kasten: Schrift stufenweise verkleinern, bis alles hineinpasst. Unter 10px
 	// bleibt es lesbar und wird abgeschnitten (Volltext per Tooltip/Klick). Misst neu, wenn sich die
@@ -312,7 +339,19 @@
 						{selected.locationLabel ?? selected.location.name}
 					</div>
 					{#if selected.location.lat != null && selected.location.lng != null}
-						<LocationMap lat={selected.location.lat} lng={selected.location.lng} height="160px" />
+						<LocationMap
+							lat={selected.location.lat}
+							lng={selected.location.lng}
+							height={routeFrom ? '220px' : '160px'}
+							from={routeFrom}
+							line={route?.coordinates ?? null}
+						/>
+						{#if route}
+							<span class="text-sm">
+								<i class="fa-solid fa-car-side text-primary mr-1" aria-hidden="true"></i>Fahrtzeit ca. <strong>{Math.max(1, Math.round(route.duration / 60))} Min.</strong>
+								<span class="opacity-60">· {(route.distance / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km mit dem Auto</span>
+							</span>
+						{/if}
 					{/if}
 				</div>
 			{/if}
