@@ -439,7 +439,14 @@
 			{:else if view === 'ablauf'}
 				<ScheduleEditor {people} {locations} {groups} eventId={selectedEventId} bind:selectedDayId refreshKey={scheduleRefreshKey} canEdit={allowed('schedule.edit')} canSeeWarnings={allowed('shuttles.read')} />
 			{:else if view === 'lage'}
-				<Lagebild {people} {locations} {groups} eventId={selectedEventId} canEdit={allowed('shuttles.edit')} />
+				<Lagebild
+					{people}
+					{locations}
+					{groups}
+					eventId={selectedEventId}
+					canEdit={allowed('shuttles.edit')}
+					canEditSchedule={allowed('schedule.edit')}
+				/>
 			{:else if view === 'personen'}
 				<PeopleManager {people} eventId={selectedEventId} canEdit={allowed('people.edit')} reload={loadPeople} />
 			{:else if view === 'gruppen'}

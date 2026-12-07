@@ -12,8 +12,16 @@
 		item,
 		myPersonId = null,
 		editor = false,
-		onChange
-	}: { item: ScheduleItem; myPersonId?: number | null; editor?: boolean; onChange: () => void } = $props();
+		onChange,
+		compact = false
+	}: {
+		item: ScheduleItem;
+		myPersonId?: number | null;
+		editor?: boolean;
+		onChange: () => void;
+		// ohne Kopfzeile (Zeit, Route, Status) - wenn die schon drumherum steht, z.B. im Fahrplan
+		compact?: boolean;
+	} = $props();
 
 	const driver = $derived(editor || (myPersonId != null && item.driverIds.includes(myPersonId)));
 	const passenger = $derived(myPersonId != null && item.personIds.includes(myPersonId));
@@ -55,7 +63,12 @@
 	const drivers = $derived(item.driverIds.length);
 </script>
 
-<article class="bg-base-200 flex flex-col gap-3 p-4">
+<article class="flex flex-col gap-3 {compact ? '' : 'bg-base-200 p-4'}">
+	{#if compact}
+		<span class="text-sm opacity-70">
+			{item.title} · {item.personIds.length} Personen ({drivers} Fahrer, {item.personIds.length - drivers} Mitfahrende){#if item.missedIds.length} · {item.missedIds.length} nicht mitgefahren{/if}
+		</span>
+	{:else}
 	<div class="flex flex-wrap items-start justify-between gap-2">
 		<div class="flex flex-col">
 			<span class="text-sm opacity-70">{timeLabel(item) || 'ohne Uhrzeit'} · {item.title}</span>
@@ -72,6 +85,7 @@
 			<span class="badge badge-ghost">Noch nicht losgefahren</span>
 		{/if}
 	</div>
+	{/if}
 
 	{#if driver}
 		<div class="flex flex-wrap gap-2">

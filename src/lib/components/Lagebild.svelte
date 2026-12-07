@@ -14,14 +14,24 @@
 	import DayStarts from './DayStarts.svelte';
 	import ShuttleCard from './ShuttleCard.svelte';
 	import DayMovements from './DayMovements.svelte';
+	import ItemModal from './ItemModal.svelte';
 
 	let {
 		people,
 		locations,
 		groups,
 		eventId,
-		canEdit
-	}: { people: Person[]; locations: Location[]; groups: Group[]; eventId: number | null; canEdit: boolean } = $props();
+		canEdit,
+		canEditSchedule = false
+	}: {
+		people: Person[];
+		locations: Location[];
+		groups: Group[];
+		eventId: number | null;
+		canEdit: boolean;
+		// schedule.edit: Stift an jeder Fahrt öffnet den Programmpunkt-Dialog hier im Lagebild
+		canEditSchedule?: boolean;
+	} = $props();
 
 	interface Lage {
 		lateMinutes: number;
@@ -38,6 +48,7 @@
 	let loadedAt = $state<Date | null>(null);
 	let groupId = $state<number | null>(null);
 	let mode = $state<'now' | 'day'>('now');
+	let editing = $state<ScheduleItem | null>(null);
 
 	$effect(() => {
 		if (!eventId) return;
@@ -154,6 +165,7 @@
 				filter={inFilter}
 				{canEdit}
 				onChange={load}
+				onEditItem={canEditSchedule ? (item) => (editing = item) : undefined}
 				now={loadedAt && day.date === toISODate(loadedAt) ? loadedAt.getHours() * 60 + loadedAt.getMinutes() : null}
 			/>
 		{:else}
@@ -244,4 +256,19 @@
 	{:else}
 		<p class="text-base-content/60 text-sm">Noch keine Tage angelegt.</p>
 	{/if}
+{/if}
+
+{#if editing && lage && day}
+	<ItemModal
+		item={editing}
+		dayId={day.id}
+		{days}
+		dayItems={lage.shuttles}
+		plan={{ starts: new Map(lage.starts.map((s) => [s.personId, s.locationId])), shuttles: lage.shuttles }}
+		{people}
+		{groups}
+		{locations}
+		onClose={() => (editing = null)}
+		onSaved={load}
+	/>
 {/if}

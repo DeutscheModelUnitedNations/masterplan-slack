@@ -19,7 +19,8 @@
 		filter,
 		now = null,
 		canEdit = false,
-		onChange
+		onChange,
+		onEditItem
 	}: {
 		shuttles: ScheduleItem[];
 		starts: { personId: number; locationId: number | null }[];
@@ -31,6 +32,8 @@
 		// für die aufgeklappten Details (ShuttleCard mit Abhaken)
 		canEdit?: boolean;
 		onChange: () => void;
+		// nur mit schedule.edit: Punkt im Ablaufplan bearbeiten
+		onEditItem?: (item: ScheduleItem) => void;
 	} = $props();
 
 	let tab = $state<'plan' | 'load' | 'routes'>('plan');
@@ -163,7 +166,7 @@
 					<span class="bg-base-300 absolute inset-y-0 w-px" aria-hidden="true"></span>
 					<span class="ring-base-100 relative mt-5 h-3 w-3 rounded-full ring-4 {st.dot}" aria-hidden="true"></span>
 				</div>
-				<div class="bg-base-200 my-1.5 flex flex-col gap-2 border-l-4 px-4 py-3 {st.edge}">
+				<div class="bg-base-200 relative my-1.5 flex flex-col gap-2 border-l-4 py-3 pl-4 {onEditItem ? 'pr-11' : 'pr-4'} {st.edge}">
 					<button
 						type="button"
 						class="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 text-left"
@@ -181,8 +184,19 @@
 						<i class="fa-solid fa-chevron-{openTrip === s.id ? 'up' : 'down'} text-xs opacity-50" aria-hidden="true"></i>
 						<span class="sr-only">Details {openTrip === s.id ? 'ausblenden' : 'anzeigen'}</span>
 					</button>
+					{#if onEditItem}
+						<button
+							type="button"
+							class="btn btn-ghost btn-xs btn-square absolute top-2 right-2"
+							title="Im Ablaufplan bearbeiten"
+							aria-label="Fahrt {s.time ?? ''} {s.locationLabel ?? ''} im Ablaufplan bearbeiten"
+							onclick={() => onEditItem(s)}
+						>
+							<i class="fa-solid fa-pen"></i>
+						</button>
+					{/if}
 					{#if openTrip === s.id}
-						<div id="trip-{s.id}"><ShuttleCard item={s} editor={canEdit} {onChange} /></div>
+						<div id="trip-{s.id}"><ShuttleCard item={s} editor={canEdit} {onChange} compact /></div>
 					{:else}
 					<div class="flex flex-wrap gap-1 text-xs">
 						{#each s.driverIds.filter(filter).sort(byName) as id (id)}
