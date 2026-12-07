@@ -13,6 +13,7 @@
 	import DayTabs from './DayTabs.svelte';
 	import DayStarts from './DayStarts.svelte';
 	import ShuttleCard from './ShuttleCard.svelte';
+	import DayMovements from './DayMovements.svelte';
 
 	let {
 		people,
@@ -25,6 +26,7 @@
 	interface Lage {
 		lateMinutes: number;
 		positions: ({ personId: number } & Position)[];
+		starts: { personId: number; locationId: number | null }[];
 		warnings: (Warning & { muted: boolean })[];
 		shuttles: ScheduleItem[];
 	}
@@ -35,6 +37,7 @@
 	let lage = $state<Lage | null>(null);
 	let loadedAt = $state<Date | null>(null);
 	let groupId = $state<number | null>(null);
+	let mode = $state<'now' | 'day'>('now');
 
 	$effect(() => {
 		if (!eventId) return;
@@ -114,6 +117,10 @@
 	<DayTabs {days} bind:selectedId={dayId} />
 	{#if day}
 		<div class="flex flex-wrap items-center gap-3 text-sm">
+			<div class="join" role="group" aria-label="Ansicht">
+				<button class="btn btn-sm join-item {mode === 'now' ? 'btn-primary' : ''}" aria-pressed={mode === 'now'} onclick={() => (mode = 'now')}>Jetzt</button>
+				<button class="btn btn-sm join-item {mode === 'day' ? 'btn-primary' : ''}" aria-pressed={mode === 'day'} onclick={() => (mode = 'day')}>Tagesverlauf</button>
+			</div>
 			<select class="select select-bordered select-sm" bind:value={groupId} aria-label="Nach Gruppe filtern">
 				<option value={null}>Alle Personen</option>
 				{#each groups as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
@@ -138,6 +145,8 @@
 
 		{#if !lage}
 			<span class="loading loading-spinner loading-sm"></span>
+		{:else if mode === 'day'}
+			<DayMovements shuttles={lage.shuttles} starts={lage.starts} {people} {locations} filter={inFilter} />
 		{:else}
 			<section class="flex flex-col gap-2" aria-label="Warnungen">
 				<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">
@@ -212,7 +221,7 @@
 		{/if}
 
 		{#key day.id}
-			<DayStarts {day} {days} {people} {groups} {locations} {canEdit} onChange={load} />
+			{#if mode === 'now'}<DayStarts {day} {days} {people} {groups} {locations} {canEdit} onChange={load} />{/if}
 		{/key}
 	{:else}
 		<p class="text-base-content/60 text-sm">Noch keine Tage angelegt.</p>

@@ -100,7 +100,7 @@ export function createSituation(days: DayInput[], index: LocationIndex) {
 
 export function situation(days: DayInput[], dayId: number, people: { id: number; name: string }[], index: LocationIndex, now: Now, lateMinutes: number) {
 	const idx = days.findIndex((d) => d.id === dayId);
-	if (idx < 0) return { positions: new Map<number, Position>(), warnings: [] as Warning[] };
+	if (idx < 0) return { positions: new Map<number, Position>(), starts: new Map<number, number | null>(), warnings: [] as Warning[] };
 	const day = days[idx];
 	const s = createSituation(days, index);
 	const path = (id: number | null) => locationPath(id, index) ?? '?';
@@ -108,11 +108,14 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 	const shuttleName = (i: Item) => `${when(i)} ${i.locationLabel ?? i.title}`;
 	const warnings: Warning[] = [];
 	const positions = new Map<number, Position>();
+	// Wo jede Person den Tag (laut Plan) beginnt - für den Tagesverlauf.
+	const starts = new Map<number, number | null>();
 	const isToday = day.date === now.date;
 	const events = day.items.filter((i) => !isShuttle(i) && i.locationId != null && start(i) != null).sort(byTime);
 
 	for (const { id: p, name } of people) {
 		positions.set(p, s.livePosition(idx, p));
+		starts.set(p, s.dayStart(idx, p, false));
 		const shuttles = s.shuttlesOf(day, p);
 
 		// Termin woanders, als die Shuttles die Person laut Plan hinbringen.
@@ -183,5 +186,5 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 		}
 	}
 
-	return { positions, warnings };
+	return { positions, starts, warnings };
 }

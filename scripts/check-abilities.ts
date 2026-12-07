@@ -221,6 +221,8 @@ try {
 	const posOf = (p: number) => lage?.positions?.find((x: { personId: number }) => x.personId === p);
 	check('Lagebild: Fahrer:in nach Ankunft am Ziel', posOf(pDmun.id)?.kind === 'at' && posOf(pDmun.id)?.locationId === locEvent.id, posOf(pDmun.id));
 	check('Lagebild: verpasst = bleibt am Start', posOf(pC.id)?.kind === 'at' && posOf(pC.id)?.locationId === locYear.id, posOf(pC.id));
+	const startOf = lage?.starts?.find((x: { personId: number }) => x.personId === pDmun.id);
+	check('Tagesverlauf: Tagesbeginn je Person', startOf?.locationId === locYear.id, lage?.starts);
 	const mutable = lage?.warnings?.[0]?.key ?? 'check-key';
 	const mute = (s: typeof sh, on: boolean) => gql(s, `mutation($e: Int!, $k: String!, $m: Boolean!) { muteWarning(eventId: $e, key: $k, muted: $m) }`, { e: dmun.id, k: mutable, m: on });
 	check('Leserolle ohne Shuttles: stummschalten wird verweigert', !!(await mute(r, true)).errors);

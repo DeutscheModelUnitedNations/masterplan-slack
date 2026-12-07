@@ -43,6 +43,8 @@ const now = { date: '2091-01-01', minutes: 8 * 60 + 30 };
 let r = situation(days, 100, people, index, now, 10);
 const kinds = (p: number | null) => r.warnings.filter((w) => w.personId === p).map((w) => w.kind).sort();
 assert.deepEqual(r.positions.get(10), { kind: 'transit', itemId: 1 }, 'Shuttle A losgefahren: unterwegs');
+assert.equal(r.starts.get(10), 1, 'Tagesbeginn: eigener Startort');
+assert.equal(r.starts.get(11), 1, 'Tagesbeginn ohne Startort: Start des ersten Shuttles');
 assert.deepEqual(kinds(10), ['plan_mismatch'], 'Plenarsaal liegt im Landtag (keine Warnung), Mittag in der Mensa schon');
 assert.deepEqual(kinds(11), ['chain', 'overlap', 'plan_mismatch'], 'B: zwei Shuttles um 08:00, B startet in der Mensa (ist im Landtag) und landet vor dem Plenum im Hotel');
 assert.deepEqual(kinds(null), ['late_departure'], 'Shuttle B 30 Minuten nach Beginn nicht losgefahren');

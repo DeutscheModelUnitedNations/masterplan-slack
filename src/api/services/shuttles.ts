@@ -134,6 +134,8 @@ export async function shuttlePeople(item: ShuttleAccess['item']): Promise<{ id: 
 export interface Lagebild {
 	lateMinutes: number;
 	positions: ({ personId: number } & Position)[];
+	// Tagesbeginn laut Plan, für den Tagesverlauf
+	starts: { personId: number; locationId: number | null }[];
 	warnings: (Warning & { muted: boolean })[];
 	shuttles: ScheduleItem[];
 }
@@ -165,11 +167,12 @@ export async function lagebild(dayId: number, now: Now): Promise<Lagebild> {
 		items: items.filter((i) => i.dayId === d.id),
 		starts: new Map(starts.filter((s) => s.dayId === d.id).map((s) => [s.personId, s.locationId]))
 	}));
-	const { positions, warnings } = situation(input, dayId, persons, indexLocations(allLocations), now, event.lateMinutes);
+	const { positions, starts: dayStarts, warnings } = situation(input, dayId, persons, indexLocations(allLocations), now, event.lateMinutes);
 	const muted = new Set(mutes.map((m) => m.key));
 	return {
 		lateMinutes: event.lateMinutes,
 		positions: [...positions].map(([personId, pos]) => ({ personId, ...pos })),
+		starts: [...dayStarts].map(([personId, locationId]) => ({ personId, locationId })),
 		warnings: warnings.map((w) => ({ ...w, muted: muted.has(w.key) })),
 		shuttles: items.filter((i) => i.dayId === dayId && isShuttle(i))
 	};
