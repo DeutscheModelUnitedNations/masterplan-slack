@@ -152,6 +152,8 @@
 				{people}
 				{locations}
 				filter={inFilter}
+				{canEdit}
+				onChange={load}
 				now={loadedAt && day.date === toISODate(loadedAt) ? loadedAt.getHours() * 60 + loadedAt.getMinutes() : null}
 			/>
 		{:else}

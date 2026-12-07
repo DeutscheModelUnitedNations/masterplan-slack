@@ -9,6 +9,7 @@
 	import { plannedFrom } from '$lib/positions';
 	import type { Location, Person, ScheduleItem } from '$lib/types';
 	import { parseMinutes } from '$lib/utils/dates';
+	import ShuttleCard from './ShuttleCard.svelte';
 
 	let {
 		shuttles,
@@ -16,7 +17,9 @@
 		people,
 		locations,
 		filter,
-		now = null
+		now = null,
+		canEdit = false,
+		onChange
 	}: {
 		shuttles: ScheduleItem[];
 		starts: { personId: number; locationId: number | null }[];
@@ -25,10 +28,14 @@
 		filter: (personId: number | null) => boolean;
 		// Minuten seit Mitternacht, nur wenn der Tag heute ist
 		now?: number | null;
+		// für die aufgeklappten Details (ShuttleCard mit Abhaken)
+		canEdit?: boolean;
+		onChange: () => void;
 	} = $props();
 
 	let tab = $state<'plan' | 'load' | 'routes'>('plan');
 	let search = $state('');
+	let openTrip = $state<number | null>(null);
 
 	const index = $derived(indexLocations(locations));
 	const path = (id: number | null) => locationPath(id, index) ?? '?';
@@ -157,7 +164,13 @@
 					<span class="ring-base-100 relative mt-5 h-3 w-3 rounded-full ring-4 {st.dot}" aria-hidden="true"></span>
 				</div>
 				<div class="bg-base-200 my-1.5 flex flex-col gap-2 border-l-4 px-4 py-3 {st.edge}">
-					<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+					<button
+						type="button"
+						class="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 text-left"
+						aria-expanded={openTrip === s.id}
+						aria-controls="trip-{s.id}"
+						onclick={() => (openTrip = openTrip === s.id ? null : s.id)}
+					>
 						<span class="flex flex-1 flex-wrap items-center gap-x-2 font-semibold">
 							<span>{path(s.fromLocationId)}</span>
 							<i class="fa-solid fa-arrow-right-long text-primary" aria-label="nach"></i>
@@ -165,7 +178,12 @@
 						</span>
 						<span class="badge badge-sm {st.badge}">{st.label(s)}</span>
 						<span class="badge badge-sm badge-outline" title="Personen"><i class="fa-solid fa-user mr-1" aria-hidden="true"></i>{s.personIds.length}</span>
-					</div>
+						<i class="fa-solid fa-chevron-{openTrip === s.id ? 'up' : 'down'} text-xs opacity-50" aria-hidden="true"></i>
+						<span class="sr-only">Details {openTrip === s.id ? 'ausblenden' : 'anzeigen'}</span>
+					</button>
+					{#if openTrip === s.id}
+						<div id="trip-{s.id}"><ShuttleCard item={s} editor={canEdit} {onChange} /></div>
+					{:else}
 					<div class="flex flex-wrap gap-1 text-xs">
 						{#each s.driverIds.filter(filter).sort(byName) as id (id)}
 							{@const missed = s.missedIds.includes(id)}
@@ -185,6 +203,7 @@
 							</span>
 						{/each}
 					</div>
+					{/if}
 				</div>
 			</li>
 		{/each}
