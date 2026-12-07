@@ -44,6 +44,7 @@
 			title: 'Planung',
 			items: [
 				{ id: 'ablauf', label: 'Ablaufplan', icon: 'fa-calendar-days' },
+				{ id: 'lage', label: 'Lagebild', icon: 'fa-van-shuttle' },
 				{ id: 'personen', label: 'Personen', icon: 'fa-users' },
 				{ id: 'gruppen', label: 'Gruppen', icon: 'fa-people-group' },
 				{ id: 'orte', label: 'Orte', icon: 'fa-location-dot' }

@@ -9,6 +9,7 @@ assert.ok(can(planner, 'slack.send_test', 1), 'send_live schließt send_test ein
 assert.ok(!can(planner, 'schedule.edit', 2), 'nur für die eigene Veranstaltung');
 assert.ok(!can(planner, 'schedule.edit'), 'ohne eventId zählt nur global');
 assert.ok(!can(planner, 'people.read', 1));
+assert.ok(can({ ...planner, byEvent: { 1: ['shuttles.edit'] } }, 'shuttles.read', 1), 'shuttles.edit schließt shuttles.read ein');
 assert.ok(canSomewhere(planner, 'slack.send_test'));
 assert.ok(canSeeEvent(planner, 1) && !canSeeEvent(planner, 2));
 assert.ok(isStaff(planner) && !isStaff(NO_ACCESS));

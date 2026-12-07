@@ -17,6 +17,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import RolesManager from '$lib/components/RolesManager.svelte';
+	import Lagebild from '$lib/components/Lagebild.svelte';
 	import { can, canSomewhere, isStaff, type Permission } from '$lib/permissions';
 	import { pickInitialDay } from '$lib/utils/dates';
 	import { WORKSPACES, eventLabel, workspaceOf, type Event, type Group, type Location, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackStatus, type SlackUser, type View, type Workspace } from '$lib/types';
@@ -285,6 +286,7 @@
 	const visibleViews = $derived.by(() => {
 		const views: View[] = ['plan'];
 		if (allowed('schedule.read')) views.push('ablauf');
+		if (allowed('shuttles.read')) views.push('lage');
 		if (allowed('people.read')) views.push('personen');
 		if (allowed('groups.read')) views.push('gruppen');
 		if (allowed('locations.read')) views.push('orte');
@@ -306,6 +308,7 @@
 	const VIEW_TEXT: Record<View, { title: string; text: string }> = {
 		plan: { title: 'Mein Plan', text: 'Dein eigener Ablauf – wann du wo sein musst und was zu tun ist.' },
 		ablauf: { title: 'Ablaufplan', text: 'Der zentrale Masterplan. Jede Person bekommt daraus ihren eigenen Auszug.' },
+		lage: { title: 'Lagebild', text: 'Wer gerade wo ist – aus Startorten und Shuttles. Mit Warnungen, wenn Plan und Shuttles nicht zusammenpassen.' },
 		personen: { title: 'Personen', text: 'Wer im Team ist – mit Login-E-Mail, ohne die niemand den eigenen Plan sieht.' },
 		gruppen: { title: 'Gruppen', text: 'Teams, die im Ablaufplan gemeinsam eingeteilt werden.' },
 		orte: { title: 'Orte', text: 'Räume und Treffpunkte mit Kartenposition.' },
@@ -421,6 +424,8 @@
 				</section>
 			{:else if view === 'ablauf'}
 				<ScheduleEditor {people} {locations} {groups} eventId={selectedEventId} bind:selectedDayId refreshKey={scheduleRefreshKey} canEdit={allowed('schedule.edit')} />
+			{:else if view === 'lage'}
+				<Lagebild {people} {locations} {groups} eventId={selectedEventId} canEdit={allowed('shuttles.edit')} />
 			{:else if view === 'personen'}
 				<PeopleManager {people} eventId={selectedEventId} canEdit={allowed('people.edit')} reload={loadPeople} />
 			{:else if view === 'gruppen'}

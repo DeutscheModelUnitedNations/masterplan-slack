@@ -46,6 +46,13 @@ export const PERMISSION_GROUPS = [
 			{ id: 'slack.send_live', label: 'echt versenden' }
 		]
 	},
+	{
+		label: 'Shuttles',
+		permissions: [
+			{ id: 'shuttles.read', label: 'Lagebild und Warnungen ansehen' },
+			{ id: 'shuttles.edit', label: 'Startorte setzen, alle Shuttles abhaken, Warnungen stummschalten' }
+		]
+	},
 	{ label: 'Rollen', permissions: [{ id: 'roles.manage', label: 'Rollen und Zuweisungen verwalten' }] }
 ] as const;
 
@@ -59,6 +66,7 @@ const IMPLIED_BY: Partial<Record<Permission, Permission>> = {
 	'people.read': 'people.edit',
 	'groups.read': 'groups.edit',
 	'locations.read': 'locations.edit',
+	'shuttles.read': 'shuttles.edit',
 	'slack.send_test': 'slack.send_live'
 };
 

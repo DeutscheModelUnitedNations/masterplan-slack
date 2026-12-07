@@ -147,5 +147,5 @@ export interface Group {
 }
 
 // Ansichten der Seite; jede hat ihren eigenen Pfad (/ablauf, /personen, ...), siehe src/params/view.ts.
-export const VIEW_IDS = ['plan', 'ablauf', 'personen', 'gruppen', 'orte', 'versand', 'daten', 'rollen'] as const;
+export const VIEW_IDS = ['plan', 'ablauf', 'lage', 'personen', 'gruppen', 'orte', 'versand', 'daten', 'rollen'] as const;
 export type View = (typeof VIEW_IDS)[number];

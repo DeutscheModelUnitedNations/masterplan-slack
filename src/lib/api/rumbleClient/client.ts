@@ -387,6 +387,12 @@ export type Locations = {
     orderBy?: LocationsOrderInputArgument | null | undefined,
     where?: LocationsWhereInputArgument | null | undefined
   }) => Locations[],
+  dayStarts: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: PersondaystartsOrderInputArgument | null | undefined,
+    where?: PersondaystartsWhereInputArgument | null | undefined
+  }) => Persondaystarts[],
   event: (p?: {
     orderBy?: EventsOrderInputArgument | null | undefined,
     where?: EventsWhereInputArgument | null | undefined
@@ -431,6 +437,7 @@ export type LocationsWhereInputArgument = {
   NOT?: LocationsWhereInputArgument | null | undefined,
   OR?: LocationsWhereInputArgument[] | undefined,
   children?: LocationsWhereInputArgument | null | undefined,
+  dayStarts?: PersondaystartsWhereInputArgument | null | undefined,
   event?: EventsWhereInputArgument | null | undefined,
   eventId?: IntWhereInputArgument | null | undefined,
   id?: IntWhereInputArgument | null | undefined,
@@ -456,6 +463,10 @@ export type MessageEntry = {
 };
 		
 export type Mutation = {
+  copyDayStarts: (p: {
+    fromDayId: Int,
+    toDayId: Int
+  }) => Boolean,
   createDay: (p: {
     date?: String | null | undefined,
     eventId: Int,
@@ -552,6 +563,11 @@ export type Mutation = {
     itemId: Int,
     personId: Int
   }) => Boolean,
+  setDayStarts: (p: {
+    dayId: Int,
+    locationId?: Int | null | undefined,
+    personIds: Int[]
+  }) => Boolean,
   setGroupMember: (p: {
     groupId: Int,
     member: Boolean,
@@ -617,6 +633,12 @@ export type People = {
     orderBy?: ScheduleassignmentsOrderInputArgument | null | undefined,
     where?: ScheduleassignmentsWhereInputArgument | null | undefined
   }) => Scheduleassignments[],
+  dayStarts: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: PersondaystartsOrderInputArgument | null | undefined,
+    where?: PersondaystartsWhereInputArgument | null | undefined
+  }) => Persondaystarts[],
   edition: (p?: {
     orderBy?: EditionsOrderInputArgument | null | undefined,
     where?: EditionsWhereInputArgument | null | undefined
@@ -645,6 +667,7 @@ export type PeopleWhereInputArgument = {
   NOT?: PeopleWhereInputArgument | null | undefined,
   OR?: PeopleWhereInputArgument[] | undefined,
   assignments?: ScheduleassignmentsWhereInputArgument | null | undefined,
+  dayStarts?: PersondaystartsWhereInputArgument | null | undefined,
   edition?: EditionsWhereInputArgument | null | undefined,
   editionId?: IntWhereInputArgument | null | undefined,
   email?: StringWhereInputArgument | null | undefined,
@@ -655,6 +678,45 @@ export type PeopleWhereInputArgument = {
 		
 export type PersonName = string;
 		
+export type Persondaystarts = {
+  day: (p?: {
+    orderBy?: ScheduledaysOrderInputArgument | null | undefined,
+    where?: ScheduledaysWhereInputArgument | null | undefined
+  }) => Scheduledays,
+  dayId: Int,
+  id: Int,
+  location: (p?: {
+    orderBy?: LocationsOrderInputArgument | null | undefined,
+    where?: LocationsWhereInputArgument | null | undefined
+  }) => Locations,
+  locationId: Int,
+  person: (p?: {
+    orderBy?: PeopleOrderInputArgument | null | undefined,
+    where?: PeopleWhereInputArgument | null | undefined
+  }) => People,
+  personId: Int    
+};
+		
+export type PersondaystartsOrderInputArgument = {
+  dayId?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  locationId?: SortingParameter | null | undefined,
+  personId?: SortingParameter | null | undefined    
+};
+		
+export type PersondaystartsWhereInputArgument = {
+  AND?: PersondaystartsWhereInputArgument[] | undefined,
+  NOT?: PersondaystartsWhereInputArgument | null | undefined,
+  OR?: PersondaystartsWhereInputArgument[] | undefined,
+  day?: ScheduledaysWhereInputArgument | null | undefined,
+  dayId?: IntWhereInputArgument | null | undefined,
+  id?: IntWhereInputArgument | null | undefined,
+  location?: LocationsWhereInputArgument | null | undefined,
+  locationId?: IntWhereInputArgument | null | undefined,
+  person?: PeopleWhereInputArgument | null | undefined,
+  personId?: IntWhereInputArgument | null | undefined    
+};
+		
 export type PhoneNumber = string;
 		
 export type ProjectEnum = "dmun" | "munbw" | "munsh";
@@ -664,6 +726,9 @@ export type Query = {
     dayId: Int,
     workspace?: String | null | undefined
   }) => MessageEntry[],
+  dayStarts: (p: {
+    dayId: Int
+  }) => Persondaystarts[],
   days: (p: {
     eventId: Int
   }) => Scheduledays[],
@@ -817,7 +882,13 @@ export type Scheduledays = {
     where?: ScheduleitemsWhereInputArgument | null | undefined
   }) => Scheduleitems[],
   label: String,
-  sortOrder: Int    
+  sortOrder: Int,
+  starts: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: PersondaystartsOrderInputArgument | null | undefined,
+    where?: PersondaystartsWhereInputArgument | null | undefined
+  }) => Persondaystarts[]    
 };
 		
 export type ScheduledaysOrderInputArgument = {
@@ -838,7 +909,8 @@ export type ScheduledaysWhereInputArgument = {
   id?: IntWhereInputArgument | null | undefined,
   items?: ScheduleitemsWhereInputArgument | null | undefined,
   label?: StringWhereInputArgument | null | undefined,
-  sortOrder?: IntWhereInputArgument | null | undefined    
+  sortOrder?: IntWhereInputArgument | null | undefined,
+  starts?: PersondaystartsWhereInputArgument | null | undefined    
 };
 		
 export type Scheduleitems = {

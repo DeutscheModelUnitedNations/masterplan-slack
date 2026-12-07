@@ -1,0 +1,316 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "eab8e744-ef1a-41d5-ad15-6951b8425d20",
+  "prevIds": [
+    "40c693a8-0e11-4295-ad6a-2f325f14f78f"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "person_day_starts"
+      ],
+      "writes": [
+        "s|tbl|public.person_day_starts",
+        "n|tbl|public.person_day_starts",
+        "e|tbl|public.person_day_starts",
+        "n|rel|public.person_day_starts",
+        "n|type|public.person_day_starts",
+        "n|rel|public.person_day_starts_pkey",
+        "n|rel|public.person_day_starts_person_day"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "person_day_starts",
+        "person_day_starts_day"
+      ],
+      "writes": [
+        "s|idx|public.person_day_starts_day",
+        "n|idx|public.person_day_starts_day",
+        "e|idx|public.person_day_starts_day",
+        "n|rel|public.person_day_starts_day"
+      ],
+      "reads": [
+        "n|tbl|public.person_day_starts",
+        "n|sch|public",
+        "n|col|public.person_day_starts.day_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "person_day_starts"
+      ],
+      "writes": [
+        "s|fk|public.person_day_starts.person_day_starts_person_id_people_id_fkey",
+        "n|fk|public.person_day_starts.person_day_starts_person_id_people_id_fkey",
+        "e|fk|public.person_day_starts.person_day_starts_person_id_people_id_fkey",
+        "n|con|public.person_day_starts.person_day_starts_person_id_people_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.person_day_starts",
+        "n|sch|public",
+        "n|tbl|public.people",
+        "n|sch|public",
+        "n|col|public.person_day_starts.person_id",
+        "n|col|public.people.id",
+        "e|uniqueness|public.people.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "person_day_starts"
+      ],
+      "writes": [
+        "s|fk|public.person_day_starts.person_day_starts_day_id_schedule_days_id_fkey",
+        "n|fk|public.person_day_starts.person_day_starts_day_id_schedule_days_id_fkey",
+        "e|fk|public.person_day_starts.person_day_starts_day_id_schedule_days_id_fkey",
+        "n|con|public.person_day_starts.person_day_starts_day_id_schedule_days_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.person_day_starts",
+        "n|sch|public",
+        "n|tbl|public.schedule_days",
+        "n|sch|public",
+        "n|col|public.person_day_starts.day_id",
+        "n|col|public.schedule_days.id",
+        "e|uniqueness|public.schedule_days.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "person_day_starts"
+      ],
+      "writes": [
+        "s|fk|public.person_day_starts.person_day_starts_location_id_locations_id_fkey",
+        "n|fk|public.person_day_starts.person_day_starts_location_id_locations_id_fkey",
+        "e|fk|public.person_day_starts.person_day_starts_location_id_locations_id_fkey",
+        "n|con|public.person_day_starts.person_day_starts_location_id_locations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.person_day_starts",
+        "n|sch|public",
+        "n|tbl|public.locations",
+        "n|sch|public",
+        "n|col|public.person_day_starts.location_id",
+        "n|col|public.locations.id",
+        "e|uniqueness|public.locations.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "person_day_starts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "person_day_starts",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "person_day_starts_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "person_day_starts",
+        "name": "person_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "person_day_starts",
+        "name": "day_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "person_day_starts",
+        "name": "location_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "person_day_starts",
+        "name": "person_day_starts_day",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "day_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "person_day_starts",
+        "name": "person_day_starts_person_id_people_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "person_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "people",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "person_day_starts",
+        "name": "person_day_starts_day_id_schedule_days_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "day_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "schedule_days",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "person_day_starts",
+        "name": "person_day_starts_location_id_locations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "location_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "locations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "person_day_starts",
+        "name": "person_day_starts_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "person_day_starts",
+        "name": "person_day_starts_person_day",
+        "nameExplicit": true,
+        "columns": [
+          "person_id",
+          "day_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

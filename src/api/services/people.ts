@@ -4,7 +4,7 @@ import type { Event, Person } from '$lib/types';
 import { db, schema, type Executor } from '$api/db/db';
 import { getEvent, listEvents } from './events';
 
-const { groupMembers, people, scheduleAssignments } = schema;
+const { groupMembers, people, personDayStarts, scheduleAssignments } = schema;
 
 // Leer = keine E-Mail; sonst klein geschrieben, damit der Login-Vergleich nicht an Groß-/
 // Kleinschreibung scheitert.
@@ -69,6 +69,10 @@ async function movePerson(q: Executor, sourceId: number, targetId: number): Prom
 	await q.execute(sql`
 		insert into ${groupMembers} (group_id, person_id)
 		select group_id, ${targetId} from ${groupMembers} where person_id = ${sourceId}
+		on conflict do nothing`);
+	await q.execute(sql`
+		insert into ${personDayStarts} (person_id, day_id, location_id)
+		select ${targetId}, day_id, location_id from ${personDayStarts} where person_id = ${sourceId}
 		on conflict do nothing`);
 	// Erst löschen, dann die E-Mail übernehmen - sonst kollidiert sie mit dem Unique-Key.
 	await q.delete(people).where(eq(people.id, sourceId));

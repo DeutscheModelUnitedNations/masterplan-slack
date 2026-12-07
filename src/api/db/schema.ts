@@ -158,6 +158,25 @@ export const scheduleAssignments = snakeCase.table(
 	(t) => [unique('schedule_assignments_item_person').on(t.itemId, t.personId), index('schedule_assignments_person').on(t.personId)]
 );
 
+// Wo eine Person einen Tag beginnt (z.B. ihr Hotel). Ohne Eintrag gilt, wo sie am Vortag aufgehört
+// hat (siehe $lib/positions).
+export const personDayStarts = snakeCase.table(
+	'person_day_starts',
+	{
+		id: id(),
+		personId: integer()
+			.notNull()
+			.references(() => people.id, { onDelete: 'cascade' }),
+		dayId: integer()
+			.notNull()
+			.references(() => scheduleDays.id, { onDelete: 'cascade' }),
+		locationId: integer()
+			.notNull()
+			.references(() => locations.id, { onDelete: 'cascade' })
+	},
+	(t) => [unique('person_day_starts_person_day').on(t.personId, t.dayId), index('person_day_starts_day').on(t.dayId)]
+);
+
 export const groups = snakeCase.table(
 	'groups',
 	{

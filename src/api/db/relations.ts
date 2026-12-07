@@ -19,11 +19,18 @@ export const relations = defineRelations(schema, (r) => ({
 	people: {
 		edition: r.one.editions({ from: r.people.editionId, to: r.editions.id, optional: false }),
 		assignments: r.many.scheduleAssignments(),
-		memberships: r.many.groupMembers()
+		memberships: r.many.groupMembers(),
+		dayStarts: r.many.personDayStarts()
 	},
 	scheduleDays: {
 		event: r.one.events({ from: r.scheduleDays.eventId, to: r.events.id, optional: false }),
-		items: r.many.scheduleItems()
+		items: r.many.scheduleItems(),
+		starts: r.many.personDayStarts()
+	},
+	personDayStarts: {
+		person: r.one.people({ from: r.personDayStarts.personId, to: r.people.id, optional: false }),
+		day: r.one.scheduleDays({ from: r.personDayStarts.dayId, to: r.scheduleDays.id, optional: false }),
+		location: r.one.locations({ from: r.personDayStarts.locationId, to: r.locations.id, optional: false })
 	},
 	scheduleItems: {
 		day: r.one.scheduleDays({ from: r.scheduleItems.dayId, to: r.scheduleDays.id, optional: false }),
@@ -41,7 +48,8 @@ export const relations = defineRelations(schema, (r) => ({
 		parent: r.one.locations({ from: r.locations.parentId, to: r.locations.id, alias: 'location_parent' }),
 		children: r.many.locations({ alias: 'location_parent' }),
 		items: r.many.scheduleItems({ alias: 'item_location' }),
-		shuttlesFrom: r.many.scheduleItems({ alias: 'item_from_location' })
+		shuttlesFrom: r.many.scheduleItems({ alias: 'item_from_location' }),
+		dayStarts: r.many.personDayStarts()
 	},
 	groups: {
 		event: r.one.events({ from: r.groups.eventId, to: r.events.id, optional: false }),

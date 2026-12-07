@@ -46,8 +46,8 @@ abilityBuilder.events.allow(['update', 'delete']).when((ctx) => {
 	return r === 'all' ? 'allow' : { where: { id: { in: r.events } } };
 });
 
-// Der Slack-Versand wählt auch einen Tag.
-abilityBuilder.scheduleDays.allow('read').when((ctx) => inEvents(anyOf(ctx, ['schedule.read', 'slack.send_test'])));
+// Der Slack-Versand und das Lagebild wählen auch einen Tag.
+abilityBuilder.scheduleDays.allow('read').when((ctx) => inEvents(anyOf(ctx, ['schedule.read', 'slack.send_test', 'shuttles.read'])));
 abilityBuilder.scheduleDays.allow(['update', 'delete']).when((ctx) => inEvents(ctx.reach('schedule.edit')));
 abilityBuilder.scheduleItems.allow('read').when((ctx) => inEvents(ctx.reach('schedule.read')));
 abilityBuilder.scheduleItems.allow(['update', 'delete']).when((ctx) => inEvents(ctx.reach('schedule.edit')));
@@ -56,17 +56,22 @@ abilityBuilder.scheduleAssignments.allow('read').when((ctx) => {
 	return r === 'all' ? 'allow' : { where: { item: { eventId: { in: r.events } } } };
 });
 
+abilityBuilder.personDayStarts.allow('read').when((ctx) => {
+	const r = ctx.reach('shuttles.read');
+	return r === 'all' ? 'allow' : { where: { day: { eventId: { in: r.events } } } };
+});
+
 // Ablaufplan und Gruppen brauchen die Personenliste zum Einteilen.
-abilityBuilder.people.allow('read').when((ctx) => inEditions(anyOf(ctx, ['people.read', 'schedule.read', 'groups.read'])));
+abilityBuilder.people.allow('read').when((ctx) => inEditions(anyOf(ctx, ['people.read', 'schedule.read', 'groups.read', 'shuttles.read'])));
 abilityBuilder.people.allow(['update', 'delete']).when((ctx) => inEditions(ctx.reach('people.edit')));
 
 // Der Ablaufplan zeigt und wählt Orte und teilt ganze Gruppen ein.
-abilityBuilder.locations.allow('read').when((ctx) => visible(anyOf(ctx, ['locations.read', 'schedule.read'])));
+abilityBuilder.locations.allow('read').when((ctx) => visible(anyOf(ctx, ['locations.read', 'schedule.read', 'shuttles.read'])));
 abilityBuilder.locations.allow(['update', 'delete']).when((ctx) => visible(ctx.reach('locations.edit')));
-abilityBuilder.groups.allow('read').when((ctx) => visible(anyOf(ctx, ['groups.read', 'schedule.read'])));
+abilityBuilder.groups.allow('read').when((ctx) => visible(anyOf(ctx, ['groups.read', 'schedule.read', 'shuttles.read'])));
 abilityBuilder.groups.allow(['update', 'delete']).when((ctx) => visible(ctx.reach('groups.edit')));
 abilityBuilder.groupMembers.allow('read').when((ctx) => {
-	const v = visible(anyOf(ctx, ['groups.read', 'schedule.read']));
+	const v = visible(anyOf(ctx, ['groups.read', 'schedule.read', 'shuttles.read']));
 	return v === 'allow' ? v : { where: { group: v.where } };
 });
 

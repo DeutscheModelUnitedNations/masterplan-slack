@@ -170,6 +170,23 @@ try {
 	const sLabel = sMine?.days?.[0]?.items?.find((i: { id: number }) => i.id === shuttle)?.locationLabel;
 	check('Mein Plan: Shuttle als „Start → Ziel“', sLabel === 'Check-Ort Jahrgang → Check-Ort Jahrgang › Check-Ort Veranstaltung', sLabel);
 
+	// ---- Startorte pro Tag ----
+	const shuttleRole = await role('Check Shuttles', ['shuttles.edit']);
+	await assign('check.shuttles@example.invalid', shuttleRole, dmun.editionId);
+	const sh = await login('check.shuttles@example.invalid');
+	const setStart = (s: typeof sh, personIds: number[], locationId: number) =>
+		gql(s, `mutation($d: Int!, $p: [Int!]!, $l: Int) { setDayStarts(dayId: $d, personIds: $p, locationId: $l) }`, { d: day.id, p: personIds, l: locationId });
+	check('Shuttle-Rolle: Startort setzen geht', !(await setStart(sh, [pDmun.id], locYear.id)).errors);
+	check('Startort für Person aus fremdem Jahrgang wird verweigert', !!(await setStart(sh, [pMunsh.id], locYear.id)).errors);
+	check('Leserolle ohne Shuttles: Startort setzen wird verweigert', !!(await setStart(r, [pDmun.id], locYear.id)).errors);
+	const starts = (await gql(sh, `query($d: Int!, $e: Int!) { dayStarts(dayId: $d) { personId locationId } people(eventId: $e) { id } }`, { d: day.id, e: dmun.id })).data;
+	check('Shuttle-Rolle: sieht Startorte und Personenliste', starts?.dayStarts?.[0]?.locationId === locYear.id && ids(starts.people).includes(pDmun.id), starts);
+	check('Leserolle ohne Shuttles: sieht keine Startorte', ((await gql(r, `query($d: Int!) { dayStarts(dayId: $d) { id } }`, { d: day.id })).data?.dayStarts ?? []).length === 0);
+	const { createDay: day2 } = await must(admin, `mutation($e: Int!) { createDay(eventId: $e, label: "Check-Tag 2") { id } }`, { e: dmun.id });
+	await must(sh, `mutation($f: Int!, $t: Int!) { copyDayStarts(fromDayId: $f, toDayId: $t) }`, { f: day.id, t: day2.id });
+	const copied = (await must(sh, `query($d: Int!) { dayStarts(dayId: $d) { personId locationId } }`, { d: day2.id })).dayStarts;
+	check('Startorte von Tag kopieren', copied.length === 1 && copied[0].locationId === locYear.id, copied);
+
 	// ---- Querverweise: Person aus einer anderen Veranstaltung ----
 	check('fremde Person lässt sich keinem Programmpunkt zuordnen', !!(await gql(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`, { i: itemId, p: pMunsh.id })).errors);
 	const { createDay: vbtDay } = await must(admin, `mutation($e: Int!) { createDay(eventId: $e, label: "Check-VBT-Tag") { id } }`, { e: dmunVbt.id });
