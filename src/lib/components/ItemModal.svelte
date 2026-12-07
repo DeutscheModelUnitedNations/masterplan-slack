@@ -119,6 +119,44 @@
 
 	// Ohne eigene Koordinate die des Eltern-Orts (Plenarsaal -> Landtag).
 	let selectedCoords = $derived(itemLocationId != null ? locationCoords(itemLocationId, locationIndex) : null);
+	const fromCoords = $derived(itemShuttle && itemFromLocationId != null ? locationCoords(itemFromLocationId, locationIndex) : null);
+
+	// Shuttle: Autoroute zwischen Start und Ziel (über den Server, OSRM) für Karte und Fahrtzeit.
+	type Route = { distance: number; duration: number; coordinates: [number, number][] };
+	let route = $state<Route | null>(null);
+	let routeState = $state<'idle' | 'loading' | 'none'>('idle');
+	$effect(() => {
+		const a = fromCoords;
+		const b = selectedCoords;
+		route = null;
+		routeState = 'idle';
+		if (!a || !b) return;
+		let stale = false;
+		routeState = 'loading';
+		const timer = setTimeout(async () => {
+			let r: Route | null = null;
+			try {
+				r = (await client.query.drivingRoute({ __args: { fromLat: a.lat, fromLng: a.lng, toLat: b.lat, toLng: b.lng } } as never)) as unknown as Route | null;
+			} catch {
+				r = null;
+			}
+			if (stale) return;
+			route = r;
+			routeState = r ? 'idle' : 'none';
+		}, 300);
+		return () => {
+			stale = true;
+			clearTimeout(timer);
+		};
+	});
+	const driveMinutes = $derived(route ? Math.max(1, Math.round(route.duration / 60)) : null);
+	// „Bis“ = Abfahrt + Fahrtzeit, auf 5 Minuten aufgerundet.
+	function takeEndTime() {
+		const startMin = parseMinutes(itemTime || null);
+		if (startMin == null || driveMinutes == null) return;
+		const end = Math.min(24 * 60 - 1, Math.ceil((startMin + driveMinutes) / 5) * 5);
+		itemEndTime = `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
+	}
 
 	async function saveItem() {
 		const input = {
@@ -232,8 +270,33 @@
 
 		{#if selectedCoords}
 			<div class="mt-3">
-				<LocationMap lat={selectedCoords.lat} lng={selectedCoords.lng} height="160px" />
+				<LocationMap
+					lat={selectedCoords.lat}
+					lng={selectedCoords.lng}
+					height={fromCoords ? '220px' : '160px'}
+					from={fromCoords}
+					line={route?.coordinates ?? null}
+				/>
 			</div>
+		{/if}
+		{#if itemShuttle && fromCoords && selectedCoords}
+			<div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" aria-live="polite">
+				{#if routeState === 'loading'}
+					<span class="loading loading-spinner loading-xs"></span><span class="opacity-70">Route wird berechnet…</span>
+				{:else if route && driveMinutes != null}
+					<span><i class="fa-solid fa-car-side text-primary mr-1" aria-hidden="true"></i>Fahrtzeit ca. <strong>{driveMinutes} Min.</strong></span>
+					<span class="opacity-60">{(route.distance / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km mit dem Auto</span>
+					{#if itemTime}
+						<button type="button" class="btn btn-ghost btn-xs" onclick={takeEndTime} title="Bis = Abfahrt + Fahrtzeit, auf 5 Minuten aufgerundet">
+							<i class="fa-solid fa-clock"></i> Als „Bis“ übernehmen
+						</button>
+					{/if}
+				{:else if routeState === 'none'}
+					<span class="opacity-60">Keine Route gefunden.</span>
+				{/if}
+			</div>
+		{:else if itemShuttle && itemFromLocationId != null && itemLocationId != null}
+			<p class="mt-2 text-xs opacity-60">Für Route und Fahrtzeit brauchen Start und Ziel Koordinaten (unter Orte).</p>
 		{/if}
 
 		{#if groups.length > 0}

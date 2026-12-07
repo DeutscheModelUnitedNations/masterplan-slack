@@ -3,6 +3,7 @@ import { assertFindFirstExists } from '@m1212e/rumble';
 import { db } from '$api/db/db';
 import { schemaBuilder, type ApiContext } from '$api/rumble';
 import { searchAddress, type GeocodeResult } from '$api/services/geocode';
+import { drivingRoute, validPoint } from '$api/services/routing';
 import { requireOn, requirePermission, requireSameEvent, requireSomewhere } from '$api/services/guard';
 import { viewerOf } from '$api/services/ownership';
 import { createPerson, deletePerson, mergePerson, updatePerson } from '$api/services/people';
@@ -70,6 +71,25 @@ schemaBuilder.queryFields((t) => ({
 			requireSomewhere(ctx.access, 'locations.edit');
 			if (q.trim().length < 3) return [];
 			return searchAddress(q.trim()).catch(() => []);
+		}
+	}),
+	// Autoroute für Shuttles (Karte + Fahrtzeit im Programmpunkt-Dialog). JSON: Route | null (services/routing.ts).
+	// Koordinaten kommen vom Client, der die Orte ohnehin kennt; hier wird nur weitergereicht.
+	drivingRoute: t.field({
+		type: 'JSON',
+		nullable: true,
+		args: {
+			fromLat: t.arg.float({ required: true }),
+			fromLng: t.arg.float({ required: true }),
+			toLat: t.arg.float({ required: true }),
+			toLng: t.arg.float({ required: true })
+		},
+		resolve: async (_root, { fromLat, fromLng, toLat, toLng }, ctx) => {
+			requireSomewhere(ctx.access, 'schedule.edit');
+			const from = { lat: fromLat, lng: fromLng };
+			const to = { lat: toLat, lng: toLng };
+			if (!validPoint(from) || !validPoint(to)) return null;
+			return drivingRoute(from, to).catch(() => null);
 		}
 	})
 }));

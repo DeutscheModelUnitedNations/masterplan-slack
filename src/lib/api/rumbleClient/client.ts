@@ -803,6 +803,12 @@ export type Query = {
   days: (p: {
     eventId: Int
   }) => Scheduledays[],
+  drivingRoute: (p: {
+    fromLat: Float,
+    fromLng: Float,
+    toLat: Float,
+    toLng: Float
+  }) => JSON | null,
   edition: (p: {
     id: ID
   }) => Editions,
