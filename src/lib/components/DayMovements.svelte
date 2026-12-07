@@ -32,7 +32,7 @@
 		// für die aufgeklappten Details (ShuttleCard mit Abhaken)
 		canEdit?: boolean;
 		onChange: () => void;
-		// nur mit schedule.edit: Punkt im Ablaufplan bearbeiten
+		// nur mit schedule.edit: Stift öffnet den Programmpunkt-Dialog
 		onEditItem?: (item: ScheduleItem) => void;
 	} = $props();
 
