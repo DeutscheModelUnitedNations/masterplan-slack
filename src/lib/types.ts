@@ -104,6 +104,8 @@ export interface Location {
 	scope: Scope;
 	lat: number | null;
 	lng: number | null;
+	// Übergeordneter Ort (Landtag › Plenarsaal), siehe $lib/locations
+	parentId: number | null;
 }
 
 export interface ScheduleItem {
@@ -116,7 +118,10 @@ export interface ScheduleItem {
 	timeNote: string | null;
 	title: string;
 	locationId: number | null;
+	// Koordinaten ggf. vom Eltern-Ort geerbt
 	location: Location | null;
+	// Voller Pfad "Landtag › Plenarsaal" für Anzeige und Slack
+	locationLabel: string | null;
 	teamInfo: boolean;
 	sortOrder: number;
 	personIds: number[];

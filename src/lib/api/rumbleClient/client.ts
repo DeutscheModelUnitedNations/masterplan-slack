@@ -381,6 +381,12 @@ export type JSONWhereInputArgument = {
 export type Locale = string;
 		
 export type Locations = {
+  children: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: LocationsOrderInputArgument | null | undefined,
+    where?: LocationsWhereInputArgument | null | undefined
+  }) => Locations[],
   event: (p?: {
     orderBy?: EventsOrderInputArgument | null | undefined,
     where?: EventsWhereInputArgument | null | undefined
@@ -396,6 +402,11 @@ export type Locations = {
   lat: Float | null,
   lng: Float | null,
   name: String,
+  parent: (p?: {
+    orderBy?: LocationsOrderInputArgument | null | undefined,
+    where?: LocationsWhereInputArgument | null | undefined
+  }) => Locations | null,
+  parentId: Int | null,
   scope: ScopeEnum    
 };
 		
@@ -405,6 +416,7 @@ export type LocationsOrderInputArgument = {
   lat?: SortingParameter | null | undefined,
   lng?: SortingParameter | null | undefined,
   name?: SortingParameter | null | undefined,
+  parentId?: SortingParameter | null | undefined,
   scope?: SortingParameter | null | undefined    
 };
 		
@@ -412,6 +424,7 @@ export type LocationsWhereInputArgument = {
   AND?: LocationsWhereInputArgument[] | undefined,
   NOT?: LocationsWhereInputArgument | null | undefined,
   OR?: LocationsWhereInputArgument[] | undefined,
+  children?: LocationsWhereInputArgument | null | undefined,
   event?: EventsWhereInputArgument | null | undefined,
   eventId?: IntWhereInputArgument | null | undefined,
   id?: IntWhereInputArgument | null | undefined,
@@ -419,6 +432,8 @@ export type LocationsWhereInputArgument = {
   lat?: FloatWhereInputArgument | null | undefined,
   lng?: FloatWhereInputArgument | null | undefined,
   name?: StringWhereInputArgument | null | undefined,
+  parent?: LocationsWhereInputArgument | null | undefined,
+  parentId?: IntWhereInputArgument | null | undefined,
   scope?: ScopeEnum | null | undefined    
 };
 		
@@ -536,6 +551,10 @@ export type Mutation = {
   setGroupScope: (p: {
     id: Int,
     scope: String
+  }) => Boolean,
+  setLocationParent: (p: {
+    id: Int,
+    parentId?: Int | null | undefined
   }) => Boolean,
   setLocationScope: (p: {
     id: Int,

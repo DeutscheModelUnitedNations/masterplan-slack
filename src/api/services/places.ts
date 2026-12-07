@@ -2,7 +2,7 @@
 // einer Veranstaltung, sind über `scope` aber auch im ganzen Jahrgang bzw. - nur Orte - in allen
 // Jahrgängen des Projekts sichtbar (siehe visibleTo).
 import { error } from '@sveltejs/kit';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, type SQL } from 'drizzle-orm';
 import type { Group, Location, Scope } from '$lib/types';
 import { db, schema, type Executor } from '$api/db/db';
 import { viewerOf, visibleTo } from './ownership';
@@ -33,7 +33,15 @@ function rethrowDuplicate(e: unknown): never {
 export async function listLocations(eventId: number, q: Executor = db): Promise<Location[]> {
 	const v = await viewerOf(eventId, q);
 	return q
-		.select({ id: locations.id, eventId: locations.eventId, name: locations.name, scope: locations.scope, lat: locations.lat, lng: locations.lng })
+		.select({
+			id: locations.id,
+			eventId: locations.eventId,
+			name: locations.name,
+			scope: locations.scope,
+			lat: locations.lat,
+			lng: locations.lng,
+			parentId: locations.parentId
+		})
 		.from(locations)
 		.innerJoin(events, eq(events.id, locations.eventId))
 		.innerJoin(editions, eq(editions.id, events.editionId))
@@ -56,8 +64,74 @@ export async function updateLocation(id: number, input: { name: unknown; lat?: u
 		.where(eq(locations.id, id));
 }
 
+// ---- Verschachtelung ----------------------------------------------------------
+// Ein Kind darf nie weiter sichtbar sein als sein Eltern-Ort, und der Eltern-Ort muss in der
+// Veranstaltung des Kinds sichtbar sein. Beides zusammen heißt: wo das Kind sichtbar ist, ist es
+// auch der Eltern-Ort - der Pfad "Landtag › Plenarsaal" bricht nie ab.
+
+const SCOPE_RANK: Record<Scope, number> = { event: 0, year: 1, project: 2 };
+
+interface LocInfo {
+	id: number;
+	eventId: number;
+	scope: Scope;
+	parentId: number | null;
+	editionId: number;
+	project: string;
+}
+
+async function locInfo(where: SQL): Promise<LocInfo[]> {
+	return db
+		.select({
+			id: locations.id,
+			eventId: locations.eventId,
+			scope: locations.scope,
+			parentId: locations.parentId,
+			editionId: events.editionId,
+			project: editions.project
+		})
+		.from(locations)
+		.innerJoin(events, eq(events.id, locations.eventId))
+		.innerJoin(editions, eq(editions.id, events.editionId))
+		.where(where);
+}
+
+function checkNesting(child: LocInfo, parent: LocInfo): void {
+	const visible =
+		parent.eventId === child.eventId ||
+		(parent.scope === 'year' && parent.editionId === child.editionId) ||
+		(parent.scope === 'project' && parent.project === child.project);
+	if (!visible) error(400, 'Der übergeordnete Ort ist in dieser Veranstaltung nicht sichtbar.');
+	if (SCOPE_RANK[child.scope] > SCOPE_RANK[parent.scope]) error(400, 'Ein Ort kann nicht weiter sichtbar sein als der Ort, in dem er liegt.');
+}
+
+export async function setLocationParent(id: number, parentId: number | null): Promise<void> {
+	if (parentId != null) {
+		const [child] = await locInfo(eq(locations.id, id));
+		const [parent] = await locInfo(eq(locations.id, parentId));
+		if (!child || !parent) error(404, 'Ort nicht gefunden.');
+		checkNesting(child, parent);
+		// Vom neuen Eltern-Ort nach oben laufen: kommt `id` vor, entstünde ein Zyklus.
+		for (let cur: number | null = parentId; cur != null; ) {
+			if (cur === id) error(400, 'Ein Ort kann nicht in sich selbst oder einem seiner Unterorte liegen.');
+			const [row]: { parentId: number | null }[] = await db.select({ parentId: locations.parentId }).from(locations).where(eq(locations.id, cur));
+			cur = row?.parentId ?? null;
+		}
+	}
+	await db.update(locations).set({ parentId }).where(eq(locations.id, id));
+}
+
 export async function setLocationScope(id: number, scope: unknown): Promise<void> {
-	await db.update(locations).set({ scope: parseScope('location', scope) }).where(eq(locations.id, id));
+	const next = parseScope('location', scope);
+	const [self] = await locInfo(eq(locations.id, id));
+	if (!self) error(404, 'Ort nicht gefunden.');
+	const changed = { ...self, scope: next };
+	if (self.parentId != null) {
+		const [parent] = await locInfo(eq(locations.id, self.parentId));
+		if (parent) checkNesting(changed, parent);
+	}
+	for (const child of await locInfo(eq(locations.parentId, id))) checkNesting(child, changed);
+	await db.update(locations).set({ scope: next }).where(eq(locations.id, id));
 }
 
 export async function deleteLocation(id: number): Promise<void> {

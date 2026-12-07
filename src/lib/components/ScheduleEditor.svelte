@@ -5,6 +5,7 @@
 	import ScheduleCalendar from './ScheduleCalendar.svelte';
 	import DayTabs from './DayTabs.svelte';
 	import { pickInitialDay } from '$lib/utils/dates';
+	import { indexLocations, locationCoords, locationTree } from '$lib/locations';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { fetchDays, fetchItems } from '$lib/api/schedule';
 
@@ -49,7 +50,7 @@
 			return;
 		}
 		loadingItems = true;
-		items = await fetchItems(selectedDayId);
+		items = await fetchItems(selectedDayId, locations);
 		loadingItems = false;
 	}
 
@@ -179,7 +180,8 @@
 		itemPersonIds = next;
 	}
 
-	let selectedLocation = $derived(locations.find((l) => l.id === itemLocationId) ?? null);
+	// Ohne eigene Koordinate die des Eltern-Orts (Plenarsaal -> Landtag).
+	let selectedCoords = $derived(itemLocationId != null ? locationCoords(itemLocationId, indexLocations(locations)) : null);
 
 	async function saveItem() {
 		if (!selectedDayId) return;
@@ -336,8 +338,8 @@
 					<legend class="fieldset-legend">Ort</legend>
 					<select class="select select-bordered w-full" bind:value={itemLocationId}>
 						<option value={null}>Keine Location</option>
-						{#each locations as loc (loc.id)}
-							<option value={loc.id}>{loc.name}</option>
+						{#each locationTree(locations) as { loc, depth } (loc.id)}
+							<option value={loc.id}>{'\u00a0\u00a0'.repeat(depth)}{loc.name}</option>
 						{/each}
 					</select>
 				</fieldset>
@@ -366,9 +368,9 @@
 				</div>
 			{/if}
 
-			{#if selectedLocation}
+			{#if selectedCoords}
 				<div class="mt-3">
-					<LocationMap lat={selectedLocation.lat} lng={selectedLocation.lng} height="160px" />
+					<LocationMap lat={selectedCoords.lat} lng={selectedCoords.lng} height="160px" />
 				</div>
 			{/if}
 

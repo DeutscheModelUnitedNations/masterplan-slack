@@ -14,6 +14,7 @@ import {
 	renameGroup,
 	setGroupMember,
 	setGroupScope,
+	setLocationParent,
 	setLocationScope,
 	updateLocation
 } from '$api/services/places';
@@ -140,6 +141,17 @@ schemaBuilder.mutationFields((t) => {
 			resolve: async (_root, args, ctx) => {
 				await requireOn(ctx.access, 'locations.edit', 'location', args.id);
 				return done(setLocationScope(args.id, args.scope));
+			}
+		}),
+		// parentId null: oberster Ort. Der Eltern-Ort muss in einer Veranstaltung sichtbar sein, in der
+		// man Orte bearbeiten darf; Reichweite und Zyklen prüft der Service.
+		setLocationParent: t.field({
+			type: 'Boolean',
+			args: { id: id(), parentId: t.arg.int() },
+			resolve: async (_root, { id, parentId }, ctx) => {
+				const eventId = await requireOn(ctx.access, 'locations.edit', 'location', id);
+				if (parentId != null) await requireSameEvent('location', parentId, eventId);
+				return done(setLocationParent(id, parentId ?? null));
 			}
 		}),
 		deleteLocation: t.field({

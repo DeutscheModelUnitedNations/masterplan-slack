@@ -195,6 +195,19 @@ export async function importIntoEvent(eventId: number, payload: ImportPayload): 
 
 		for (const p of payload.people) await personId(p.name, p.email);
 		for (const l of payload.locations) await locationId(l.name, l.lat, l.lng);
+		// „Übergeordnet“: nur Orte ohne Eltern-Ort bekommen einen, und nur ohne Zyklus.
+		const parents = new Map((await listLocations(eventId, tx)).map((l) => [l.id, l.parentId]));
+		for (const l of payload.locations) {
+			if (!l.parent) continue;
+			const id = locationIds.get(key(l.name))!;
+			const parentId = locationIds.get(key(l.parent)) ?? (await locationId(l.parent));
+			if (parents.get(id) != null) continue;
+			let cur: number | null | undefined = parentId;
+			while (cur != null && cur !== id) cur = parents.get(cur);
+			if (cur === id) continue;
+			parents.set(id, parentId);
+			await tx.update(locations).set({ parentId }).where(eq(locations.id, id));
+		}
 
 		const groupIds = new Map((await listGroups(eventId, tx)).map((g) => [key(g.name), g.id]));
 		for (const g of payload.groups) {
@@ -304,8 +317,9 @@ export async function exportEvent(eventId: number): Promise<ArrayBuffer> {
 	styleHeader(peopleSheet);
 
 	const locationSheet = workbook.addWorksheet('Orte');
-	locationSheet.addRow(['Name', 'Lat', 'Lng']);
-	locationList.forEach((l) => locationSheet.addRow([l.name, l.lat ?? '', l.lng ?? '']));
+	locationSheet.addRow(['Name', 'Lat', 'Lng', 'Übergeordnet']);
+	const locationNames = new Map(locationList.map((l) => [l.id, l.name]));
+	locationList.forEach((l) => locationSheet.addRow([l.name, l.lat ?? '', l.lng ?? '', (l.parentId != null && locationNames.get(l.parentId)) || '']));
 	styleHeader(locationSheet);
 
 	// Gleiches Format wie das Mapping-Blatt der alten Google-Sheets.

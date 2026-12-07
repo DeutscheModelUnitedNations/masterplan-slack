@@ -135,10 +135,23 @@ try {
 	const mAssignments = (await gql(m, `{ roleAssignments { email editionId } }`)).data?.roleAssignments ?? [];
 	check('Rollenverwaltung im Jahrgang: sieht nur Zuweisungen ihres Jahrgangs', mAssignments.length > 0 && mAssignments.every((a: { editionId: number | null }) => a.editionId === dmun.editionId), mAssignments);
 
+	// ---- Verschachtelte Orte ----
+	const parent = (id: number, parentId: number | null) => gql(admin, `mutation($id: Int!, $p: Int) { setLocationParent(id: $id, parentId: $p) }`, { id, p: parentId });
+	check('Ort in Ort mit weiterer Reichweite geht', !(await parent(locEvent.id, locYear.id)).errors);
+	check('Zyklus wird verweigert', !!(await parent(locYear.id, locEvent.id)).errors);
+	check('Ort in sich selbst wird verweigert', !!(await parent(locYear.id, locYear.id)).errors);
+	check('Unterort weiter sichtbar als Eltern-Ort wird verweigert', !!(await gql(admin, `mutation($id: Int!) { setLocationScope(id: $id, scope: "project") }`, { id: locEvent.id })).errors);
+	const { createLocation: locVbt } = await must(admin, `mutation($e: Int!) { createLocation(eventId: $e, name: "Check-Ort VBT") { id } }`, { e: dmunVbt.id });
+	check('VBT-Ort in Jahrgangs-Ort geht', !(await parent(locVbt.id, locYear.id)).errors);
+	check('Eltern-Ort einengen, den ein Unterort der VBT braucht, wird verweigert', !!(await gql(admin, `mutation($id: Int!) { setLocationScope(id: $id, scope: "event") }`, { id: locYear.id })).errors);
+	check('VBT-Ort in einem Ort nur der Konferenz wird verweigert', !!(await parent(locVbt.id, locEvent.id)).errors);
+	await must(admin, `mutation($i: Int!, $d: Int!, $l: Int) { updateItem(id: $i, dayId: $d, title: "Check-Punkt", time: "09:00", locationId: $l) }`, { i: itemId, d: day.id, l: locEvent.id });
+
 	// ---- „Mein Plan“: nur über die exakt hinterlegte E-Mail, ohne Rolle ----
 	await must(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`, { i: itemId, p: pDmun.id });
 	const mine = (await gql(await login('check.a@example.invalid'), `{ mySchedule }`)).data?.mySchedule;
 	check('Mein Plan: Person sieht ihren Plan', mine?.match?.name === 'Check Person A' && mine.days?.[0]?.items?.[0]?.title === 'Check-Punkt', mine);
+	check('Mein Plan: Ort mit vollem Pfad', mine?.days?.[0]?.items?.[0]?.locationLabel === 'Check-Ort Jahrgang › Check-Ort Veranstaltung', mine?.days?.[0]?.items?.[0]);
 	check('Mein Plan: alle Veranstaltungen ihres Jahrgangs, keine fremden', JSON.stringify(ids(mine?.events)) === JSON.stringify([dmun.id, dmunVbt.id].sort((a, b) => a - b)), mine?.events);
 	const notMine = (await gql(await login('check.a.other@example.invalid'), `{ mySchedule }`)).data?.mySchedule;
 	check('Mein Plan: ähnliche E-Mail sieht nichts', notMine?.match === null && notMine.days.length === 0, notMine);

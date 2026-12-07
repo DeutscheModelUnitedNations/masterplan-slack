@@ -192,7 +192,7 @@
 						{#each currentItems as ev (ev.id)}
 							<button type="button" class="block text-left font-medium hover:underline" onclick={() => (selected = ev.item)}>
 								{ev.item.title}
-								{#if ev.item.location}<span class="font-normal text-base-content/60">· {ev.item.location.name}</span>{/if}
+								{#if ev.item.location}<span class="font-normal text-base-content/60">· {ev.item.locationLabel ?? ev.item.location.name}</span>{/if}
 							</button>
 						{/each}
 					</div>
@@ -205,7 +205,7 @@
 						{#each nextItems as ev (ev.id)}
 							<button type="button" class="block text-left font-medium hover:underline" onclick={() => (selected = ev.item)}>
 								{ev.item.title}
-								{#if ev.item.location}<span class="font-normal text-base-content/60">· {ev.item.location.name}</span>{/if}
+								{#if ev.item.location}<span class="font-normal text-base-content/60">· {ev.item.locationLabel ?? ev.item.location.name}</span>{/if}
 							</button>
 						{/each}
 					</div>
@@ -309,7 +309,7 @@
 				<div class="mb-3">
 					<div class="font-semibold text-sm mb-1 flex items-center gap-1">
 						<i class="fa-solid fa-location-dot text-base-content/60"></i>
-						{selected.location.name}
+						{selected.locationLabel ?? selected.location.name}
 					</div>
 					{#if selected.location.lat != null && selected.location.lng != null}
 						<LocationMap lat={selected.location.lat} lng={selected.location.lng} height="160px" />

@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { bestSlackMatch, matchQuality } from '$lib/matching';
 import { timeLabel, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackUser } from '$lib/types';
+import { indexLocations, locationCoords, locationPath } from '$lib/locations';
 import { db, schema, type Executor } from '$api/db/db';
 import { listPeople } from './people';
 
@@ -80,6 +81,8 @@ export async function listItems(dayIds: number[], q: Executor = db): Promise<Sch
 		.where(inArray(scheduleItems.dayId, dayIds))
 		.orderBy(asc(scheduleItems.sortOrder), asc(scheduleItems.id));
 	if (rows.length === 0) return [];
+	// Für Pfad und geerbte Koordinaten. ponytail: ganze Ortstabelle, nur die Vorfahren laden, falls sie groß wird.
+	const index = indexLocations(await q.select().from(locations));
 	const assignments = await q
 		.select()
 		.from(scheduleAssignments)
@@ -97,7 +100,8 @@ export async function listItems(dayIds: number[], q: Executor = db): Promise<Sch
 		timeNote: item.timeNote,
 		title: item.title,
 		locationId: item.locationId,
-		location,
+		location: location && { ...location, ...(locationCoords(location.id, index) ?? {}) },
+		locationLabel: locationPath(item.locationId, index),
 		teamInfo: item.teamInfo,
 		sortOrder: item.sortOrder,
 		personIds: assignments.filter((a) => a.itemId === item.id).map((a) => a.personId)
@@ -171,7 +175,7 @@ function formatMessageBody(items: ScheduleItem[], people: Person[], showTeamColu
 	const rows = items.map((item) => {
 		const team =
 			showTeamColumn && item.teamInfo ? `(${item.personIds.map((id) => peopleById.get(id)).filter(Boolean).join(',')})` : '';
-		return [timeLabel(item) || '-', item.title || '-', item.location?.name || '-', ...(showTeamColumn ? [team] : [])];
+		return [timeLabel(item) || '-', item.title || '-', item.locationLabel || '-', ...(showTeamColumn ? [team] : [])];
 	});
 	return [header.join('\t'), ...rows.map((r) => r.join('\t'))].join('\n');
 }

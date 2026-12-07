@@ -272,7 +272,7 @@
 									{:else if config.role === 'groups'}
 										<span class="text-xs text-base-content/60">{parseGroupsSheet(sheet).length} Gruppen (Spalte A: Name, B: Personen mit ; getrennt)</span>
 									{:else if config.role === 'locations'}
-										<span class="text-xs text-base-content/60">{parseLocationsSheet(sheet).length} Orte (Name, Lat, Lng)</span>
+										<span class="text-xs text-base-content/60">{parseLocationsSheet(sheet).length} Orte (Name, Lat, Lng, Übergeordnet)</span>
 									{:else if config.role === 'people'}
 										<span class="text-xs text-base-content/60">{parsePeopleSheet(sheet).length} Personen (Name, E-Mail)</span>
 									{/if}

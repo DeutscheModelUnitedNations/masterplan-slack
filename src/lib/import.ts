@@ -53,7 +53,8 @@ export interface ImportDay {
 export interface ImportPayload {
 	days: ImportDay[];
 	groups: { name: string; people: string[] }[];
-	locations: { name: string; lat: number | null; lng: number | null }[];
+	// parent: Name des übergeordneten Orts (Spalte „Übergeordnet“), optional
+	locations: { name: string; lat: number | null; lng: number | null; parent?: string | null }[];
 	people: { name: string; email: string | null }[];
 	// Bereits vorhandene Tage mit gleichem Namen vorher loeschen - macht einen
 	// erneuten Import derselben Tabelle wiederholbar statt doppelt.
@@ -244,7 +245,7 @@ export function parseGroupsSheet(sheet: RawSheet): { name: string; people: strin
 		.map((r) => ({ name: r[0].trim(), people: splitList(r[1] ?? '') }));
 }
 
-export function parseLocationsSheet(sheet: RawSheet): { name: string; lat: number | null; lng: number | null }[] {
+export function parseLocationsSheet(sheet: RawSheet): ImportPayload['locations'] {
 	const headerRow = guessHeaderRow(sheet.rows);
 	const coord = (v: string | undefined) => {
 		const n = Number((v ?? '').trim().replace(',', '.'));
@@ -253,7 +254,7 @@ export function parseLocationsSheet(sheet: RawSheet): { name: string; lat: numbe
 	return sheet.rows
 		.slice(headerRow + 1)
 		.filter((r) => (r[0] ?? '').trim())
-		.map((r) => ({ name: r[0].trim(), lat: coord(r[1]), lng: coord(r[2]) }));
+		.map((r) => ({ name: r[0].trim(), lat: coord(r[1]), lng: coord(r[2]), parent: (r[3] ?? '').trim() || null }));
 }
 
 export function parsePeopleSheet(sheet: RawSheet): { name: string; email: string | null }[] {

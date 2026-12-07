@@ -2914,6 +2914,57 @@ export const schema = {
         "name": "Locations",
         "fields": [
           {
+            "name": "children",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "kind": "LIST",
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Locations",
+                    "kind": "OBJECT",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "args": [
+              {
+                "name": "limit",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "offset",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "orderBy",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "LocationsOrderInputArgument",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "LocationsWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
             "name": "event",
             "type": {
               "kind": "NON_NULL",
@@ -3048,6 +3099,41 @@ export const schema = {
             "args": []
           },
           {
+            "name": "parent",
+            "type": {
+              "kind": "OBJECT",
+              "name": "Locations",
+              "ofType": null
+            },
+            "args": [
+              {
+                "name": "orderBy",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "LocationsOrderInputArgument",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "LocationsWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "parentId",
+            "type": {
+              "kind": "SCALAR",
+              "name": "Int",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
             "name": "scope",
             "type": {
               "kind": "NON_NULL",
@@ -3107,6 +3193,14 @@ export const schema = {
             }
           },
           {
+            "name": "parentId",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
             "name": "scope",
             "type": {
               "kind": "ENUM",
@@ -3154,6 +3248,14 @@ export const schema = {
                   "ofType": null
                 }
               }
+            }
+          },
+          {
+            "name": "children",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "LocationsWhereInputArgument",
+              "ofType": null
             }
           },
           {
@@ -3209,6 +3311,22 @@ export const schema = {
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "StringWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "parent",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "LocationsWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "parentId",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IntWhereInputArgument",
               "ofType": null
             }
           },
@@ -4221,6 +4339,38 @@ export const schema = {
                     "kind": "SCALAR",
                     "ofType": null
                   }
+                }
+              }
+            ]
+          },
+          {
+            "name": "setLocationParent",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "parentId",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
                 }
               }
             ]

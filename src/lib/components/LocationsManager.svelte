@@ -2,6 +2,7 @@
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
 	import { SCOPES, type Location } from '$lib/types';
+	import { descendantsOf, locationTree } from '$lib/locations';
 	import LocationMap from './LocationMap.svelte';
 
 	let {
@@ -14,6 +15,8 @@
 	let newName = $state('');
 	let newLat = $state<number | null>(null);
 	let newLng = $state<number | null>(null);
+	let newParentId = $state<number | null>(null);
+	const tree = $derived(locationTree(locations));
 	let saving = $state(false);
 	let showPicker = $state(false);
 
@@ -36,6 +39,11 @@
 		}
 	}
 
+	async function setParent(id: number, value: string) {
+		const parentId = value ? Number(value) : null;
+		if (await act(() => client.mutate.setLocationParent({ __args: { id, parentId } }))) reload();
+	}
+
 	async function setScope(id: number, scope: string) {
 		if (await act(() => client.mutate.setLocationScope({ __args: { id, scope } }))) reload();
 	}
@@ -53,18 +61,23 @@
 		if (!newName.trim() || !eventId) return;
 		saving = true;
 		const id = eventId;
-		const ok = await act(() => client.mutate.createLocation({ __args: { eventId: id, name: newName.trim(), lat: newLat, lng: newLng }, id: true }));
+		const parentId = newParentId;
+		const ok = await act(async () => {
+			const created = await client.mutate.createLocation({ __args: { eventId: id, name: newName.trim(), lat: newLat, lng: newLng }, id: true });
+			if (parentId != null) await client.mutate.setLocationParent({ __args: { id: created.id, parentId } });
+		});
 		saving = false;
 		if (!ok) return;
 		newName = '';
 		newLat = null;
 		newLng = null;
+		newParentId = null;
 		showPicker = false;
 		reload();
 	}
 
 	async function removeLocation(id: number) {
-		if (!confirm('Location wirklich löschen? Programmpunkte verlieren dann ihren Ort.')) return;
+		if (!confirm('Location wirklich löschen? Programmpunkte verlieren dann ihren Ort, Unterorte werden zu eigenständigen Orten.')) return;
 		if (await act(() => client.mutate.deleteLocation({ __args: { id } }))) reload();
 	}
 </script>
@@ -72,10 +85,26 @@
 <div class="flex flex-col">
 	<div class="flex flex-col gap-4">
 
-		<div class="flex flex-col gap-2 max-h-56 overflow-auto">
-			{#each locations as loc (loc.id)}
-				<div class="flex items-center gap-2 text-sm">
-					<span class="flex-1 truncate">{loc.name}</span>
+		<div class="flex flex-col gap-2 max-h-96 overflow-auto">
+			{#each tree as { loc, depth } (loc.id)}
+				<div class="flex items-center gap-2 text-sm" style:padding-left="{depth * 1.25}rem">
+					<span class="flex-1 truncate">
+						{#if depth > 0}<i class="fa-solid fa-turn-down-right text-base-content/40 mr-1" aria-hidden="true"></i>{/if}{loc.name}
+					</span>
+					{#if canEdit}
+						{@const excluded = descendantsOf(loc.id, locations)}
+						<select
+							class="select select-xs w-auto max-w-40"
+							title="Liegt in"
+							value={loc.parentId ?? ''}
+							onchange={(e) => setParent(loc.id, (e.target as HTMLSelectElement).value)}
+						>
+							<option value="">Oberster Ort</option>
+							{#each tree.filter((t) => !excluded.has(t.loc.id)) as t (t.loc.id)}
+								<option value={t.loc.id}>in {'\u00a0'.repeat(t.depth * 2)}{t.loc.name}</option>
+							{/each}
+						</select>
+					{/if}
 					<span class="text-xs text-base-content/50">
 						{loc.lat != null && loc.lng != null ? `${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}` : 'keine Koordinaten'}
 					</span>
@@ -117,6 +146,17 @@
 				bind:value={newName}
 				disabled={!eventId}
 			/>
+		</fieldset>
+
+		<fieldset class="fieldset">
+			<legend class="fieldset-legend">Liegt in (optional)</legend>
+			<select class="select select-bordered select-sm w-full" bind:value={newParentId} disabled={!eventId}>
+				<option value={null}>Oberster Ort</option>
+				{#each tree as { loc, depth } (loc.id)}
+					<option value={loc.id}>{'\u00a0\u00a0'.repeat(depth)}{loc.name}</option>
+				{/each}
+			</select>
+			<p class="text-xs text-base-content/60">Ohne eigene Koordinate wird die des übergeordneten Orts verwendet.</p>
 		</fieldset>
 
 		<fieldset class="fieldset">

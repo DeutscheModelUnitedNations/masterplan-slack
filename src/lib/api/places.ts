@@ -7,7 +7,7 @@ export async function fetchPeople(eventId: number): Promise<Person[]> {
 }
 
 export async function fetchLocations(eventId: number): Promise<Location[]> {
-	const rows = await client.query.locations({ __args: { eventId }, id: true, eventId: true, name: true, scope: true, lat: true, lng: true });
+	const rows = await client.query.locations({ __args: { eventId }, id: true, eventId: true, name: true, scope: true, lat: true, lng: true, parentId: true });
 	return rows.map((l) => ({ ...l })) as Location[];
 }
 

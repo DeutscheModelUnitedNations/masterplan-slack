@@ -1,5 +1,6 @@
 // Tage und Programmpunkte über GraphQL, in die Form der App-Typen gebracht.
-import type { ScheduleDay, ScheduleItem } from '$lib/types';
+import { indexLocations, locationCoords, locationPath } from '$lib/locations';
+import type { Location, ScheduleDay, ScheduleItem } from '$lib/types';
 import { client } from './rumbleClient/client';
 
 // Datum kommt je nach Exchange als Date (UTC-Mitternacht) oder als "YYYY-MM-DD".
@@ -12,7 +13,9 @@ export async function fetchDays(eventId: number): Promise<ScheduleDay[]> {
 	return days.map((d) => ({ ...d, date: isoDate(d.date) }));
 }
 
-export async function fetchItems(dayId: number): Promise<ScheduleItem[]> {
+// locations: die in der Veranstaltung sichtbaren Orte, für Pfad und geerbte Koordinaten.
+export async function fetchItems(dayId: number, locations: Location[]): Promise<ScheduleItem[]> {
+	const index = indexLocations(locations);
 	const items = await client.query.items({
 		__args: { dayId },
 		id: true,
@@ -24,14 +27,15 @@ export async function fetchItems(dayId: number): Promise<ScheduleItem[]> {
 		locationId: true,
 		teamInfo: true,
 		sortOrder: true,
-		location: { id: true, eventId: true, name: true, scope: true, lat: true, lng: true },
+		location: { id: true, eventId: true, name: true, scope: true, lat: true, lng: true, parentId: true },
 		assignments: { personId: true }
 	});
 	return items.map(({ assignments, ...i }) => ({
 		...i,
 		time: hhmm(i.time),
 		endTime: hhmm(i.endTime),
-		location: i.location ? { ...i.location } : null,
+		location: i.location ? { ...i.location, ...(locationCoords(i.location.id, index) ?? {}) } : null,
+		locationLabel: locationPath(i.locationId, index) ?? i.location?.name ?? null,
 		personIds: assignments.map((a) => a.personId)
 	})) as ScheduleItem[];
 }

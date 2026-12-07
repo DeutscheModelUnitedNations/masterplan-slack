@@ -37,6 +37,8 @@ export const relations = defineRelations(schema, (r) => ({
 	},
 	locations: {
 		event: r.one.events({ from: r.locations.eventId, to: r.events.id, optional: false }),
+		parent: r.one.locations({ from: r.locations.parentId, to: r.locations.id, alias: 'location_parent' }),
+		children: r.many.locations({ alias: 'location_parent' }),
 		items: r.many.scheduleItems()
 	},
 	groups: {

@@ -45,7 +45,7 @@
 				<span class="text-3xl leading-tight font-light">{info.current.item.title}</span>
 				{#if info.current.item.location}
 					<span class="flex items-center gap-2 text-sm opacity-85">
-						<i class="fa-solid fa-location-dot" aria-hidden="true"></i>{info.current.item.location.name}
+						<i class="fa-solid fa-location-dot" aria-hidden="true"></i>{info.current.item.locationLabel ?? info.current.item.location.name}
 					</span>
 				{/if}
 			{:else if info.next}
@@ -53,7 +53,7 @@
 				<span class="text-3xl leading-tight font-light">{info.next.item.title}</span>
 				{#if info.next.item.location}
 					<span class="flex items-center gap-2 text-sm opacity-85">
-						<i class="fa-solid fa-location-dot" aria-hidden="true"></i>{info.next.item.location.name}
+						<i class="fa-solid fa-location-dot" aria-hidden="true"></i>{info.next.item.locationLabel ?? info.next.item.location.name}
 					</span>
 				{/if}
 			{/if}
@@ -62,7 +62,7 @@
 			<div class="flex flex-col gap-1">
 				<span class="text-xs tracking-widest uppercase opacity-70">Danach</span>
 				<span class="font-bold">{info.next.item.time} {info.next.item.title}</span>
-				{#if info.next.item.location}<span class="text-sm opacity-75">{info.next.item.location.name}</span>{/if}
+				{#if info.next.item.location}<span class="text-sm opacity-75">{info.next.item.locationLabel ?? info.next.item.location.name}</span>{/if}
 			</div>
 		{/if}
 	</section>

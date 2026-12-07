@@ -12,7 +12,8 @@ import {
 	snakeCase,
 	text,
 	time,
-	unique
+	unique,
+	type AnyPgColumn
 } from 'drizzle-orm/pg-core';
 
 // Projekt: bestimmt Akzentfarbe, Logo und Slack-Workspace (siehe PROJECTS in $lib/types).
@@ -102,9 +103,12 @@ export const locations = snakeCase.table(
 		name: text().notNull(),
 		scope: scope().notNull().default('event'),
 		lat: doublePrecision(),
-		lng: doublePrecision()
+		lng: doublePrecision(),
+		// Übergeordneter Ort (Landtag › Plenarsaal), beliebig tief. Gelöschter Eltern-Ort macht die
+		// Kinder zu obersten Orten statt sie mitzulöschen. Zyklen und Reichweite prüft services/places.ts.
+		parentId: integer().references((): AnyPgColumn => locations.id, { onDelete: 'set null' })
 	},
-	(t) => [index('locations_event').on(t.eventId)]
+	(t) => [index('locations_event').on(t.eventId), index('locations_parent').on(t.parentId)]
 );
 
 // event_id steht doppelt (auch am Tag), damit Zugriffsregeln ohne Umweg über den Tag filtern
