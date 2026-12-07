@@ -27,10 +27,12 @@ export async function fetchItems(dayId: number, locations: Location[]): Promise<
 		title: true,
 		locationId: true,
 		fromLocationId: true,
+		departedAt: true,
+		arrivedAt: true,
 		teamInfo: true,
 		sortOrder: true,
 		location: { id: true, eventId: true, name: true, scope: true, lat: true, lng: true, parentId: true },
-		assignments: { personId: true, driver: true }
+		assignments: { personId: true, driver: true, missed: true }
 	});
 	return items.map(({ assignments, ...i }) => ({
 		...i,
@@ -39,6 +41,7 @@ export async function fetchItems(dayId: number, locations: Location[]): Promise<
 		location: i.location ? { ...i.location, ...(locationCoords(i.location.id, index) ?? {}) } : null,
 		locationLabel: itemLocationLabel(i, index) ?? i.location?.name ?? null,
 		personIds: assignments.map((a) => a.personId),
-		driverIds: assignments.filter((a) => a.driver).map((a) => a.personId)
+		driverIds: assignments.filter((a) => a.driver).map((a) => a.personId),
+		missedIds: assignments.filter((a) => a.missed).map((a) => a.personId)
 	})) as ScheduleItem[];
 }

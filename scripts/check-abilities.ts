@@ -187,6 +187,32 @@ try {
 	const copied = (await must(sh, `query($d: Int!) { dayStarts(dayId: $d) { personId locationId } }`, { d: day2.id })).dayStarts;
 	check('Startorte von Tag kopieren', copied.length === 1 && copied[0].locationId === locYear.id, copied);
 
+	// ---- Shuttle-Status: Fahrer:in (Person A), Mitfahrende:r (Person C), Fremde ----
+	const { createPerson: pC } = await must(admin, `mutation($e: Int!) { createPerson(eventId: $e, name: "Check Person C", email: "check.c@example.invalid") { id } }`, { e: dmun.id });
+	const drv = await login('check.a@example.invalid');
+	const pax = await login('check.c@example.invalid');
+	const passengerSet = (s: typeof drv, personId: number, assigned: boolean) =>
+		gql(s, `mutation($i: Int!, $p: Int!, $a: Boolean!) { setShuttlePassenger(itemId: $i, personId: $p, assigned: $a) }`, { i: shuttle, p: personId, a: assigned });
+	const departed = (s: typeof drv, on: boolean) => gql(s, `mutation($i: Int!, $d: Boolean!) { setShuttleDeparted(itemId: $i, departed: $d) }`, { i: shuttle, d: on });
+	const arrived = (s: typeof drv, on: boolean) => gql(s, `mutation($i: Int!, $a: Boolean!) { setShuttleArrived(itemId: $i, arrived: $a) }`, { i: shuttle, a: on });
+	check('Fahrer:in: Person hinzufügen geht', !(await passengerSet(drv, pC.id, true)).errors);
+	check('Fahrer:in: Person aus fremdem Jahrgang hinzufügen wird verweigert', !!(await passengerSet(drv, pMunsh.id, true)).errors);
+	check('Fahrer:in: Person entfernen wird verweigert', !!(await passengerSet(drv, pC.id, false)).errors);
+	const roster = (await gql(drv, `query($i: Int!) { shuttlePeople(itemId: $i) }`, { i: shuttle })).data?.shuttlePeople;
+	check('Fahrer:in: sieht alle Namen, keine E-Mails', Array.isArray(roster) && roster.some((p: { name: string }) => p.name === 'Check Person C') && !JSON.stringify(roster).includes('@'), roster);
+	check('Mitfahrende:r: Namensliste wird verweigert', !!(await gql(pax, `query($i: Int!) { shuttlePeople(itemId: $i) }`, { i: shuttle })).errors);
+	check('Fremde:r: losgefahren wird verweigert', !!(await departed(nobody, true)).errors);
+	check('Mitfahrende:r: losgefahren geht', !(await departed(pax, true)).errors);
+	check('Mitfahrende:r: losgefahren zurücknehmen wird verweigert', !!(await departed(pax, false)).errors);
+	check('Mitfahrende:r: angekommen wird verweigert', !!(await arrived(pax, true)).errors);
+	check('Fahrer:in: angekommen geht', !(await arrived(drv, true)).errors);
+	check('Fahrer:in: nicht mitgefahren setzen geht', !(await gql(drv, `mutation($i: Int!, $p: Int!) { setShuttleMissed(itemId: $i, personId: $p, missed: true) }`, { i: shuttle, p: pC.id })).errors);
+	const status = (await gql(sh, `query($d: Int!) { shuttles(dayId: $d) }`, { d: day.id })).data?.shuttles?.find((i: { id: number }) => i.id === shuttle);
+	check('Shuttle-Rolle: sieht Status (losgefahren, angekommen, nicht mitgefahren)', !!status?.departedAt && !!status.arrivedAt && status.missedIds?.includes(pC.id), status);
+	check('Leserolle ohne Shuttles: Shuttle-Liste wird verweigert', !!(await gql(r, `query($d: Int!) { shuttles(dayId: $d) }`, { d: day.id })).errors);
+	check('Shuttle-Rolle: Person entfernen geht', !(await passengerSet(sh, pC.id, false)).errors);
+	check('Fahrer:in: Ankunft zurücknehmen geht', !(await arrived(drv, false)).errors);
+
 	// ---- Querverweise: Person aus einer anderen Veranstaltung ----
 	check('fremde Person lässt sich keinem Programmpunkt zuordnen', !!(await gql(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`, { i: itemId, p: pMunsh.id })).errors);
 	const { createDay: vbtDay } = await must(admin, `mutation($e: Int!) { createDay(eventId: $e, label: "Check-VBT-Tag") { id } }`, { e: dmunVbt.id });

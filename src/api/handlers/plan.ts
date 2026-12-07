@@ -21,7 +21,7 @@ schemaBuilder.queryFields((t) => ({
 			if (entries.length === 0) return empty;
 			const entry = entries.find((e) => e.event.id === eventId) ?? entries[0];
 			return {
-				match: { name: entry.person.name, eventId: entry.event.id },
+				match: { name: entry.person.name, personId: entry.person.id, eventId: entry.event.id },
 				events: entries.map((e) => e.event),
 				days: await getPersonalSchedule(entry.person.id, entry.event.id)
 			};

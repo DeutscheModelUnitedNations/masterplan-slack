@@ -12,6 +12,7 @@ import {
 	snakeCase,
 	text,
 	time,
+	timestamp,
 	unique,
 	type AnyPgColumn
 } from 'drizzle-orm/pg-core';
@@ -51,7 +52,9 @@ export const events = snakeCase.table(
 			.notNull()
 			.references(() => editions.id, { onDelete: 'restrict' }),
 		kind: eventKind().notNull(),
-		name: text()
+		name: text(),
+		// Warnung, wenn ein Shuttle so viele Minuten nach Beginn nicht losgefahren bzw. nach Ende nicht angekommen ist.
+		shuttleLateMinutes: smallint().notNull().default(10)
 	},
 	(t) => [index('events_edition').on(t.editionId)]
 );
@@ -129,6 +132,11 @@ export const scheduleItems = snakeCase.table(
 		locationId: integer().references(() => locations.id, { onDelete: 'set null' }),
 		// Gesetzt = Shuttle von hier nach locationId. Wo eine Person ist, ergibt sich aus ihren Shuttles.
 		fromLocationId: integer().references(() => locations.id, { onDelete: 'set null' }),
+		// Shuttle-Status mit Login-E-Mail, wer getippt hat (zum Nachvollziehen und Zurücknehmen).
+		departedAt: timestamp({ withTimezone: true }),
+		departedBy: text(),
+		arrivedAt: timestamp({ withTimezone: true }),
+		arrivedBy: text(),
 		teamInfo: boolean().notNull().default(false),
 		sortOrder: integer().notNull().default(0)
 	},
@@ -153,7 +161,9 @@ export const scheduleAssignments = snakeCase.table(
 			.notNull()
 			.references(() => people.id, { onDelete: 'cascade' }),
 		// Nur bei Shuttles: fährt (eine:r von mehreren Fahrer:innen). Fahrer:innen ziehen mit um wie Mitfahrende.
-		driver: boolean().notNull().default(false)
+		driver: boolean().notNull().default(false),
+		// Shuttle: „nicht mitgefahren“ - die Person bleibt, wo sie war.
+		missed: boolean().notNull().default(false)
 	},
 	(t) => [unique('schedule_assignments_item_person').on(t.itemId, t.personId), index('schedule_assignments_person').on(t.personId)]
 );

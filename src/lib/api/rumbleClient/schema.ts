@@ -1436,6 +1436,18 @@ export const schema = {
             "args": []
           },
           {
+            "name": "shuttleLateMinutes",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "year",
             "type": {
               "kind": "NON_NULL",
@@ -1480,6 +1492,14 @@ export const schema = {
           },
           {
             "name": "name",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "shuttleLateMinutes",
             "type": {
               "kind": "ENUM",
               "name": "SortingParameter",
@@ -1597,6 +1617,14 @@ export const schema = {
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "StringWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "shuttleLateMinutes",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IntWhereInputArgument",
               "ofType": null
             }
           }
@@ -4629,6 +4657,168 @@ export const schema = {
             ]
           },
           {
+            "name": "setShuttleArrived",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "arrived",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Boolean",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "itemId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "name": "setShuttleDeparted",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "departed",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Boolean",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "itemId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "name": "setShuttleMissed",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "itemId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "missed",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Boolean",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "personId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "name": "setShuttlePassenger",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "assigned",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Boolean",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "itemId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "personId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
             "name": "updateDay",
             "type": {
               "kind": "NON_NULL",
@@ -6079,6 +6269,54 @@ export const schema = {
             "args": []
           },
           {
+            "name": "shuttlePeople",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "JSON",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "itemId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "name": "shuttles",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "JSON",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "dayId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
             "name": "slackStatus",
             "type": {
               "kind": "NON_NULL",
@@ -6638,6 +6876,18 @@ export const schema = {
             "args": []
           },
           {
+            "name": "missed",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "person",
             "type": {
               "kind": "NON_NULL",
@@ -6703,6 +6953,14 @@ export const schema = {
           },
           {
             "name": "itemId",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "missed",
             "type": {
               "kind": "ENUM",
               "name": "SortingParameter",
@@ -6788,6 +7046,14 @@ export const schema = {
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "IntWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "missed",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "BooleanWhereInputArgument",
               "ofType": null
             }
           },
@@ -7161,6 +7427,24 @@ export const schema = {
         "name": "Scheduleitems",
         "fields": [
           {
+            "name": "arrivedAt",
+            "type": {
+              "kind": "SCALAR",
+              "name": "DateTime",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
+            "name": "arrivedBy",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
             "name": "assignments",
             "type": {
               "kind": "NON_NULL",
@@ -7249,6 +7533,24 @@ export const schema = {
                 "kind": "SCALAR",
                 "ofType": null
               }
+            },
+            "args": []
+          },
+          {
+            "name": "departedAt",
+            "type": {
+              "kind": "SCALAR",
+              "name": "DateTime",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
+            "name": "departedBy",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
             },
             "args": []
           },
@@ -7446,7 +7748,39 @@ export const schema = {
         "name": "ScheduleitemsOrderInputArgument",
         "inputFields": [
           {
+            "name": "arrivedAt",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "arrivedBy",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
             "name": "dayId",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "departedAt",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "departedBy",
             "type": {
               "kind": "ENUM",
               "name": "SortingParameter",
@@ -7576,6 +7910,22 @@ export const schema = {
             }
           },
           {
+            "name": "arrivedAt",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "DateTimeWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "arrivedBy",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "StringWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
             "name": "assignments",
             "type": {
               "kind": "INPUT_OBJECT",
@@ -7596,6 +7946,22 @@ export const schema = {
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "IntWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "departedAt",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "DateTimeWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "departedBy",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "StringWhereInputArgument",
               "ofType": null
             }
           },

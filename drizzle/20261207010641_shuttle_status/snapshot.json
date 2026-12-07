@@ -1,0 +1,217 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c77e5a74-c6cd-4fed-bc72-52aef4683e50",
+  "prevIds": [
+    "eab8e744-ef1a-41d5-ad15-6951b8425d20"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "events",
+        "shuttle_late_minutes"
+      ],
+      "writes": [
+        "s|col|public.events.shuttle_late_minutes",
+        "n|col|public.events.shuttle_late_minutes",
+        "e|col|public.events.shuttle_late_minutes"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "schedule_assignments",
+        "missed"
+      ],
+      "writes": [
+        "s|col|public.schedule_assignments.missed",
+        "n|col|public.schedule_assignments.missed",
+        "e|col|public.schedule_assignments.missed"
+      ],
+      "reads": [
+        "n|tbl|public.schedule_assignments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "schedule_items",
+        "departed_at"
+      ],
+      "writes": [
+        "s|col|public.schedule_items.departed_at",
+        "n|col|public.schedule_items.departed_at",
+        "e|col|public.schedule_items.departed_at"
+      ],
+      "reads": [
+        "n|tbl|public.schedule_items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "schedule_items",
+        "departed_by"
+      ],
+      "writes": [
+        "s|col|public.schedule_items.departed_by",
+        "n|col|public.schedule_items.departed_by",
+        "e|col|public.schedule_items.departed_by"
+      ],
+      "reads": [
+        "n|tbl|public.schedule_items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "schedule_items",
+        "arrived_at"
+      ],
+      "writes": [
+        "s|col|public.schedule_items.arrived_at",
+        "n|col|public.schedule_items.arrived_at",
+        "e|col|public.schedule_items.arrived_at"
+      ],
+      "reads": [
+        "n|tbl|public.schedule_items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "schedule_items",
+        "arrived_by"
+      ],
+      "writes": [
+        "s|col|public.schedule_items.arrived_by",
+        "n|col|public.schedule_items.arrived_by",
+        "e|col|public.schedule_items.arrived_by"
+      ],
+      "reads": [
+        "n|tbl|public.schedule_items",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "shuttle_late_minutes",
+        "type": "smallint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "10",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "schedule_assignments",
+        "name": "missed",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "schedule_items",
+        "name": "departed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "schedule_items",
+        "name": "departed_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "schedule_items",
+        "name": "arrived_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "schedule_items",
+        "name": "arrived_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

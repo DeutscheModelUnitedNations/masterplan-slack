@@ -129,6 +129,10 @@ export interface ScheduleItem {
 	personIds: number[];
 	// Teilmenge von personIds: fahren das Shuttle
 	driverIds: number[];
+	// Shuttle-Status; missedIds: „nicht mitgefahren“
+	departedAt: Date | null;
+	arrivedAt: Date | null;
+	missedIds: number[];
 }
 
 // Uhrzeit-Spalte für Anzeige und Slack-Nachricht: "09:00–10:30", "danach", "09:00 (danach)".

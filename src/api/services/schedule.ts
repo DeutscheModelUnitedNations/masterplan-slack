@@ -107,7 +107,10 @@ export async function listItems(dayIds: number[], q: Executor = db): Promise<Sch
 		teamInfo: item.teamInfo,
 		sortOrder: item.sortOrder,
 		personIds: assignments.filter((a) => a.itemId === item.id).map((a) => a.personId),
-		driverIds: assignments.filter((a) => a.itemId === item.id && a.driver).map((a) => a.personId)
+		driverIds: assignments.filter((a) => a.itemId === item.id && a.driver).map((a) => a.personId),
+		departedAt: item.departedAt,
+		arrivedAt: item.arrivedAt,
+		missedIds: assignments.filter((a) => a.itemId === item.id && a.missed).map((a) => a.personId)
 	}));
 }
 

@@ -18,6 +18,8 @@
 	import { page } from '$app/state';
 	import RolesManager from '$lib/components/RolesManager.svelte';
 	import Lagebild from '$lib/components/Lagebild.svelte';
+	import ShuttleCard from '$lib/components/ShuttleCard.svelte';
+	import { isShuttle } from '$lib/shuttles';
 	import { can, canSomewhere, isStaff, type Permission } from '$lib/permissions';
 	import { pickInitialDay } from '$lib/utils/dates';
 	import { WORKSPACES, eventLabel, workspaceOf, type Event, type Group, type Location, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackStatus, type SlackUser, type View, type Workspace } from '$lib/types';
@@ -242,7 +244,7 @@
 	}
 
 	// ---- Nicht-Admin: nur der eigene Zeitplan ---------------------------------
-	let myMatch = $state<{ name: string; eventId: number } | null>(null);
+	let myMatch = $state<{ name: string; personId: number; eventId: number } | null>(null);
 	// Alle Veranstaltungen, in deren Jahrgang die Login-E-Mail explizit hinterlegt ist - neueste zuerst.
 	let myEvents = $state<Event[]>([]);
 	let myDays = $state<{ day: ScheduleDay; items: ScheduleItem[] }[]>([]);
@@ -252,15 +254,20 @@
 
 	async function loadMySchedule(eventId?: number) {
 		const data = (await client.query.mySchedule({ __args: { eventId: eventId ?? null } } as never)) as unknown as {
-			match: { name: string; eventId: number } | null;
+			match: { name: string; personId: number; eventId: number } | null;
 			events: Event[];
 			days: { day: ScheduleDay; items: ScheduleItem[] }[];
 		};
 		myMatch = data.match;
 		myEvents = data.events;
 		// Der Date-Exchange macht aus Datumstexten im JSON Date-Objekte; die App rechnet mit "YYYY-MM-DD".
-		myDays = data.days.map((d) => ({ ...d, day: { ...d.day, date: isoDate(d.day.date) } }));
-		myDayId = pickInitialDay(myDays.map((d) => d.day))?.id ?? null;
+		const at = (v: Date | string | null) => (v ? new Date(v) : null);
+		myDays = data.days.map((d) => ({
+			day: { ...d.day, date: isoDate(d.day.date) },
+			items: d.items.map((i) => ({ ...i, departedAt: at(i.departedAt), arrivedAt: at(i.arrivedAt) }))
+		}));
+		// Nach dem Abhaken denselben Tag behalten.
+		if (!myDays.some((d) => d.day.id === myDayId)) myDayId = pickInitialDay(myDays.map((d) => d.day))?.id ?? null;
 		myLoaded = true;
 	}
 
@@ -411,6 +418,13 @@
 				{/if}
 				<NowPanel days={myDays} />
 				<DayTabs days={myDays.map((d) => d.day)} bind:selectedId={myDayId} />
+				{#if mySelected && mySelected.items.some(isShuttle)}
+					<div class="flex flex-col gap-2">
+						{#each mySelected.items.filter(isShuttle) as item (item.id)}
+							<ShuttleCard {item} myPersonId={myMatch.personId} onChange={() => loadMySchedule(myMatch?.eventId)} />
+						{/each}
+					</div>
+				{/if}
 				{#if mySelected}
 					{#key mySelected.day.id}
 						<ScheduleCalendar

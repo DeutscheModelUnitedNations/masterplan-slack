@@ -188,6 +188,7 @@ export type Events = {
   }) => Locations[],
   name: String | null,
   project: String,
+  shuttleLateMinutes: Int,
   year: Int    
 };
 		
@@ -195,7 +196,8 @@ export type EventsOrderInputArgument = {
   editionId?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
   kind?: SortingParameter | null | undefined,
-  name?: SortingParameter | null | undefined    
+  name?: SortingParameter | null | undefined,
+  shuttleLateMinutes?: SortingParameter | null | undefined    
 };
 		
 export type EventsWhereInputArgument = {
@@ -210,7 +212,8 @@ export type EventsWhereInputArgument = {
   items?: ScheduleitemsWhereInputArgument | null | undefined,
   kind?: EventkindEnum | null | undefined,
   locations?: LocationsWhereInputArgument | null | undefined,
-  name?: StringWhereInputArgument | null | undefined    
+  name?: StringWhereInputArgument | null | undefined,
+  shuttleLateMinutes?: IntWhereInputArgument | null | undefined    
 };
 		
 export type Float = number;
@@ -585,6 +588,24 @@ export type Mutation = {
     id: Int,
     scope: String
   }) => Boolean,
+  setShuttleArrived: (p: {
+    arrived: Boolean,
+    itemId: Int
+  }) => Boolean,
+  setShuttleDeparted: (p: {
+    departed: Boolean,
+    itemId: Int
+  }) => Boolean,
+  setShuttleMissed: (p: {
+    itemId: Int,
+    missed: Boolean,
+    personId: Int
+  }) => Boolean,
+  setShuttlePassenger: (p: {
+    assigned: Boolean,
+    itemId: Int,
+    personId: Int
+  }) => Boolean,
   updateDay: (p: {
     date?: String | null | undefined,
     id: Int,
@@ -763,6 +784,12 @@ export type Query = {
   }) => People[],
   roleAssignments: () => Roleassignments[],
   roles: () => Roles[],
+  shuttlePeople: (p: {
+    itemId: Int
+  }) => JSON,
+  shuttles: (p: {
+    dayId: Int
+  }) => JSON,
   slackStatus: (p?: {
     workspace?: String | null | undefined
   }) => SlackStatus,
@@ -841,6 +868,7 @@ export type Scheduleassignments = {
     where?: ScheduleitemsWhereInputArgument | null | undefined
   }) => Scheduleitems,
   itemId: Int,
+  missed: Boolean,
   person: (p?: {
     orderBy?: PeopleOrderInputArgument | null | undefined,
     where?: PeopleWhereInputArgument | null | undefined
@@ -852,6 +880,7 @@ export type ScheduleassignmentsOrderInputArgument = {
   driver?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
   itemId?: SortingParameter | null | undefined,
+  missed?: SortingParameter | null | undefined,
   personId?: SortingParameter | null | undefined    
 };
 		
@@ -863,6 +892,7 @@ export type ScheduleassignmentsWhereInputArgument = {
   id?: IntWhereInputArgument | null | undefined,
   item?: ScheduleitemsWhereInputArgument | null | undefined,
   itemId?: IntWhereInputArgument | null | undefined,
+  missed?: BooleanWhereInputArgument | null | undefined,
   person?: PeopleWhereInputArgument | null | undefined,
   personId?: IntWhereInputArgument | null | undefined    
 };
@@ -914,6 +944,8 @@ export type ScheduledaysWhereInputArgument = {
 };
 		
 export type Scheduleitems = {
+  arrivedAt: DateTime | null,
+  arrivedBy: String | null,
   assignments: (p?: {
     limit?: Int | null | undefined,
     offset?: Int | null | undefined,
@@ -925,6 +957,8 @@ export type Scheduleitems = {
     where?: ScheduledaysWhereInputArgument | null | undefined
   }) => Scheduledays,
   dayId: Int,
+  departedAt: DateTime | null,
+  departedBy: String | null,
   endTime: String | null,
   event: (p?: {
     orderBy?: EventsOrderInputArgument | null | undefined,
@@ -950,7 +984,11 @@ export type Scheduleitems = {
 };
 		
 export type ScheduleitemsOrderInputArgument = {
+  arrivedAt?: SortingParameter | null | undefined,
+  arrivedBy?: SortingParameter | null | undefined,
   dayId?: SortingParameter | null | undefined,
+  departedAt?: SortingParameter | null | undefined,
+  departedBy?: SortingParameter | null | undefined,
   endTime?: SortingParameter | null | undefined,
   eventId?: SortingParameter | null | undefined,
   fromLocationId?: SortingParameter | null | undefined,
@@ -967,9 +1005,13 @@ export type ScheduleitemsWhereInputArgument = {
   AND?: ScheduleitemsWhereInputArgument[] | undefined,
   NOT?: ScheduleitemsWhereInputArgument | null | undefined,
   OR?: ScheduleitemsWhereInputArgument[] | undefined,
+  arrivedAt?: DateTimeWhereInputArgument | null | undefined,
+  arrivedBy?: StringWhereInputArgument | null | undefined,
   assignments?: ScheduleassignmentsWhereInputArgument | null | undefined,
   day?: ScheduledaysWhereInputArgument | null | undefined,
   dayId?: IntWhereInputArgument | null | undefined,
+  departedAt?: DateTimeWhereInputArgument | null | undefined,
+  departedBy?: StringWhereInputArgument | null | undefined,
   endTime?: StringWhereInputArgument | null | undefined,
   event?: EventsWhereInputArgument | null | undefined,
   eventId?: IntWhereInputArgument | null | undefined,

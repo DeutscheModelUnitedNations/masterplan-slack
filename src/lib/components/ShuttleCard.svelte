@@ -1,0 +1,129 @@
+<!--
+	Ein Shuttle zum Abhaken: Status, „losgefahren“/„angekommen“ (mit Zurücknehmen), Mitfahrende mit
+	„nicht mitgefahren“ und „Person hinzufügen“. Was angezeigt wird, folgt der Rolle - der Server prüft
+	dasselbe noch einmal: Bearbeiten (shuttles.edit) und Fahrer:innen alles, Mitfahrende nur „losgefahren“.
+-->
+<script lang="ts">
+	import { client } from '$lib/api/rumbleClient/client';
+	import { act } from '$lib/api/call';
+	import { timeLabel, type ScheduleItem } from '$lib/types';
+
+	let {
+		item,
+		myPersonId = null,
+		editor = false,
+		onChange
+	}: { item: ScheduleItem; myPersonId?: number | null; editor?: boolean; onChange: () => void } = $props();
+
+	const driver = $derived(editor || (myPersonId != null && item.driverIds.includes(myPersonId)));
+	const passenger = $derived(myPersonId != null && item.personIds.includes(myPersonId));
+	const clock = (d: Date | string) => new Date(d).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+
+	let roster = $state<{ id: number; name: string; busy: string | null }[] | null>(null);
+	let open = $state(false);
+	let addName = $state('');
+	const nameOf = $derived(new Map((roster ?? []).map((p) => [p.id, p.name])));
+	const candidates = $derived((roster ?? []).filter((p) => !item.personIds.includes(p.id)));
+
+	async function loadRoster() {
+		roster = (await client.query.shuttlePeople({ __args: { itemId: item.id } } as never)) as unknown as typeof roster;
+	}
+	$effect(() => {
+		if (open && driver && !roster) loadRoster();
+	});
+
+	async function run(work: () => Promise<unknown>) {
+		if (await act(work)) onChange();
+	}
+	const departed = (on: boolean) => run(() => client.mutate.setShuttleDeparted({ __args: { itemId: item.id, departed: on } }));
+	const arrived = (on: boolean) => run(() => client.mutate.setShuttleArrived({ __args: { itemId: item.id, arrived: on } }));
+	const missed = (personId: number, on: boolean) => run(() => client.mutate.setShuttleMissed({ __args: { itemId: item.id, personId, missed: on } }));
+	const passengerSet = (personId: number, assigned: boolean) =>
+		run(async () => {
+			await client.mutate.setShuttlePassenger({ __args: { itemId: item.id, personId, assigned } });
+			await loadRoster();
+		});
+
+	function add() {
+		const person = candidates.find((p) => p.name.toLowerCase() === addName.trim().toLowerCase());
+		if (!person) return alert('Diese Person gibt es im Jahrgang nicht.');
+		if (person.busy && !confirm(`${person.name} sitzt zur gleichen Zeit schon im Shuttle ${person.busy}. Trotzdem hinzufügen?`)) return;
+		addName = '';
+		passengerSet(person.id, true);
+	}
+
+	const drivers = $derived(item.driverIds.length);
+</script>
+
+<article class="bg-base-200 flex flex-col gap-3 p-4">
+	<div class="flex flex-wrap items-start justify-between gap-2">
+		<div class="flex flex-col">
+			<span class="text-sm opacity-70">{timeLabel(item) || 'ohne Uhrzeit'} · {item.title}</span>
+			<span class="text-lg font-bold"><i class="fa-solid fa-van-shuttle text-primary mr-1" aria-hidden="true"></i>{item.locationLabel}</span>
+			<span class="text-sm opacity-70">
+				{item.personIds.length} Personen ({drivers} Fahrer, {item.personIds.length - drivers} Mitfahrende){#if item.missedIds.length} · {item.missedIds.length} nicht mitgefahren{/if}
+			</span>
+		</div>
+		{#if item.arrivedAt}
+			<span class="badge badge-success">Angekommen {clock(item.arrivedAt)}</span>
+		{:else if item.departedAt}
+			<span class="badge badge-warning">Unterwegs seit {clock(item.departedAt)}</span>
+		{:else}
+			<span class="badge badge-ghost">Noch nicht losgefahren</span>
+		{/if}
+	</div>
+
+	{#if driver}
+		<div class="flex flex-wrap gap-2">
+			{#if !item.departedAt}
+				<button class="btn btn-primary btn-sm" onclick={() => departed(true)}><i class="fa-solid fa-play"></i> Losgefahren</button>
+			{:else if !item.arrivedAt}
+				<button class="btn btn-primary btn-sm" onclick={() => arrived(true)}><i class="fa-solid fa-flag-checkered"></i> Angekommen</button>
+				<button class="btn btn-ghost btn-sm" onclick={() => departed(false)}><i class="fa-solid fa-rotate-left"></i> Losgefahren zurücknehmen</button>
+			{:else}
+				<button class="btn btn-ghost btn-sm" onclick={() => arrived(false)}><i class="fa-solid fa-rotate-left"></i> Ankunft zurücknehmen</button>
+			{/if}
+		</div>
+
+		<details class="bg-base-100 p-3" bind:open>
+			<summary class="cursor-pointer text-sm font-semibold">Mitfahrende</summary>
+			{#if !roster}
+				<span class="loading loading-spinner loading-xs"></span>
+			{:else}
+				<ul class="mt-2 flex flex-col gap-1">
+					{#each item.personIds as id (id)}
+						{@const isMissed = item.missedIds.includes(id)}
+						<li class="flex items-center gap-2 text-sm">
+							<span class="flex-1 truncate" class:line-through={isMissed} class:opacity-50={isMissed}>
+								{#if item.driverIds.includes(id)}<i class="fa-solid fa-steering-wheel mr-1" title="Fährt" aria-label="Fährt"></i>{/if}{nameOf.get(id) ?? `#${id}`}
+							</span>
+							<button class="btn btn-xs {isMissed ? 'btn-warning' : 'btn-ghost'}" onclick={() => missed(id, !isMissed)} aria-pressed={isMissed}>
+								{isMissed ? 'nicht mitgefahren' : 'nicht mitgefahren?'}
+							</button>
+							{#if editor}
+								<button class="btn btn-ghost btn-xs text-error" onclick={() => passengerSet(id, false)} aria-label="Aus dem Shuttle entfernen">
+									<i class="fa-solid fa-xmark"></i>
+								</button>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+				<div class="mt-3 flex gap-2">
+					<input
+						class="input input-bordered input-sm flex-1"
+						list="shuttle-people-{item.id}"
+						placeholder="Person hinzufügen…"
+						bind:value={addName}
+						onkeydown={(e) => e.key === 'Enter' && add()}
+					/>
+					<datalist id="shuttle-people-{item.id}">
+						{#each candidates as p (p.id)}<option value={p.name}>{p.busy ? `⚠ schon im Shuttle ${p.busy}` : ''}</option>{/each}
+					</datalist>
+					<button class="btn btn-outline btn-sm" onclick={add} disabled={!addName.trim()} aria-label="Hinzufügen"><i class="fa-solid fa-plus"></i></button>
+				</div>
+			{/if}
+		</details>
+	{:else if passenger && !item.departedAt}
+		<button class="btn btn-primary btn-sm w-fit" onclick={() => departed(true)}><i class="fa-solid fa-play"></i> Wir sind losgefahren</button>
+	{/if}
+</article>

@@ -1,9 +1,29 @@
 // Shuttles: Startorte pro Tag, Status, Lagebild.
+import { error } from '@sveltejs/kit';
 import { db } from '$api/db/db';
-import { schemaBuilder } from '$api/rumble';
+import { schemaBuilder, type ApiContext } from '$api/rumble';
 import { requireOn, requireSameEvent } from '$api/services/guard';
-import { copyDayStarts, requirePeopleOfEvent, setDayStarts } from '$api/services/shuttles';
+import { setAssignment } from '$api/services/schedule';
+import {
+	copyDayStarts,
+	listShuttles,
+	requirePeopleOfEvent,
+	setArrived,
+	setDayStarts,
+	setDeparted,
+	setMissed,
+	shuttleAccess,
+	shuttlePeople
+} from '$api/services/shuttles';
 import { DayStartRef } from './objects';
+
+const DENIED = 'Dafür fehlt dir die Berechtigung.';
+// Bearbeiten (alle Shuttles) oder Fahrer:in genau dieses Shuttles.
+async function requireDriverOrEditor(ctx: ApiContext, itemId: number) {
+	const a = await shuttleAccess(ctx.email, ctx.access, itemId);
+	if (!a.editor && !a.driver) error(403, DENIED);
+	return a;
+}
 
 schemaBuilder.queryFields((t) => ({
 	dayStarts: t.drizzleField({
@@ -11,30 +31,90 @@ schemaBuilder.queryFields((t) => ({
 		args: { dayId: t.arg.int({ required: true }) },
 		resolve: async (query, _root, { dayId }, ctx) =>
 			db.query.personDayStarts.findMany(query({ ...(await ctx.abilities.personDayStarts.filter('read')).merge({ where: { dayId } }).query.many, orderBy: { id: 'asc' } }))
+	}),
+	// Die Shuttles eines Tages mit Status, für die Abhak-Liste im Lagebild. JSON: ScheduleItem[].
+	shuttles: t.field({
+		type: 'JSON',
+		args: { dayId: t.arg.int({ required: true }) },
+		resolve: async (_root, { dayId }, ctx) => {
+			await requireOn(ctx.access, 'shuttles.read', 'day', dayId);
+			return listShuttles(dayId);
+		}
+	}),
+	// Für „Person hinzufügen“: alle Namen des Jahrgangs (nur Namen) und wer zur gleichen Zeit schon
+	// in einem anderen Shuttle sitzt. JSON: { id, name, busy }[].
+	shuttlePeople: t.field({
+		type: 'JSON',
+		args: { itemId: t.arg.int({ required: true }) },
+		resolve: async (_root, { itemId }, ctx) => shuttlePeople((await requireDriverOrEditor(ctx, itemId)).item)
 	})
 }));
 
-schemaBuilder.mutationFields((t) => ({
-	// Für eine Person oder eine ganze Gruppe; locationId leer entfernt den Startort.
-	setDayStarts: t.field({
-		type: 'Boolean',
-		args: { dayId: t.arg.int({ required: true }), personIds: t.arg.intList({ required: true }), locationId: t.arg.int() },
-		resolve: async (_root, { dayId, personIds, locationId }, ctx) => {
-			const eventId = await requireOn(ctx.access, 'shuttles.edit', 'day', dayId);
-			await requirePeopleOfEvent(personIds, eventId);
-			if (locationId != null) await requireSameEvent('location', locationId, eventId);
-			await setDayStarts(dayId, [...new Set(personIds)], locationId ?? null);
-			return true;
-		}
-	}),
-	copyDayStarts: t.field({
-		type: 'Boolean',
-		args: { fromDayId: t.arg.int({ required: true }), toDayId: t.arg.int({ required: true }) },
-		resolve: async (_root, { fromDayId, toDayId }, ctx) => {
-			const eventId = await requireOn(ctx.access, 'shuttles.edit', 'day', toDayId);
-			await requireSameEvent('day', fromDayId, eventId);
-			await copyDayStarts(fromDayId, toDayId);
-			return true;
-		}
-	})
-}));
+schemaBuilder.mutationFields((t) => {
+	const id = () => t.arg.int({ required: true });
+	return {
+		// Für eine Person oder eine ganze Gruppe; locationId leer entfernt den Startort.
+		setDayStarts: t.field({
+			type: 'Boolean',
+			args: { dayId: id(), personIds: t.arg.intList({ required: true }), locationId: t.arg.int() },
+			resolve: async (_root, { dayId, personIds, locationId }, ctx) => {
+				const eventId = await requireOn(ctx.access, 'shuttles.edit', 'day', dayId);
+				await requirePeopleOfEvent(personIds, eventId);
+				if (locationId != null) await requireSameEvent('location', locationId, eventId);
+				await setDayStarts(dayId, [...new Set(personIds)], locationId ?? null);
+				return true;
+			}
+		}),
+		copyDayStarts: t.field({
+			type: 'Boolean',
+			args: { fromDayId: id(), toDayId: id() },
+			resolve: async (_root, { fromDayId, toDayId }, ctx) => {
+				const eventId = await requireOn(ctx.access, 'shuttles.edit', 'day', toDayId);
+				await requireSameEvent('day', fromDayId, eventId);
+				await copyDayStarts(fromDayId, toDayId);
+				return true;
+			}
+		}),
+		// „Losgefahren“ darf auch, wer mitfährt - aber nicht zurücknehmen.
+		setShuttleDeparted: t.field({
+			type: 'Boolean',
+			args: { itemId: id(), departed: t.arg.boolean({ required: true }) },
+			resolve: async (_root, { itemId, departed }, ctx) => {
+				const a = await shuttleAccess(ctx.email, ctx.access, itemId);
+				if (!a.editor && !a.driver && !(a.passenger && departed)) error(403, DENIED);
+				await setDeparted(itemId, departed, ctx.email);
+				return true;
+			}
+		}),
+		setShuttleArrived: t.field({
+			type: 'Boolean',
+			args: { itemId: id(), arrived: t.arg.boolean({ required: true }) },
+			resolve: async (_root, { itemId, arrived }, ctx) => {
+				await requireDriverOrEditor(ctx, itemId);
+				await setArrived(itemId, arrived, ctx.email);
+				return true;
+			}
+		}),
+		setShuttleMissed: t.field({
+			type: 'Boolean',
+			args: { itemId: id(), personId: id(), missed: t.arg.boolean({ required: true }) },
+			resolve: async (_root, { itemId, personId, missed }, ctx) => {
+				await requireDriverOrEditor(ctx, itemId);
+				await setMissed(itemId, personId, missed);
+				return true;
+			}
+		}),
+		// Hinzufügen dürfen auch Fahrer:innen, entfernen nur shuttles.edit.
+		setShuttlePassenger: t.field({
+			type: 'Boolean',
+			args: { itemId: id(), personId: id(), assigned: t.arg.boolean({ required: true }) },
+			resolve: async (_root, { itemId, personId, assigned }, ctx) => {
+				const a = await requireDriverOrEditor(ctx, itemId);
+				if (!assigned && !a.editor) error(403, DENIED);
+				await requirePeopleOfEvent([personId], a.item.eventId);
+				await setAssignment(itemId, personId, assigned);
+				return true;
+			}
+		})
+	};
+});
