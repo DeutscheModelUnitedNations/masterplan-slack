@@ -166,10 +166,11 @@
 					<span class="bg-base-300 absolute inset-y-0 w-px" aria-hidden="true"></span>
 					<span class="ring-base-100 relative mt-5 h-3 w-3 rounded-full ring-4 {st.dot}" aria-hidden="true"></span>
 				</div>
-				<div class="bg-base-200 relative my-1.5 flex flex-col gap-2 border-l-4 py-3 pl-4 {onEditItem ? 'pr-11' : 'pr-4'} {st.edge}">
+				<div class="bg-base-200 my-1.5 flex flex-col gap-2 border-l-4 px-4 py-3 {st.edge}">
+					<div class="flex items-center gap-2">
 					<button
 						type="button"
-						class="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 text-left"
+						class="flex flex-1 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 text-left"
 						aria-expanded={openTrip === s.id}
 						aria-controls="trip-{s.id}"
 						onclick={() => (openTrip = openTrip === s.id ? null : s.id)}
@@ -187,14 +188,15 @@
 					{#if onEditItem}
 						<button
 							type="button"
-							class="btn btn-ghost btn-xs btn-square absolute top-2 right-2"
-							title="Im Ablaufplan bearbeiten"
-							aria-label="Fahrt {s.time ?? ''} {s.locationLabel ?? ''} im Ablaufplan bearbeiten"
+							class="btn btn-ghost btn-xs btn-square shrink-0"
+							title="Bearbeiten"
+							aria-label="Fahrt {s.time ?? ''} {s.locationLabel ?? ''} bearbeiten"
 							onclick={() => onEditItem(s)}
 						>
 							<i class="fa-solid fa-pen"></i>
 						</button>
 					{/if}
+					</div>
 					{#if openTrip === s.id}
 						<div id="trip-{s.id}"><ShuttleCard item={s} editor={canEdit} {onChange} compact /></div>
 					{:else}
