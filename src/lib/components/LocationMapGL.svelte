@@ -37,12 +37,8 @@
 	{center}
 	zoom={has ? 15 : 5}
 	class="rounded-box h-full w-full overflow-hidden"
-	cooperativeGestures
 	attributionControl={{ compact: true }}
 	locale={{
-		'CooperativeGesturesHandler.WindowsHelpText': 'Strg + Mausrad zum Zoomen',
-		'CooperativeGesturesHandler.MacHelpText': '⌘ + Mausrad zum Zoomen',
-		'CooperativeGesturesHandler.MobileHelpText': 'Mit zwei Fingern verschieben',
 		'NavigationControl.ZoomIn': 'Vergrößern',
 		'NavigationControl.ZoomOut': 'Verkleinern',
 		'AttributionControl.ToggleAttribution': 'Quellenangabe ein-/ausblenden'
