@@ -49,6 +49,11 @@ assert.deepEqual(kinds(10), ['plan_mismatch'], 'Plenarsaal liegt im Landtag (kei
 assert.deepEqual(kinds(11), ['chain', 'overlap', 'plan_mismatch'], 'B: zwei Shuttles um 08:00, B startet in der Mensa (ist im Landtag) und landet vor dem Plenum im Hotel');
 assert.deepEqual(kinds(null), ['late_departure'], 'Shuttle B 30 Minuten nach Beginn nicht losgefahren');
 
+// Warnungen bestehen aus Teilen: Person und Shuttles verlinkbar, zusammen ergeben sie den Text.
+const ov = r.warnings.find((w) => w.kind === 'overlap')!;
+assert.deepEqual(ov.parts.filter((x) => typeof x !== 'string'), [{ personId: 11, text: 'B' }, { itemId: 1, text: '08:00 Punkt 1' }, { itemId: 2, text: '08:00 Punkt 2' }]);
+assert.equal(ov.parts.map((x) => (typeof x === 'string' ? x : x.text)).join(''), ov.text);
+
 // Vortag: geplant im Landtag, live noch im Hotel (A nie angekommen).
 const s = createSituation(days, index);
 assert.equal(s.dayStart(1, 10, false), 2);

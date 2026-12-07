@@ -3,11 +3,12 @@
 	Shuttles des Tages zum Abhaken und die Startorte. Aktualisiert sich alle 20 Sekunden.
 -->
 <script lang="ts">
-	import { fetchDays } from '$lib/api/schedule';
+	import { tick } from 'svelte';
+	import { fetchDays, fetchItems } from '$lib/api/schedule';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
 	import { ancestry, indexLocations, locationTree } from '$lib/locations';
-	import type { Position, Warning } from '$lib/positions';
+	import type { Position, Warning, WarningPart } from '$lib/positions';
 	import { pickInitialDay, toISODate } from '$lib/utils/dates';
 	import type { Group, Location, Person, ScheduleDay, ScheduleItem } from '$lib/types';
 	import DayTabs from './DayTabs.svelte';
@@ -49,6 +50,43 @@
 	let groupId = $state<number | null>(null);
 	let mode = $state<'now' | 'day'>('now');
 	let editing = $state<ScheduleItem | null>(null);
+	let editingDayItems = $state<ScheduleItem[]>([]);
+	// Tagesverlauf von außen steuern (Links in den Warnungen)
+	let dayTab = $state<'plan' | 'load' | 'routes'>('plan');
+	let daySearch = $state('');
+	let openTrip = $state<number | null>(null);
+
+	// Programmpunkt in einer Warnung: mit schedule.edit der Dialog; bei Verspätung (oder ohne Recht)
+	// die Fahrt im Tagesverlauf aufgeklappt, dort wird abgehakt.
+	const LATE = ['late_departure', 'late_arrival'];
+	const shuttle = (itemId: number) => lage?.shuttles.find((s) => s.id === itemId) ?? null;
+	const editsItem = (w: Warning) => canEditSchedule && !LATE.includes(w.kind);
+	const linkable = (w: Warning, part: WarningPart) =>
+		typeof part !== 'string' && ('personId' in part || editsItem(w) || shuttle(part.itemId) != null);
+	async function follow(w: Warning, part: WarningPart) {
+		if (typeof part === 'string' || !day) return;
+		if ('personId' in part) {
+			mode = 'day';
+			dayTab = 'routes';
+			daySearch = part.text;
+			return;
+		}
+		if (editsItem(w)) {
+			const all = await fetchItems(day.id, locations);
+			const item = all.find((i) => i.id === part.itemId);
+			if (item) {
+				editingDayItems = all;
+				editing = item;
+				return;
+			}
+		}
+		if (!shuttle(part.itemId)) return;
+		mode = 'day';
+		dayTab = 'plan';
+		openTrip = part.itemId;
+		await tick();
+		document.getElementById(`trip-${part.itemId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+	}
 
 	$effect(() => {
 		if (!eventId) return;
@@ -166,6 +204,9 @@
 				{canEdit}
 				onChange={load}
 				onEditItem={canEditSchedule ? (item) => (editing = item) : undefined}
+				bind:tab={dayTab}
+				bind:search={daySearch}
+				bind:openTrip
 				now={loadedAt && day.date === toISODate(loadedAt) ? loadedAt.getHours() * 60 + loadedAt.getMinutes() : null}
 			/>
 		{:else}
@@ -176,7 +217,16 @@
 				{#each active as w (w.key)}
 					<div class="bg-warning/15 flex items-start gap-3 px-4 py-2 text-sm">
 						<i class="fa-solid fa-triangle-exclamation text-warning mt-0.5" aria-hidden="true"></i>
-						<span class="flex-1">{w.text}</span>
+						<span class="flex-1">
+							{#each w.parts ?? [w.text] as part, pi (pi)}
+								{#if typeof part === 'string'}{part}{:else if linkable(w, part)}<button
+										type="button"
+										class="link link-hover font-semibold"
+										title={'personId' in part ? 'Tagesverlauf dieser Person' : editsItem(w) ? 'Bearbeiten' : 'Fahrt öffnen'}
+										onclick={() => follow(w, part)}>{part.text}</button
+									>{:else}{part.text}{/if}
+							{/each}
+						</span>
 						{#if canEdit}
 							<button class="btn btn-ghost btn-xs" onclick={() => mute(w.key, true)} title="Diese Warnung stummschalten">
 								<i class="fa-solid fa-bell-slash"></i> Stumm
@@ -263,12 +313,15 @@
 		item={editing}
 		dayId={day.id}
 		{days}
-		dayItems={lage.shuttles}
+		dayItems={editingDayItems.length ? editingDayItems : lage.shuttles}
 		plan={{ starts: new Map(lage.starts.map((s) => [s.personId, s.locationId])), shuttles: lage.shuttles }}
 		{people}
 		{groups}
 		{locations}
-		onClose={() => (editing = null)}
+		onClose={() => {
+			editing = null;
+			editingDayItems = [];
+		}}
 		onSaved={load}
 	/>
 {/if}

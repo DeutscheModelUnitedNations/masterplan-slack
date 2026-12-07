@@ -30,6 +30,9 @@ export type WarningKind = 'plan_mismatch' | 'live_mismatch' | 'chain' | 'overlap
 // Planungswarnungen hängen nicht an der Uhrzeit und erscheinen auch im Ablaufplan-Editor.
 export const PLANNING_KINDS: WarningKind[] = ['plan_mismatch', 'chain', 'overlap'];
 
+// Teil eines Warnungstexts: Klartext, Person oder Programmpunkt (im Lagebild als Link).
+export type WarningPart = string | { personId: number; text: string } | { itemId: number; text: string };
+
 export interface Warning {
 	// Enthält die beteiligten Daten: ändern die sich, ist es eine neue Warnung (Stummschalten gilt nicht mehr).
 	key: string;
@@ -37,6 +40,12 @@ export interface Warning {
 	personId: number | null;
 	itemId: number;
 	text: string;
+	parts: WarningPart[];
+}
+
+// Text und Teile aus einer Folge von Teilen.
+function say(...parts: WarningPart[]): { text: string; parts: WarningPart[] } {
+	return { text: parts.map((p) => (typeof p === 'string' ? p : p.text)).join(''), parts };
 }
 
 export interface Now {
@@ -118,6 +127,8 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 	const events = day.items.filter((i) => !isShuttle(i) && i.locationId != null && start(i) != null).sort(byTime);
 
 	for (const { id: p, name } of people) {
+		const who = { personId: p, text: name };
+		const it = (i: Item, text: string) => ({ itemId: i.id, text });
 		positions.set(p, s.livePosition(idx, p));
 		starts.set(p, s.dayStart(idx, p, false));
 		const shuttles = s.shuttlesOf(day, p);
@@ -131,7 +142,7 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 					kind: 'plan_mismatch',
 					personId: p,
 					itemId: ev.id,
-					text: `${name}: „${ev.title}“ (${when(ev)}) ist in ${path(ev.locationId)}, laut Lagebild ist ${name} dann in ${path(pos)}.`
+					...say(who, ': „', it(ev, ev.title), `“ (${when(ev)}) ist in ${path(ev.locationId)}, laut Lagebild ist ${name} dann in ${path(pos)}.`)
 				});
 		}
 
@@ -144,7 +155,7 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 					kind: 'chain',
 					personId: p,
 					itemId: sh.id,
-					text: `${name}: Shuttle ${shuttleName(sh)} startet in ${path(sh.fromLocationId)}, ${name} ist laut Plan dann in ${path(pos)}.`
+					...say(who, ': Shuttle ', it(sh, shuttleName(sh)), ` startet in ${path(sh.fromLocationId)}, ${name} ist laut Lagebild dann in ${path(pos)}.`)
 				});
 			pos = sh.locationId;
 		}
@@ -158,7 +169,7 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 						kind: 'overlap',
 						personId: p,
 						itemId: shuttles[b].id,
-						text: `${name} sitzt zur gleichen Zeit in zwei Shuttles: ${shuttleName(shuttles[a])} und ${shuttleName(shuttles[b])}.`
+						...say(who, ' sitzt zur gleichen Zeit in zwei Shuttles: ', it(shuttles[a], shuttleName(shuttles[a])), ' und ', it(shuttles[b], shuttleName(shuttles[b])), '.')
 					});
 
 		// Live: weicht die echte Position vom Plan ab (z.B. Shuttle verpasst) und passt nicht zum
@@ -172,7 +183,7 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 					kind: 'live_mismatch',
 					personId: p,
 					itemId: next.id,
-					text: `${name} ist in ${path(live.locationId)}, hat aber „${next.title}“ (${when(next)}) in ${path(next.locationId)}.`
+					...say(who, ` ist in ${path(live.locationId)}, hat aber „`, it(next, next.title), `“ (${when(next)}) in ${path(next.locationId)}.`)
 				});
 		}
 	}
@@ -184,9 +195,9 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 			const st = start(sh);
 			const end = parseMinutes(sh.endTime);
 			if (st != null && !sh.departedAt && (past || now.minutes > st + lateMinutes))
-				warnings.push({ key: `late_dep:${sh.id}:${sh.time}`, kind: 'late_departure', personId: null, itemId: sh.id, text: `Shuttle ${shuttleName(sh)} ist noch nicht losgefahren.` });
+				warnings.push({ key: `late_dep:${sh.id}:${sh.time}`, kind: 'late_departure', personId: null, itemId: sh.id, ...say('Shuttle ', { itemId: sh.id, text: shuttleName(sh) }, ' ist noch nicht losgefahren.') });
 			if (end != null && sh.departedAt && !sh.arrivedAt && (past || now.minutes > end + lateMinutes))
-				warnings.push({ key: `late_arr:${sh.id}:${sh.endTime}`, kind: 'late_arrival', personId: null, itemId: sh.id, text: `Shuttle ${shuttleName(sh)} ist noch nicht angekommen.` });
+				warnings.push({ key: `late_arr:${sh.id}:${sh.endTime}`, kind: 'late_arrival', personId: null, itemId: sh.id, ...say('Shuttle ', { itemId: sh.id, text: shuttleName(sh) }, ' ist noch nicht angekommen.') });
 		}
 	}
 

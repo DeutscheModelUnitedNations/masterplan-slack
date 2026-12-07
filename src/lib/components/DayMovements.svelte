@@ -20,7 +20,10 @@
 		now = null,
 		canEdit = false,
 		onChange,
-		onEditItem
+		onEditItem,
+		tab = $bindable('plan'),
+		search = $bindable(''),
+		openTrip = $bindable(null)
 	}: {
 		shuttles: ScheduleItem[];
 		starts: { personId: number; locationId: number | null }[];
@@ -34,11 +37,12 @@
 		onChange: () => void;
 		// nur mit schedule.edit: Stift öffnet den Programmpunkt-Dialog
 		onEditItem?: (item: ScheduleItem) => void;
+		// von außen setzbar (Links in den Warnungen)
+		tab?: 'plan' | 'load' | 'routes';
+		search?: string;
+		openTrip?: number | null;
 	} = $props();
 
-	let tab = $state<'plan' | 'load' | 'routes'>('plan');
-	let search = $state('');
-	let openTrip = $state<number | null>(null);
 
 	const index = $derived(indexLocations(locations));
 	const path = (id: number | null) => locationPath(id, index) ?? '?';
