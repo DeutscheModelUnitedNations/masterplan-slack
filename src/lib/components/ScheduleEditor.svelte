@@ -530,8 +530,8 @@
 								{#if away != null}
 									<i
 										class="fa-solid fa-location-dot text-warning"
-										title="Ist laut Shuttles dann in {locationPath(away, locationIndex)}"
-										aria-label="Ist laut Shuttles dann in {locationPath(away, locationIndex)}"
+										title="Ist laut Lagebild dann in {locationPath(away, locationIndex)}"
+										aria-label="Ist laut Lagebild dann in {locationPath(away, locationIndex)}"
 									></i>
 								{/if}
 							</label>

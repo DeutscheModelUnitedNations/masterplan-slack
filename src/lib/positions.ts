@@ -131,7 +131,7 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 					kind: 'plan_mismatch',
 					personId: p,
 					itemId: ev.id,
-					text: `${name}: „${ev.title}“ (${when(ev)}) ist in ${path(ev.locationId)}, laut Shuttles ist ${name} dann in ${path(pos)}.`
+					text: `${name}: „${ev.title}“ (${when(ev)}) ist in ${path(ev.locationId)}, laut Lagebild ist ${name} dann in ${path(pos)}.`
 				});
 		}
 
