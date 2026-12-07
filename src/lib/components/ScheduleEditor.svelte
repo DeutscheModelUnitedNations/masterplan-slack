@@ -2,12 +2,13 @@
 	import { untrack } from 'svelte';
 	import type { Group, Location, Person, ScheduleDay, ScheduleItem } from '$lib/types';
 	import LocationMap from './LocationMap.svelte';
+	import LocationPicker from './LocationPicker.svelte';
 	import ScheduleCalendar from './ScheduleCalendar.svelte';
 	import DayTabs from './DayTabs.svelte';
-	import { pickInitialDay } from '$lib/utils/dates';
-	import { indexLocations, locationCoords, locationTree } from '$lib/locations';
+	import { parseMinutes, pickInitialDay } from '$lib/utils/dates';
+	import { indexLocations, locationCoords, locationPath, sameOrNested } from '$lib/locations';
 	import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, overlaps, type ShuttleDetail } from '$lib/shuttles';
-	import { PLANNING_KINDS, type Warning } from '$lib/positions';
+	import { PLANNING_KINDS, plannedFrom, type Warning } from '$lib/positions';
 	import { toISODate } from '$lib/utils/dates';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { fetchDays, fetchItems } from '$lib/api/schedule';
@@ -62,14 +63,25 @@
 	}
 
 	let warnings = $state<Warning[]>([]);
+	// Tagesbeginn je Person und Shuttles des Tages (aus dem Lagebild) für den Hinweis an jeder Person.
+	let plan = $state<{ starts: Map<number, number | null>; shuttles: ScheduleItem[] } | null>(null);
 	async function loadWarnings() {
 		const dayId = selectedDayId;
-		if (!canSeeWarnings || !dayId) return (warnings = []);
+		if (!canSeeWarnings || !dayId) {
+			plan = null;
+			return (warnings = []);
+		}
 		const now = new Date();
 		const lage = (await client.query.lagebild({
 			__args: { dayId, today: toISODate(now), minutes: now.getHours() * 60 + now.getMinutes() }
-		} as never)) as unknown as { warnings: (Warning & { muted: boolean })[] };
-		if (dayId === selectedDayId) warnings = lage.warnings.filter((w) => !w.muted && PLANNING_KINDS.includes(w.kind));
+		} as never)) as unknown as {
+			warnings: (Warning & { muted: boolean })[];
+			starts: { personId: number; locationId: number | null }[];
+			shuttles: ScheduleItem[];
+		};
+		if (dayId !== selectedDayId) return;
+		warnings = lage.warnings.filter((w) => !w.muted && PLANNING_KINDS.includes(w.kind));
+		plan = { starts: new Map(lage.starts.map((s) => [s.personId, s.locationId])), shuttles: lage.shuttles };
 	}
 
 	$effect(() => {
@@ -222,6 +234,20 @@
 		}
 		return out;
 	});
+	// Wer ist laut Shuttles zu Beginn dieses Punkts nicht am Ort (beim Shuttle: nicht am Start)?
+	const locationIndex = $derived(indexLocations(locations));
+	const elsewhere = $derived.by(() => {
+		const out = new Map<number, number>();
+		const target = itemShuttle ? itemFromLocationId : itemLocationId;
+		const minutes = parseMinutes(itemTime || null);
+		if (!plan || target == null || minutes == null) return out;
+		const others = plan.shuttles.filter((s) => s.id !== editingItem?.id);
+		for (const p of itemPersonIds) {
+			const pos = plannedFrom(plan.starts.get(p) ?? null, others, p, minutes, itemShuttle);
+			if (pos != null && !sameOrNested(pos, target, locationIndex)) out.set(p, pos);
+		}
+		return out;
+	});
 	const driverCount = $derived([...itemDriverIds].filter((id) => itemPersonIds.has(id)).length);
 
 	function addGroupMembers() {
@@ -234,7 +260,7 @@
 	}
 
 	// Ohne eigene Koordinate die des Eltern-Orts (Plenarsaal -> Landtag).
-	let selectedCoords = $derived(itemLocationId != null ? locationCoords(itemLocationId, indexLocations(locations)) : null);
+	let selectedCoords = $derived(itemLocationId != null ? locationCoords(itemLocationId, locationIndex) : null);
 
 	async function saveItem() {
 		if (!selectedDayId) return;
@@ -410,12 +436,7 @@
 				{#if itemShuttle}
 					<fieldset class="fieldset sm:col-span-2">
 						<legend class="fieldset-legend">Von</legend>
-						<select class="select select-bordered w-full" bind:value={itemFromLocationId}>
-							<option value={null}>Startort wählen…</option>
-							{#each locationTree(locations) as { loc, depth } (loc.id)}
-								<option value={loc.id}>{'\u00a0\u00a0'.repeat(depth)}{loc.name}</option>
-							{/each}
-						</select>
+						<LocationPicker {locations} bind:value={itemFromLocationId} placeholder="Startort wählen…" label="Von" />
 					</fieldset>
 				{/if}
 				{#if itemShuttle}
@@ -428,12 +449,7 @@
 				{/if}
 				<fieldset class="fieldset sm:col-span-2">
 					<legend class="fieldset-legend">{itemShuttle ? 'Nach' : 'Ort'}</legend>
-					<select class="select select-bordered w-full" bind:value={itemLocationId}>
-						<option value={null}>Keine Location</option>
-						{#each locationTree(locations) as { loc, depth } (loc.id)}
-							<option value={loc.id}>{'\u00a0\u00a0'.repeat(depth)}{loc.name}</option>
-						{/each}
-					</select>
+					<LocationPicker {locations} bind:value={itemLocationId} noneLabel="Keine Location" label={itemShuttle ? 'Nach' : 'Ort'} />
 				</fieldset>
 				<label class="label cursor-pointer gap-2 self-end pb-3 sm:col-span-2">
 					<input type="checkbox" class="checkbox checkbox-sm" bind:checked={itemTeamInfo} />
@@ -494,6 +510,7 @@
 				<div class="grid grid-cols-2 sm:grid-cols-3 gap-1 max-h-56 overflow-auto border border-base-300 p-2">
 					{#each filteredPeople as p (p.id)}
 						{@const clash = overlapping.get(p.id)}
+						{@const away = elsewhere.get(p.id)}
 						<div class="flex items-center gap-1">
 							<label class="label cursor-pointer justify-start gap-2 text-sm min-w-0 flex-1">
 								<input
@@ -508,6 +525,13 @@
 										class="fa-solid fa-triangle-exclamation text-warning"
 										title="Sitzt {clash.time ?? ''}{clash.endTime ? `–${clash.endTime}` : ''} schon im Shuttle {clash.locationLabel ?? clash.title}"
 										aria-label="Sitzt zur gleichen Zeit in einem anderen Shuttle"
+									></i>
+								{/if}
+								{#if away != null}
+									<i
+										class="fa-solid fa-location-dot text-warning"
+										title="Ist laut Shuttles dann in {locationPath(away, locationIndex)}"
+										aria-label="Ist laut Shuttles dann in {locationPath(away, locationIndex)}"
 									></i>
 								{/if}
 							</label>

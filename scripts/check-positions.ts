@@ -1,7 +1,7 @@
 // Selbsttest für das Lagebild (Positionen und Warnungen): bun scripts/check-positions.ts
 import assert from 'node:assert/strict';
-import { indexLocations } from '../src/lib/locations';
-import { situation, createSituation, type DayInput } from '../src/lib/positions';
+import { indexLocations, searchLocations } from '../src/lib/locations';
+import { plannedFrom, situation, createSituation, type DayInput } from '../src/lib/positions';
 
 const index = indexLocations([
 	{ id: 1, name: 'Hotel', parentId: null, lat: null, lng: null },
@@ -67,5 +67,16 @@ const before = r.warnings.find((w) => w.kind === 'plan_mismatch')!.key;
 lunch.locationId = 1;
 r = situation(days, 100, people, index, now, 10);
 assert.notEqual(r.warnings.find((w) => w.kind === 'plan_mismatch')?.key, before);
+
+// Editor-Hinweis: wo steigt 10 um 08:00 ein (vor Shuttle A), wo ist 10 um 09:00 (danach)?
+assert.equal(plannedFrom(1, days[0].items, 10, 8 * 60, true), 1);
+assert.equal(plannedFrom(1, days[0].items, 10, 9 * 60), 2);
+
+// Unscharfe Ortssuche
+const all = [...index.values()];
+assert.equal(searchLocations(all, 'plsaal', index)[0]?.loc.name, 'Plenarsaal', 'verstreute Buchstaben');
+assert.equal(searchLocations(all, 'land', index)[0]?.loc.name, 'Landtag', 'Name vor Pfad');
+assert.ok(searchLocations(all, 'landtag', index).some((r) => r.loc.name === 'Plenarsaal'), 'Unterorte über den Pfad');
+assert.equal(searchLocations(all, 'xyz', index).length, 0);
 
 console.log('positions ok');

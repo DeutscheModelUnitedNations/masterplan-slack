@@ -48,6 +48,18 @@ export interface Now {
 const start = (i: Item) => parseMinutes(i.time);
 const byTime = (a: Item, b: Item) => (start(a) ?? 1e9) - (start(b) ?? 1e9) || a.sortOrder - b.sortOrder || a.id - b.id;
 
+// Wo ist Person p laut Plan um `minutes`, ausgehend von ihrem Tagesbeginn? Shuttles, die bis dahin
+// beginnen, gelten als gefahren (before: nur die echt davor - für die Frage „wo steigt sie ein?“).
+export function plannedFrom(dayStart: number | null, items: Item[], p: number, minutes: number, before = false): number | null {
+	let pos = dayStart;
+	for (const s of items.filter((i) => isShuttle(i) && i.personIds.includes(p)).sort(byTime)) {
+		const st = start(s);
+		if (st == null || (before ? st >= minutes : st > minutes)) break;
+		pos = s.locationId;
+	}
+	return pos;
+}
+
 export function createSituation(days: DayInput[], index: LocationIndex) {
 	const shuttlesOf = (d: DayInput, p: number) => d.items.filter((i) => isShuttle(i) && i.personIds.includes(p)).sort(byTime);
 
@@ -85,15 +97,7 @@ export function createSituation(days: DayInput[], index: LocationIndex) {
 	}
 
 	// Laut Plan um `minutes`: alle Shuttles, die bis dahin beginnen, gelten als gefahren.
-	function plannedAt(idx: number, p: number, minutes: number): number | null {
-		let pos = dayStart(idx, p, false);
-		for (const s of shuttlesOf(days[idx], p)) {
-			const st = start(s);
-			if (st == null || st > minutes) break;
-			pos = s.locationId;
-		}
-		return pos;
-	}
+	const plannedAt = (idx: number, p: number, minutes: number) => plannedFrom(dayStart(idx, p, false), days[idx].items, p, minutes);
 
 	return { shuttlesOf, dayStart, livePosition, plannedAt };
 }

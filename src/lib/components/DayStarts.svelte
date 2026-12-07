@@ -6,7 +6,8 @@
 <script lang="ts">
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
-	import { locationTree } from '$lib/locations';
+	import { locationPath, indexLocations } from '$lib/locations';
+	import LocationPicker from './LocationPicker.svelte';
 	import type { Group, Location, Person, ScheduleDay } from '$lib/types';
 
 	let {
@@ -32,8 +33,7 @@
 	let bulkLocation = $state<number | null>(null);
 	let copyFrom = $state<number | null>(null);
 	let filter = $state('');
-	const tree = $derived(locationTree(locations));
-	const indent = (depth: number) => '  '.repeat(depth);
+	const index = $derived(indexLocations(locations));
 
 	async function load() {
 		const rows = await client.query.dayStarts({ __args: { dayId: day.id }, personId: true, locationId: true });
@@ -82,10 +82,7 @@
 				<option value="all">Alle Personen</option>
 				{#each groups as g (g.id)}<option value={g.id}>{g.name} ({g.personIds.length})</option>{/each}
 			</select>
-			<select class="select select-bordered select-sm" bind:value={bulkLocation} aria-label="Startort">
-				<option value={null}>Startort…</option>
-				{#each tree as { loc, depth } (loc.id)}<option value={loc.id}>{indent(depth)}{loc.name}</option>{/each}
-			</select>
+			<span class="w-56"><LocationPicker {locations} bind:value={bulkLocation} placeholder="Startort…" size="sm" label="Startort" /></span>
 			<button class="btn btn-outline btn-sm" onclick={bulkSet} disabled={bulkGroup == null || bulkLocation == null}>
 				<i class="fa-solid fa-users"></i> Setzen
 			</button>
@@ -108,20 +105,18 @@
 			<div class="flex items-center gap-2 text-sm">
 				<span class="flex-1 truncate">{p.name}</span>
 				{#if canEdit}
-					<select
-						class="select select-xs w-48"
-						value={starts.get(p.id) ?? ''}
-						aria-label="Startort von {p.name}"
-						onchange={(e) => {
-							const v = (e.target as HTMLSelectElement).value;
-							set([p.id], v ? Number(v) : null);
-						}}
-					>
-						<option value="">— wie Vortag —</option>
-						{#each tree as { loc, depth } (loc.id)}<option value={loc.id}>{indent(depth)}{loc.name}</option>{/each}
-					</select>
+					<span class="w-48">
+						<LocationPicker
+							{locations}
+							value={starts.get(p.id) ?? null}
+							noneLabel="— wie Vortag —"
+							size="xs"
+							label="Startort von {p.name}"
+							onchange={(id) => set([p.id], id)}
+						/>
+					</span>
 				{:else}
-					<span class="text-base-content/60">{locations.find((l) => l.id === starts.get(p.id))?.name ?? '— wie Vortag —'}</span>
+					<span class="text-base-content/60">{locationPath(starts.get(p.id) ?? null, index) ?? '— wie Vortag —'}</span>
 				{/if}
 			</div>
 		{:else}

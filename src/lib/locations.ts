@@ -78,3 +78,41 @@ export function descendantsOf(id: number, list: Loc[]): Set<number> {
 	}
 	return out;
 }
+
+// Unscharfe Suche für die Ortsauswahl: Treffer im Namen zählen mehr als im Pfad, zusammenhängende
+// Treffer mehr als verstreute Buchstaben ("plsaal" findet "Plenarsaal"). null = kein Treffer.
+const fold = (s: string) =>
+	s
+		.toLowerCase()
+		.normalize('NFD')
+		.replace(/[̀-ͯ]/g, '')
+		.replace(/ß/g, 'ss');
+
+export function fuzzyScore(query: string, text: string): number | null {
+	const q = fold(query).replace(/\s+/g, '');
+	const t = fold(text);
+	if (!q) return 0;
+	const at = t.replace(/\s+/g, '').indexOf(q);
+	if (at >= 0) return 1000 - at;
+	let ti = 0;
+	let gaps = 0;
+	for (const ch of q) {
+		const found = t.indexOf(ch, ti);
+		if (found < 0) return null;
+		gaps += found - ti;
+		ti = found + 1;
+	}
+	return 500 - gaps;
+}
+
+export function searchLocations<T extends Loc>(list: T[], query: string, index: LocationIndex): { loc: T; path: string; score: number }[] {
+	return list
+		.map((loc) => {
+			const path = locationPath(loc.id, index) ?? loc.name;
+			const byName = fuzzyScore(query, loc.name);
+			const byPath = fuzzyScore(query, path);
+			return { loc, path, score: Math.max(byName == null ? -1 : byName + 100, byPath ?? -1) };
+		})
+		.filter((r) => r.score >= 0)
+		.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path, 'de'));
+}

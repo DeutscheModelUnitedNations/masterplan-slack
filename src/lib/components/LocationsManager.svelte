@@ -2,8 +2,9 @@
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
 	import { SCOPES, type Location } from '$lib/types';
-	import { descendantsOf, locationTree } from '$lib/locations';
+	import { locationTree } from '$lib/locations';
 	import LocationMap from './LocationMap.svelte';
+	import LocationPicker from './LocationPicker.svelte';
 
 	let {
 		locations,
@@ -39,8 +40,7 @@
 		}
 	}
 
-	async function setParent(id: number, value: string) {
-		const parentId = value ? Number(value) : null;
+	async function setParent(id: number, parentId: number | null) {
 		if (await act(() => client.mutate.setLocationParent({ __args: { id, parentId } }))) reload();
 	}
 
@@ -92,18 +92,17 @@
 						{#if depth > 0}<i class="fa-solid fa-turn-down-right text-base-content/40 mr-1" aria-hidden="true"></i>{/if}{loc.name}
 					</span>
 					{#if canEdit}
-						{@const excluded = descendantsOf(loc.id, locations)}
-						<select
-							class="select select-xs w-auto max-w-40"
-							title="Liegt in"
-							value={loc.parentId ?? ''}
-							onchange={(e) => setParent(loc.id, (e.target as HTMLSelectElement).value)}
-						>
-							<option value="">Oberster Ort</option>
-							{#each tree.filter((t) => !excluded.has(t.loc.id)) as t (t.loc.id)}
-								<option value={t.loc.id}>in {'\u00a0'.repeat(t.depth * 2)}{t.loc.name}</option>
-							{/each}
-						</select>
+						<span class="w-44" title="Liegt in">
+							<LocationPicker
+								{locations}
+								value={loc.parentId}
+								noneLabel="Oberster Ort"
+								excludeSubtreeOf={loc.id}
+								size="xs"
+								label="{loc.name} liegt in"
+								onchange={(id) => setParent(loc.id, id)}
+							/>
+						</span>
 					{/if}
 					<span class="text-xs text-base-content/50">
 						{loc.lat != null && loc.lng != null ? `${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}` : 'keine Koordinaten'}
@@ -150,12 +149,7 @@
 
 		<fieldset class="fieldset">
 			<legend class="fieldset-legend">Liegt in (optional)</legend>
-			<select class="select select-bordered select-sm w-full" bind:value={newParentId} disabled={!eventId}>
-				<option value={null}>Oberster Ort</option>
-				{#each tree as { loc, depth } (loc.id)}
-					<option value={loc.id}>{'\u00a0\u00a0'.repeat(depth)}{loc.name}</option>
-				{/each}
-			</select>
+			<LocationPicker {locations} bind:value={newParentId} noneLabel="Oberster Ort" size="sm" label="Liegt in" />
 			<p class="text-xs text-base-content/60">Ohne eigene Koordinate wird die des übergeordneten Orts verwendet.</p>
 		</fieldset>
 
