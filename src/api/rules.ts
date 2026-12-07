@@ -61,6 +61,8 @@ abilityBuilder.personDayStarts.allow('read').when((ctx) => {
 	return r === 'all' ? 'allow' : { where: { day: { eventId: { in: r.events } } } };
 });
 
+abilityBuilder.mutedWarnings.allow('read').when((ctx) => inEvents(ctx.reach('shuttles.read')));
+
 // Ablaufplan und Gruppen brauchen die Personenliste zum Einteilen.
 abilityBuilder.people.allow('read').when((ctx) => inEditions(anyOf(ctx, ['people.read', 'schedule.read', 'groups.read', 'shuttles.read'])));
 abilityBuilder.people.allow(['update', 'delete']).when((ctx) => inEditions(ctx.reach('people.edit')));

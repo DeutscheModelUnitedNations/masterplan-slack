@@ -437,7 +437,7 @@
 			{/if}
 				</section>
 			{:else if view === 'ablauf'}
-				<ScheduleEditor {people} {locations} {groups} eventId={selectedEventId} bind:selectedDayId refreshKey={scheduleRefreshKey} canEdit={allowed('schedule.edit')} />
+				<ScheduleEditor {people} {locations} {groups} eventId={selectedEventId} bind:selectedDayId refreshKey={scheduleRefreshKey} canEdit={allowed('schedule.edit')} canSeeWarnings={allowed('shuttles.read')} />
 			{:else if view === 'lage'}
 				<Lagebild {people} {locations} {groups} eventId={selectedEventId} canEdit={allowed('shuttles.edit')} />
 			{:else if view === 'personen'}

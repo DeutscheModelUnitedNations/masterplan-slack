@@ -214,6 +214,22 @@ export const groupMembers = snakeCase.table(
 	(t) => [unique('group_members_group_person').on(t.groupId, t.personId), index('group_members_person').on(t.personId)]
 );
 
+// Stummgeschaltete Lagebild-Warnungen. Der Schlüssel enthält die beteiligten Daten (siehe
+// $lib/positions) - ändern die sich, ist die Warnung neu und wieder sichtbar.
+export const mutedWarnings = snakeCase.table(
+	'muted_warnings',
+	{
+		id: id(),
+		eventId: integer()
+			.notNull()
+			.references(() => events.id, { onDelete: 'cascade' }),
+		key: text().notNull(),
+		mutedBy: text(),
+		mutedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [unique('muted_warnings_event_key').on(t.eventId, t.key)]
+);
+
 // Rollen = Bündel von Berechtigungen (siehe $lib/permissions). Der Global Admin steht nicht hier,
 // sondern kommt aus ADMIN_EMAILS.
 export const roles = snakeCase.table('roles', {

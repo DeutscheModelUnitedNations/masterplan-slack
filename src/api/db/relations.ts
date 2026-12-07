@@ -14,7 +14,11 @@ export const relations = defineRelations(schema, (r) => ({
 		days: r.many.scheduleDays(),
 		items: r.many.scheduleItems(),
 		locations: r.many.locations(),
-		groups: r.many.groups()
+		groups: r.many.groups(),
+		mutedWarnings: r.many.mutedWarnings()
+	},
+	mutedWarnings: {
+		event: r.one.events({ from: r.mutedWarnings.eventId, to: r.events.id, optional: false })
 	},
 	people: {
 		edition: r.one.editions({ from: r.people.editionId, to: r.editions.id, optional: false }),

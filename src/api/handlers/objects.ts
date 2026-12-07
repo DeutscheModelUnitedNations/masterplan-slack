@@ -24,5 +24,6 @@ export const LocationRef = object({ table: 'locations' });
 export const GroupRef = object({ table: 'groups' });
 export const GroupMemberRef = object({ table: 'groupMembers' });
 export const DayStartRef = object({ table: 'personDayStarts' });
+export const MutedWarningRef = object({ table: 'mutedWarnings' });
 export const RoleRef = object({ table: 'roles' });
 export const RoleAssignmentRef = object({ table: 'roleAssignments' });

@@ -1,0 +1,187 @@
+// Lagebild: wo ist wer, und wo passt es nicht? Reine Funktionen ohne Datenbank - der Server füttert
+// sie (services/shuttles.ts), scripts/check-positions.ts prüft sie.
+//
+// Wo eine Person ist, bestimmen ihre Shuttles, nicht ihre Termine:
+//   Tagesbeginn = Startort des Tages, sonst Ende des Vortags, sonst Start des ersten Shuttles.
+//   Danach die Shuttles des Tages in Zeitreihenfolge: angekommen = am Ziel, losgefahren = unterwegs,
+//   „nicht mitgefahren“ = bleibt, wo sie war. Fahrer:innen zählen wie Mitfahrende.
+// „Geplant“ nimmt an, dass jedes Shuttle wie geplant fährt; „live“ folgt dem abgehakten Status.
+import { locationPath, sameOrNested, type LocationIndex } from './locations';
+import { isShuttle, overlaps } from './shuttles';
+import { timeLabel, type ScheduleItem } from './types';
+import { parseMinutes } from './utils/dates';
+
+type Item = Pick<
+	ScheduleItem,
+	'id' | 'time' | 'endTime' | 'timeNote' | 'title' | 'locationId' | 'fromLocationId' | 'locationLabel' | 'sortOrder' | 'personIds' | 'missedIds'
+> & { departedAt: unknown; arrivedAt: unknown };
+
+export interface DayInput {
+	id: number;
+	date: string | null;
+	items: Item[];
+	// personId -> Startort
+	starts: Map<number, number>;
+}
+
+export type Position = { kind: 'at'; locationId: number } | { kind: 'transit'; itemId: number } | { kind: 'unknown' };
+
+export type WarningKind = 'plan_mismatch' | 'live_mismatch' | 'chain' | 'overlap' | 'late_departure' | 'late_arrival';
+// Planungswarnungen hängen nicht an der Uhrzeit und erscheinen auch im Ablaufplan-Editor.
+export const PLANNING_KINDS: WarningKind[] = ['plan_mismatch', 'chain', 'overlap'];
+
+export interface Warning {
+	// Enthält die beteiligten Daten: ändern die sich, ist es eine neue Warnung (Stummschalten gilt nicht mehr).
+	key: string;
+	kind: WarningKind;
+	personId: number | null;
+	itemId: number;
+	text: string;
+}
+
+export interface Now {
+	// Browser-Lokalzeit, wie überall in der App
+	date: string;
+	minutes: number;
+}
+
+const start = (i: Item) => parseMinutes(i.time);
+const byTime = (a: Item, b: Item) => (start(a) ?? 1e9) - (start(b) ?? 1e9) || a.sortOrder - b.sortOrder || a.id - b.id;
+
+export function createSituation(days: DayInput[], index: LocationIndex) {
+	const shuttlesOf = (d: DayInput, p: number) => d.items.filter((i) => isShuttle(i) && i.personIds.includes(p)).sort(byTime);
+
+	function dayStart(idx: number, p: number, live: boolean): number | null {
+		const day = days[idx];
+		const own = day.starts.get(p);
+		if (own != null) return own;
+		const prev = idx > 0 ? dayEnd(idx - 1, p, live) : null;
+		return prev ?? shuttlesOf(day, p)[0]?.fromLocationId ?? null;
+	}
+
+	function dayEnd(idx: number, p: number, live: boolean): number | null {
+		let pos = dayStart(idx, p, live);
+		for (const s of shuttlesOf(days[idx], p)) {
+			if (live && s.missedIds.includes(p)) continue;
+			if (live && !s.arrivedAt) break;
+			pos = s.locationId;
+		}
+		return pos;
+	}
+
+	// Jetzt, nach abgehaktem Status.
+	function livePosition(idx: number, p: number): Position {
+		let pos = dayStart(idx, p, true);
+		for (const s of shuttlesOf(days[idx], p)) {
+			if (s.missedIds.includes(p)) continue;
+			if (s.arrivedAt) {
+				pos = s.locationId;
+				continue;
+			}
+			if (s.departedAt) return { kind: 'transit', itemId: s.id };
+			break;
+		}
+		return pos == null ? { kind: 'unknown' } : { kind: 'at', locationId: pos };
+	}
+
+	// Laut Plan um `minutes`: alle Shuttles, die bis dahin beginnen, gelten als gefahren.
+	function plannedAt(idx: number, p: number, minutes: number): number | null {
+		let pos = dayStart(idx, p, false);
+		for (const s of shuttlesOf(days[idx], p)) {
+			const st = start(s);
+			if (st == null || st > minutes) break;
+			pos = s.locationId;
+		}
+		return pos;
+	}
+
+	return { shuttlesOf, dayStart, livePosition, plannedAt };
+}
+
+export function situation(days: DayInput[], dayId: number, people: { id: number; name: string }[], index: LocationIndex, now: Now, lateMinutes: number) {
+	const idx = days.findIndex((d) => d.id === dayId);
+	if (idx < 0) return { positions: new Map<number, Position>(), warnings: [] as Warning[] };
+	const day = days[idx];
+	const s = createSituation(days, index);
+	const path = (id: number | null) => locationPath(id, index) ?? '?';
+	const when = (i: Item) => timeLabel(i) || 'ohne Uhrzeit';
+	const shuttleName = (i: Item) => `${when(i)} ${i.locationLabel ?? i.title}`;
+	const warnings: Warning[] = [];
+	const positions = new Map<number, Position>();
+	const isToday = day.date === now.date;
+	const events = day.items.filter((i) => !isShuttle(i) && i.locationId != null && start(i) != null).sort(byTime);
+
+	for (const { id: p, name } of people) {
+		positions.set(p, s.livePosition(idx, p));
+		const shuttles = s.shuttlesOf(day, p);
+
+		// Termin woanders, als die Shuttles die Person laut Plan hinbringen.
+		for (const ev of events.filter((e) => e.personIds.includes(p))) {
+			const pos = s.plannedAt(idx, p, start(ev)!);
+			if (pos != null && !sameOrNested(pos, ev.locationId!, index))
+				warnings.push({
+					key: `plan:${p}:${ev.id}:${pos}:${ev.locationId}`,
+					kind: 'plan_mismatch',
+					personId: p,
+					itemId: ev.id,
+					text: `${name}: „${ev.title}“ (${when(ev)}) ist in ${path(ev.locationId)}, laut Shuttles ist ${name} dann in ${path(pos)}.`
+				});
+		}
+
+		// Shuttle startet woanders, als die Person laut Plan gerade ist.
+		let pos = s.dayStart(idx, p, false);
+		for (const sh of shuttles) {
+			if (pos != null && !sameOrNested(pos, sh.fromLocationId!, index))
+				warnings.push({
+					key: `chain:${p}:${sh.id}:${pos}:${sh.fromLocationId}`,
+					kind: 'chain',
+					personId: p,
+					itemId: sh.id,
+					text: `${name}: Shuttle ${shuttleName(sh)} startet in ${path(sh.fromLocationId)}, ${name} ist laut Plan dann in ${path(pos)}.`
+				});
+			pos = sh.locationId;
+		}
+
+		// Zwei Shuttles zur gleichen Zeit.
+		for (let a = 0; a < shuttles.length; a++)
+			for (let b = a + 1; b < shuttles.length; b++)
+				if (overlaps(shuttles[a], shuttles[b]))
+					warnings.push({
+						key: `overlap:${p}:${shuttles[a].id}:${shuttles[b].id}:${shuttles[a].time}-${shuttles[a].endTime}:${shuttles[b].time}-${shuttles[b].endTime}`,
+						kind: 'overlap',
+						personId: p,
+						itemId: shuttles[b].id,
+						text: `${name} sitzt zur gleichen Zeit in zwei Shuttles: ${shuttleName(shuttles[a])} und ${shuttleName(shuttles[b])}.`
+					});
+
+		// Live: weicht die echte Position vom Plan ab (z.B. Shuttle verpasst) und passt nicht zum
+		// laufenden oder nächsten Termin?
+		const live = positions.get(p)!;
+		if (isToday && live.kind === 'at' && s.plannedAt(idx, p, now.minutes) !== live.locationId) {
+			const next = events.find((e) => e.personIds.includes(p) && (start(e)! >= now.minutes || (parseMinutes(e.endTime) ?? start(e)!) > now.minutes));
+			if (next && !sameOrNested(live.locationId, next.locationId!, index))
+				warnings.push({
+					key: `live:${p}:${next.id}:${live.locationId}`,
+					kind: 'live_mismatch',
+					personId: p,
+					itemId: next.id,
+					text: `${name} ist in ${path(live.locationId)}, hat aber „${next.title}“ (${when(next)}) in ${path(next.locationId)}.`
+				});
+		}
+	}
+
+	// Verspätet: nicht losgefahren X Minuten nach Beginn bzw. nicht angekommen X Minuten nach Ende.
+	if (day.date && day.date <= now.date) {
+		const past = day.date < now.date;
+		for (const sh of day.items.filter(isShuttle)) {
+			const st = start(sh);
+			const end = parseMinutes(sh.endTime);
+			if (st != null && !sh.departedAt && (past || now.minutes > st + lateMinutes))
+				warnings.push({ key: `late_dep:${sh.id}:${sh.time}`, kind: 'late_departure', personId: null, itemId: sh.id, text: `Shuttle ${shuttleName(sh)} ist noch nicht losgefahren.` });
+			if (end != null && sh.departedAt && !sh.arrivedAt && (past || now.minutes > end + lateMinutes))
+				warnings.push({ key: `late_arr:${sh.id}:${sh.endTime}`, kind: 'late_arrival', personId: null, itemId: sh.id, text: `Shuttle ${shuttleName(sh)} ist noch nicht angekommen.` });
+		}
+	}
+
+	return { positions, warnings };
+}

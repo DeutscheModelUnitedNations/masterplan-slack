@@ -2,11 +2,14 @@
 import { error } from '@sveltejs/kit';
 import { db } from '$api/db/db';
 import { schemaBuilder, type ApiContext } from '$api/rumble';
-import { requireOn, requireSameEvent } from '$api/services/guard';
+import { requireOn, requirePermission, requireSameEvent } from '$api/services/guard';
 import { setAssignment } from '$api/services/schedule';
 import {
 	copyDayStarts,
-	listShuttles,
+	lagebild,
+	muteWarning,
+	parseNow,
+	setLateMinutes,
 	requirePeopleOfEvent,
 	setArrived,
 	setDayStarts,
@@ -32,13 +35,14 @@ schemaBuilder.queryFields((t) => ({
 		resolve: async (query, _root, { dayId }, ctx) =>
 			db.query.personDayStarts.findMany(query({ ...(await ctx.abilities.personDayStarts.filter('read')).merge({ where: { dayId } }).query.many, orderBy: { id: 'asc' } }))
 	}),
-	// Die Shuttles eines Tages mit Status, für die Abhak-Liste im Lagebild. JSON: ScheduleItem[].
-	shuttles: t.field({
+	// Positionen, Warnungen (mit `muted`) und Shuttles eines Tages. today/minutes: Browser-Lokalzeit.
+	// JSON: Lagebild (services/shuttles.ts).
+	lagebild: t.field({
 		type: 'JSON',
-		args: { dayId: t.arg.int({ required: true }) },
-		resolve: async (_root, { dayId }, ctx) => {
+		args: { dayId: t.arg.int({ required: true }), today: t.arg.string({ required: true }), minutes: t.arg.int({ required: true }) },
+		resolve: async (_root, { dayId, today, minutes }, ctx) => {
 			await requireOn(ctx.access, 'shuttles.read', 'day', dayId);
-			return listShuttles(dayId);
+			return lagebild(dayId, parseNow(today, minutes));
 		}
 	}),
 	// Für „Person hinzufügen“: alle Namen des Jahrgangs (nur Namen) und wer zur gleichen Zeit schon
@@ -101,6 +105,24 @@ schemaBuilder.mutationFields((t) => {
 			resolve: async (_root, { itemId, personId, missed }, ctx) => {
 				await requireDriverOrEditor(ctx, itemId);
 				await setMissed(itemId, personId, missed);
+				return true;
+			}
+		}),
+		muteWarning: t.field({
+			type: 'Boolean',
+			args: { eventId: id(), key: t.arg.string({ required: true }), muted: t.arg.boolean({ required: true }) },
+			resolve: async (_root, { eventId, key, muted }, ctx) => {
+				requirePermission(ctx.access, 'shuttles.edit', eventId);
+				await muteWarning(eventId, key, muted, ctx.email);
+				return true;
+			}
+		}),
+		setShuttleLateMinutes: t.field({
+			type: 'Boolean',
+			args: { eventId: id(), minutes: id() },
+			resolve: async (_root, { eventId, minutes }, ctx) => {
+				requirePermission(ctx.access, 'shuttles.edit', eventId);
+				await setLateMinutes(eventId, minutes);
 				return true;
 			}
 		}),

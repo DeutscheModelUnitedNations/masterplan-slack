@@ -1,15 +1,17 @@
 // Shuttles: Startorte pro Tag, Status (losgefahren/angekommen/nicht mitgefahren), Lagebild.
 import { error } from '@sveltejs/kit';
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { indexLocations } from '$lib/locations';
 import { can, type Access } from '$lib/permissions';
+import { situation, type DayInput, type Now, type Position, type Warning } from '$lib/positions';
 import { isShuttle, overlaps } from '$lib/shuttles';
 import type { ScheduleItem } from '$lib/types';
 import { db, schema } from '$api/db/db';
 import { listPeople } from './people';
-import { getDay, listItems } from './schedule';
+import { getDay, listDays, listItems } from './schedule';
 import { viewerOf } from './ownership';
 
-const { people, personDayStarts, scheduleAssignments, scheduleItems } = schema;
+const { events, locations, mutedWarnings, people, personDayStarts, scheduleAssignments, scheduleItems } = schema;
 
 // Alle Personen müssen zum Jahrgang der Veranstaltung gehören.
 export async function requirePeopleOfEvent(personIds: number[], eventId: number): Promise<void> {
@@ -125,4 +127,61 @@ export async function shuttlePeople(item: ShuttleAccess['item']): Promise<{ id: 
 		for (const p of other.personIds) if (!busy.has(p)) busy.set(p, `${other.time ?? ''} ${other.locationLabel ?? other.title}`.trim());
 	}
 	return persons.map((p) => ({ id: p.id, name: p.name, busy: busy.get(p.id) ?? null }));
+}
+
+// ---- Lagebild ---------------------------------------------------------------------
+
+export interface Lagebild {
+	lateMinutes: number;
+	positions: ({ personId: number } & Position)[];
+	warnings: (Warning & { muted: boolean })[];
+	shuttles: ScheduleItem[];
+}
+
+export function parseNow(date: unknown, minutes: unknown): Now {
+	if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) error(400, 'Ungültiges Datum.');
+	const m = Number(minutes);
+	if (!Number.isInteger(m) || m < 0 || m > 24 * 60) error(400, 'Ungültige Uhrzeit.');
+	return { date, minutes: m };
+}
+
+// Ganze Veranstaltung laden: der Tagesbeginn hängt am Ende des Vortags.
+// ponytail: alles pro Abruf neu berechnet; bei vielen hundert Personen und Polling ggf. cachen.
+export async function lagebild(dayId: number, now: Now): Promise<Lagebild> {
+	const { eventId } = await getDay(dayId);
+	const days = await listDays(eventId);
+	const dayIds = days.map((d) => d.id);
+	const [items, starts, persons, mutes, [event], allLocations] = await Promise.all([
+		listItems(dayIds),
+		db.select().from(personDayStarts).where(inArray(personDayStarts.dayId, dayIds)),
+		listPeople(eventId),
+		db.select({ key: mutedWarnings.key }).from(mutedWarnings).where(eq(mutedWarnings.eventId, eventId)),
+		db.select({ lateMinutes: events.shuttleLateMinutes }).from(events).where(eq(events.id, eventId)),
+		db.select().from(locations)
+	]);
+	const input: DayInput[] = days.map((d) => ({
+		id: d.id,
+		date: d.date,
+		items: items.filter((i) => i.dayId === d.id),
+		starts: new Map(starts.filter((s) => s.dayId === d.id).map((s) => [s.personId, s.locationId]))
+	}));
+	const { positions, warnings } = situation(input, dayId, persons, indexLocations(allLocations), now, event.lateMinutes);
+	const muted = new Set(mutes.map((m) => m.key));
+	return {
+		lateMinutes: event.lateMinutes,
+		positions: [...positions].map(([personId, pos]) => ({ personId, ...pos })),
+		warnings: warnings.map((w) => ({ ...w, muted: muted.has(w.key) })),
+		shuttles: items.filter((i) => i.dayId === dayId && isShuttle(i))
+	};
+}
+
+export async function muteWarning(eventId: number, key: unknown, muted: boolean, email: string | null): Promise<void> {
+	if (typeof key !== 'string' || !key || key.length > 300) error(400, 'Ungültige Warnung.');
+	if (muted) await db.insert(mutedWarnings).values({ eventId, key, mutedBy: email }).onConflictDoNothing();
+	else await db.delete(mutedWarnings).where(and(eq(mutedWarnings.eventId, eventId), eq(mutedWarnings.key, key)));
+}
+
+export async function setLateMinutes(eventId: number, minutes: number): Promise<void> {
+	if (!Number.isInteger(minutes) || minutes < 0 || minutes > 240) error(400, 'Bitte 0 bis 240 Minuten.');
+	await db.update(events).set({ shuttleLateMinutes: minutes }).where(eq(events.id, eventId));
 }

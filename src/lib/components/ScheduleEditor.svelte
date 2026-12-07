@@ -7,6 +7,8 @@
 	import { pickInitialDay } from '$lib/utils/dates';
 	import { indexLocations, locationCoords, locationTree } from '$lib/locations';
 	import { isShuttle, overlaps } from '$lib/shuttles';
+	import { PLANNING_KINDS, type Warning } from '$lib/positions';
+	import { toISODate } from '$lib/utils/dates';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { fetchDays, fetchItems } from '$lib/api/schedule';
 
@@ -17,7 +19,8 @@
 		eventId,
 		selectedDayId = $bindable(null),
 		refreshKey = 0,
-		canEdit
+		canEdit,
+		canSeeWarnings = false
 	}: {
 		people: Person[];
 		locations: Location[];
@@ -27,6 +30,8 @@
 		// Hochzaehlen, um Tage/Punkte neu zu laden (z.B. nach einem Import).
 		refreshKey?: number;
 		canEdit: boolean;
+		// shuttles.read: Planungswarnungen aus dem Lagebild (Shuttles passen nicht zum Plan)
+		canSeeWarnings?: boolean;
 	} = $props();
 
 	let days = $state<ScheduleDay[]>([]);
@@ -53,6 +58,18 @@
 		loadingItems = true;
 		items = await fetchItems(selectedDayId, locations);
 		loadingItems = false;
+		loadWarnings();
+	}
+
+	let warnings = $state<Warning[]>([]);
+	async function loadWarnings() {
+		const dayId = selectedDayId;
+		if (!canSeeWarnings || !dayId) return (warnings = []);
+		const now = new Date();
+		const lage = (await client.query.lagebild({
+			__args: { dayId, today: toISODate(now), minutes: now.getHours() * 60 + now.getMinutes() }
+		} as never)) as unknown as { warnings: (Warning & { muted: boolean })[] };
+		if (dayId === selectedDayId) warnings = lage.warnings.filter((w) => !w.muted && PLANNING_KINDS.includes(w.kind));
 	}
 
 	$effect(() => {
@@ -300,6 +317,17 @@
 			{#if !selectedDayId}
 				<p class="text-sm text-base-content/60">{canEdit ? 'Zuerst einen Tag anlegen.' : 'Noch keine Tage angelegt.'}</p>
 			{:else}
+			{#if warnings.length}
+				<details class="bg-warning/15 px-4 py-2 text-sm">
+					<summary class="cursor-pointer font-semibold">
+						<i class="fa-solid fa-triangle-exclamation text-warning"></i> {warnings.length} Shuttle-Warnung{warnings.length === 1 ? '' : 'en'} an diesem Tag
+					</summary>
+					<ul class="mt-2 list-disc pl-5">
+						{#each warnings as w (w.key)}<li>{w.text}</li>{/each}
+					</ul>
+					<p class="text-base-content/60 mt-1 text-xs">Stummschalten im Lagebild.</p>
+				</details>
+			{/if}
 			{#if loadingItems}
 				<span class="loading loading-spinner loading-sm"></span>
 			{:else}

@@ -186,6 +186,12 @@ export type Events = {
     orderBy?: LocationsOrderInputArgument | null | undefined,
     where?: LocationsWhereInputArgument | null | undefined
   }) => Locations[],
+  mutedWarnings: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: MutedwarningsOrderInputArgument | null | undefined,
+    where?: MutedwarningsWhereInputArgument | null | undefined
+  }) => Mutedwarnings[],
   name: String | null,
   project: String,
   shuttleLateMinutes: Int,
@@ -212,6 +218,7 @@ export type EventsWhereInputArgument = {
   items?: ScheduleitemsWhereInputArgument | null | undefined,
   kind?: EventkindEnum | null | undefined,
   locations?: LocationsWhereInputArgument | null | undefined,
+  mutedWarnings?: MutedwarningsWhereInputArgument | null | undefined,
   name?: StringWhereInputArgument | null | undefined,
   shuttleLateMinutes?: IntWhereInputArgument | null | undefined    
 };
@@ -547,6 +554,11 @@ export type Mutation = {
     id: Int,
     intoId: Int
   }) => Boolean,
+  muteWarning: (p: {
+    eventId: Int,
+    key: String,
+    muted: Boolean
+  }) => Boolean,
   refreshSlack: (p?: {
     workspace?: String | null | undefined
   }) => SlackStatus,
@@ -595,6 +607,10 @@ export type Mutation = {
   setShuttleDeparted: (p: {
     departed: Boolean,
     itemId: Int
+  }) => Boolean,
+  setShuttleLateMinutes: (p: {
+    eventId: Int,
+    minutes: Int
   }) => Boolean,
   setShuttleMissed: (p: {
     itemId: Int,
@@ -645,6 +661,38 @@ export type Mutation = {
     name: String,
     permissions: String[]
   }) => Boolean    
+};
+		
+export type Mutedwarnings = {
+  event: (p?: {
+    orderBy?: EventsOrderInputArgument | null | undefined,
+    where?: EventsWhereInputArgument | null | undefined
+  }) => Events,
+  eventId: Int,
+  id: Int,
+  key: String,
+  mutedAt: DateTime,
+  mutedBy: String | null    
+};
+		
+export type MutedwarningsOrderInputArgument = {
+  eventId?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  key?: SortingParameter | null | undefined,
+  mutedAt?: SortingParameter | null | undefined,
+  mutedBy?: SortingParameter | null | undefined    
+};
+		
+export type MutedwarningsWhereInputArgument = {
+  AND?: MutedwarningsWhereInputArgument[] | undefined,
+  NOT?: MutedwarningsWhereInputArgument | null | undefined,
+  OR?: MutedwarningsWhereInputArgument[] | undefined,
+  event?: EventsWhereInputArgument | null | undefined,
+  eventId?: IntWhereInputArgument | null | undefined,
+  id?: IntWhereInputArgument | null | undefined,
+  key?: StringWhereInputArgument | null | undefined,
+  mutedAt?: DateTimeWhereInputArgument | null | undefined,
+  mutedBy?: StringWhereInputArgument | null | undefined    
 };
 		
 export type People = {
@@ -773,6 +821,11 @@ export type Query = {
   items: (p: {
     dayId: Int
   }) => Scheduleitems[],
+  lagebild: (p: {
+    dayId: Int,
+    minutes: Int,
+    today: String
+  }) => JSON,
   locations: (p: {
     eventId: Int
   }) => Locations[],
@@ -786,9 +839,6 @@ export type Query = {
   roles: () => Roles[],
   shuttlePeople: (p: {
     itemId: Int
-  }) => JSON,
-  shuttles: (p: {
-    dayId: Int
   }) => JSON,
   slackStatus: (p?: {
     workspace?: String | null | undefined

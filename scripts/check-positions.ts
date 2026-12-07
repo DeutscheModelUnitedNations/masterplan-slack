@@ -1,0 +1,69 @@
+// Selbsttest für das Lagebild (Positionen und Warnungen): bun scripts/check-positions.ts
+import assert from 'node:assert/strict';
+import { indexLocations } from '../src/lib/locations';
+import { situation, createSituation, type DayInput } from '../src/lib/positions';
+
+const index = indexLocations([
+	{ id: 1, name: 'Hotel', parentId: null, lat: null, lng: null },
+	{ id: 2, name: 'Landtag', parentId: null, lat: null, lng: null },
+	{ id: 3, name: 'Plenarsaal', parentId: 2, lat: null, lng: null },
+	{ id: 4, name: 'Mensa', parentId: null, lat: null, lng: null }
+]);
+const item = (o: Partial<DayInput['items'][number]> & { id: number }): DayInput['items'][number] => ({
+	time: null,
+	endTime: null,
+	timeNote: null,
+	title: `Punkt ${o.id}`,
+	locationId: null,
+	fromLocationId: null,
+	locationLabel: null,
+	sortOrder: o.id,
+	personIds: [],
+	missedIds: [],
+	departedAt: null,
+	arrivedAt: null,
+	...o
+});
+
+// Person 10 startet im Hotel, 11 hat keinen Startort (= Start ihres ersten Shuttles).
+const shuttleA = item({ id: 1, time: '08:00', fromLocationId: 1, locationId: 2, personIds: [10, 11], departedAt: new Date() });
+const shuttleB = item({ id: 2, time: '08:00', fromLocationId: 4, locationId: 1, personIds: [11] });
+const plenum = item({ id: 3, time: '09:00', title: 'Plenum', locationId: 3, personIds: [10, 11] });
+const lunch = item({ id: 4, time: '12:00', title: 'Mittag', locationId: 4, personIds: [10] });
+const days: DayInput[] = [
+	{ id: 100, date: '2091-01-01', items: [shuttleA, shuttleB, plenum, lunch], starts: new Map([[10, 1]]) },
+	{ id: 101, date: '2091-01-02', items: [], starts: new Map() }
+];
+const people = [
+	{ id: 10, name: 'A' },
+	{ id: 11, name: 'B' }
+];
+const now = { date: '2091-01-01', minutes: 8 * 60 + 30 };
+
+let r = situation(days, 100, people, index, now, 10);
+const kinds = (p: number | null) => r.warnings.filter((w) => w.personId === p).map((w) => w.kind).sort();
+assert.deepEqual(r.positions.get(10), { kind: 'transit', itemId: 1 }, 'Shuttle A losgefahren: unterwegs');
+assert.deepEqual(kinds(10), ['plan_mismatch'], 'Plenarsaal liegt im Landtag (keine Warnung), Mittag in der Mensa schon');
+assert.deepEqual(kinds(11), ['chain', 'overlap', 'plan_mismatch'], 'B: zwei Shuttles um 08:00, B startet in der Mensa (ist im Landtag) und landet vor dem Plenum im Hotel');
+assert.deepEqual(kinds(null), ['late_departure'], 'Shuttle B 30 Minuten nach Beginn nicht losgefahren');
+
+// Vortag: geplant im Landtag, live noch im Hotel (A nie angekommen).
+const s = createSituation(days, index);
+assert.equal(s.dayStart(1, 10, false), 2);
+assert.equal(s.dayStart(1, 10, true), 1);
+
+// A angekommen, aber 10 nicht mitgefahren: bleibt im Hotel, hat gleich das Plenum im Landtag.
+shuttleA.arrivedAt = new Date();
+shuttleA.missedIds = [10];
+r = situation(days, 100, people, index, now, 10);
+assert.deepEqual(r.positions.get(10), { kind: 'at', locationId: 1 });
+assert.ok(r.warnings.some((w) => w.kind === 'live_mismatch' && w.personId === 10 && w.itemId === 3), 'live: verpasstes Shuttle, Plenum woanders');
+assert.deepEqual(r.positions.get(11), { kind: 'at', locationId: 2 }, 'B mit A im Landtag angekommen');
+
+// Schlüssel ändern sich mit den Daten (Stummschalten gilt dann nicht mehr).
+const before = r.warnings.find((w) => w.kind === 'plan_mismatch')!.key;
+lunch.locationId = 1;
+r = situation(days, 100, people, index, now, 10);
+assert.notEqual(r.warnings.find((w) => w.kind === 'plan_mismatch')?.key, before);
+
+console.log('positions ok');

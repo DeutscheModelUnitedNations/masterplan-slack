@@ -207,9 +207,28 @@ try {
 	check('Mitfahrende:r: angekommen wird verweigert', !!(await arrived(pax, true)).errors);
 	check('Fahrer:in: angekommen geht', !(await arrived(drv, true)).errors);
 	check('Fahrer:in: nicht mitgefahren setzen geht', !(await gql(drv, `mutation($i: Int!, $p: Int!) { setShuttleMissed(itemId: $i, personId: $p, missed: true) }`, { i: shuttle, p: pC.id })).errors);
-	const status = (await gql(sh, `query($d: Int!) { shuttles(dayId: $d) }`, { d: day.id })).data?.shuttles?.find((i: { id: number }) => i.id === shuttle);
+	const lageOf = (s: typeof sh) => gql(s, `query($d: Int!) { lagebild(dayId: $d, today: "2091-01-01", minutes: 600) }`, { d: day.id });
+	const status = (await lageOf(sh)).data?.lagebild?.shuttles?.find((i: { id: number }) => i.id === shuttle);
 	check('Shuttle-Rolle: sieht Status (losgefahren, angekommen, nicht mitgefahren)', !!status?.departedAt && !!status.arrivedAt && status.missedIds?.includes(pC.id), status);
-	check('Leserolle ohne Shuttles: Shuttle-Liste wird verweigert', !!(await gql(r, `query($d: Int!) { shuttles(dayId: $d) }`, { d: day.id })).errors);
+	check('Leserolle ohne Shuttles: Lagebild wird verweigert', !!(await lageOf(r)).errors);
+	// Lagebild: A fährt (Start Jahrgangs-Ort), ist angekommen -> im Unterort; C hat das Shuttle verpasst
+	// und keinen Startort -> bleibt am Start des Shuttles.
+	const { createLocation: locElsewhere } = await must(admin, `mutation($e: Int!) { createLocation(eventId: $e, name: "Check-Ort Mensa") { id } }`, { e: dmun.id });
+	const [elsewhere] = (await must(admin, `mutation($d: [Int!]!, $l: Int!) { createItem(dayIds: $d, title: "Check-Mittag", time: "10:00", locationId: $l) }`, { d: [day.id], l: locElsewhere.id })).createItem;
+	await must(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`, { i: elsewhere, p: pDmun.id });
+	const lage = (await lageOf(sh)).data?.lagebild;
+	check('Lagebild: Termin woanders als die Shuttles hinbringen = Warnung', lage?.warnings?.some((w: { kind: string; itemId: number }) => w.kind === 'plan_mismatch' && w.itemId === elsewhere), lage?.warnings);
+	const posOf = (p: number) => lage?.positions?.find((x: { personId: number }) => x.personId === p);
+	check('Lagebild: Fahrer:in nach Ankunft am Ziel', posOf(pDmun.id)?.kind === 'at' && posOf(pDmun.id)?.locationId === locEvent.id, posOf(pDmun.id));
+	check('Lagebild: verpasst = bleibt am Start', posOf(pC.id)?.kind === 'at' && posOf(pC.id)?.locationId === locYear.id, posOf(pC.id));
+	const mutable = lage?.warnings?.[0]?.key ?? 'check-key';
+	const mute = (s: typeof sh, on: boolean) => gql(s, `mutation($e: Int!, $k: String!, $m: Boolean!) { muteWarning(eventId: $e, key: $k, muted: $m) }`, { e: dmun.id, k: mutable, m: on });
+	check('Leserolle ohne Shuttles: stummschalten wird verweigert', !!(await mute(r, true)).errors);
+	check('Fahrer:in ohne Rolle: stummschalten wird verweigert', !!(await mute(drv, true)).errors);
+	check('Shuttle-Rolle: stummschalten geht', !(await mute(sh, true)).errors);
+	check('Lagebild: stumme Warnung ist markiert', (await lageOf(sh)).data?.lagebild?.warnings?.find((w: { key: string }) => w.key === mutable)?.muted === true);
+	check('Shuttle-Rolle: Verspätungsschwelle ändern geht', !(await gql(sh, `mutation($e: Int!) { setShuttleLateMinutes(eventId: $e, minutes: 15) }`, { e: dmun.id })).errors);
+	check('Ungültige Verspätungsschwelle wird verweigert', !!(await gql(sh, `mutation($e: Int!) { setShuttleLateMinutes(eventId: $e, minutes: 999) }`, { e: dmun.id })).errors);
 	check('Shuttle-Rolle: Person entfernen geht', !(await passengerSet(sh, pC.id, false)).errors);
 	check('Fahrer:in: Ankunft zurücknehmen geht', !(await arrived(drv, false)).errors);
 
