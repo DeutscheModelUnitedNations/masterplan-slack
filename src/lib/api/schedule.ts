@@ -33,7 +33,7 @@ export async function fetchItems(dayId: number, locations: Location[]): Promise<
 		teamInfo: true,
 		sortOrder: true,
 		location: { id: true, eventId: true, name: true, scope: true, lat: true, lng: true, parentId: true },
-		assignments: { personId: true, driver: true, missed: true }
+		assignments: { personId: true, driver: true, missed: true, addedLive: true }
 	});
 	return items.map(({ assignments, ...i }) => ({
 		...i,
@@ -43,6 +43,7 @@ export async function fetchItems(dayId: number, locations: Location[]): Promise<
 		locationLabel: itemLocationLabel(i, index) ?? i.location?.name ?? null,
 		personIds: assignments.map((a) => a.personId),
 		driverIds: assignments.filter((a) => a.driver).map((a) => a.personId),
-		missedIds: assignments.filter((a) => a.missed).map((a) => a.personId)
+		missedIds: assignments.filter((a) => a.missed).map((a) => a.personId),
+		addedIds: assignments.filter((a) => a.addedLive).map((a) => a.personId)
 	})) as ScheduleItem[];
 }

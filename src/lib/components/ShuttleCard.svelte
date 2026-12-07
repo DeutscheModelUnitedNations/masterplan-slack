@@ -65,7 +65,7 @@
 <article class="flex flex-col gap-3 {compact ? '' : 'bg-base-200 p-4'}">
 	{#if compact}
 		<span class="text-sm opacity-70">
-			{item.title} · {item.personIds.length} Personen ({drivers} Fahrer, {item.personIds.length - drivers} Mitfahrende){#if item.missedIds.length} · {item.missedIds.length} nicht mitgefahren{/if}
+			{item.title} · {item.personIds.length} Personen ({drivers} Fahrer, {item.personIds.length - drivers} Mitfahrende){#if item.missedIds.length} · {item.missedIds.length} nicht mitgefahren{/if}{#if item.addedIds.length} · {item.addedIds.length} nachträglich{/if}
 		</span>
 	{:else}
 	<div class="flex flex-wrap items-start justify-between gap-2">
@@ -73,7 +73,7 @@
 			<span class="text-sm opacity-70">{timeLabel(item) || 'ohne Uhrzeit'} · {item.title}</span>
 			<span class="text-lg font-bold"><i class="fa-solid fa-van-shuttle text-primary mr-1" aria-hidden="true"></i>{item.locationLabel}</span>
 			<span class="text-sm opacity-70">
-				{item.personIds.length} Personen ({drivers} Fahrer, {item.personIds.length - drivers} Mitfahrende){#if item.missedIds.length} · {item.missedIds.length} nicht mitgefahren{/if}
+				{item.personIds.length} Personen ({drivers} Fahrer, {item.personIds.length - drivers} Mitfahrende){#if item.missedIds.length} · {item.missedIds.length} nicht mitgefahren{/if}{#if item.addedIds.length} · {item.addedIds.length} nachträglich{/if}
 			</span>
 		</div>
 		{#if item.arrivedAt}
@@ -109,6 +109,7 @@
 						<li class="flex items-center gap-2 text-sm">
 							<span class="flex-1 truncate" class:line-through={isMissed} class:opacity-50={isMissed}>
 								{#if item.driverIds.includes(id)}<i class="fa-solid fa-steering-wheel mr-1" title="Fährt" aria-label="Fährt"></i>{/if}{nameOf.get(id) ?? `#${id}`}
+								{#if item.addedIds.includes(id)}<span class="badge badge-info badge-soft badge-xs ml-1" title="nachträglich über „Person hinzufügen“ dazugekommen">+ nachträglich</span>{/if}
 							</span>
 							<button class="btn btn-xs {isMissed ? 'btn-warning' : 'btn-ghost'}" onclick={() => missed(id, !isMissed)} aria-pressed={isMissed}>
 								{isMissed ? 'nicht mitgefahren' : 'nicht mitgefahren?'}

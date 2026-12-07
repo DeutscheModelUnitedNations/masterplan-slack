@@ -913,6 +913,7 @@ export type RolesWhereInputArgument = {
 };
 		
 export type Scheduleassignments = {
+  addedLive: Boolean,
   driver: Boolean,
   id: Int,
   item: (p?: {
@@ -929,6 +930,7 @@ export type Scheduleassignments = {
 };
 		
 export type ScheduleassignmentsOrderInputArgument = {
+  addedLive?: SortingParameter | null | undefined,
   driver?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
   itemId?: SortingParameter | null | undefined,
@@ -940,6 +942,7 @@ export type ScheduleassignmentsWhereInputArgument = {
   AND?: ScheduleassignmentsWhereInputArgument[] | undefined,
   NOT?: ScheduleassignmentsWhereInputArgument | null | undefined,
   OR?: ScheduleassignmentsWhereInputArgument[] | undefined,
+  addedLive?: BooleanWhereInputArgument | null | undefined,
   driver?: BooleanWhereInputArgument | null | undefined,
   id?: IntWhereInputArgument | null | undefined,
   item?: ScheduleitemsWhereInputArgument | null | undefined,

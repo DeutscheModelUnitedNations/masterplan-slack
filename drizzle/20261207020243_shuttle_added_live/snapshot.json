@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "9606fb0f-f9a7-4972-a2cc-baf8cea19828",
+  "prevIds": [
+    "c40af715-f3a4-4ebe-a8c4-4c90091d0bf6"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "schedule_assignments",
+        "added_live"
+      ],
+      "writes": [
+        "s|col|public.schedule_assignments.added_live",
+        "n|col|public.schedule_assignments.added_live",
+        "e|col|public.schedule_assignments.added_live"
+      ],
+      "reads": [
+        "n|tbl|public.schedule_assignments",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "schedule_assignments",
+        "name": "added_live",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

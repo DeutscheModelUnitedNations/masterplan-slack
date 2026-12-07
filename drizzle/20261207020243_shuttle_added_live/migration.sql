@@ -1,0 +1,1 @@
+ALTER TABLE "schedule_assignments" ADD COLUMN "added_live" boolean DEFAULT false NOT NULL;

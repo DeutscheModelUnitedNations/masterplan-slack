@@ -5,6 +5,7 @@ import { schemaBuilder, type ApiContext } from '$api/rumble';
 import { requireOn, requirePermission, requireSameEvent } from '$api/services/guard';
 import { setAssignment } from '$api/services/schedule';
 import {
+	addPassengerLive,
 	copyDayStarts,
 	lagebild,
 	muteWarning,
@@ -134,7 +135,8 @@ schemaBuilder.mutationFields((t) => {
 				const a = await requireDriverOrEditor(ctx, itemId);
 				if (!assigned && !a.editor) error(403, DENIED);
 				await requirePeopleOfEvent([personId], a.item.eventId);
-				await setAssignment(itemId, personId, assigned);
+				if (assigned) await addPassengerLive(itemId, personId);
+				else await setAssignment(itemId, personId, false);
 				return true;
 			}
 		})

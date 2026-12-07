@@ -135,6 +135,8 @@ export interface ScheduleItem {
 	departedAt: Date | null;
 	arrivedAt: Date | null;
 	missedIds: number[];
+	// nachträglich über „Person hinzufügen“ dazugekommen
+	addedIds: number[];
 }
 
 // Uhrzeit-Spalte für Anzeige und Slack-Nachricht: "09:00–10:30", "danach", "09:00 (danach)".

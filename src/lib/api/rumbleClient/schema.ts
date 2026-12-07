@@ -7218,6 +7218,18 @@ export const schema = {
         "name": "Scheduleassignments",
         "fields": [
           {
+            "name": "addedLive",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "driver",
             "type": {
               "kind": "NON_NULL",
@@ -7343,6 +7355,14 @@ export const schema = {
         "name": "ScheduleassignmentsOrderInputArgument",
         "inputFields": [
           {
+            "name": "addedLive",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
             "name": "driver",
             "type": {
               "kind": "ENUM",
@@ -7422,6 +7442,14 @@ export const schema = {
                   "ofType": null
                 }
               }
+            }
+          },
+          {
+            "name": "addedLive",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "BooleanWhereInputArgument",
+              "ofType": null
             }
           },
           {

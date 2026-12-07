@@ -178,6 +178,11 @@ export async function lagebild(dayId: number, now: Now): Promise<Lagebild> {
 	};
 }
 
+// „Person hinzufügen“ (Fahrer:in/Shuttle-Rolle): markiert als nachträglich; schon Eingeplante bleiben unverändert.
+export async function addPassengerLive(itemId: number, personId: number): Promise<void> {
+	await db.insert(scheduleAssignments).values({ itemId, personId, addedLive: true }).onConflictDoNothing();
+}
+
 export async function muteWarning(eventId: number, key: unknown, muted: boolean, email: string | null): Promise<void> {
 	if (typeof key !== 'string' || !key || key.length > 300) error(400, 'Ungültige Warnung.');
 	if (muted) await db.insert(mutedWarnings).values({ eventId, key, mutedBy: email }).onConflictDoNothing();

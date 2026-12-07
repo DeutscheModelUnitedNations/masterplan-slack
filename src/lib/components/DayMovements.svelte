@@ -99,13 +99,13 @@
 
 	// Wege: gleicher Tagesbeginn und gleiche Fahrten (inkl. verpasst/fährt) = eine Gruppe.
 	const routes = $derived.by(() => {
-		const groups = new Map<string, { start: number | null; legs: { s: ScheduleItem; missed: boolean; driver: boolean }[]; ids: number[] }>();
+		const groups = new Map<string, { start: number | null; legs: { s: ScheduleItem; missed: boolean; driver: boolean; added: boolean }[]; ids: number[] }>();
 		for (const p of travellers) {
 			const legs = trips
 				.filter((s) => s.personIds.includes(p.id))
-				.map((s) => ({ s, missed: s.missedIds.includes(p.id), driver: s.driverIds.includes(p.id) }));
+				.map((s) => ({ s, missed: s.missedIds.includes(p.id), driver: s.driverIds.includes(p.id), added: s.addedIds.includes(p.id) }));
 			const start = startOf.get(p.id) ?? null;
-			const key = `${start}|${legs.map((l) => `${l.s.id}${l.missed ? 'x' : ''}${l.driver ? 'd' : ''}`).join(',')}`;
+			const key = `${start}|${legs.map((l) => `${l.s.id}${l.missed ? 'x' : ''}${l.driver ? 'd' : ''}${l.added ? 'a' : ''}`).join(',')}`;
 			const g = groups.get(key) ?? { start, legs, ids: [] };
 			g.ids.push(p.id);
 			groups.set(key, g);
@@ -207,8 +207,8 @@
 					<div class="flex flex-wrap gap-1 text-xs">
 						{#each s.driverIds.filter(filter).sort(byName) as id (id)}
 							{@const missed = s.missedIds.includes(id)}
-							<span class="badge badge-sm badge-primary" class:line-through={missed} class:opacity-50={missed}>
-								<i class="fa-solid fa-steering-wheel" aria-label="Fährt"></i>{nameOf.get(id) ?? `#${id}`}
+							<span class="badge badge-sm badge-primary" class:line-through={missed} class:opacity-50={missed} class:italic={s.addedIds.includes(id)}>
+								<i class="fa-solid fa-steering-wheel" aria-label="Fährt"></i>{#if s.addedIds.includes(id)}<i class="fa-solid fa-plus" title="nachträglich hinzugefügt" aria-label="nachträglich hinzugefügt"></i>{/if}{nameOf.get(id) ?? `#${id}`}
 							</span>
 						{/each}
 						{#each riders as id (id)}
@@ -217,9 +217,10 @@
 								class="badge badge-sm bg-base-100"
 								class:line-through={missed}
 								class:opacity-50={missed}
-								title={missed ? 'nicht mitgefahren' : undefined}
+								class:italic={s.addedIds.includes(id)}
+								title={missed ? 'nicht mitgefahren' : s.addedIds.includes(id) ? 'nachträglich hinzugefügt' : undefined}
 							>
-								{nameOf.get(id) ?? `#${id}`}{#if missed}<span class="sr-only"> (nicht mitgefahren)</span>{/if}
+								{#if s.addedIds.includes(id)}<i class="fa-solid fa-plus text-info" title="nachträglich hinzugefügt" aria-label="nachträglich hinzugefügt"></i>{/if}{nameOf.get(id) ?? `#${id}`}{#if missed}<span class="sr-only"> (nicht mitgefahren)</span>{/if}
 							</span>
 						{/each}
 					</div>
@@ -283,6 +284,7 @@
 							<span class="flex items-center gap-1 text-xs opacity-60">
 								<i class="fa-solid fa-arrow-right-long" aria-hidden="true"></i>{l.s.time ?? '?'}
 								{#if l.driver}<i class="fa-solid fa-steering-wheel" aria-label="fährt"></i>{/if}
+								{#if l.added}<i class="fa-solid fa-plus text-info" title="nachträglich hinzugefügt" aria-label="nachträglich hinzugefügt"></i>{/if}
 							</span>
 							<span
 								class="badge {l.missed

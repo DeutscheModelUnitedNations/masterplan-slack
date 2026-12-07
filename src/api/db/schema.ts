@@ -166,7 +166,9 @@ export const scheduleAssignments = snakeCase.table(
 		// Nur bei Shuttles: fährt (eine:r von mehreren Fahrer:innen). Fahrer:innen ziehen mit um wie Mitfahrende.
 		driver: boolean().notNull().default(false),
 		// Shuttle: „nicht mitgefahren“ - die Person bleibt, wo sie war.
-		missed: boolean().notNull().default(false)
+		missed: boolean().notNull().default(false),
+		// Shuttle: nachträglich über „Person hinzufügen“ dazugekommen (nicht im Ablaufplan eingeplant)
+		addedLive: boolean().notNull().default(false)
 	},
 	(t) => [unique('schedule_assignments_item_person').on(t.itemId, t.personId), index('schedule_assignments_person').on(t.personId)]
 );

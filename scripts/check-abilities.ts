@@ -195,7 +195,12 @@ try {
 		gql(s, `mutation($i: Int!, $p: Int!, $a: Boolean!) { setShuttlePassenger(itemId: $i, personId: $p, assigned: $a) }`, { i: shuttle, p: personId, a: assigned });
 	const departed = (s: typeof drv, on: boolean) => gql(s, `mutation($i: Int!, $d: Boolean!) { setShuttleDeparted(itemId: $i, departed: $d) }`, { i: shuttle, d: on });
 	const arrived = (s: typeof drv, on: boolean) => gql(s, `mutation($i: Int!, $a: Boolean!) { setShuttleArrived(itemId: $i, arrived: $a) }`, { i: shuttle, a: on });
+	const lageOf = (s: typeof sh) => gql(s, `query($d: Int!) { lagebild(dayId: $d, today: "2091-01-01", minutes: 600) }`, { d: day.id });
 	check('Fahrer:in: Person hinzufügen geht', !(await passengerSet(drv, pC.id, true)).errors);
+	{
+		const added = (await lageOf(sh)).data?.lagebild?.shuttles?.find((i: { id: number }) => i.id === shuttle);
+		check('Hinzugefügte Person ist als nachträglich markiert, Eingeplante nicht', added?.addedIds?.includes(pC.id) && !added.addedIds.includes(pDmun.id), added?.addedIds);
+	}
 	check('Fahrer:in: Person aus fremdem Jahrgang hinzufügen wird verweigert', !!(await passengerSet(drv, pMunsh.id, true)).errors);
 	check('Fahrer:in: Person entfernen wird verweigert', !!(await passengerSet(drv, pC.id, false)).errors);
 	const roster = (await gql(drv, `query($i: Int!) { shuttlePeople(itemId: $i) }`, { i: shuttle })).data?.shuttlePeople;
@@ -207,7 +212,6 @@ try {
 	check('Mitfahrende:r: angekommen wird verweigert', !!(await arrived(pax, true)).errors);
 	check('Fahrer:in: angekommen geht', !(await arrived(drv, true)).errors);
 	check('Fahrer:in: nicht mitgefahren setzen geht', !(await gql(drv, `mutation($i: Int!, $p: Int!) { setShuttleMissed(itemId: $i, personId: $p, missed: true) }`, { i: shuttle, p: pC.id })).errors);
-	const lageOf = (s: typeof sh) => gql(s, `query($d: Int!) { lagebild(dayId: $d, today: "2091-01-01", minutes: 600) }`, { d: day.id });
 	const status = (await lageOf(sh)).data?.lagebild?.shuttles?.find((i: { id: number }) => i.id === shuttle);
 	check('Shuttle-Rolle: sieht Status (losgefahren, angekommen, nicht mitgefahren)', !!status?.departedAt && !!status.arrivedAt && status.missedIds?.includes(pC.id), status);
 	check('Leserolle ohne Shuttles: Lagebild wird verweigert', !!(await lageOf(r)).errors);

@@ -269,6 +269,7 @@
 						<label class="label cursor-pointer justify-start gap-2 text-sm min-w-0 flex-1">
 							<input type="checkbox" class="checkbox checkbox-sm" checked={itemPersonIds.has(p.id)} onchange={() => togglePerson(p.id)} />
 							<span class="truncate">{p.name}</span>
+							{#if item?.addedIds.includes(p.id)}<i class="fa-solid fa-plus text-info" title="nachträglich hinzugefügt" aria-label="nachträglich hinzugefügt"></i>{/if}
 							{#if clash}
 								<i
 									class="fa-solid fa-triangle-exclamation text-warning"
