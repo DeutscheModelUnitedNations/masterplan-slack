@@ -2,7 +2,8 @@ import { error } from '@sveltejs/kit';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { bestSlackMatch, matchQuality } from '$lib/matching';
 import { timeLabel, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackUser } from '$lib/types';
-import { indexLocations, locationCoords, locationPath } from '$lib/locations';
+import { indexLocations, locationCoords } from '$lib/locations';
+import { itemLocationLabel } from '$lib/shuttles';
 import { db, schema, type Executor } from '$api/db/db';
 import { listPeople } from './people';
 
@@ -101,10 +102,12 @@ export async function listItems(dayIds: number[], q: Executor = db): Promise<Sch
 		title: item.title,
 		locationId: item.locationId,
 		location: location && { ...location, ...(locationCoords(location.id, index) ?? {}) },
-		locationLabel: locationPath(item.locationId, index),
+		fromLocationId: item.fromLocationId,
+		locationLabel: itemLocationLabel(item, index),
 		teamInfo: item.teamInfo,
 		sortOrder: item.sortOrder,
-		personIds: assignments.filter((a) => a.itemId === item.id).map((a) => a.personId)
+		personIds: assignments.filter((a) => a.itemId === item.id).map((a) => a.personId),
+		driverIds: assignments.filter((a) => a.itemId === item.id && a.driver).map((a) => a.personId)
 	}));
 }
 
@@ -114,18 +117,23 @@ export interface ItemInput {
 	timeNote?: unknown;
 	title?: unknown;
 	locationId?: number | null;
+	fromLocationId?: number | null;
 	teamInfo?: unknown;
 }
 
 function itemValues(input: ItemInput) {
 	const title = typeof input.title === 'string' ? input.title.trim() : '';
 	if (!title) error(400, 'Programmpunkt fehlt.');
+	const fromLocationId = input.fromLocationId || null;
+	if (fromLocationId != null && !input.locationId) error(400, 'Ein Shuttle braucht ein Ziel (Ort).');
+	if (fromLocationId != null && fromLocationId === input.locationId) error(400, 'Start und Ziel des Shuttles sind gleich.');
 	return {
 		time: parseTime(input.time),
 		endTime: parseTime(input.endTime),
 		timeNote: note(input.timeNote),
 		title,
 		locationId: input.locationId || null,
+		fromLocationId,
 		teamInfo: Boolean(input.teamInfo)
 	};
 }
@@ -162,8 +170,14 @@ export async function deleteItem(id: number): Promise<void> {
 	await db.delete(scheduleItems).where(eq(scheduleItems.id, id));
 }
 
-export async function setAssignment(itemId: number, personId: number, assigned: boolean): Promise<void> {
-	if (assigned) await db.insert(scheduleAssignments).values({ itemId, personId }).onConflictDoNothing();
+// driver weggelassen: bestehende Markierung bleibt (bzw. neu: keine Fahrer:in).
+export async function setAssignment(itemId: number, personId: number, assigned: boolean, driver?: boolean | null): Promise<void> {
+	if (assigned && driver != null)
+		await db
+			.insert(scheduleAssignments)
+			.values({ itemId, personId, driver })
+			.onConflictDoUpdate({ target: [scheduleAssignments.itemId, scheduleAssignments.personId], set: { driver } });
+	else if (assigned) await db.insert(scheduleAssignments).values({ itemId, personId }).onConflictDoNothing();
 	else await db.delete(scheduleAssignments).where(and(eq(scheduleAssignments.itemId, itemId), eq(scheduleAssignments.personId, personId)));
 }
 

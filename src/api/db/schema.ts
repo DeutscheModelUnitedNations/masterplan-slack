@@ -127,6 +127,8 @@ export const scheduleItems = snakeCase.table(
 		timeNote: text(),
 		title: text().notNull(),
 		locationId: integer().references(() => locations.id, { onDelete: 'set null' }),
+		// Gesetzt = Shuttle von hier nach locationId. Wo eine Person ist, ergibt sich aus ihren Shuttles.
+		fromLocationId: integer().references(() => locations.id, { onDelete: 'set null' }),
 		teamInfo: boolean().notNull().default(false),
 		sortOrder: integer().notNull().default(0)
 	},
@@ -149,7 +151,9 @@ export const scheduleAssignments = snakeCase.table(
 			.references(() => scheduleItems.id, { onDelete: 'cascade' }),
 		personId: integer()
 			.notNull()
-			.references(() => people.id, { onDelete: 'cascade' })
+			.references(() => people.id, { onDelete: 'cascade' }),
+		// Nur bei Shuttles: fährt (eine:r von mehreren Fahrer:innen). Fahrer:innen ziehen mit um wie Mitfahrende.
+		driver: boolean().notNull().default(false)
 	},
 	(t) => [unique('schedule_assignments_item_person').on(t.itemId, t.personId), index('schedule_assignments_person').on(t.personId)]
 );

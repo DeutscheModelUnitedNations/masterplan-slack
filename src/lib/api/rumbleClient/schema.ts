@@ -3144,6 +3144,57 @@ export const schema = {
               }
             },
             "args": []
+          },
+          {
+            "name": "shuttlesFrom",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "kind": "LIST",
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Scheduleitems",
+                    "kind": "OBJECT",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "args": [
+              {
+                "name": "limit",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "offset",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "orderBy",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "ScheduleitemsOrderInputArgument",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "ScheduleitemsWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
           }
         ],
         "interfaces": []
@@ -3335,6 +3386,14 @@ export const schema = {
             "type": {
               "kind": "ENUM",
               "name": "ScopeEnum",
+              "ofType": null
+            }
+          },
+          {
+            "name": "shuttlesFrom",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "ScheduleitemsWhereInputArgument",
               "ofType": null
             }
           }
@@ -3615,6 +3674,14 @@ export const schema = {
                 "type": {
                   "kind": "SCALAR",
                   "name": "String",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "fromLocationId",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
                   "ofType": null
                 }
               },
@@ -4239,6 +4306,14 @@ export const schema = {
                 }
               },
               {
+                "name": "driver",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
+                }
+              },
+              {
                 "name": "itemId",
                 "type": {
                   "kind": "NON_NULL",
@@ -4545,6 +4620,14 @@ export const schema = {
                 "type": {
                   "kind": "SCALAR",
                   "name": "String",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "fromLocationId",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
                   "ofType": null
                 }
               },
@@ -5980,6 +6063,18 @@ export const schema = {
         "name": "Scheduleassignments",
         "fields": [
           {
+            "name": "driver",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "id",
             "type": {
               "kind": "NON_NULL",
@@ -6081,6 +6176,14 @@ export const schema = {
         "name": "ScheduleassignmentsOrderInputArgument",
         "inputFields": [
           {
+            "name": "driver",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
             "name": "id",
             "type": {
               "kind": "ENUM",
@@ -6144,6 +6247,14 @@ export const schema = {
                   "ofType": null
                 }
               }
+            }
+          },
+          {
+            "name": "driver",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "BooleanWhereInputArgument",
+              "ofType": null
             }
           },
           {
@@ -6623,6 +6734,41 @@ export const schema = {
             "args": []
           },
           {
+            "name": "fromLocation",
+            "type": {
+              "kind": "OBJECT",
+              "name": "Locations",
+              "ofType": null
+            },
+            "args": [
+              {
+                "name": "orderBy",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "LocationsOrderInputArgument",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "where",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "LocationsWhereInputArgument",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "fromLocationId",
+            "type": {
+              "kind": "SCALAR",
+              "name": "Int",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
             "name": "id",
             "type": {
               "kind": "NON_NULL",
@@ -6748,6 +6894,14 @@ export const schema = {
           },
           {
             "name": "eventId",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "fromLocationId",
             "type": {
               "kind": "ENUM",
               "name": "SortingParameter",
@@ -6894,6 +7048,22 @@ export const schema = {
           },
           {
             "name": "eventId",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IntWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "fromLocation",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "LocationsWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "fromLocationId",
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "IntWhereInputArgument",

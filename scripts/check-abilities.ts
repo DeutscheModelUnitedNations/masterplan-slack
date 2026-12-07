@@ -156,6 +156,20 @@ try {
 	const notMine = (await gql(await login('check.a.other@example.invalid'), `{ mySchedule }`)).data?.mySchedule;
 	check('Mein Plan: ähnliche E-Mail sieht nichts', notMine?.match === null && notMine.days.length === 0, notMine);
 
+	// ---- Shuttles ----
+	check('Shuttle ohne Ziel wird verweigert', !!(await gql(admin, `mutation($d: [Int!]!, $f: Int!) { createItem(dayIds: $d, title: "x", fromLocationId: $f) }`, { d: [day.id], f: locYear.id })).errors);
+	const { createLocation: locMunsh } = await must(admin, `mutation($e: Int!) { createLocation(eventId: $e, name: "Check-Ort MUN-SH") { id } }`, { e: munsh.id });
+	check('Shuttle-Start aus fremder Veranstaltung wird verweigert', !!(await gql(admin, `mutation($d: [Int!]!, $f: Int!, $l: Int!) { createItem(dayIds: $d, title: "x", fromLocationId: $f, locationId: $l) }`, { d: [day.id], f: locMunsh.id, l: locYear.id })).errors);
+	const [shuttle] = (await must(admin, `mutation($d: [Int!]!, $f: Int!, $l: Int!) { createItem(dayIds: $d, title: "Check-Shuttle", time: "08:00", fromLocationId: $f, locationId: $l) }`, { d: [day.id], f: locYear.id, l: locEvent.id })).createItem;
+	await must(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true, driver: true) }`, { i: shuttle, p: pDmun.id });
+	await must(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`, { i: shuttle, p: pDmun.id });
+	const sItems = (await must(admin, `query($d: Int!) { items(dayId: $d) { id fromLocationId assignments { personId driver } } }`, { d: day.id })).items;
+	const sRow = sItems.find((i: { id: number }) => i.id === shuttle);
+	check('Fahrer-Markierung bleibt bei erneutem Zuordnen ohne driver', sRow?.fromLocationId === locYear.id && sRow.assignments[0]?.driver === true, sRow);
+	const sMine = (await gql(await login('check.a@example.invalid'), `{ mySchedule }`)).data?.mySchedule;
+	const sLabel = sMine?.days?.[0]?.items?.find((i: { id: number }) => i.id === shuttle)?.locationLabel;
+	check('Mein Plan: Shuttle als „Start → Ziel“', sLabel === 'Check-Ort Jahrgang → Check-Ort Jahrgang › Check-Ort Veranstaltung', sLabel);
+
 	// ---- Querverweise: Person aus einer anderen Veranstaltung ----
 	check('fremde Person lässt sich keinem Programmpunkt zuordnen', !!(await gql(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`, { i: itemId, p: pMunsh.id })).errors);
 	const { createDay: vbtDay } = await must(admin, `mutation($e: Int!) { createDay(eventId: $e, label: "Check-VBT-Tag") { id } }`, { e: dmunVbt.id });

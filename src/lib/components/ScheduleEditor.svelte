@@ -6,6 +6,7 @@
 	import DayTabs from './DayTabs.svelte';
 	import { pickInitialDay } from '$lib/utils/dates';
 	import { indexLocations, locationCoords, locationTree } from '$lib/locations';
+	import { isShuttle, overlaps } from '$lib/shuttles';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { fetchDays, fetchItems } from '$lib/api/schedule';
 
@@ -120,6 +121,9 @@
 	let itemTimeNote = $state('');
 	let itemTitle = $state('');
 	let itemLocationId = $state<number | null>(null);
+	let itemShuttle = $state(false);
+	let itemFromLocationId = $state<number | null>(null);
+	let itemDriverIds = $state<Set<number>>(new Set());
 	let itemTeamInfo = $state(false);
 	let itemPersonIds = $state<Set<number>>(new Set());
 	let personFilter = $state('');
@@ -134,6 +138,9 @@
 		itemTimeNote = '';
 		itemTitle = '';
 		itemLocationId = null;
+		itemShuttle = false;
+		itemFromLocationId = null;
+		itemDriverIds = new Set();
 		itemTeamInfo = false;
 		itemPersonIds = new Set();
 		personFilter = '';
@@ -149,6 +156,9 @@
 		itemTimeNote = item.timeNote ?? '';
 		itemTitle = item.title;
 		itemLocationId = item.locationId;
+		itemShuttle = isShuttle(item);
+		itemFromLocationId = item.fromLocationId;
+		itemDriverIds = new Set(item.driverIds);
 		itemTeamInfo = item.teamInfo;
 		itemPersonIds = new Set(item.personIds);
 		personFilter = '';
@@ -166,10 +176,33 @@
 
 	function togglePerson(id: number) {
 		const next = new Set(itemPersonIds);
-		if (next.has(id)) next.delete(id);
-		else next.add(id);
+		if (next.has(id)) {
+			next.delete(id);
+			toggleDriver(id, false);
+		} else next.add(id);
 		itemPersonIds = next;
 	}
+
+	function toggleDriver(id: number, on = !itemDriverIds.has(id)) {
+		const next = new Set(itemDriverIds);
+		if (on) next.add(id);
+		else next.delete(id);
+		itemDriverIds = next;
+		if (on && !itemPersonIds.has(id)) itemPersonIds = new Set([...itemPersonIds, id]);
+	}
+
+	// Wer sitzt am selben Tag schon in einem anderen Shuttle, das sich mit diesem überschneidet?
+	const overlapping = $derived.by(() => {
+		const out = new Map<number, ScheduleItem>();
+		if (!itemShuttle) return out;
+		const self = { time: itemTime || null, endTime: itemEndTime || null };
+		for (const other of items) {
+			if (other.id === editingItem?.id || !isShuttle(other) || !overlaps(self, other)) continue;
+			for (const p of other.personIds) if (!out.has(p)) out.set(p, other);
+		}
+		return out;
+	});
+	const driverCount = $derived([...itemDriverIds].filter((id) => itemPersonIds.has(id)).length);
 
 	function addGroupMembers() {
 		if (groupToAdd == null) return;
@@ -191,6 +224,7 @@
 			timeNote: itemTimeNote.trim() || null,
 			title: itemTitle.trim(),
 			locationId: itemLocationId,
+			fromLocationId: itemShuttle ? itemFromLocationId : null,
 			teamInfo: itemTeamInfo
 		};
 
@@ -205,12 +239,15 @@
 		}
 
 		const before = new Set(editingItem?.personIds ?? []);
+		const driversBefore = new Set(editingItem?.driverIds ?? []);
+		const isDriver = (id: number) => itemShuttle && itemDriverIds.has(id);
 		const toAdd = [...itemPersonIds].filter((id) => !before.has(id));
 		const toRemove = [...before].filter((id) => !itemPersonIds.has(id));
+		const driverChanged = [...itemPersonIds].filter((id) => before.has(id) && isDriver(id) !== driversBefore.has(id));
 		const affectedIds = [itemId!, ...repeatedIds];
 		await Promise.all(
 			affectedIds.flatMap((id) => [
-				...toAdd.map((personId) => setAssignment(id, personId, true)),
+				...[...toAdd, ...driverChanged].map((personId) => setAssignment(id, personId, true, isDriver(personId))),
 				...toRemove.map((personId) => setAssignment(id, personId, false))
 			])
 		);
@@ -219,8 +256,8 @@
 		await loadItems();
 	}
 
-	function setAssignment(itemId: number, personId: number, assigned: boolean) {
-		return client.mutate.setAssignment({ __args: { itemId, personId, assigned } });
+	function setAssignment(itemId: number, personId: number, assigned: boolean, driver?: boolean) {
+		return client.mutate.setAssignment({ __args: { itemId, personId, assigned, driver } });
 	}
 
 	async function removeItem(id: number) {
@@ -334,8 +371,23 @@
 					<legend class="fieldset-legend">Programmpunkt</legend>
 					<input class="input input-bordered w-full" bind:value={itemTitle} />
 				</fieldset>
+				<label class="label cursor-pointer gap-2 col-span-2 sm:col-span-4">
+					<input type="checkbox" class="toggle toggle-sm" bind:checked={itemShuttle} />
+					<span class="label-text"><i class="fa-solid fa-van-shuttle"></i> Shuttle – bringt die eingeteilten Personen von einem Ort zum anderen</span>
+				</label>
+				{#if itemShuttle}
+					<fieldset class="fieldset sm:col-span-2">
+						<legend class="fieldset-legend">Von</legend>
+						<select class="select select-bordered w-full" bind:value={itemFromLocationId}>
+							<option value={null}>Startort wählen…</option>
+							{#each locationTree(locations) as { loc, depth } (loc.id)}
+								<option value={loc.id}>{'\u00a0\u00a0'.repeat(depth)}{loc.name}</option>
+							{/each}
+						</select>
+					</fieldset>
+				{/if}
 				<fieldset class="fieldset sm:col-span-2">
-					<legend class="fieldset-legend">Ort</legend>
+					<legend class="fieldset-legend">{itemShuttle ? 'Nach' : 'Ort'}</legend>
 					<select class="select select-bordered w-full" bind:value={itemLocationId}>
 						<option value={null}>Keine Location</option>
 						{#each locationTree(locations) as { loc, depth } (loc.id)}
@@ -379,7 +431,8 @@
 					<select class="select select-bordered select-sm flex-1" bind:value={groupToAdd}>
 						<option value={null}>Gruppe übernehmen…</option>
 						{#each groups as group (group.id)}
-							<option value={group.id}>{group.name} ({group.personIds.length})</option>
+							{@const added = group.personIds.filter((id) => !itemPersonIds.has(id)).length}
+							<option value={group.id}>{group.name} ({group.personIds.length}{added && added < group.personIds.length ? `, +${added} neu` : ''})</option>
 						{/each}
 					</select>
 					<button class="btn btn-outline btn-sm" onclick={addGroupMembers} disabled={groupToAdd == null}>
@@ -389,28 +442,61 @@
 			{/if}
 
 			<div class="mt-4">
-				<div class="flex items-center justify-between mb-1">
-					<span class="text-sm font-semibold">Personen</span>
+				<div class="flex items-center justify-between mb-1 gap-2">
+					<span class="text-sm font-semibold">
+						Personen
+						<span class="font-normal text-base-content/60" aria-live="polite">
+							· {itemPersonIds.size}{#if itemShuttle} ({driverCount} Fahrer, {itemPersonIds.size - driverCount} Mitfahrende){/if}
+						</span>
+					</span>
 					<input class="input input-bordered input-xs" placeholder="Filtern…" bind:value={personFilter} />
 				</div>
 				<div class="grid grid-cols-2 sm:grid-cols-3 gap-1 max-h-56 overflow-auto border border-base-300 p-2">
 					{#each filteredPeople as p (p.id)}
-						<label class="label cursor-pointer justify-start gap-2 text-sm">
-							<input
-								type="checkbox"
-								class="checkbox checkbox-sm"
-								checked={itemPersonIds.has(p.id)}
-								onchange={() => togglePerson(p.id)}
-							/>
-							<span class="truncate">{p.name}</span>
-						</label>
+						{@const clash = overlapping.get(p.id)}
+						<div class="flex items-center gap-1">
+							<label class="label cursor-pointer justify-start gap-2 text-sm min-w-0 flex-1">
+								<input
+									type="checkbox"
+									class="checkbox checkbox-sm"
+									checked={itemPersonIds.has(p.id)}
+									onchange={() => togglePerson(p.id)}
+								/>
+								<span class="truncate">{p.name}</span>
+								{#if clash}
+									<i
+										class="fa-solid fa-triangle-exclamation text-warning"
+										title="Sitzt {clash.time ?? ''}{clash.endTime ? `–${clash.endTime}` : ''} schon im Shuttle {clash.locationLabel ?? clash.title}"
+										aria-label="Sitzt zur gleichen Zeit in einem anderen Shuttle"
+									></i>
+								{/if}
+							</label>
+							{#if itemShuttle}
+								<button
+									type="button"
+									class="btn btn-xs btn-square {itemDriverIds.has(p.id) ? 'btn-primary' : 'btn-ghost opacity-40'}"
+									title="Fährt dieses Shuttle"
+									aria-label="{p.name} fährt"
+									aria-pressed={itemDriverIds.has(p.id)}
+									onclick={() => toggleDriver(p.id)}
+								>
+									<i class="fa-solid fa-steering-wheel"></i>
+								</button>
+							{/if}
+						</div>
 					{/each}
 				</div>
 			</div>
 
 			<div class="modal-action">
 				<button class="btn" onclick={() => (showItemModal = false)}>Abbrechen</button>
-				<button class="btn btn-primary" onclick={saveItem} disabled={!itemTitle.trim()}>Speichern</button>
+				<button
+					class="btn btn-primary"
+					onclick={saveItem}
+					disabled={!itemTitle.trim() || (itemShuttle && (itemFromLocationId == null || itemLocationId == null))}
+				>
+					Speichern
+				</button>
 			</div>
 		</div>
 		<button class="modal-backdrop" onclick={() => (showItemModal = false)} aria-label="Schließen"></button>

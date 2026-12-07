@@ -28,7 +28,8 @@ export const relations = defineRelations(schema, (r) => ({
 	scheduleItems: {
 		day: r.one.scheduleDays({ from: r.scheduleItems.dayId, to: r.scheduleDays.id, optional: false }),
 		event: r.one.events({ from: r.scheduleItems.eventId, to: r.events.id, optional: false }),
-		location: r.one.locations({ from: r.scheduleItems.locationId, to: r.locations.id }),
+		location: r.one.locations({ from: r.scheduleItems.locationId, to: r.locations.id, alias: 'item_location' }),
+		fromLocation: r.one.locations({ from: r.scheduleItems.fromLocationId, to: r.locations.id, alias: 'item_from_location' }),
 		assignments: r.many.scheduleAssignments()
 	},
 	scheduleAssignments: {
@@ -39,7 +40,8 @@ export const relations = defineRelations(schema, (r) => ({
 		event: r.one.events({ from: r.locations.eventId, to: r.events.id, optional: false }),
 		parent: r.one.locations({ from: r.locations.parentId, to: r.locations.id, alias: 'location_parent' }),
 		children: r.many.locations({ alias: 'location_parent' }),
-		items: r.many.scheduleItems()
+		items: r.many.scheduleItems({ alias: 'item_location' }),
+		shuttlesFrom: r.many.scheduleItems({ alias: 'item_from_location' })
 	},
 	groups: {
 		event: r.one.events({ from: r.groups.eventId, to: r.events.id, optional: false }),

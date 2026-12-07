@@ -120,11 +120,15 @@ export interface ScheduleItem {
 	locationId: number | null;
 	// Koordinaten ggf. vom Eltern-Ort geerbt
 	location: Location | null;
-	// Voller Pfad "Landtag › Plenarsaal" für Anzeige und Slack
+	// Gesetzt = Shuttle von hier nach locationId (siehe $lib/shuttles)
+	fromLocationId: number | null;
+	// Voller Pfad "Landtag › Plenarsaal" bzw. bei Shuttles "Hotel → Landtag", für Anzeige und Slack
 	locationLabel: string | null;
 	teamInfo: boolean;
 	sortOrder: number;
 	personIds: number[];
+	// Teilmenge von personIds: fahren das Shuttle
+	driverIds: number[];
 }
 
 // Uhrzeit-Spalte für Anzeige und Slack-Nachricht: "09:00–10:30", "danach", "09:00 (danach)".

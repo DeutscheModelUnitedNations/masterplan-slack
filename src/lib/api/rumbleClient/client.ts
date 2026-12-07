@@ -407,7 +407,13 @@ export type Locations = {
     where?: LocationsWhereInputArgument | null | undefined
   }) => Locations | null,
   parentId: Int | null,
-  scope: ScopeEnum    
+  scope: ScopeEnum,
+  shuttlesFrom: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: ScheduleitemsOrderInputArgument | null | undefined,
+    where?: ScheduleitemsWhereInputArgument | null | undefined
+  }) => Scheduleitems[]    
 };
 		
 export type LocationsOrderInputArgument = {
@@ -434,7 +440,8 @@ export type LocationsWhereInputArgument = {
   name?: StringWhereInputArgument | null | undefined,
   parent?: LocationsWhereInputArgument | null | undefined,
   parentId?: IntWhereInputArgument | null | undefined,
-  scope?: ScopeEnum | null | undefined    
+  scope?: ScopeEnum | null | undefined,
+  shuttlesFrom?: ScheduleitemsWhereInputArgument | null | undefined    
 };
 		
 export type MessageEntry = {
@@ -467,6 +474,7 @@ export type Mutation = {
   createItem: (p: {
     dayIds: Int[],
     endTime?: String | null | undefined,
+    fromLocationId?: Int | null | undefined,
     locationId?: Int | null | undefined,
     teamInfo?: Boolean | null | undefined,
     time?: String | null | undefined,
@@ -540,6 +548,7 @@ export type Mutation = {
   }) => String,
   setAssignment: (p: {
     assigned: Boolean,
+    driver?: Boolean | null | undefined,
     itemId: Int,
     personId: Int
   }) => Boolean,
@@ -575,6 +584,7 @@ export type Mutation = {
   updateItem: (p: {
     dayId: Int,
     endTime?: String | null | undefined,
+    fromLocationId?: Int | null | undefined,
     id: Int,
     locationId?: Int | null | undefined,
     teamInfo?: Boolean | null | undefined,
@@ -759,6 +769,7 @@ export type RolesWhereInputArgument = {
 };
 		
 export type Scheduleassignments = {
+  driver: Boolean,
   id: Int,
   item: (p?: {
     orderBy?: ScheduleitemsOrderInputArgument | null | undefined,
@@ -773,6 +784,7 @@ export type Scheduleassignments = {
 };
 		
 export type ScheduleassignmentsOrderInputArgument = {
+  driver?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
   itemId?: SortingParameter | null | undefined,
   personId?: SortingParameter | null | undefined    
@@ -782,6 +794,7 @@ export type ScheduleassignmentsWhereInputArgument = {
   AND?: ScheduleassignmentsWhereInputArgument[] | undefined,
   NOT?: ScheduleassignmentsWhereInputArgument | null | undefined,
   OR?: ScheduleassignmentsWhereInputArgument[] | undefined,
+  driver?: BooleanWhereInputArgument | null | undefined,
   id?: IntWhereInputArgument | null | undefined,
   item?: ScheduleitemsWhereInputArgument | null | undefined,
   itemId?: IntWhereInputArgument | null | undefined,
@@ -846,6 +859,11 @@ export type Scheduleitems = {
     where?: EventsWhereInputArgument | null | undefined
   }) => Events,
   eventId: Int,
+  fromLocation: (p?: {
+    orderBy?: LocationsOrderInputArgument | null | undefined,
+    where?: LocationsWhereInputArgument | null | undefined
+  }) => Locations | null,
+  fromLocationId: Int | null,
   id: Int,
   location: (p?: {
     orderBy?: LocationsOrderInputArgument | null | undefined,
@@ -863,6 +881,7 @@ export type ScheduleitemsOrderInputArgument = {
   dayId?: SortingParameter | null | undefined,
   endTime?: SortingParameter | null | undefined,
   eventId?: SortingParameter | null | undefined,
+  fromLocationId?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
   locationId?: SortingParameter | null | undefined,
   sortOrder?: SortingParameter | null | undefined,
@@ -882,6 +901,8 @@ export type ScheduleitemsWhereInputArgument = {
   endTime?: StringWhereInputArgument | null | undefined,
   event?: EventsWhereInputArgument | null | undefined,
   eventId?: IntWhereInputArgument | null | undefined,
+  fromLocation?: LocationsWhereInputArgument | null | undefined,
+  fromLocationId?: IntWhereInputArgument | null | undefined,
   id?: IntWhereInputArgument | null | undefined,
   location?: LocationsWhereInputArgument | null | undefined,
   locationId?: IntWhereInputArgument | null | undefined,

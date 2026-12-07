@@ -1,5 +1,6 @@
 // Tage und Programmpunkte über GraphQL, in die Form der App-Typen gebracht.
-import { indexLocations, locationCoords, locationPath } from '$lib/locations';
+import { indexLocations, locationCoords } from '$lib/locations';
+import { itemLocationLabel } from '$lib/shuttles';
 import type { Location, ScheduleDay, ScheduleItem } from '$lib/types';
 import { client } from './rumbleClient/client';
 
@@ -25,17 +26,19 @@ export async function fetchItems(dayId: number, locations: Location[]): Promise<
 		timeNote: true,
 		title: true,
 		locationId: true,
+		fromLocationId: true,
 		teamInfo: true,
 		sortOrder: true,
 		location: { id: true, eventId: true, name: true, scope: true, lat: true, lng: true, parentId: true },
-		assignments: { personId: true }
+		assignments: { personId: true, driver: true }
 	});
 	return items.map(({ assignments, ...i }) => ({
 		...i,
 		time: hhmm(i.time),
 		endTime: hhmm(i.endTime),
 		location: i.location ? { ...i.location, ...(locationCoords(i.location.id, index) ?? {}) } : null,
-		locationLabel: locationPath(i.locationId, index) ?? i.location?.name ?? null,
-		personIds: assignments.map((a) => a.personId)
+		locationLabel: itemLocationLabel(i, index) ?? i.location?.name ?? null,
+		personIds: assignments.map((a) => a.personId),
+		driverIds: assignments.filter((a) => a.driver).map((a) => a.personId)
 	})) as ScheduleItem[];
 }

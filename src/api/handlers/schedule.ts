@@ -33,7 +33,13 @@ schemaBuilder.mutationFields((t) => {
 		timeNote: t.arg.string(),
 		title: t.arg.string({ required: true }),
 		locationId: t.arg.int(),
+		// gesetzt = Shuttle von hier nach locationId
+		fromLocationId: t.arg.int(),
 		teamInfo: t.arg.boolean()
+	};
+	const sameEventLocations = async (input: { locationId?: number | null; fromLocationId?: number | null }, eventId: number) => {
+		if (input.locationId) await requireSameEvent('location', input.locationId, eventId);
+		if (input.fromLocationId) await requireSameEvent('location', input.fromLocationId, eventId);
 	};
 	return {
 		createDay: t.drizzleField({
@@ -72,7 +78,7 @@ schemaBuilder.mutationFields((t) => {
 				if (days.length === 0) return [];
 				const eventId = await requireOn(ctx.access, 'schedule.edit', 'day', days[0]);
 				for (const d of days.slice(1)) await requireSameEvent('day', d, eventId);
-				if (input.locationId) await requireSameEvent('location', input.locationId, eventId);
+				await sameEventLocations(input, eventId);
 				return createItemOnDays(await Promise.all(days.map(getDay)), input);
 			}
 		}),
@@ -83,7 +89,7 @@ schemaBuilder.mutationFields((t) => {
 			resolve: async (_root, { id, dayId, ...input }, ctx) => {
 				const eventId = await requireOn(ctx.access, 'schedule.edit', 'item', id);
 				await requireSameEvent('day', dayId, eventId);
-				if (input.locationId) await requireSameEvent('location', input.locationId, eventId);
+				await sameEventLocations(input, eventId);
 				await updateItem(id, dayId, input);
 				return true;
 			}
@@ -99,11 +105,12 @@ schemaBuilder.mutationFields((t) => {
 		}),
 		setAssignment: t.field({
 			type: 'Boolean',
-			args: { itemId: t.arg.int({ required: true }), personId: t.arg.int({ required: true }), assigned: t.arg.boolean({ required: true }) },
-			resolve: async (_root, { itemId, personId, assigned }, ctx) => {
+			// driver: nur bei Shuttles sinnvoll; weggelassen bleibt die Markierung, wie sie ist.
+			args: { itemId: t.arg.int({ required: true }), personId: t.arg.int({ required: true }), assigned: t.arg.boolean({ required: true }), driver: t.arg.boolean() },
+			resolve: async (_root, { itemId, personId, assigned, driver }, ctx) => {
 				const eventId = await requireOn(ctx.access, 'schedule.edit', 'item', itemId);
 				await requireSameEvent('person', personId, eventId);
-				await setAssignment(itemId, personId, assigned);
+				await setAssignment(itemId, personId, assigned, driver);
 				return true;
 			}
 		})

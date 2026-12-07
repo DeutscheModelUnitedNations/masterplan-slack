@@ -1,0 +1,124 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "40c693a8-0e11-4295-ad6a-2f325f14f78f",
+  "prevIds": [
+    "278d2ae9-d267-424f-b307-288ab76273fb"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "schedule_assignments",
+        "driver"
+      ],
+      "writes": [
+        "s|col|public.schedule_assignments.driver",
+        "n|col|public.schedule_assignments.driver",
+        "e|col|public.schedule_assignments.driver"
+      ],
+      "reads": [
+        "n|tbl|public.schedule_assignments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "schedule_items",
+        "from_location_id"
+      ],
+      "writes": [
+        "s|col|public.schedule_items.from_location_id",
+        "n|col|public.schedule_items.from_location_id",
+        "e|col|public.schedule_items.from_location_id"
+      ],
+      "reads": [
+        "n|tbl|public.schedule_items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "schedule_items"
+      ],
+      "writes": [
+        "s|fk|public.schedule_items.schedule_items_from_location_id_locations_id_fkey",
+        "n|fk|public.schedule_items.schedule_items_from_location_id_locations_id_fkey",
+        "e|fk|public.schedule_items.schedule_items_from_location_id_locations_id_fkey",
+        "n|con|public.schedule_items.schedule_items_from_location_id_locations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.schedule_items",
+        "n|sch|public",
+        "n|tbl|public.locations",
+        "n|sch|public",
+        "n|col|public.schedule_items.from_location_id",
+        "n|col|public.locations.id",
+        "e|uniqueness|public.locations.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "schedule_assignments",
+        "name": "driver",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "schedule_items",
+        "name": "from_location_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "schedule_items",
+        "name": "schedule_items_from_location_id_locations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "from_location_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "locations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    }
+  ]
+}
