@@ -228,7 +228,16 @@
 		{/if}
 
 		{#key day.id}
-			{#if mode === 'now'}<DayStarts {day} {days} {people} {groups} {locations} {canEdit} onChange={load} />{/if}
+			{#if mode === 'now'}<DayStarts
+					{day}
+					{days}
+					{people}
+					{groups}
+					{locations}
+					{canEdit}
+					onChange={load}
+					planned={new Map((lage?.starts ?? []).map((s) => [s.personId, s.locationId]))}
+				/>{/if}
 		{/key}
 	{:else}
 		<p class="text-base-content/60 text-sm">Noch keine Tage angelegt.</p>

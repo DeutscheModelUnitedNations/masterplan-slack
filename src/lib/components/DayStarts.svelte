@@ -17,7 +17,8 @@
 		groups,
 		locations,
 		canEdit,
-		onChange
+		onChange,
+		planned = new Map()
 	}: {
 		day: ScheduleDay;
 		days: ScheduleDay[];
@@ -26,6 +27,8 @@
 		locations: Location[];
 		canEdit: boolean;
 		onChange?: () => void;
+		// Tagesbeginn laut Lagebild (ohne eigenen Startort: Ende des Vortags bzw. Start der ersten Fahrt)
+		planned?: Map<number, number | null>;
 	} = $props();
 
 	let starts = $state<Map<number, number>>(new Map());
@@ -34,6 +37,13 @@
 	let copyFrom = $state<number | null>(null);
 	let filter = $state('');
 	const index = $derived(indexLocations(locations));
+	// Was ohne eigenen Startort gilt, mit dem Ort dazu.
+	const isFirstDay = $derived(days[0]?.id === day.id);
+	function fallback(personId: number) {
+		const where = locationPath(planned.get(personId) ?? null, index);
+		if (isFirstDay) return where ? `Start der 1. Fahrt: ${where}` : '— kein Startort —';
+		return `wie Vortag: ${where ?? 'unbekannt'}`;
+	}
 
 	async function load() {
 		const rows = await client.query.dayStarts({ __args: { dayId: day.id }, personId: true, locationId: true });
@@ -109,14 +119,14 @@
 						<LocationPicker
 							{locations}
 							value={starts.get(p.id) ?? null}
-							noneLabel="— wie Vortag —"
+							noneLabel={fallback(p.id)}
 							size="xs"
 							label="Startort von {p.name}"
 							onchange={(id) => set([p.id], id)}
 						/>
 					</span>
 				{:else}
-					<span class="text-base-content/60">{locationPath(starts.get(p.id) ?? null, index) ?? '— wie Vortag —'}</span>
+					<span class="text-base-content/60">{locationPath(starts.get(p.id) ?? null, index) ?? fallback(p.id)}</span>
 				{/if}
 			</div>
 		{:else}
