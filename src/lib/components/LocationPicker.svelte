@@ -1,7 +1,7 @@
 <!--
 	Ortsauswahl mit Baum und unscharfer Suche. Ohne Suchtext: Baum mit Einrückung und Abzweig-Symbol;
 	mit Suchtext: Treffer mit vollem Pfad („Landtag › Plenarsaal“). Tastatur: ↑↓, Enter, Esc.
-	Die Liste liegt per Popover-API in der obersten Ebene, damit Modals sie nicht abschneiden.
+	Die Liste klappt direkt unter dem Feld auf (absolut positioniert); Klick daneben oder Esc schließt sie.
 -->
 <script lang="ts">
 	import { tick } from 'svelte';
@@ -31,12 +31,12 @@
 	} = $props();
 
 	const uid = $props.id();
+	let root = $state<HTMLDivElement>();
 	let button = $state<HTMLButtonElement>();
-	let popover = $state<HTMLDivElement>();
 	let input = $state<HTMLInputElement>();
+	let isOpen = $state(false);
 	let query = $state('');
 	let active = $state(0);
-	let pos = $state({ top: 0, left: 0, width: 0 });
 
 	const index = $derived(indexLocations(locations));
 	const excluded = $derived(excludeSubtreeOf != null ? descendantsOf(excludeSubtreeOf, locations) : new Set<number>());
@@ -57,13 +57,11 @@
 	const shown = $derived(value != null ? (locationPath(value, index) ?? '?') : (noneLabel ?? placeholder));
 
 	async function open() {
-		const r = button!.getBoundingClientRect();
-		const below = window.innerHeight - r.bottom > 320 || r.top < 320;
-		pos = { top: below ? r.bottom + 4 : Math.max(8, r.top - 324), left: r.left, width: Math.max(r.width, 260) };
+		if (isOpen) return close();
 		query = '';
-		active = Math.max(0, rows.findIndex((x) => x.id === value));
-		popover!.showPopover();
+		isOpen = true;
 		await tick();
+		active = Math.max(0, rows.findIndex((x) => x.id === value));
 		input?.focus();
 		document.getElementById(`${uid}-opt-${active}`)?.scrollIntoView({ block: 'nearest' });
 	}
@@ -72,8 +70,11 @@
 		if (!row) return;
 		value = row.id;
 		onchange?.(row.id);
-		popover!.hidePopover();
+		close();
 		button!.focus();
+	}
+	function close() {
+		isOpen = false;
 	}
 
 	function onkey(e: KeyboardEvent) {
@@ -84,6 +85,11 @@
 		} else if (e.key === 'Enter') {
 			e.preventDefault();
 			pick(rows[active]);
+		} else if (e.key === 'Escape') {
+			e.preventDefault();
+			e.stopPropagation(); // nicht gleich das ganze Modal schließen
+			close();
+			button!.focus();
 		}
 	}
 	$effect(() => {
@@ -92,72 +98,71 @@
 	});
 </script>
 
-<button
-	bind:this={button}
-	type="button"
-	class="select select-bordered w-full text-left {size === 'xs' ? 'select-xs' : size === 'sm' ? 'select-sm' : ''}"
-	aria-label={label}
-	aria-haspopup="listbox"
-	onclick={open}
->
-	<span class="truncate" class:opacity-60={value == null && noneLabel == null}>{shown}</span>
-</button>
+<svelte:window onpointerdown={(e) => isOpen && !root?.contains(e.target as Node) && close()} />
 
-<div
-	bind:this={popover}
-	popover="auto"
-	class="bg-base-100 border-base-300 m-0 flex max-h-80 flex-col border p-0 shadow-lg"
-	style:position="fixed"
-	style:top="{pos.top}px"
-	style:left="{pos.left}px"
-	style:width="{pos.width}px"
->
-	<div class="border-base-300 border-b p-2">
-		<input
-			bind:this={input}
-			bind:value={query}
-			class="input input-bordered input-sm w-full"
-			placeholder="Suchen…"
-			role="combobox"
-			aria-label="{label} suchen"
-			aria-expanded="true"
-			aria-controls="{uid}-list"
-			aria-activedescendant={rows.length ? `${uid}-opt-${active}` : undefined}
-			onkeydown={onkey}
-		/>
-	</div>
-	<ul id="{uid}-list" role="listbox" aria-label={label} class="overflow-auto py-1">
-		{#each rows as row, i (row.id ?? 'none')}
-			<li
-				id="{uid}-opt-{i}"
-				role="option"
-				aria-selected={row.id === value}
-				class="flex cursor-pointer items-center gap-2 py-1.5 pr-3 text-sm {i === active ? 'bg-base-200' : ''}"
-				style:padding-left="{0.75 + row.depth * 1.25}rem"
-				onclick={() => pick(row)}
-				onmousemove={() => (active = i)}
-				onkeydown={() => {}}
-			>
-				{#if row.depth > 0}
-					<span class="border-base-content/30 -mt-2 h-3 w-2.5 shrink-0 border-b border-l" aria-hidden="true"></span>
-				{/if}
-				{#if row.id == null}
-					<span class="italic opacity-70">{row.name}</span>
-				{:else if row.path}
-					<span class="min-w-0">
-						<span class="font-semibold">{row.name}</span>
-						{#if row.path !== row.name}<span class="text-base-content/60 block truncate text-xs">{row.path}</span>{/if}
-					</span>
-				{:else}
-					<span class="truncate" class:font-semibold={childCount.get(row.id)}>{row.name}</span>
-					{#if childCount.get(row.id)}
-						<span class="badge badge-ghost badge-xs" title="Unterorte">{childCount.get(row.id)}</span>
+<div bind:this={root} class="relative">
+	<button
+		bind:this={button}
+		type="button"
+		class="select select-bordered w-full text-left {size === 'xs' ? 'select-xs' : size === 'sm' ? 'select-sm' : ''}"
+		aria-label={label}
+		aria-haspopup="listbox"
+		aria-expanded={isOpen}
+		onclick={open}
+	>
+		<span class="truncate" class:opacity-60={value == null && noneLabel == null}>{shown}</span>
+	</button>
+
+	{#if isOpen}
+	<div class="bg-base-100 border-base-300 absolute top-full left-0 z-[1100] mt-1 flex max-h-80 w-full min-w-64 flex-col border shadow-lg">
+		<div class="border-base-300 border-b p-2">
+			<input
+				bind:this={input}
+				bind:value={query}
+				class="input input-bordered input-sm w-full"
+				placeholder="Suchen…"
+				role="combobox"
+				aria-label="{label} suchen"
+				aria-expanded="true"
+				aria-controls="{uid}-list"
+				aria-activedescendant={rows.length ? `${uid}-opt-${active}` : undefined}
+				onkeydown={onkey}
+			/>
+		</div>
+		<ul id="{uid}-list" role="listbox" aria-label={label} class="overflow-auto py-1">
+			{#each rows as row, i (row.id ?? 'none')}
+				<li
+					id="{uid}-opt-{i}"
+					role="option"
+					aria-selected={row.id === value}
+					class="flex cursor-pointer items-center gap-2 py-1.5 pr-3 text-sm {i === active ? 'bg-base-200' : ''}"
+					style:padding-left="{0.75 + row.depth * 1.25}rem"
+					onclick={() => pick(row)}
+					onmousemove={() => (active = i)}
+					onkeydown={() => {}}
+				>
+					{#if row.depth > 0}
+						<span class="border-base-content/30 -mt-2 h-3 w-2.5 shrink-0 border-b border-l" aria-hidden="true"></span>
 					{/if}
-				{/if}
-				{#if row.id === value}<i class="fa-solid fa-check text-primary ml-auto" aria-hidden="true"></i>{/if}
-			</li>
-		{:else}
-			<li class="text-base-content/60 px-3 py-2 text-sm">Kein Ort gefunden.</li>
-		{/each}
-	</ul>
+					{#if row.id == null}
+						<span class="italic opacity-70">{row.name}</span>
+					{:else if row.path}
+						<span class="min-w-0">
+							<span class="font-semibold">{row.name}</span>
+							{#if row.path !== row.name}<span class="text-base-content/60 block truncate text-xs">{row.path}</span>{/if}
+						</span>
+					{:else}
+						<span class="truncate" class:font-semibold={childCount.get(row.id)}>{row.name}</span>
+						{#if childCount.get(row.id)}
+							<span class="badge badge-ghost badge-xs" title="Unterorte">{childCount.get(row.id)}</span>
+						{/if}
+					{/if}
+					{#if row.id === value}<i class="fa-solid fa-check text-primary ml-auto" aria-hidden="true"></i>{/if}
+				</li>
+			{:else}
+				<li class="text-base-content/60 px-3 py-2 text-sm">Kein Ort gefunden.</li>
+			{/each}
+		</ul>
+	</div>
+	{/if}
 </div>
