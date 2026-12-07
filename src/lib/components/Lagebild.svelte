@@ -146,7 +146,14 @@
 		{#if !lage}
 			<span class="loading loading-spinner loading-sm"></span>
 		{:else if mode === 'day'}
-			<DayMovements shuttles={lage.shuttles} starts={lage.starts} {people} {locations} filter={inFilter} />
+			<DayMovements
+				shuttles={lage.shuttles}
+				starts={lage.starts}
+				{people}
+				{locations}
+				filter={inFilter}
+				now={loadedAt && day.date === toISODate(loadedAt) ? loadedAt.getHours() * 60 + loadedAt.getMinutes() : null}
+			/>
 		{:else}
 			<section class="flex flex-col gap-2" aria-label="Warnungen">
 				<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">
