@@ -55,7 +55,6 @@
 	function add() {
 		const person = candidates.find((p) => p.name.toLowerCase() === addName.trim().toLowerCase());
 		if (!person) return alert('Diese Person gibt es im Jahrgang nicht.');
-		if (person.busy && !confirm(`${person.name} sitzt zur gleichen Zeit schon im Shuttle ${person.busy}. Trotzdem hinzufügen?`)) return;
 		addName = '';
 		passengerSet(person.id, true);
 	}
