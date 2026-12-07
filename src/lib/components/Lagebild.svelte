@@ -297,7 +297,7 @@
 							<div class="flex items-start justify-between gap-3">
 								<div class="flex flex-col">
 									<span class="text-warning text-xs font-bold tracking-widest uppercase">
-										<i class="fa-solid fa-van-shuttle mr-1" aria-hidden="true"></i>Unterwegs{#if sh?.departedAt} seit {clock(sh.departedAt)}{/if}
+										<i class="fa-solid fa-van-shuttle mr-1" aria-hidden="true"></i>Unterwegs{#if sh?.departedAt}{` seit ${clock(sh.departedAt)}`}{/if}
 									</span>
 									<span class="font-semibold">{sh?.locationLabel ?? 'Shuttle'}</span>
 								</div>
