@@ -11,6 +11,7 @@
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:abilities": "bun --env-file=.env.oidc scripts/check-abilities.ts",
+		"check:positions": "bun scripts/check-positions.ts",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "bun ./src/api/db/migrate.ts",

@@ -1,5 +1,9 @@
 # Shuttles, Lagebild und verschachtelte Orte
 
+> Umgesetzt (Branch `shuttles`, Schritte 1–8). Abweichung vom Plan: Shuttles anlegen bleibt bei
+> `schedule.edit` (es sind Programmpunkte); `shuttles.edit` regelt Startorte, Status aller
+> Shuttles, Personen entfernen, Stummschalten und die Verspätungsschwelle.
+
 Ziel: Auf Konferenzen sind Teams gleichzeitig an verschiedenen Orten. Die App soll zeigen, wer gerade
 wo ist, Shuttles koordinieren (wer ist schon gefahren?) und Orte verschachteln können
 (Landtag › Plenarsaal).

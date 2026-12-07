@@ -83,13 +83,19 @@ anklicken; `admin@dev.test` ist Global Admin, die übrigen über die Ansicht
   werden in der Ansicht „Rollen“ per E-Mail zugewiesen – entweder für **alle
   Veranstaltungen** oder für **einen Jahrgang** (Projekt + Jahr, z.B. MUNBW 2027 –
   gilt dann für VBT, Konferenz und EPL-WE gleichermaßen). `….edit` schließt `….read` ein,
-  `slack.send_live` schließt `slack.send_test` ein. Beim ersten Start werden die
+  `slack.send_live` schließt `slack.send_test` ein, `shuttles.edit` schließt
+  `shuttles.read` ein. Beim ersten Start werden die
   Startrollen *Planung*, *Versand* und *Lesen* angelegt; danach frei editierbar.
 - Rollen ändern darf nur, wer `roles.manage` für alle Veranstaltungen hat;
   zuweisen auch, wer es nur für einen Jahrgang hat – und niemand kann Berechtigungen
   vergeben, die er/sie im jeweiligen Geltungsbereich nicht selbst hat.
 - **Alle** sehen außerdem ihren eigenen Zeitplan, zugeordnet über ihre
   Login-E-Mail (siehe unten). Wer keine Rolle hat, sieht nur den.
+- **Fahrer:innen** brauchen keine Rolle: Wer in einem Shuttle als Fahrer:in
+  eingetragen ist (über die exakt hinterlegte Login-E-Mail), kann es in „Mein Plan“
+  als losgefahren/angekommen abhaken, „nicht mitgefahren“ setzen und Personen
+  hinzufügen (sieht dafür alle Namen des Jahrgangs, keine E-Mails). Mitfahrende
+  können ihr Shuttle als losgefahren markieren.
 
 ### Zuordnung Login-E-Mail → Person
 
@@ -155,6 +161,41 @@ Karte beim Anlegen). Ist ein Programmpunkt mit einer Location verknüpft,
 sehen sowohl Admins (im Editor) als auch die betroffenen Personen (im
 eigenen Zeitplan) eine kleine OpenStreetMap-Karte mit Marker dazu – keine
 API-Keys nötig, die Kartenkacheln kommen direkt von OSM.
+
+Orte lassen sich **verschachteln** (Landtag › Plenarsaal, beliebig tief).
+Angezeigt wird überall der volle Pfad, auch in der Slack-Nachricht; ohne eigene
+Koordinate gilt die des übergeordneten Orts. Ein Unterort ist nie weiter
+sichtbar (Reichweite) als der Ort, in dem er liegt. Im Excel-Blatt „Orte“ steht
+der übergeordnete Ort in der Spalte „Übergeordnet“.
+
+### Shuttles & Lagebild
+Ein **Shuttle** ist ein Programmpunkt mit Startort („Shuttle“-Schalter im
+Editor: Von → Nach). Eingeteilt werden Mitfahrende und ein oder mehrere
+**Fahrer:innen** (Lenkrad-Symbol); der Editor zählt live mit und markiert
+Personen, die zur gleichen Zeit schon in einem anderen Shuttle sitzen.
+
+**Wo jemand ist, bestimmen die Shuttles, nicht die Termine:** Jeder Tag beginnt am
+**Startort** der Person (pro Tag, im Lagebild für ganze Gruppen setzbar und von
+einem anderen Tag kopierbar), sonst dort, wo sie am Vortag aufgehört hat, sonst
+am Start ihres ersten Shuttles. Danach zählt der abgehakte Status: angekommen =
+am Ziel, losgefahren = unterwegs, „nicht mitgefahren“ = bleibt, wo sie war.
+Fahrer:innen ziehen mit um wie Mitfahrende (Leerfahrten als eigenes Shuttle).
+
+Das **Lagebild** (`shuttles.read`) zeigt pro Ort (mit Unterorten), wer dort ist,
+wer unterwegs ist und wer nicht erfasst ist, filterbar nach Gruppe, und
+aktualisiert sich alle 20 Sekunden. Dazu **Warnungen**:
+- Termin woanders, als die Shuttles die Person hinbringen (geplant, und live
+  z.B. nach einem verpassten Shuttle). Ein Ort, der den anderen enthält, zählt
+  als gleich.
+- Shuttle startet woanders, als die Person laut Plan gerade ist.
+- Person sitzt in zwei Shuttles zur gleichen Zeit.
+- Shuttle X Minuten nach Beginn nicht losgefahren bzw. nach Ende nicht
+  angekommen (X pro Veranstaltung, Standard 10).
+
+Warnungen lassen sich einzeln **stummschalten** (`shuttles.edit`); ändern sich die
+beteiligten Daten, erscheint die Warnung wieder. Planungswarnungen zeigt auch
+der Ablaufplan-Editor. Im Slack-Versand wählt „Shuttle-Details“, ob die
+Nachricht Fahrer:innen und Mitfahrende nennt (Standard: beide für alle).
 
 ### Gruppen
 Gruppen sind nur ein Zuordnungs-Werkzeug: eine benannte Menge von Personen,
@@ -273,6 +314,7 @@ bun install
 bun run dev:oidc        # Postgres + Mock-Login + Migrationen + Dev-Server (Port 8888)
 bun run check           # svelte-check (TypeScript)
 bun run check:abilities # Zugriffsregeln gegen den laufenden Dev-Server prüfen
+bun run check:positions # Selbsttest Lagebild (Positionen und Warnungen)
 ```
 
 Technik: SvelteKit mit einer GraphQL-API unter `/api/graphql` (rumble =
