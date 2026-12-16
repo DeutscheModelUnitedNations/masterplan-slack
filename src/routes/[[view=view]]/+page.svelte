@@ -446,6 +446,7 @@
 					eventId={selectedEventId}
 					canEdit={allowed('shuttles.edit')}
 					canEditSchedule={allowed('schedule.edit')}
+					canSendLive={allowed('slack.send_live')}
 				/>
 			{:else if view === 'personen'}
 				<PeopleManager {people} eventId={selectedEventId} canEdit={allowed('people.edit')} reload={loadPeople} />

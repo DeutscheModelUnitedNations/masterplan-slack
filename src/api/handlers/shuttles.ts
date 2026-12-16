@@ -19,6 +19,7 @@ import {
 	shuttleAccess,
 	shuttlePeople
 } from '$api/services/shuttles';
+import { setShuttleSlack, tripChanged } from '$api/services/shuttleBot';
 import { DayStartRef } from './objects';
 
 const DENIED = 'Dafür fehlt dir die Berechtigung.';
@@ -88,6 +89,7 @@ schemaBuilder.mutationFields((t) => {
 				const a = await shuttleAccess(ctx.email, ctx.access, itemId);
 				if (!a.editor && !a.driver && !(a.passenger && departed)) error(403, DENIED);
 				await setDeparted(itemId, departed, ctx.email);
+				tripChanged(itemId);
 				return true;
 			}
 		}),
@@ -98,6 +100,7 @@ schemaBuilder.mutationFields((t) => {
 				const a = await shuttleAccess(ctx.email, ctx.access, itemId);
 				if (!a.editor && !a.driver && !(a.passenger && arrived)) error(403, DENIED);
 				await setArrived(itemId, arrived, ctx.email);
+				tripChanged(itemId);
 				return true;
 			}
 		}),
@@ -107,6 +110,7 @@ schemaBuilder.mutationFields((t) => {
 			resolve: async (_root, { itemId, personId, missed }, ctx) => {
 				await requireDriverOrEditor(ctx, itemId);
 				await setMissed(itemId, personId, missed);
+				tripChanged(itemId);
 				return true;
 			}
 		}),
@@ -128,6 +132,18 @@ schemaBuilder.mutationFields((t) => {
 				return true;
 			}
 		}),
+		// Automatische Slack-Nachrichten: einschalten braucht beide Rechte, weil danach ohne weiteren
+		// Klick gesendet wird. Ausschalten darf, wer Shuttles bearbeitet.
+		setShuttleSlack: t.field({
+			type: 'Boolean',
+			args: { eventId: id(), mode: t.arg.string({ required: true }), leadMinutes: id() },
+			resolve: async (_root, { eventId, mode, leadMinutes }, ctx) => {
+				requirePermission(ctx.access, 'shuttles.edit', eventId);
+				if (mode !== 'off') requirePermission(ctx.access, 'slack.send_live', eventId);
+				await setShuttleSlack(eventId, mode, leadMinutes);
+				return true;
+			}
+		}),
 		// Hinzufügen dürfen auch Fahrer:innen, entfernen nur shuttles.edit.
 		setShuttlePassenger: t.field({
 			type: 'Boolean',
@@ -138,6 +154,7 @@ schemaBuilder.mutationFields((t) => {
 				await requirePeopleOfEvent([personId], a.item.eventId);
 				if (assigned) await addPassengerLive(itemId, personId);
 				else await setAssignment(itemId, personId, false);
+				tripChanged(itemId);
 				return true;
 			}
 		})

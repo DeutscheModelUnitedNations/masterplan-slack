@@ -26,6 +26,9 @@ export const eventKind = pgEnum('event_kind', ['konferenz', 'vbt', 'epl']);
 export const scope = pgEnum('scope', ['event', 'year', 'project']);
 // Was die Slack-Nachricht zu einem Shuttle zusätzlich nennt (siehe SHUTTLE_DETAILS in $lib/shuttles).
 export const shuttleDetail = pgEnum('shuttle_detail', ['line', 'driver', 'roles', 'all']);
+// Automatische Slack-Nachrichten zu Shuttles: aus, nur in den Test-Channel oder echt per DM.
+export const shuttleSlack = pgEnum('shuttle_slack', ['off', 'test', 'live']);
+export const shuttleMessageKind = pgEnum('shuttle_message_kind', ['trip', 'late_departure', 'late_arrival']);
 
 const id = () => integer().primaryKey().generatedAlwaysAsIdentity();
 const lowercase = (name: string, column: { name: string } & object) =>
@@ -56,7 +59,10 @@ export const events = snakeCase.table(
 		kind: eventKind().notNull(),
 		name: text(),
 		// Warnung, wenn ein Shuttle so viele Minuten nach Beginn nicht losgefahren bzw. nach Ende nicht angekommen ist.
-		shuttleLateMinutes: smallint().notNull().default(10)
+		shuttleLateMinutes: smallint().notNull().default(10),
+		shuttleSlack: shuttleSlack().notNull().default('off'),
+		// So viele Minuten vor der Abfahrt kommt die Nachricht
+		shuttleSlackLead: smallint().notNull().default(10)
 	},
 	(t) => [index('events_edition').on(t.editionId)]
 );
@@ -219,6 +225,28 @@ export const groupMembers = snakeCase.table(
 			.references(() => people.id, { onDelete: 'cascade' })
 	},
 	(t) => [unique('group_members_group_person').on(t.groupId, t.personId), index('group_members_person').on(t.personId)]
+);
+
+// Verschickte Slack-Nachrichten zu Shuttles. Die Zeile entsteht vor dem Senden: der eindeutige
+// Schlüssel verhindert Doppeltes, ts/channel braucht es zum späteren Aktualisieren.
+export const shuttleMessages = snakeCase.table(
+	'shuttle_messages',
+	{
+		id: id(),
+		itemId: integer()
+			.notNull()
+			.references(() => scheduleItems.id, { onDelete: 'cascade' }),
+		// null = eine Nachricht für alle im Test-Channel
+		personId: integer().references(() => people.id, { onDelete: 'cascade' }),
+		kind: shuttleMessageKind().notNull(),
+		workspace: text().notNull(),
+		channel: text(),
+		ts: text(),
+		// Zuletzt gesendeter Inhalt - geändert wird nur, was sich unterscheidet
+		content: text(),
+		createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [unique('shuttle_messages_item_person_kind').on(t.itemId, t.personId, t.kind).nullsNotDistinct(), index('shuttle_messages_created').on(t.createdAt)]
 );
 
 // Stummgeschaltete Lagebild-Warnungen. Der Schlüssel enthält die beteiligten Daten (siehe

@@ -9,6 +9,7 @@
 	import { act } from '$lib/api/call';
 	import { ancestry, indexLocations, locationTree } from '$lib/locations';
 	import { plannedEnd, plannedPosition, type Position, type Warning, type WarningPart } from '$lib/positions';
+	import type { ShuttleSlackMode } from '$lib/shuttleSlack';
 	import { parseMinutes, pickInitialDay, toISODate } from '$lib/utils/dates';
 	import type { Group, Location, Person, ScheduleDay, ScheduleItem } from '$lib/types';
 	import DayTabs from './DayTabs.svelte';
@@ -24,7 +25,8 @@
 		groups,
 		eventId,
 		canEdit,
-		canEditSchedule = false
+		canEditSchedule = false,
+		canSendLive = false
 	}: {
 		people: Person[];
 		locations: Location[];
@@ -33,6 +35,8 @@
 		canEdit: boolean;
 		// schedule.edit: Stift an jeder Fahrt öffnet den Programmpunkt-Dialog hier im Lagebild
 		canEditSchedule?: boolean;
+		// slack.send_live: darf (mit shuttles.edit) die automatischen Slack-Nachrichten einschalten
+		canSendLive?: boolean;
 	} = $props();
 
 	interface Lage {
@@ -41,6 +45,12 @@
 		starts: { personId: number; locationId: number | null }[];
 		warnings: (Warning & { muted: boolean })[];
 		shuttles: ScheduleItem[];
+		slack: {
+			mode: ShuttleSlackMode;
+			leadMinutes: number;
+			unreachable: { personId: number; reason: 'no_email' | 'not_in_slack' }[];
+			noEmails: boolean;
+		};
 	}
 
 	let days = $state<ScheduleDay[]>([]);
@@ -189,6 +199,14 @@
 		const minutes = Number(value);
 		if (eventId && (await act(() => client.mutate.setShuttleLateMinutes({ __args: { eventId: eventId!, minutes } })))) load();
 	}
+	async function setSlack(next: ShuttleSlackMode, leadMinutes: number) {
+		if (!eventId) return;
+		if (next === 'live' && lage?.slack.mode !== 'live' && !confirm('Ab jetzt bekommen alle Mitfahrenden vor jeder Fahrt automatisch eine Slack-Nachricht. Einschalten?')) return load();
+		await act(() => client.mutate.setShuttleSlack({ __args: { eventId: eventId!, mode: next, leadMinutes } }));
+		// Auch nach einem Fehler: die Auswahl soll den echten Stand zeigen.
+		load();
+	}
+	const unreachable = $derived((lage?.slack.unreachable ?? []).filter((u) => inFilter(u.personId)));
 	const clock = (d: Date) => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 </script>
 
@@ -233,7 +251,40 @@
 			{#if loadedAt}<span class="text-base-content/60">Stand {clock(loadedAt)}</span>{/if}
 			<button class="btn btn-ghost btn-sm" onclick={load} aria-label="Aktualisieren"><i class="fa-solid fa-rotate"></i></button>
 			{#if canEdit && lage}
-				<label class="ml-auto flex items-center gap-2">
+				{@const slack = lage.slack}
+				<div class="ml-auto flex flex-wrap items-center gap-2">
+					<label class="flex items-center gap-2">
+						<span><i class="fa-brands fa-slack" aria-hidden="true"></i> Slack zu Fahrten</span>
+						{#key lage}
+							<select
+								class="select select-bordered select-sm w-auto"
+								value={slack.mode}
+								disabled={!canSendLive && slack.mode === 'off'}
+								title={canSendLive ? undefined : 'Einschalten braucht zusätzlich das Recht „echt versenden“'}
+								onchange={(e) => setSlack((e.target as HTMLSelectElement).value as ShuttleSlackMode, slack.leadMinutes)}
+							>
+								<option value="off">aus</option>
+								<option value="test" disabled={!canSendLive}>nur Test-Channel</option>
+								<option value="live" disabled={!canSendLive}>an alle Mitfahrenden</option>
+							</select>
+						{/key}
+					</label>
+					{#if slack.mode !== 'off'}
+						<label class="flex items-center gap-2">
+							<input
+								type="number"
+								min="0"
+								max="240"
+								class="input input-bordered input-sm w-20"
+								value={slack.leadMinutes}
+								disabled={!canSendLive}
+								onchange={(e) => setSlack(slack.mode, Number((e.target as HTMLInputElement).value))}
+							/>
+							Minuten vorher
+						</label>
+					{/if}
+				</div>
+				<label class="flex items-center gap-2">
 					Verspätet nach
 					<input
 						type="number"
@@ -272,6 +323,22 @@
 				{@render figure('Nicht erfasst', positions.filter((p) => p.kind === 'unknown').length, '')}
 				{@render figure('Warnungen', active.length, active.length ? 'text-warning' : '')}
 			</div>
+
+			{#if lage.slack.noEmails}
+				<p class="bg-warning/10 border-warning border-l-4 px-4 py-2.5 text-sm">
+					Slack liefert keine E-Mail-Adressen, deshalb geht keine Nachricht zu Fahrten raus. Slack ist nicht erreichbar oder der App fehlt der Scope <code>users:read.email</code>.
+				</p>
+			{:else if unreachable.length}
+				<details class="bg-warning/10 border-warning border-l-4 px-4 py-2.5 text-sm">
+					<summary class="cursor-pointer">Nicht per Slack erreichbar: {unreachable.length} Mitfahrende dieses Tages</summary>
+					{#each [['no_email', 'Keine E-Mail im Masterplan'], ['not_in_slack', 'E-Mail gehört zu keinem Slack-Konto']] as [reason, title] (reason)}
+						{@const ids = unreachable.filter((u) => u.reason === reason).map((u) => u.personId)}
+						{#if ids.length}
+							<div class="mt-2 flex flex-col gap-1"><span class="font-semibold">{title}</span>{@render chips(ids)}</div>
+						{/if}
+					{/each}
+				</details>
+			{/if}
 
 			{#if active.length || muted.length}
 				<section class="flex flex-col gap-2" aria-label="Warnungen">

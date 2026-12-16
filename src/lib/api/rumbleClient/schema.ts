@@ -1499,6 +1499,30 @@ export const schema = {
             "args": []
           },
           {
+            "name": "shuttleSlack",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "ShuttleslackEnum",
+                "kind": "ENUM",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
+            "name": "shuttleSlackLead",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "year",
             "type": {
               "kind": "NON_NULL",
@@ -1551,6 +1575,22 @@ export const schema = {
           },
           {
             "name": "shuttleLateMinutes",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "shuttleSlack",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "shuttleSlackLead",
             "type": {
               "kind": "ENUM",
               "name": "SortingParameter",
@@ -1681,6 +1721,22 @@ export const schema = {
           },
           {
             "name": "shuttleLateMinutes",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IntWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "shuttleSlack",
+            "type": {
+              "kind": "ENUM",
+              "name": "ShuttleslackEnum",
+              "ofType": null
+            }
+          },
+          {
+            "name": "shuttleSlackLead",
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "IntWhereInputArgument",
@@ -4992,6 +5048,52 @@ export const schema = {
                   "kind": "NON_NULL",
                   "ofType": {
                     "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "name": "setShuttleSlack",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "eventId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "leadMinutes",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "mode",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "String",
                     "kind": "SCALAR",
                     "ofType": null
                   }
@@ -8679,6 +8781,21 @@ export const schema = {
           },
           {
             "name": "roles"
+          }
+        ]
+      },
+      {
+        "kind": "ENUM",
+        "name": "ShuttleslackEnum",
+        "enumValues": [
+          {
+            "name": "live"
+          },
+          {
+            "name": "off"
+          },
+          {
+            "name": "test"
           }
         ]
       },

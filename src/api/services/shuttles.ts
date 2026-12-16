@@ -10,6 +10,7 @@ import { db, schema } from '$api/db/db';
 import { listPeople } from './people';
 import { getDay, listDays, listItems } from './schedule';
 import { viewerOf } from './ownership';
+import { slackReach, type SlackReach } from './shuttleBot';
 
 const { events, locations, mutedWarnings, people, personDayStarts, scheduleAssignments, scheduleItems } = schema;
 
@@ -139,6 +140,7 @@ export interface Lagebild {
 	starts: { personId: number; locationId: number | null }[];
 	warnings: (Warning & { muted: boolean })[];
 	shuttles: ScheduleItem[];
+	slack: SlackReach;
 }
 
 export function parseNow(date: unknown, minutes: unknown): Now {
@@ -170,12 +172,14 @@ export async function lagebild(dayId: number, now: Now): Promise<Lagebild> {
 	}));
 	const { positions, starts: dayStarts, warnings } = situation(input, dayId, persons, indexLocations(allLocations), now, event.lateMinutes);
 	const muted = new Set(mutes.map((m) => m.key));
+	const shuttles = items.filter((i) => i.dayId === dayId && isShuttle(i));
 	return {
 		lateMinutes: event.lateMinutes,
 		positions: [...positions].map(([personId, pos]) => ({ personId, ...pos })),
 		starts: [...dayStarts].map(([personId, locationId]) => ({ personId, locationId })),
 		warnings: warnings.map((w) => ({ ...w, muted: muted.has(w.key) })),
-		shuttles: items.filter((i) => i.dayId === dayId && isShuttle(i))
+		shuttles,
+		slack: await slackReach(eventId, persons, shuttles)
 	};
 }
 

@@ -244,6 +244,15 @@ try {
 	check('Lagebild: stumme Warnung ist markiert', (await lageOf(sh)).data?.lagebild?.warnings?.find((w: { key: string }) => w.key === mutable)?.muted === true);
 	check('Shuttle-Rolle: Verspätungsschwelle ändern geht', !(await gql(sh, `mutation($e: Int!) { setShuttleLateMinutes(eventId: $e, minutes: 15) }`, { e: dmun.id })).errors);
 	check('Ungültige Verspätungsschwelle wird verweigert', !!(await gql(sh, `mutation($e: Int!) { setShuttleLateMinutes(eventId: $e, minutes: 999) }`, { e: dmun.id })).errors);
+	// Automatische Slack-Nachrichten: einschalten braucht zusätzlich slack.send_live. Hier wird nie eingeschaltet.
+	const slackMode = (s: typeof sh, mode: string, lead = 10) => gql(s, `mutation($e: Int!, $m: String!, $l: Int!) { setShuttleSlack(eventId: $e, mode: $m, leadMinutes: $l) }`, { e: dmun.id, m: mode, l: lead });
+	check('Shuttle-Rolle ohne Slack-Recht: einschalten wird verweigert', !!(await slackMode(sh, 'test')).errors && !!(await slackMode(sh, 'live')).errors);
+	check('Shuttle-Rolle: ausschalten geht', !(await slackMode(sh, 'off')).errors);
+	check('Fahrer:in ohne Rolle: Slack-Einstellung wird verweigert', !!(await slackMode(drv, 'off')).errors);
+	check('Slack-Einstellung: ungültige Werte werden verweigert', !!(await slackMode(admin, 'x')).errors && !!(await slackMode(admin, 'off', 999)).errors);
+	const form = (path: string) => request(admin, `${BASE}${path}`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'https://evil.example' }, body: 'payload={}' });
+	check('Slack-Adresse ohne gültige Signatur: 401', (await form('/api/slack/dmun')).status === 401);
+	check('Fremdes Formular an die übrige App: 403', (await form('/api/graphql')).status === 403);
 	// Was die Nachricht nennt, steht am Shuttle.
 	const body = async (detail: string) => {
 		await must(admin, `mutation($i: Int!, $d: Int!, $f: Int!, $l: Int!, $s: String) { updateItem(id: $i, dayId: $d, title: "Check-Shuttle", time: "08:00", fromLocationId: $f, locationId: $l, shuttleDetail: $s) }`, {

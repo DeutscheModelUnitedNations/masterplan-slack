@@ -1,13 +1,29 @@
-import { json, redirect, type Handle } from '@sveltejs/kit';
+import { building } from '$app/environment';
+import { json, redirect, text, type Handle, type ServerInit } from '@sveltejs/kit';
 import { sequence } from '@sveltejs/kit/hooks';
 import { authHandle, sessionEmail } from '$api/services/auth';
 import { loadAccess } from '$api/services/access';
+import { startShuttleBot } from '$api/services/shuttleBot';
+
+// Slack ruft diesen Pfad ohne Sitzung auf; dort prüft die Slack-Signatur, wer anfragt.
+const SLACK = '/api/slack/';
+
+// Ersetzt SvelteKits eingebauten Schutz gegen fremde Formulare (in vite.config.ts abgeschaltet), weil
+// der keine Ausnahme pro Pfad kennt und Slack formularcodiert ohne Origin sendet.
+const sameOrigin: Handle = ({ event, resolve }) => {
+	const { request, url } = event;
+	const type = request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() ?? '';
+	const form = ['application/x-www-form-urlencoded', 'multipart/form-data', 'text/plain', 'application/x-sveltekit-formdata'].includes(type);
+	if (form && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method) && request.headers.get('origin') !== url.origin && !url.pathname.startsWith(SLACK))
+		return text(`Cross-site ${request.method} form submissions are forbidden`, { status: 403 });
+	return resolve(event);
+};
 
 // Alles außer der Anmeldung selbst verlangt eine Sitzung. Danach die Rechte einmal pro Request laden.
 const app: Handle = async ({ event, resolve }) => {
 	const { pathname, search } = event.url;
 	const email = await sessionEmail(event);
-	const open = pathname.startsWith('/auth/') || pathname === '/login' || pathname === '/logout';
+	const open = pathname.startsWith('/auth/') || pathname === '/login' || pathname === '/logout' || pathname.startsWith(SLACK);
 
 	if (!email && !open) {
 		if (pathname.startsWith('/api/')) return json({ message: 'Nicht angemeldet.' }, { status: 401 });
@@ -19,4 +35,8 @@ const app: Handle = async ({ event, resolve }) => {
 	return resolve(event);
 };
 
-export const handle = sequence(authHandle, app);
+export const handle = sequence(sameOrigin, authHandle, app);
+
+export const init: ServerInit = () => {
+	if (!building) startShuttleBot();
+};

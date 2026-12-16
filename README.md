@@ -200,6 +200,22 @@ beteiligten Daten, erscheint die Warnung wieder. Planungswarnungen zeigt auch
 der Ablaufplan-Editor. Pro Shuttle legt „In der Slack-Nachricht“ fest, ob die
 Nachricht Fahrer:innen und Mitfahrende nennt (Standard: beide für alle).
 
+#### Slack-Nachrichten zu Fahrten
+Im Lagebild einschaltbar (braucht `shuttles.edit` **und** `slack.send_live`, pro
+Veranstaltung, Standard: aus; „nur Test-Channel“ schickt je Fahrt eine Nachricht
+dorthin). Die Buttons ändern auch im Testbetrieb den echten Masterplan.
+- 10 Minuten (einstellbar) vor der Abfahrt bekommen alle Eingeteilten eine
+  Direktnachricht mit **Losgefahren**, danach wird daraus **Angekommen**. Es bleibt
+  eine Nachricht pro Fahrt; sie folgt dem Stand im Masterplan, egal wo abgehakt wird.
+- **Mitfahrende ändern** meldet, wer fehlt oder zusätzlich dabei ist (nur Personen
+  aus dem Masterplan). Dürfen Fahrer:innen und `shuttles.edit`; ist niemand als
+  Fahrer:in eingetragen, alle Mitfahrenden.
+- Je eine Erinnerung an alle, wenn Abfahrt oder Ankunft nach der
+  Verspätungsschwelle nicht bestätigt ist (Ankunft nur bei Fahrten mit Endzeit).
+- Zugeordnet wird **nur über die E-Mail**. Wer so nicht gefunden wird, bekommt
+  nichts und steht im Lagebild unter „Nicht per Slack erreichbar“.
+- Fahrten ohne Uhrzeit und Tage ohne Datum lösen nichts aus.
+
 ### Gruppen
 Gruppen sind nur ein Zuordnungs-Werkzeug: eine benannte Menge von Personen,
 die sich beim Bearbeiten eines Programmpunkts mit einem Klick komplett
@@ -262,7 +278,15 @@ Die App benötigt pro Workspace ein **Bot-Token** (beginnt mit `xoxb-`).
 5. **Bot in den Test-Channel einladen** – `/invite @DeinAppName`, die
    Channel-ID gehört in die passende `TEST_CHANNEL_*`-Variable.
 
-Bot-Token nie in den Code oder ins Repository schreiben, sondern
+Für die **Nachrichten zu Fahrten** zusätzlich, je Workspace:
+
+6. Scope `users:read.email` hinzufügen und die App neu installieren.
+7. *Interactivity & Shortcuts* einschalten, Request URL
+   `https://<app>/api/slack/munbw` (bzw. `/munsh`, `/dmun`).
+8. *Basic Information → Signing Secret* als `SLACK_SIGNING_SECRET_MUNBW`
+   (bzw. `_MUNSH`, `_DMUN`) setzen.
+
+Bot-Token und Signing Secret nie in den Code oder ins Repository schreiben, sondern
 ausschließlich als Umgebungsvariable setzen.
 
 ---
@@ -272,6 +296,7 @@ ausschließlich als Umgebungsvariable setzen.
 | Variable | Zweck |
 |----------|-------|
 | `SLACK_TOKEN_MUNBW` / `_MUNSH` / `_DMUN` | Slack-Bot-Token je Workspace |
+| `SLACK_SIGNING_SECRET_MUNBW` / `_MUNSH` / `_DMUN` | Signing Secret je Workspace, für die Buttons in den Nachrichten zu Fahrten |
 | `TEST_CHANNEL_MUNBW` / `_MUNSH` / `_DMUN` | Channel-ID für Testversand je Workspace |
 | `AUTH_PROVIDER` | `oidc` (Standard) oder `google` |
 | `AUTH_OIDC_ISSUER` / `AUTH_OIDC_ID` / `AUTH_OIDC_SECRET` | OIDC-Anbieter |
@@ -317,6 +342,7 @@ bun install
 bun run dev:oidc        # Postgres + Mock-Login + Migrationen + Dev-Server (Port 8888)
 bun run check           # svelte-check (TypeScript)
 bun run check:abilities # Zugriffsregeln gegen den laufenden Dev-Server prüfen
+bun run check:shuttle-slack # Selbsttest Slack-Nachrichten zu Fahrten
 bun run check:positions # Selbsttest Lagebild (Positionen und Warnungen)
 ```
 

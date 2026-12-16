@@ -195,6 +195,8 @@ export type Events = {
   name: String | null,
   project: String,
   shuttleLateMinutes: Int,
+  shuttleSlack: ShuttleslackEnum,
+  shuttleSlackLead: Int,
   year: Int    
 };
 		
@@ -203,7 +205,9 @@ export type EventsOrderInputArgument = {
   id?: SortingParameter | null | undefined,
   kind?: SortingParameter | null | undefined,
   name?: SortingParameter | null | undefined,
-  shuttleLateMinutes?: SortingParameter | null | undefined    
+  shuttleLateMinutes?: SortingParameter | null | undefined,
+  shuttleSlack?: SortingParameter | null | undefined,
+  shuttleSlackLead?: SortingParameter | null | undefined    
 };
 		
 export type EventsWhereInputArgument = {
@@ -220,7 +224,9 @@ export type EventsWhereInputArgument = {
   locations?: LocationsWhereInputArgument | null | undefined,
   mutedWarnings?: MutedwarningsWhereInputArgument | null | undefined,
   name?: StringWhereInputArgument | null | undefined,
-  shuttleLateMinutes?: IntWhereInputArgument | null | undefined    
+  shuttleLateMinutes?: IntWhereInputArgument | null | undefined,
+  shuttleSlack?: ShuttleslackEnum | null | undefined,
+  shuttleSlackLead?: IntWhereInputArgument | null | undefined    
 };
 		
 export type Float = number;
@@ -626,6 +632,11 @@ export type Mutation = {
     assigned: Boolean,
     itemId: Int,
     personId: Int
+  }) => Boolean,
+  setShuttleSlack: (p: {
+    eventId: Int,
+    leadMinutes: Int,
+    mode: String
   }) => Boolean,
   updateDay: (p: {
     date?: String | null | undefined,
@@ -1103,6 +1114,8 @@ export type SendEntry = {
 };
 		
 export type ShuttledetailEnum = "all" | "driver" | "line" | "roles";
+		
+export type ShuttleslackEnum = "live" | "off" | "test";
 		
 export type SlackStatus = {
   age: String | null,

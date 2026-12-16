@@ -1,4 +1,4 @@
-import { WebClient } from '@slack/web-api';
+import { ErrorCode, retryPolicies, WebClient, type UsersListResponse } from '@slack/web-api';
 import { env } from '$env/dynamic/private';
 import type { SlackStatus, SlackUser, Workspace } from '$lib/types';
 
@@ -13,6 +13,10 @@ interface WorkspaceState {
 	client: WebClient;
 	testChannel: string;
 	users: SlackUser[];
+	// E-Mail (klein) -> Slack-ID, nur echte Konten; braucht den Scope users:read.email
+	byEmail: Map<string, string>;
+	teamId: string;
+	loadedAt: number;
 	refreshed: string | null;
 	load: Promise<void> | null;
 }
@@ -22,7 +26,21 @@ function stateOf(ws: Workspace): WorkspaceState {
 	let state = states.get(ws);
 	if (!state) {
 		const suffix = ENV_SUFFIX[ws];
-		state = { client: new WebClient(env[`SLACK_TOKEN_${suffix}`] ?? ''), testChannel: env[`TEST_CHANNEL_${suffix}`] ?? '', users: [], refreshed: null, load: null };
+		state = {
+			// SLACK_API_URL nur für Tests gegen einen nachgebauten Slack-Server
+			client: new WebClient(env[`SLACK_TOKEN_${suffix}`] ?? '', {
+				// Der Standard versucht es bis zu 30 Minuten lang.
+				retryConfig: retryPolicies.fiveRetriesInFiveMinutes,
+				...(env.SLACK_API_URL ? { slackApiUrl: env.SLACK_API_URL } : {})
+			}),
+			testChannel: env[`TEST_CHANNEL_${suffix}`] ?? '',
+			users: [],
+			byEmail: new Map(),
+			teamId: '',
+			loadedAt: 0,
+			refreshed: null,
+			load: null
+		};
 		states.set(ws, state);
 	}
 	return state;
@@ -42,8 +60,15 @@ function formatAge(date: Date) {
 }
 
 async function refreshUsers(state: WorkspaceState) {
-	const result = await state.client.users.list({ limit: 1000 });
-	state.users = (result.members ?? []).filter((m) => !m.deleted && m.real_name).map((m) => ({ id: m.id!, realName: m.real_name! }));
+	state.teamId = (await state.client.auth.test()).team_id ?? '';
+	const members: NonNullable<UsersListResponse['members']> = [];
+	for await (const page of state.client.paginate('users.list', { limit: 1000 })) members.push(...((page as UsersListResponse).members ?? []));
+	state.users = members.filter((m) => !m.deleted && m.real_name).map((m) => ({ id: m.id!, realName: m.real_name! }));
+	state.byEmail = new Map(
+		// team_id: Gäste aus verbundenen Workspaces bestimmen ihre E-Mail selbst und zählen nicht.
+		members.flatMap((m) => (m.id && !m.deleted && !m.is_bot && m.team_id === state.teamId && m.profile?.email ? [[m.profile.email.toLowerCase(), m.id] as const] : []))
+	);
+	state.loadedAt = Date.now();
 	state.refreshed = formatAge(new Date());
 }
 
@@ -74,6 +99,45 @@ export async function getUsers(ws: Workspace): Promise<SlackUser[]> {
 	const state = stateOf(ws);
 	await ensureLoaded(state);
 	return state.users;
+}
+
+// ---- Für die automatischen Shuttle-Nachrichten (shuttleBot.ts) ----
+
+export const slackClient = (ws: Workspace): WebClient => stateOf(ws).client;
+export const testChannelOf = (ws: Workspace): string => stateOf(ws).testChannel;
+export const signingSecret = (ws: Workspace): string => env[`SLACK_SIGNING_SECRET_${ENV_SUFFIX[ws]}`] ?? '';
+export const workspaceBySuffix = (suffix: string): Workspace | null =>
+	(Object.keys(ENV_SUFFIX) as Workspace[]).find((ws) => ENV_SUFFIX[ws].toLowerCase() === suffix.toLowerCase()) ?? null;
+
+// Was für die automatischen Nachrichten in der Konfiguration fehlt.
+export function missingConfig(ws: Workspace, mode: 'test' | 'live'): string[] {
+	const suffix = ENV_SUFFIX[ws];
+	const names = [`SLACK_TOKEN_${suffix}`, `SLACK_SIGNING_SECRET_${suffix}`, ...(mode === 'test' ? [`TEST_CHANNEL_${suffix}`] : [])];
+	return names.filter((n) => !env[n]);
+}
+
+// E-Mail -> Slack-ID. Fehlt eine der gesuchten Adressen, wird die Nutzerliste höchstens alle zehn
+// Minuten neu geladen (neue Mitglieder, oder Slack war beim ersten Laden nicht erreichbar).
+export async function slackIdsByEmail(ws: Workspace, wanted: string[] = []): Promise<Map<string, string>> {
+	const state = stateOf(ws);
+	await ensureLoaded(state);
+	if (Date.now() - state.loadedAt > 600_000 && wanted.some((e) => !state.byEmail.has(e))) {
+		state.loadedAt = Date.now();
+		state.load = refreshUsers(state).catch(() => {});
+		await state.load;
+	}
+	return state.byEmail;
+}
+
+// Slack hat die Anfrage sicher abgelehnt (im Gegensatz zu: keine Antwort erhalten).
+export const isRejected = (e: unknown) => (e as { code?: string } | null)?.code === ErrorCode.PlatformError;
+
+// Wer hat geklickt? Nur die im Workspace hinterlegte E-Mail zählt, nie der Name.
+export async function emailOfSlackUser(ws: Workspace, userId: string): Promise<string | null> {
+	const known = [...(await slackIdsByEmail(ws))].find(([, id]) => id === userId)?.[0];
+	if (known) return known;
+	const { user } = await slackClient(ws).users.info({ user: userId });
+	return user && !user.deleted && !user.is_bot && user.team_id === stateOf(ws).teamId ? (user.profile?.email?.toLowerCase() ?? null) : null;
 }
 
 interface SendResult {
