@@ -106,13 +106,15 @@ export async function getUsers(ws: Workspace): Promise<SlackUser[]> {
 export const slackClient = (ws: Workspace): WebClient => stateOf(ws).client;
 export const testChannelOf = (ws: Workspace): string => stateOf(ws).testChannel;
 export const signingSecret = (ws: Workspace): string => env[`SLACK_SIGNING_SECRET_${ENV_SUFFIX[ws]}`] ?? '';
+// Nur für Socket Mode (slackSocket.ts)
+export const appToken = (ws: Workspace): string => env[`SLACK_APP_TOKEN_${ENV_SUFFIX[ws]}`] ?? '';
 export const workspaceBySuffix = (suffix: string): Workspace | null =>
 	(Object.keys(ENV_SUFFIX) as Workspace[]).find((ws) => ENV_SUFFIX[ws].toLowerCase() === suffix.toLowerCase()) ?? null;
 
 // Was für die automatischen Nachrichten in der Konfiguration fehlt.
 export function missingConfig(ws: Workspace, mode: 'test' | 'live'): string[] {
 	const suffix = ENV_SUFFIX[ws];
-	const names = [`SLACK_TOKEN_${suffix}`, `SLACK_SIGNING_SECRET_${suffix}`, ...(mode === 'test' ? [`TEST_CHANNEL_${suffix}`] : [])];
+	const names = [`SLACK_TOKEN_${suffix}`, ...(appToken(ws) ? [] : [`SLACK_SIGNING_SECRET_${suffix}`]), ...(mode === 'test' ? [`TEST_CHANNEL_${suffix}`] : [])];
 	return names.filter((n) => !env[n]);
 }
 

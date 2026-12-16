@@ -39,6 +39,10 @@ export function dueKinds(trip: Trip, date: string, now: number, lead: number, la
 	return out;
 }
 
+// Von Hand im Testmodus: Erinnerungen ergeben nur vor der Abfahrt bzw. während der Fahrt Sinn.
+export const canTest = (trip: Pick<Trip, 'departedAt' | 'arrivedAt'>, kind: MessageKind) =>
+	kind === 'trip' || (kind === 'late_departure' ? !trip.departedAt : !!trip.departedAt && !trip.arrivedAt);
+
 // Wer „Mitfahrende ändern“ darf: Fahrer:innen, ohne eingetragene Fahrer:in alle Mitfahrenden.
 export const managesPassengers = (trip: Pick<Trip, 'driverIds' | 'personIds'>, personId: number) =>
 	trip.driverIds.includes(personId) || (trip.driverIds.length === 0 && trip.personIds.includes(personId));

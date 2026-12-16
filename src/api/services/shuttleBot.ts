@@ -5,7 +5,7 @@
 import { error } from '@sveltejs/kit';
 import { and, eq, gte, inArray, ne, sql } from 'drizzle-orm';
 import { isShuttle } from '$lib/shuttles';
-import { absoluteMinutes, dueKinds, renderTrip, type MessageKind, type ShuttleSlackMode } from '$lib/shuttleSlack';
+import { absoluteMinutes, canTest, dueKinds, renderTrip, type MessageKind, type ShuttleSlackMode } from '$lib/shuttleSlack';
 import { workspaceOf, type Person, type ScheduleItem, type Workspace } from '$lib/types';
 import { db, schema } from '$api/db/db';
 import { listPeople } from './people';
@@ -62,7 +62,8 @@ const keyOf = (personId: number | null, kind: MessageKind) => `${personId ?? 'te
 
 // Bringt die Slack-Nachrichten einer Fahrt auf den Stand der Datenbank: fällige senden, verschickte
 // ändern. Wer zu einer schon angekündigten Fahrt dazukommt, bekommt sie auch nach der Abfahrt noch.
-async function syncTrip(itemId: number, at = new Date()): Promise<void> {
+// `test`: diese Nachricht unabhängig von der Uhrzeit (neu) in den Test-Channel schicken.
+async function syncTrip(itemId: number, at = new Date(), test?: MessageKind): Promise<void> {
 	const [row] = await db
 		.select({ dayId: scheduleItems.dayId, eventId: scheduleItems.eventId, date: scheduleDays.date, departedBy: scheduleItems.departedBy, arrivedBy: scheduleItems.arrivedBy })
 		.from(scheduleItems)
@@ -113,6 +114,20 @@ async function syncTrip(itemId: number, at = new Date()): Promise<void> {
 		}
 	}
 
+	if (test) {
+		if (settings.mode !== 'test') error(400, 'Testnachrichten gehen nur, wenn „Slack zu Fahrten“ auf „nur Test-Channel“ steht.');
+		if (!canTest(trip, test)) error(400, 'Diese Erinnerung passt nicht zum Stand der Fahrt.');
+		const old = sent.find((m) => m.personId == null && m.kind === test);
+		if (old) {
+			// Die alte Nachricht würde nicht mehr aktualisiert, deshalb weg damit.
+			if (old.ts && old.channel) await slackClient(old.workspace as Workspace).chat.delete({ channel: old.channel, ts: old.ts }).catch(() => {});
+			await db.delete(shuttleMessages).where(eq(shuttleMessages.id, old.id));
+		}
+		const failed = await send(itemId, null, test, settings.ws, testChannelOf(settings.ws), render(null, test));
+		if (failed) error(502, `Slack hat die Nachricht nicht angenommen: ${failed}`);
+		return;
+	}
+
 	if (settings.mode === 'off') return;
 	const has = new Set(sent.map((m) => keyOf(m.personId, m.kind)));
 	const announced = sent.some((m) => m.kind === 'trip' && (m.personId == null) === (settings.mode === 'test'));
@@ -130,23 +145,34 @@ async function syncTrip(itemId: number, at = new Date()): Promise<void> {
 	}
 }
 
-async function send(itemId: number, personId: number | null, kind: MessageKind, ws: Workspace, to: string, message: ReturnType<typeof renderTrip>): Promise<void> {
+// Ergebnis: Fehlertext oder null.
+async function send(itemId: number, personId: number | null, kind: MessageKind, ws: Workspace, to: string, message: ReturnType<typeof renderTrip>): Promise<string | null> {
 	// Erst eintragen, dann senden: lieber fehlt nach einem Absturz eine Nachricht, als dass sie doppelt kommt.
 	const [row] = await db.insert(shuttleMessages).values({ itemId, personId, kind, workspace: ws }).onConflictDoNothing().returning({ id: shuttleMessages.id });
-	if (!row) return;
+	if (!row) return null;
 	try {
 		const res = await slackClient(ws).chat.postMessage({ channel: to, ...message } as never);
 		await db.update(shuttleMessages).set({ channel: res.channel, ts: res.ts, content: JSON.stringify(message) }).where(eq(shuttleMessages.id, row.id));
+		return null;
 	} catch (e) {
 		console.error(`[shuttle-slack] Fahrt ${itemId}, Person ${personId ?? 'Test-Channel'} nicht gesendet:`, e instanceof Error ? e.message : e);
 		// Sicher nicht angekommen: freigeben, damit der nächste Takt es noch einmal versucht.
 		if (isRejected(e)) await db.delete(shuttleMessages).where(eq(shuttleMessages.id, row.id));
+		return e instanceof Error ? e.message : String(e);
 	}
 }
 
 // Nach jeder Änderung am Status oder an den Mitfahrenden; läuft im Hintergrund.
 export function tripChanged(itemId: number): void {
 	enqueue(() => syncTrip(itemId));
+}
+
+// Von Hand ausgelöst; Fehler gehen an die auslösende Person statt nur ins Protokoll.
+export function sendTest(itemId: number, kind: unknown): Promise<void> {
+	if (kind !== 'trip' && kind !== 'late_departure' && kind !== 'late_arrival') error(400, 'Unbekannte Nachricht.');
+	const result = queue.then(() => syncTrip(itemId, new Date(), kind));
+	queue = result.catch(() => {});
+	return result;
 }
 
 // Regelmäßig: fällige Fahrten der eingeschalteten Veranstaltungen und alle kürzlich verschickten

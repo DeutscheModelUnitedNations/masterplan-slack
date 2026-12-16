@@ -250,6 +250,9 @@ try {
 	check('Shuttle-Rolle: ausschalten geht', !(await slackMode(sh, 'off')).errors);
 	check('Fahrer:in ohne Rolle: Slack-Einstellung wird verweigert', !!(await slackMode(drv, 'off')).errors);
 	check('Slack-Einstellung: ungültige Werte werden verweigert', !!(await slackMode(admin, 'x')).errors && !!(await slackMode(admin, 'off', 999)).errors);
+	const sendTest = (s: typeof sh) => gql(s, `mutation($i: Int!) { sendShuttleTest(itemId: $i, kind: "trip") }`, { i: shuttle });
+	check('Testnachricht: ohne Slack-Recht verweigert', !!(await sendTest(sh)).errors && !!(await sendTest(drv)).errors);
+	check('Testnachricht: nur im Testmodus', !!(await sendTest(admin)).errors?.[0].message.includes('nur Test-Channel'));
 	const form = (path: string) => request(admin, `${BASE}${path}`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'https://evil.example' }, body: 'payload={}' });
 	check('Slack-Adresse ohne gültige Signatur: 401', (await form('/api/slack/dmun')).status === 401);
 	check('Fremdes Formular an die übrige App: 403', (await form('/api/graphql')).status === 403);

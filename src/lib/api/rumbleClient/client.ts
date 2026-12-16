@@ -583,6 +583,10 @@ export type Mutation = {
     test?: Boolean | null | undefined,
     workspace?: String | null | undefined
   }) => String,
+  sendShuttleTest: (p: {
+    itemId: Int,
+    kind: String
+  }) => Boolean,
   setAssignment: (p: {
     assigned: Boolean,
     driver?: Boolean | null | undefined,

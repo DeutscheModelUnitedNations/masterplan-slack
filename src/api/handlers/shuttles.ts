@@ -19,7 +19,7 @@ import {
 	shuttleAccess,
 	shuttlePeople
 } from '$api/services/shuttles';
-import { setShuttleSlack, tripChanged } from '$api/services/shuttleBot';
+import { sendTest, setShuttleSlack, tripChanged } from '$api/services/shuttleBot';
 import { DayStartRef } from './objects';
 
 const DENIED = 'Dafür fehlt dir die Berechtigung.';
@@ -141,6 +141,18 @@ schemaBuilder.mutationFields((t) => {
 				requirePermission(ctx.access, 'shuttles.edit', eventId);
 				if (mode !== 'off') requirePermission(ctx.access, 'slack.send_live', eventId);
 				await setShuttleSlack(eventId, mode, leadMinutes);
+				return true;
+			}
+		}),
+		// Nachricht zu einer Fahrt von Hand in den Test-Channel schicken (nur im Testmodus).
+		sendShuttleTest: t.field({
+			type: 'Boolean',
+			args: { itemId: id(), kind: t.arg.string({ required: true }) },
+			resolve: async (_root, { itemId, kind }, ctx) => {
+				const { item } = await shuttleAccess(ctx.email, ctx.access, itemId);
+				requirePermission(ctx.access, 'shuttles.edit', item.eventId);
+				requirePermission(ctx.access, 'slack.send_test', item.eventId);
+				await sendTest(itemId, kind);
 				return true;
 			}
 		}),

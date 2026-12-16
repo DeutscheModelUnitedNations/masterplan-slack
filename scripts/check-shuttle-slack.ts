@@ -1,6 +1,6 @@
 // Selbsttest für die Slack-Nachrichten zu Fahrten: bun scripts/check-shuttle-slack.ts
 import assert from 'node:assert/strict';
-import { absoluteMinutes, dueKinds, peopleChanges, peopleModal, renderTrip } from '../src/lib/shuttleSlack';
+import { absoluteMinutes, canTest, dueKinds, peopleChanges, peopleModal, renderTrip } from '../src/lib/shuttleSlack';
 
 type Trip = Parameters<typeof dueKinds>[0];
 const trip = (o: Partial<Trip> = {}): Trip => ({
@@ -23,6 +23,8 @@ assert.deepEqual(due(40, gone), ['late_arrival']);
 assert.deepEqual(due(40, { ...gone, endTime: null }), []);
 assert.deepEqual(due(40, { ...gone, arrivedAt: new Date() }), []);
 assert.deepEqual(due(0, { time: null }), []);
+
+assert.deepEqual((['trip', 'late_departure', 'late_arrival'] as const).map((k) => [canTest(trip(), k), canTest(trip(gone), k), canTest(trip({ ...gone, arrivedAt: new Date() }), k)]), [[true, true, true], [true, false, false], [false, true, false]]);
 
 const show = (o: Partial<Trip>, personId: number | null) =>
 	JSON.stringify(renderTrip(trip(o), { personId, kind: 'trip', nameOf: (id) => `P${id}`, clock: () => '12:00', departedBy: '<!channel>' }));

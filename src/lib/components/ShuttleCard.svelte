@@ -7,6 +7,7 @@
 <script lang="ts">
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
+	import { canTest, type MessageKind } from '$lib/shuttleSlack';
 	import { timeLabel, type ScheduleItem } from '$lib/types';
 
 	let {
@@ -14,7 +15,8 @@
 		myPersonId = null,
 		editor = false,
 		onChange,
-		compact = false
+		compact = false,
+		slackTest = false
 	}: {
 		item: ScheduleItem;
 		myPersonId?: number | null;
@@ -22,6 +24,8 @@
 		onChange: () => void;
 		// ohne Kopfzeile (Zeit, Route, Status) - wenn die schon drumherum steht, z.B. im Fahrplan
 		compact?: boolean;
+		// Slack steht auf „nur Test-Channel“: Nachrichten von Hand auslösen
+		slackTest?: boolean;
 	} = $props();
 
 	const driver = $derived(editor || (myPersonId != null && item.driverIds.includes(myPersonId)));
@@ -47,6 +51,19 @@
 	const departed = (on: boolean) => run(() => client.mutate.setShuttleDeparted({ __args: { itemId: item.id, departed: on } }));
 	const arrived = (on: boolean) => run(() => client.mutate.setShuttleArrived({ __args: { itemId: item.id, arrived: on } }));
 	const missed = (personId: number, on: boolean) => run(() => client.mutate.setShuttleMissed({ __args: { itemId: item.id, personId, missed: on } }));
+	const TESTS: { kind: MessageKind; label: string; hint: string }[] = [
+		{ kind: 'trip', label: 'Fahrt-Nachricht', hint: '' },
+		{ kind: 'late_departure', label: 'Erinnerung Abfahrt', hint: 'Nur solange die Fahrt noch nicht losgefahren ist' },
+		{ kind: 'late_arrival', label: 'Erinnerung Ankunft', hint: 'Nur während die Fahrt unterwegs ist' }
+	];
+	let sending = $state<MessageKind | null>(null);
+	let sentKind = $state<MessageKind | null>(null);
+	async function test(kind: MessageKind) {
+		sending = kind;
+		sentKind = null;
+		if (await act(() => client.mutate.sendShuttleTest({ __args: { itemId: item.id, kind } }))) sentKind = kind;
+		sending = null;
+	}
 	const passengerSet = (personId: number, assigned: boolean) =>
 		run(async () => {
 			await client.mutate.setShuttlePassenger({ __args: { itemId: item.id, personId, assigned } });
@@ -167,5 +184,18 @@
 		<button class="btn btn-primary btn-sm w-fit" onclick={() => departed(true)}><i class="fa-solid fa-play"></i> Wir sind losgefahren</button>
 	{:else if passenger && !item.arrivedAt}
 		<button class="btn btn-primary btn-sm w-fit" onclick={() => arrived(true)}><i class="fa-solid fa-flag-checkered"></i> Wir sind angekommen</button>
+	{/if}
+
+	{#if slackTest}
+		<div class="border-base-300 flex flex-wrap items-center gap-2 border-t pt-3 text-sm" role="group" aria-label="Testnachricht senden">
+			<span class="opacity-70"><i class="fa-brands fa-slack" aria-hidden="true"></i> In den Test-Channel:</span>
+			{#each TESTS as t (t.kind)}
+				{@const ok = canTest(item, t.kind)}
+				<button class="btn btn-outline btn-xs" disabled={!ok || sending != null} title={ok ? undefined : t.hint} onclick={() => test(t.kind)}>
+					{#if sending === t.kind}<span class="loading loading-spinner loading-xs"></span>{/if}{t.label}
+				</button>
+			{/each}
+			{#if sentKind}<span class="text-success" role="status"><i class="fa-solid fa-check" aria-hidden="true"></i> gesendet</span>{/if}
+		</div>
 	{/if}
 </article>

@@ -26,7 +26,8 @@
 		eventId,
 		canEdit,
 		canEditSchedule = false,
-		canSendLive = false
+		canSendLive = false,
+		canSendTest = false
 	}: {
 		people: Person[];
 		locations: Location[];
@@ -37,6 +38,8 @@
 		canEditSchedule?: boolean;
 		// slack.send_live: darf (mit shuttles.edit) die automatischen Slack-Nachrichten einschalten
 		canSendLive?: boolean;
+		// slack.send_test: darf im Testmodus Nachrichten von Hand auslösen
+		canSendTest?: boolean;
 	} = $props();
 
 	interface Lage {
@@ -206,6 +209,7 @@
 		// Auch nach einem Fehler: die Auswahl soll den echten Stand zeigen.
 		load();
 	}
+	const slackTest = $derived(canEdit && canSendTest && lage?.slack.mode === 'test');
 	const unreachable = $derived((lage?.slack.unreachable ?? []).filter((u) => inFilter(u.personId)));
 	const clock = (d: Date) => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 </script>
@@ -309,6 +313,7 @@
 				{locations}
 				filter={inFilter}
 				{canEdit}
+				{slackTest}
 				onChange={load}
 				onEditItem={canEditSchedule ? (item) => (editing = item) : undefined}
 				bind:tab={dayTab}
@@ -442,7 +447,7 @@
 						<span class="text-xs font-bold tracking-widest uppercase opacity-70">{title} · {(list as ScheduleItem[]).length}</span>
 						<div class="grid gap-3 lg:grid-cols-2">
 							{#each list as ScheduleItem[] as item (item.id)}
-								<ShuttleCard {item} editor={canEdit} onChange={load} />
+								<ShuttleCard {item} editor={canEdit} onChange={load} {slackTest} />
 							{/each}
 						</div>
 					{/if}
@@ -452,7 +457,7 @@
 						<summary class="cursor-pointer text-xs font-bold tracking-widest uppercase opacity-70">Erledigt · {done.length}</summary>
 						<div class="mt-3 grid gap-3 lg:grid-cols-2">
 							{#each done as item (item.id)}
-								<ShuttleCard {item} editor={canEdit} onChange={load} />
+								<ShuttleCard {item} editor={canEdit} onChange={load} {slackTest} />
 							{/each}
 						</div>
 					</details>

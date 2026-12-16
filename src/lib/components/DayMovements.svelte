@@ -19,6 +19,7 @@
 		filter,
 		now = null,
 		canEdit = false,
+		slackTest = false,
 		onChange,
 		onEditItem,
 		tab = $bindable('plan'),
@@ -34,6 +35,7 @@
 		now?: number | null;
 		// für die aufgeklappten Details (ShuttleCard mit Abhaken)
 		canEdit?: boolean;
+		slackTest?: boolean;
 		onChange: () => void;
 		// nur mit schedule.edit: Stift öffnet den Programmpunkt-Dialog
 		onEditItem?: (item: ScheduleItem) => void;
@@ -202,7 +204,7 @@
 					{/if}
 					</div>
 					{#if openTrip === s.id}
-						<div id="trip-{s.id}"><ShuttleCard item={s} editor={canEdit} {onChange} compact /></div>
+						<div id="trip-{s.id}"><ShuttleCard item={s} editor={canEdit} {onChange} {slackTest} compact /></div>
 					{:else}
 					<div class="flex flex-wrap gap-1 text-xs">
 						{#each s.driverIds.filter(filter).sort(byName) as id (id)}

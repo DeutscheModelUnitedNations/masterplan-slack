@@ -212,6 +212,9 @@ dorthin). Die Buttons ändern auch im Testbetrieb den echten Masterplan.
   Fahrer:in eingetragen, alle Mitfahrenden.
 - Je eine Erinnerung an alle, wenn Abfahrt oder Ankunft nach der
   Verspätungsschwelle nicht bestätigt ist (Ankunft nur bei Fahrten mit Endzeit).
+- Im Modus „nur Test-Channel“ lassen sich die Nachrichten an jeder Fahrt auch **von
+  Hand auslösen** (`shuttles.edit` und `slack.send_test`), unabhängig von der
+  Uhrzeit. Erneutes Senden ersetzt die vorige Testnachricht.
 - Zugeordnet wird **nur über die E-Mail**. Wer so nicht gefunden wird, bekommt
   nichts und steht im Lagebild unter „Nicht per Slack erreichbar“.
 - Fahrten ohne Uhrzeit und Tage ohne Datum lösen nichts aus.
@@ -286,7 +289,20 @@ Für die **Nachrichten zu Fahrten** zusätzlich, je Workspace:
 8. *Basic Information → Signing Secret* als `SLACK_SIGNING_SECRET_MUNBW`
    (bzw. `_MUNSH`, `_DMUN`) setzen.
 
-Bot-Token und Signing Secret nie in den Code oder ins Repository schreiben, sondern
+**Buttons lokal testen (Socket Mode):** Slack erreicht `localhost` nicht, deshalb
+baut die App die Verbindung selbst auf. Dafür eine **eigene Slack-App** anlegen, nicht
+die produktive: Socket Mode schaltet bei ihr die Request URL ab.
+1. App mit denselben Scopes wie oben anlegen (inkl. `users:read.email`), *Interactivity* einschalten.
+2. *Socket Mode* einschalten, App-Level-Token mit Scope `connections:write` erzeugen (`xapp-…`).
+3. App installieren und in einen Test-Channel einladen.
+4. In `.env.oidc.local` (nicht im Git) für den passenden Workspace `SLACK_TOKEN_…`,
+   `SLACK_APP_TOKEN_…` und `TEST_CHANNEL_…` setzen, dann `bun run dev:oidc` neu starten.
+5. Klicken darf nur, wessen Slack-E-Mail in der lokalen Datenbank in der Fahrt sitzt
+   oder eine Rolle mit `shuttles.edit` hat.
+
+Einen Tunnel auf den Dev-Server vermeiden: sein `AUTH_SECRET` steht im Repository.
+
+Bot-Token, App-Token und Signing Secret nie in den Code oder ins Repository schreiben, sondern
 ausschließlich als Umgebungsvariable setzen.
 
 ---
