@@ -218,6 +218,8 @@ export function startShuttleBot(): void {
 		waiting = true;
 		enqueue(() => tick()).finally(() => (waiting = false));
 	}, TICK);
+	// Der Takt allein soll den Prozess beim Beenden nicht am Leben halten.
+	holder.shuttleBot.unref();
 }
 
 // ---- Einstellungen und Anzeige im Lagebild ----------------------------------------

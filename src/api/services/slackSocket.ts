@@ -39,8 +39,9 @@ async function connect(ws: Workspace, signal: AbortSignal): Promise<void> {
 
 // Auf globalThis, damit ein Neuladen im Dev-Server die alten Verbindungen schließt.
 const holder = globalThis as { slackSockets?: AbortController };
+export const stopSlackSockets = () => holder.slackSockets?.abort();
 export function startSlackSockets(): void {
-	holder.slackSockets?.abort();
+	stopSlackSockets();
 	holder.slackSockets = new AbortController();
 	for (const ws of WORKSPACES) if (appToken(ws)) void connect(ws, holder.slackSockets.signal);
 }

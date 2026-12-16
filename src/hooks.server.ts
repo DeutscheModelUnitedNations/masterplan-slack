@@ -4,7 +4,7 @@ import { sequence } from '@sveltejs/kit/hooks';
 import { authHandle, sessionEmail } from '$api/services/auth';
 import { loadAccess } from '$api/services/access';
 import { startShuttleBot } from '$api/services/shuttleBot';
-import { startSlackSockets } from '$api/services/slackSocket';
+import { startSlackSockets, stopSlackSockets } from '$api/services/slackSocket';
 
 // Slack ruft diesen Pfad ohne Sitzung auf; dort prüft die Slack-Signatur, wer anfragt.
 const SLACK = '/api/slack/';
@@ -42,4 +42,5 @@ export const init: ServerInit = () => {
 	if (building) return;
 	startShuttleBot();
 	startSlackSockets();
+	process.once('sveltekit:shutdown', stopSlackSockets);
 };
