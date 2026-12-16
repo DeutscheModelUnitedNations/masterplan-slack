@@ -8,14 +8,15 @@
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
 	import { ancestry, indexLocations, locationTree } from '$lib/locations';
-	import type { Position, Warning, WarningPart } from '$lib/positions';
-	import { pickInitialDay, toISODate } from '$lib/utils/dates';
+	import { plannedEnd, plannedPosition, type Position, type Warning, type WarningPart } from '$lib/positions';
+	import { parseMinutes, pickInitialDay, toISODate } from '$lib/utils/dates';
 	import type { Group, Location, Person, ScheduleDay, ScheduleItem } from '$lib/types';
 	import DayTabs from './DayTabs.svelte';
 	import DayStarts from './DayStarts.svelte';
 	import ShuttleCard from './ShuttleCard.svelte';
 	import DayMovements from './DayMovements.svelte';
 	import ItemModal from './ItemModal.svelte';
+	import TimeScrubber from './TimeScrubber.svelte';
 
 	let {
 		people,
@@ -49,6 +50,8 @@
 	let loadedAt = $state<Date | null>(null);
 	let groupId = $state<number | null>(null);
 	let mode = $state<'now' | 'day'>('now');
+	// Zeitleiste in „Wer ist wo“: gewählte Uhrzeit in Minuten (laut Plan), null = live
+	let scrub = $state<number | null>(null);
 	let editing = $state<ScheduleItem | null>(null);
 	let editingDayItems = $state<ScheduleItem[]>([]);
 	// Tagesverlauf von außen steuern (Links in den Warnungen)
@@ -111,6 +114,7 @@
 	$effect(() => {
 		dayId;
 		lage = null;
+		scrub = null;
 		load();
 		const timer = setInterval(load, 20_000);
 		return () => clearInterval(timer);
@@ -123,11 +127,29 @@
 		return (personId: number | null) => !g || personId == null || g.personIds.includes(personId);
 	});
 	const positions = $derived((lage?.positions ?? []).filter((p) => inFilter(p.personId)));
+	const nowMinutes = $derived(loadedAt && day?.date === toISODate(loadedAt) ? loadedAt.getHours() * 60 + loadedAt.getMinutes() : null);
+	// Fahrten mit Uhrzeit, für die Zeitleiste
+	const trips = $derived(
+		(lage?.shuttles ?? [])
+			.filter((s) => s.personIds.some(inFilter))
+			.flatMap((s) => {
+				const from = parseMinutes(s.time);
+				return from == null ? [] : [{ from, to: plannedEnd(s) ?? from }];
+			})
+	);
+	// Was die Karten zeigen: live oder laut Plan zur gewählten Uhrzeit.
+	const shown = $derived.by(() => {
+		const at = scrub;
+		if (at == null || !lage) return positions;
+		const { starts, shuttles } = lage;
+		const startOf = new Map(starts.map((s) => [s.personId, s.locationId]));
+		return positions.map(({ personId }) => ({ personId, ...plannedPosition(startOf.get(personId) ?? null, shuttles, personId, at) }));
+	});
 
 	// Personen je Ort, und Zählung inklusive aller Unterorte.
 	const here = $derived.by(() => {
 		const map = new Map<number, number[]>();
-		for (const p of positions) if (p.kind === 'at') map.set(p.locationId, [...(map.get(p.locationId) ?? []), p.personId]);
+		for (const p of shown) if (p.kind === 'at') map.set(p.locationId, [...(map.get(p.locationId) ?? []), p.personId]);
 		return map;
 	});
 	const total = $derived.by(() => {
@@ -137,7 +159,7 @@
 	});
 	const transit = $derived.by(() => {
 		const map = new Map<number, number[]>();
-		for (const p of positions) if (p.kind === 'transit') map.set(p.itemId, [...(map.get(p.itemId) ?? []), p.personId]);
+		for (const p of shown) if (p.kind === 'transit') map.set(p.itemId, [...(map.get(p.itemId) ?? []), p.personId]);
 		return map;
 	});
 	// Karten: je oberster Ort mit seinen besetzten Unterorten (locationTree ist in Baum-Reihenfolge).
@@ -155,7 +177,7 @@
 	const moving = $derived((lage?.shuttles ?? []).filter((s) => s.departedAt && !s.arrivedAt).sort(byTime));
 	const upcoming = $derived((lage?.shuttles ?? []).filter((s) => !s.departedAt).sort(byTime));
 	const done = $derived((lage?.shuttles ?? []).filter((s) => s.arrivedAt).sort(byTime));
-	const unknown = $derived(positions.filter((p) => p.kind === 'unknown').map((p) => p.personId));
+	const unknown = $derived(shown.filter((p) => p.kind === 'unknown').map((p) => p.personId));
 	const warnings = $derived((lage?.warnings ?? []).filter((w) => inFilter(w.personId)));
 	const active = $derived(warnings.filter((w) => !w.muted));
 	const muted = $derived(warnings.filter((w) => w.muted));
@@ -241,13 +263,13 @@
 				bind:tab={dayTab}
 				bind:search={daySearch}
 				bind:openTrip
-				now={loadedAt && day.date === toISODate(loadedAt) ? loadedAt.getHours() * 60 + loadedAt.getMinutes() : null}
+				now={nowMinutes}
 			/>
 		{:else}
 			<div class="bg-base-300 grid grid-cols-2 gap-px sm:grid-cols-4" aria-label="Kennzahlen">
 				{@render figure('Vor Ort', atCount, '')}
 				{@render figure('Unterwegs', transitCount, transitCount ? 'text-warning' : '')}
-				{@render figure('Nicht erfasst', unknown.length, '')}
+				{@render figure('Nicht erfasst', positions.filter((p) => p.kind === 'unknown').length, '')}
 				{@render figure('Warnungen', active.length, active.length ? 'text-warning' : '')}
 			</div>
 
@@ -290,6 +312,7 @@
 
 			<section class="flex flex-col gap-3" aria-label="Wer ist wo">
 				<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">Wer ist wo</h2>
+				<TimeScrubber bind:value={scrub} {trips} now={nowMinutes} />
 				<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
 					{#each [...transit] as [itemId, ids] (itemId)}
 						{@const sh = lage.shuttles.find((s) => s.id === itemId)}
@@ -297,7 +320,7 @@
 							<div class="flex items-start justify-between gap-3">
 								<div class="flex flex-col">
 									<span class="text-warning text-xs font-bold tracking-widest uppercase">
-										<i class="fa-solid fa-van-shuttle mr-1" aria-hidden="true"></i>Unterwegs{#if sh?.departedAt}{` seit ${clock(sh.departedAt)}`}{/if}
+										<i class="fa-solid fa-van-shuttle mr-1" aria-hidden="true"></i>Unterwegs{#if scrub != null}{#if sh?.endTime}{` bis ${sh.endTime}`}{/if}{:else if sh?.departedAt}{` seit ${clock(sh.departedAt)}`}{/if}
 									</span>
 									<span class="font-semibold">{sh?.locationLabel ?? 'Shuttle'}</span>
 								</div>

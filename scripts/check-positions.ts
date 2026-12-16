@@ -1,7 +1,7 @@
 // Selbsttest für das Lagebild (Positionen und Warnungen): bun scripts/check-positions.ts
 import assert from 'node:assert/strict';
 import { indexLocations, searchLocations } from '../src/lib/locations';
-import { plannedFrom, situation, createSituation, type DayInput } from '../src/lib/positions';
+import { plannedFrom, plannedPosition, situation, createSituation, type DayInput } from '../src/lib/positions';
 
 const index = indexLocations([
 	{ id: 1, name: 'Hotel', parentId: null, lat: null, lng: null },
@@ -76,6 +76,19 @@ assert.notEqual(r.warnings.find((w) => w.kind === 'plan_mismatch')?.key, before)
 // Editor-Hinweis: wo steigt 10 um 08:00 ein (vor Shuttle A), wo ist 10 um 09:00 (danach)?
 assert.equal(plannedFrom(1, days[0].items, 10, 8 * 60, true), 1);
 assert.equal(plannedFrom(1, days[0].items, 10, 9 * 60), 2);
+
+// Zeitleiste: vor, während und nach der Fahrt; ohne Endzeit sofort am Ziel; über Mitternacht.
+const ride = item({ id: 5, time: '10:00', endTime: '10:20', fromLocationId: 1, locationId: 2, personIds: [10] });
+const back = item({ id: 6, time: '12:00', fromLocationId: 2, locationId: 1, personIds: [10] });
+const late = item({ id: 7, time: '23:45', endTime: '00:10', fromLocationId: 1, locationId: 4, personIds: [10] });
+const untimed = item({ id: 8, fromLocationId: 1, locationId: 4, personIds: [10] });
+const at = (m: number) => plannedPosition(1, [untimed, late, back, ride], 10, m);
+assert.deepEqual(at(599), { kind: 'at', locationId: 1 });
+assert.deepEqual(at(600), { kind: 'transit', itemId: 5 });
+assert.deepEqual(at(620), { kind: 'at', locationId: 2 });
+assert.deepEqual(at(720), { kind: 'at', locationId: 1 });
+assert.deepEqual(at(1439), { kind: 'transit', itemId: 7 });
+assert.deepEqual(plannedPosition(null, [ride], 11, 700), { kind: 'unknown' });
 
 // Unscharfe Ortssuche
 const all = [...index.values()];

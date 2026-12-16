@@ -69,6 +69,26 @@ export function plannedFrom(dayStart: number | null, items: Item[], p: number, m
 	return pos;
 }
 
+// Wie plannedFrom, aber während der Fahrt (Beginn bis Endzeit) „unterwegs“ - für die Zeitleiste im
+// Lagebild. Ohne Endzeit gilt die Person ab der Abfahrt als angekommen.
+export function plannedPosition(dayStart: number | null, items: Item[], p: number, minutes: number): Position {
+	const last = items
+		.filter((i) => isShuttle(i) && i.personIds.includes(p) && (start(i) ?? Infinity) <= minutes)
+		.sort(byTime)
+		.at(-1);
+	const end = last ? plannedEnd(last) : null;
+	if (last && end != null && minutes < end) return { kind: 'transit', itemId: last.id };
+	const pos = last ? last.locationId : dayStart;
+	return pos == null ? { kind: 'unknown' } : { kind: 'at', locationId: pos };
+}
+
+// Geplante Ankunft in Minuten; über Mitternacht (23:45–00:10) zählt sie über 24 Uhr hinaus.
+export function plannedEnd(i: Pick<Item, 'time' | 'endTime'>): number | null {
+	const st = parseMinutes(i.time);
+	const end = parseMinutes(i.endTime);
+	return st != null && end != null && end < st ? end + 1440 : end;
+}
+
 export function createSituation(days: DayInput[], index: LocationIndex) {
 	const shuttlesOf = (d: DayInput, p: number) => d.items.filter((i) => isShuttle(i) && i.personIds.includes(p)).sort(byTime);
 
