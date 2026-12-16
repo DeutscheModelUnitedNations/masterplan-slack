@@ -35,7 +35,8 @@ wo ist, Shuttles koordinieren (wer ist schon gefahren?) und Orte verschachteln k
 - **Fahrer:innen** (über die exakt gespeicherte E-Mail erkannt, wie „Mein Plan“) dürfen bei *ihren*
   Shuttles: losgefahren / angekommen / nicht mitgefahren setzen und zurücknehmen, und Personen
   **hinzufügen** (nicht entfernen). Dafür sehen sie alle Namen des Jahrgangs – nur Namen, keine E-Mails.
-- **Mitfahrende** dürfen ihr Shuttle in „Mein Plan“ als **losgefahren** markieren und sehen dessen Status.
+- **Mitfahrende** dürfen ihr Shuttle in „Mein Plan“ als **losgefahren** und **angekommen** markieren (nicht zurücknehmen)
+  und sehen dessen Status.
 
 ## Wo ist eine Person?
 

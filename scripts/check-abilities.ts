@@ -210,8 +210,13 @@ try {
 	check('Fremde:r: losgefahren wird verweigert', !!(await departed(nobody, true)).errors);
 	check('Mitfahrende:r: losgefahren geht', !(await departed(pax, true)).errors);
 	check('Mitfahrende:r: losgefahren zurücknehmen wird verweigert', !!(await departed(pax, false)).errors);
-	check('Mitfahrende:r: angekommen wird verweigert', !!(await arrived(pax, true)).errors);
+	check('Fremde:r: angekommen wird verweigert', !!(await arrived(nobody, true)).errors);
+	const arrivedAt = async () => (await lageOf(sh)).data?.lagebild?.shuttles?.find((i: { id: number }) => i.id === shuttle)?.arrivedAt;
+	check('Mitfahrende:r: angekommen geht', !(await arrived(pax, true)).errors);
+	const firstArrival = await arrivedAt();
+	check('Mitfahrende:r: Ankunft zurücknehmen wird verweigert', !!(await arrived(pax, false)).errors);
 	check('Fahrer:in: angekommen geht', !(await arrived(drv, true)).errors);
+	check('Mehrfach bestätigt: die erste Ankunft zählt', !!firstArrival && (await arrivedAt()) === firstArrival, firstArrival);
 	check('Fahrer:in: nicht mitgefahren setzen geht', !(await gql(drv, `mutation($i: Int!, $p: Int!) { setShuttleMissed(itemId: $i, personId: $p, missed: true) }`, { i: shuttle, p: pC.id })).errors);
 	const status = (await lageOf(sh)).data?.lagebild?.shuttles?.find((i: { id: number }) => i.id === shuttle);
 	check('Shuttle-Rolle: sieht Status (losgefahren, angekommen, nicht mitgefahren)', !!status?.departedAt && !!status.arrivedAt && status.missedIds?.includes(pC.id), status);

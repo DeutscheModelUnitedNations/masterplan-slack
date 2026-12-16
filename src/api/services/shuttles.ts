@@ -53,7 +53,7 @@ export async function copyDayStarts(fromDayId: number, toDayId: number): Promise
 
 // ---- Status -----------------------------------------------------------------------
 // Wer was darf, entscheidet shuttleAccess: shuttles.edit alles, Fahrer:innen (über die exakt
-// hinterlegte Login-E-Mail, wie „Mein Plan“) ihr eigenes Shuttle, Mitfahrende nur „losgefahren“.
+// hinterlegte Login-E-Mail, wie „Mein Plan“) ihr eigenes Shuttle, Mitfahrende nur „losgefahren“ und „angekommen“ setzen.
 
 export interface ShuttleAccess {
 	item: typeof scheduleItems.$inferSelect;
@@ -95,8 +95,9 @@ export async function setArrived(itemId: number, on: boolean, email: string | nu
 				? {
 						departedAt: sql`coalesce(${scheduleItems.departedAt}, now())`,
 						departedBy: sql`coalesce(${scheduleItems.departedBy}, ${email})`,
-						arrivedAt: sql`now()`,
-						arrivedBy: email
+						// Bestätigen mehrere, zählt die erste Ankunft.
+						arrivedAt: sql`coalesce(${scheduleItems.arrivedAt}, now())`,
+						arrivedBy: sql`coalesce(${scheduleItems.arrivedBy}, ${email})`
 					}
 				: { arrivedAt: null, arrivedBy: null }
 		)

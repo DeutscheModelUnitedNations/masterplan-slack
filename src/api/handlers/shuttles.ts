@@ -80,7 +80,7 @@ schemaBuilder.mutationFields((t) => {
 				return true;
 			}
 		}),
-		// „Losgefahren“ darf auch, wer mitfährt - aber nicht zurücknehmen.
+		// „Losgefahren“ und „angekommen“ darf auch, wer mitfährt - aber nicht zurücknehmen.
 		setShuttleDeparted: t.field({
 			type: 'Boolean',
 			args: { itemId: id(), departed: t.arg.boolean({ required: true }) },
@@ -95,7 +95,8 @@ schemaBuilder.mutationFields((t) => {
 			type: 'Boolean',
 			args: { itemId: id(), arrived: t.arg.boolean({ required: true }) },
 			resolve: async (_root, { itemId, arrived }, ctx) => {
-				await requireDriverOrEditor(ctx, itemId);
+				const a = await shuttleAccess(ctx.email, ctx.access, itemId);
+				if (!a.editor && !a.driver && !(a.passenger && arrived)) error(403, DENIED);
 				await setArrived(itemId, arrived, ctx.email);
 				return true;
 			}

@@ -1,7 +1,8 @@
 <!--
 	Ein Shuttle zum Abhaken: Status, „losgefahren“/„angekommen“ (mit Zurücknehmen), Mitfahrende mit
 	„nicht mitgefahren“ und „Person hinzufügen“. Was angezeigt wird, folgt der Rolle - der Server prüft
-	dasselbe noch einmal: Bearbeiten (shuttles.edit) und Fahrer:innen alles, Mitfahrende nur „losgefahren“.
+	dasselbe noch einmal: Bearbeiten (shuttles.edit) und Fahrer:innen alles, Mitfahrende nur
+	„losgefahren“ und „angekommen“ setzen.
 -->
 <script lang="ts">
 	import { client } from '$lib/api/rumbleClient/client';
@@ -164,5 +165,7 @@
 		</details>
 	{:else if passenger && !item.departedAt}
 		<button class="btn btn-primary btn-sm w-fit" onclick={() => departed(true)}><i class="fa-solid fa-play"></i> Wir sind losgefahren</button>
+	{:else if passenger && !item.arrivedAt}
+		<button class="btn btn-primary btn-sm w-fit" onclick={() => arrived(true)}><i class="fa-solid fa-flag-checkered"></i> Wir sind angekommen</button>
 	{/if}
 </article>

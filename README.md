@@ -95,7 +95,8 @@ anklicken; `admin@dev.test` ist Global Admin, die übrigen über die Ansicht
   eingetragen ist (über die exakt hinterlegte Login-E-Mail), kann es in „Mein Plan“
   als losgefahren/angekommen abhaken, „nicht mitgefahren“ setzen und Personen
   hinzufügen (sieht dafür alle Namen des Jahrgangs, keine E-Mails). Mitfahrende
-  können ihr Shuttle als losgefahren markieren.
+  können ihr Shuttle als losgefahren und angekommen markieren, aber nicht
+  zurücknehmen.
 
 ### Zuordnung Login-E-Mail → Person
 
