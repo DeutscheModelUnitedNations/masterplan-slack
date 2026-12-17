@@ -49,17 +49,19 @@
 
 	const nameOf = $derived(new Map(people.map((p) => [p.id, p.name])));
 	const groupByMembers = $derived(new Map(groups.filter((g) => g.personIds.length).map((g) => [[...g.personIds].sort((a, b) => a - b).join(), g.name])));
-	// Genau eine Gruppe -> ihr Name, sonst die Personen selbst.
+	// Genau eine Gruppe -> ihr Name, sonst die Personen selbst. Wer fährt, steht fett davor.
 	function who(item: ScheduleItem): string {
 		if (!item.personIds.length) return 'Niemand eingeteilt';
 		if (item.personIds.length === people.length) return 'Alle';
 		const group = groupByMembers.get([...item.personIds].sort((a, b) => a - b).join());
 		if (group) return group;
-		return item.personIds
+		return names(item.personIds.filter((id) => !item.driverIds.includes(id)));
+	}
+	const names = (ids: number[]) =>
+		ids
 			.map((id) => nameOf.get(id) ?? '?')
 			.sort((a, b) => a.localeCompare(b, 'de'))
 			.join(', ');
-	}
 </script>
 
 {#snippet nowLine()}
@@ -124,7 +126,7 @@
 					<span class="text-base-content/75 col-start-2 flex min-w-0 items-baseline gap-2 pl-4 text-sm leading-6 md:col-start-3 md:pl-0">
 						<span class="text-base-content w-6 shrink-0 text-right font-bold tabular-nums">{item.personIds.length}</span>
 						<span class="min-w-0 truncate">
-							{#if item.driverIds.length}<i class="fa-solid fa-steering-wheel mr-1" title="{item.driverIds.length} am Steuer" aria-label="{item.driverIds.length} am Steuer"></i>{/if}{who(item)}
+							{#if item.driverIds.length}<i class="fa-solid fa-steering-wheel mr-1" title="{item.driverIds.length} am Steuer" aria-label="{item.driverIds.length} am Steuer"></i><strong class="text-base-content">{names(item.driverIds)}</strong>{who(item) && ', '}{/if}{who(item)}
 						</span>
 					</span>
 				{/if}
