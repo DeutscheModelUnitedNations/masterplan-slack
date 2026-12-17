@@ -217,7 +217,7 @@ export async function addPassengerLive(itemId: number, personId: number): Promis
 }
 
 export async function muteWarning(eventId: number, key: unknown, muted: boolean, email: string | null): Promise<void> {
-	if (typeof key !== 'string' || !key || key.length > 300) error(400, 'Ungültige Warnung.');
+	if (typeof key !== 'string' || !key || key.length > 2000) error(400, 'Ungültige Warnung.');
 	if (muted) await db.insert(mutedWarnings).values({ eventId, key, mutedBy: email }).onConflictDoNothing();
 	else await db.delete(mutedWarnings).where(and(eq(mutedWarnings.eventId, eventId), eq(mutedWarnings.key, key)));
 }

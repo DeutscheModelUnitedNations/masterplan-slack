@@ -155,9 +155,9 @@
 		return 'upcoming';
 	}
 
-	let currentItems = $derived(laidOut.filter((ev) => phaseOf(ev) === 'current'));
+	let currentItems = $derived(laidOut.filter((ev) => !ev.item.info && phaseOf(ev) === 'current'));
 	let nextItems = $derived.by(() => {
-		const upcoming = laidOut.filter((ev) => phaseOf(ev) === 'upcoming');
+		const upcoming = laidOut.filter((ev) => !ev.item.info && phaseOf(ev) === 'upcoming');
 		if (upcoming.length === 0) return [];
 		const firstStart = Math.min(...upcoming.map((ev) => ev.start));
 		return upcoming.filter((ev) => ev.start === firstStart);
@@ -249,7 +249,8 @@
 						onclick={() => (selected = item)}
 					>
 						<span class="badge badge-ghost badge-sm shrink-0">{item.timeNote ?? 'ohne Zeit'}</span>
-						<span class="font-medium truncate">{item.title}</span>
+						{#if item.info}<i class="fa-solid fa-circle-info shrink-0 opacity-60" title="Hinweis" aria-label="Hinweis"></i>{/if}
+						<span class="{item.info ? 'text-base-content/75' : 'font-medium'} truncate">{item.title}</span>
 						{#if item.teamInfo}<span class="badge badge-ghost badge-xs shrink-0">Team-Info</span>{/if}
 					</button>
 				{/each}
@@ -285,7 +286,9 @@
 					<button
 						type="button"
 						class="absolute border text-left px-1.5 py-0.5 overflow-hidden transition-colors
-						       {phase === 'current'
+						       {ev.item.info
+							? 'border-dashed border-base-content/30 bg-base-100 hover:bg-base-200'
+							: phase === 'current'
 							? 'border-error bg-error/15 hover:bg-error/25 ring-2 ring-error/40 z-[1]'
 							: 'border-primary/40 bg-primary/10 hover:bg-primary/20'}
 						       {phase === 'past' ? 'opacity-45' : ''}"
@@ -301,7 +304,8 @@
 						     längere umbrechen statt abzuschneiden. Volltext per Tooltip und Klick. -->
 						<p class="leading-snug break-words">
 							<span class="font-mono text-[0.85em] text-primary">{ev.item.time}{#if ev.hasEnd}–{ev.item.endTime}{/if}</span>
-							<span class="font-medium">{ev.item.title}</span>
+							{#if ev.item.info}<i class="fa-solid fa-circle-info text-[0.85em] opacity-60" title="Hinweis" aria-label="Hinweis"></i>{/if}
+							<span class={ev.item.info ? 'text-base-content/75' : 'font-medium'}>{ev.item.title}</span>
 						</p>
 					</button>
 				{/each}
@@ -328,6 +332,9 @@
 				{timeLabel(selected) || '–'}
 			</p>
 
+			{#if selected.info}
+				<span class="badge badge-ghost badge-sm mb-3"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Hinweis</span>
+			{/if}
 			{#if selected.teamInfo}
 				<span class="badge badge-ghost badge-sm mb-3">Team-Info</span>
 			{/if}

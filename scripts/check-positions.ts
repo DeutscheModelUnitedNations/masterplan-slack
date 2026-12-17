@@ -20,6 +20,7 @@ const item = (o: Partial<DayInput['items'][number]> & { id: number }): DayInput[
 	sortOrder: o.id,
 	personIds: [],
 	missedIds: [],
+	info: false,
 	departedAt: null,
 	arrivedAt: null,
 	...o
@@ -53,6 +54,26 @@ assert.deepEqual(kinds(null), ['late_departure'], 'Shuttle B 30 Minuten nach Beg
 const ov = r.warnings.find((w) => w.kind === 'overlap')!;
 assert.deepEqual(ov.parts.filter((x) => typeof x !== 'string'), [{ personId: 11, text: 'B' }, { itemId: 1, text: '08:00 Punkt 1' }, { itemId: 2, text: '08:00 Punkt 2' }]);
 assert.equal(ov.parts.map((x) => (typeof x === 'string' ? x : x.text)).join(''), ov.text);
+
+// Doppelbelegung: eine Warnung pro Paar, nur zwischen Terminen.
+{
+	const talk = item({ id: 20, time: '13:00', endTime: '14:00', title: 'Sitzung', locationId: 3, personIds: [10, 11] });
+	const meal = item({ id: 21, time: '13:30', endTime: '14:30', title: 'Essen', locationId: 4, personIds: [10, 11] });
+	const room = item({ id: 22, time: '13:30', title: 'Nebenan', locationId: 2, personIds: [10] });
+	const note = item({ id: 23, time: '13:00', endTime: '14:00', title: 'Packen', locationId: 4, personIds: [10, 11], info: true });
+	const after = item({ id: 24, time: '14:30', title: 'Danach', personIds: [10] });
+	const run = (items: DayInput['items']) => situation([{ id: 1, date: null, items, starts: new Map() }], 1, people, index, now, 10).warnings.filter((w) => w.kind === 'double_booked');
+	const d = run([talk, meal, room, note, after]);
+	assert.deepEqual(d.map((w) => [w.text, w.personIds]), [
+		['„Sitzung“ (13:00–14:00) und „Essen“ (13:30–14:30) an verschiedenen Orten: A, B', [10, 11]],
+		['„Essen“ (13:30–14:30) und „Nebenan“ (13:30) an verschiedenen Orten: A', [10]],
+		['„Sitzung“ (13:00–14:00) und „Nebenan“ (13:30): A', [10]]
+	]);
+	assert.equal(run([shuttleA, shuttleB]).length, 0, 'zwei Shuttles meldet schon overlap');
+	assert.equal(run([item({ id: 30, time: '23:30', endTime: '01:00', personIds: [10] }), item({ id: 31, time: '23:45', personIds: [10] })]).length, 1, 'über Mitternacht');
+	const hint = situation([{ id: 1, date: null, items: [shuttleA, { ...lunch, info: true }], starts: new Map([[10, 1]]) }], 1, people, index, now, 10);
+	assert.deepEqual(hint.warnings, [], 'Hinweis woanders: keine Warnung');
+}
 
 // Vortag: geplant im Landtag, live noch im Hotel (A nie angekommen).
 const s = createSituation(days, index);

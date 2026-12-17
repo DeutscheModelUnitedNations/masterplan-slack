@@ -10,7 +10,7 @@
 	import { parseMinutes } from '$lib/utils/dates';
 	import { indexLocations, locationCoords, locationPath, sameOrNested } from '$lib/locations';
 	import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, overlaps, type ShuttleDetail } from '$lib/shuttles';
-	import { plannedFrom } from '$lib/positions';
+	import { doubleBooked, plannedFrom } from '$lib/positions';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
 	import { fetchRoute, type Route } from '$lib/api/places';
@@ -54,6 +54,7 @@
 	let itemShuttleDetail = $state<ShuttleDetail>(start?.shuttleDetail ?? DEFAULT_SHUTTLE_DETAIL);
 	let itemDriverIds = $state<Set<number>>(new Set(start?.driverIds ?? []));
 	let itemTeamInfo = $state(start?.teamInfo ?? false);
+	let itemInfo = $state(start?.info ?? false);
 	let itemPersonIds = $state<Set<number>>(new Set(start?.personIds ?? []));
 	let personFilter = $state('');
 	let groupToAdd = $state<number | null>(null);
@@ -84,13 +85,12 @@
 		if (on && !itemPersonIds.has(id)) itemPersonIds = new Set([...itemPersonIds, id]);
 	}
 
-	// Wer sitzt am selben Tag schon in einem anderen Shuttle, das sich mit diesem überschneidet?
+	// Wer ist am selben Tag zur gleichen Zeit schon bei einem anderen Termin oder in einem anderen Shuttle?
 	const overlapping = $derived.by(() => {
 		const out = new Map<number, ScheduleItem>();
-		if (!itemShuttle) return out;
-		const self = { time: itemTime || null, endTime: itemEndTime || null };
+		const self = { time: itemTime || null, endTime: itemEndTime || null, info: !itemShuttle && itemInfo, fromLocationId: itemShuttle ? (itemFromLocationId ?? -1) : null };
 		for (const other of dayItems) {
-			if (other.id === item?.id || !isShuttle(other) || !overlaps(self, other)) continue;
+			if (other.id === item?.id || !(itemShuttle && isShuttle(other) ? overlaps(self, other) : doubleBooked(self, other))) continue;
 			for (const p of other.personIds) if (!out.has(p)) out.set(p, other);
 		}
 		return out;
@@ -177,6 +177,7 @@
 		fromLocationId: itemShuttle ? itemFromLocationId : null,
 		shuttleDetail: itemShuttleDetail,
 		teamInfo: itemTeamInfo,
+		info: !itemShuttle && itemInfo,
 		people: [...itemPersonIds].map((id) => ({ id, driver: itemShuttle && itemDriverIds.has(id) }))
 	});
 
@@ -190,6 +191,7 @@
 		itemFromLocationId = s.fromLocationId;
 		itemShuttleDetail = s.shuttleDetail;
 		itemTeamInfo = s.teamInfo;
+		itemInfo = s.info;
 		itemPersonIds = new Set(s.people.map((p) => p.id));
 		itemDriverIds = new Set(s.people.filter((p) => p.driver).map((p) => p.id));
 	}
@@ -256,6 +258,12 @@
 				<input type="checkbox" class="toggle toggle-sm" bind:checked={itemShuttle} />
 				<span class="label-text"><i class="fa-solid fa-van-shuttle"></i> Shuttle – bringt die eingeteilten Personen von einem Ort zum anderen</span>
 			</label>
+			{#if !itemShuttle}
+				<label class="label cursor-pointer gap-2 col-span-2 sm:col-span-4">
+					<input type="checkbox" class="toggle toggle-sm" bind:checked={itemInfo} />
+					<span class="label-text"><i class="fa-solid fa-circle-info"></i> Nur ein Hinweis, kein Termin – löst keine Warnungen aus</span>
+				</label>
+			{/if}
 			{#if itemShuttle}
 				<fieldset class="fieldset sm:col-span-2">
 					<legend class="fieldset-legend">Von</legend>
@@ -362,8 +370,8 @@
 							{#if clash}
 								<i
 									class="fa-solid fa-triangle-exclamation text-warning"
-									title="Sitzt {clash.time ?? ''}{clash.endTime ? `–${clash.endTime}` : ''} schon im Shuttle {clash.locationLabel ?? clash.title}"
-									aria-label="Sitzt zur gleichen Zeit in einem anderen Shuttle"
+									title="{clash.time ?? ''}{clash.endTime ? `–${clash.endTime}` : ''} schon {isShuttle(clash) ? `im Shuttle ${clash.locationLabel ?? clash.title}` : `bei „${clash.title}“`}"
+									aria-label="Zur gleichen Zeit schon eingeteilt: {clash.title}"
 								></i>
 							{/if}
 							{#if away != null}

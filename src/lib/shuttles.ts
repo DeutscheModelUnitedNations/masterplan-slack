@@ -14,15 +14,20 @@ export function itemLocationLabel(item: Pick<ScheduleItem, 'locationId' | 'fromL
 	return `${locationPath(item.fromLocationId, index) ?? '?'} → ${to ?? '?'}`;
 }
 
-// Zwei Shuttles einer Person zur gleichen Zeit? Ohne Endzeit läuft ein Punkt bis zum nächsten -
+// Zwei Shuttles (oder Termine) einer Person zur gleichen Zeit? Ohne Endzeit läuft ein Punkt bis zum nächsten -
 // zwischen zwei Shuttles heißt das: sie überschneiden sich nur, wenn sie gleichzeitig beginnen oder
 // eine Endzeit in den anderen hineinreicht. Ohne Uhrzeit keine Aussage.
 export function overlaps(a: Timed, b: Timed): boolean {
 	const as = parseMinutes(a.time);
 	const bs = parseMinutes(b.time);
 	if (as == null || bs == null) return false;
-	const ae = parseMinutes(a.endTime) ?? as;
-	const be = parseMinutes(b.endTime) ?? bs;
+	// Ende vor Beginn: über Mitternacht
+	const end = (t: Timed, start: number) => {
+		const e = parseMinutes(t.endTime) ?? start;
+		return e < start ? e + 1440 : e;
+	};
+	const ae = end(a, as);
+	const be = end(b, bs);
 	return as === bs || (as < be && bs < ae);
 }
 

@@ -242,7 +242,9 @@ export async function importIntoEvent(eventId: number, payload: ImportPayload): 
 						time: parseTimeOrNull(item.time),
 						endTime: parseTimeOrNull(item.endTime),
 						timeNote: item.timeNote,
-						title: item.title,
+						// „*Titel“ kennzeichnet einen Hinweis
+						title: item.title.replace(/^\*+\s*(?=\S)/, ''),
+						info: item.title.startsWith('*'),
 						locationId: item.location ? await locationId(item.location) : null,
 						teamInfo: item.teamInfo
 					},
@@ -303,7 +305,7 @@ export async function exportEvent(eventId: number): Promise<ArrayBuffer> {
 				item.time ?? '',
 				item.endTime ?? '',
 				item.timeNote ?? '',
-				item.title,
+				item.info ? `*${item.title}` : item.title,
 				item.location?.name ?? '',
 				item.teamInfo ? 1 : '',
 				...persons.map((p) => (assigned.has(p.id) ? 1 : ''))

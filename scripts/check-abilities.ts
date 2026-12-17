@@ -284,7 +284,7 @@ try {
 	);
 	// ---- Überschreibschutz: gespeichert wird nur auf dem Stand, den man vor sich hatte ----
 	const [shared] = (await must(admin, `mutation($d: [Int!]!, $p: Int!) { createItem(dayIds: $d, title: "Check-Konflikt", people: [{ id: $p }]) }`, { d: [day.id], p: pDmun.id })).createItem;
-	const opened = { dayId: day.id, time: null, endTime: null, timeNote: null, title: 'Check-Konflikt', locationId: null, fromLocationId: null, shuttleDetail: 'all', teamInfo: false, people: [{ id: pDmun.id, driver: false }] };
+	const opened = { dayId: day.id, time: null, endTime: null, timeNote: null, title: 'Check-Konflikt', locationId: null, fromLocationId: null, shuttleDetail: 'all', teamInfo: false, info: false, people: [{ id: pDmun.id, driver: false }] };
 	const save = (title: string, base: unknown, p = pDmun.id) => gql(admin, `mutation($i: Int!, $d: Int!, $t: String!, $b: JSON, $p: Int!) { updateItem(id: $i, dayId: $d, title: $t, base: $b, people: [{ id: $p }]) }`, { i: shared, d: day.id, t: title, b: base, p });
 	const first = await save('Check-Erste', opened);
 	check('Überschreibschutz: passender Stand wird gespeichert', !first.errors && first.data.updateItem === null, first);

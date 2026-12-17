@@ -160,6 +160,8 @@ export const scheduleItems = snakeCase.table(
 		updatedAt: timestamp({ withTimezone: true }),
 		updatedBy: text(),
 		teamInfo: boolean().notNull().default(false),
+		// Hinweis (FYI) statt Termin: zählt nicht für Warnungen und „Jetzt / Als Nächstes“. In Excel ein „*“ vor dem Titel.
+		info: boolean().notNull().default(false),
 		sortOrder: integer().notNull().default(0)
 	},
 	(t) => [

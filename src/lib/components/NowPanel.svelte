@@ -19,6 +19,7 @@
 		if (!today) return null;
 		const nowMin = now.getHours() * 60 + now.getMinutes();
 		const timed = today.items
+			.filter((item) => !item.info)
 			.map((item) => ({ item, start: parseMinutes(item.time), end: parseMinutes(item.endTime) }))
 			.filter((x): x is { item: ScheduleItem; start: number; end: number | null } => x.start != null)
 			.sort((a, b) => a.start - b.start);

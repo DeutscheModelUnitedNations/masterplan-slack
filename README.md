@@ -148,6 +148,15 @@ ihn nur das Orga-Team (alle mit Rolle für den Ablaufplan), in **„Mein Plan“
 Außerdem gibt es für ihn keinen echten Slack-Versand, keine automatischen Fahrt-Nachrichten und
 keine Meldungen an den Orga-Channel; der Test-Channel geht weiter. Ein Import, der den Tag ersetzt, behält den Modus.
 
+### Termine und Hinweise
+Ein Programmpunkt ist ein **Termin** (man muss da sein) oder ein **Hinweis** (nur zur Info, z.B.
+„Ballkleidung einpacken“). Hinweise lösen keine Warnungen aus, „Jetzt / Als Nächstes“ überspringt
+sie, und in der Slack-Nachricht steht „Hinweis:“ davor. Shuttles sind immer Termine. In Excel
+kennzeichnet ein **Sternchen vor dem Titel** einen Hinweis, beim Import wie beim Export.
+
+Sind Personen zur gleichen Zeit für zwei Termine eingeteilt, melden Lagebild und Ablaufplan eine
+**Doppelbelegung**, eine Meldung pro Paar von Terminen. Gewollte Überschneidungen lassen sich stummschalten.
+
 ### Gleichzeitig bearbeiten
 Hat jemand einen Programmpunkt gespeichert, während er bei dir offen war, wird deine Version nicht
 einfach darübergeschrieben: Der Dialog zeigt, wer wann was geändert hat. **„Meine Änderungen

@@ -235,7 +235,7 @@ export function dueAlerts(
 		const planned = w.kind === 'late_arrival' ? plannedEnd(item) : parseMinutes(item.time);
 		if (w.kind === 'late_departure' || w.kind === 'late_arrival') {
 			if (near(planned == null ? null : planned + item.delayMinutes, 0, 120)) add(w.key, `:alarm_clock: ${esc(w.text)}`);
-		} else if (w.kind !== 'overlap' && near(planned, 30, 30)) {
+		} else if (w.kind !== 'overlap' && w.kind !== 'double_booked' && near(planned, 30, 30)) {
 			// Plan- und Live-Warnung zur selben Person und zum selben Punkt sind dieselbe Meldung.
 			add(`place:${w.personId}:${w.itemId}`, `:round_pushpin: ${esc(w.text)}`);
 		}

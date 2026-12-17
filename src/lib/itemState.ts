@@ -12,6 +12,7 @@ export interface ItemState {
 	fromLocationId: number | null;
 	shuttleDetail: ScheduleItem['shuttleDetail'];
 	teamInfo: boolean;
+	info: boolean;
 	people: { id: number; driver: boolean }[];
 }
 
@@ -31,7 +32,8 @@ const LABEL = {
 	locationId: 'Ort',
 	fromLocationId: 'Startort',
 	shuttleDetail: 'Slack-Nachricht',
-	teamInfo: 'Team-Info'
+	teamInfo: 'Team-Info',
+	info: 'Nur Hinweis'
 };
 type Field = keyof typeof LABEL;
 const FIELDS = Object.keys(LABEL) as Field[];

@@ -51,6 +51,8 @@ schemaBuilder.mutationFields((t) => {
 		// nur bei Shuttles: line | driver | roles | all (Standard), siehe SHUTTLE_DETAILS
 		shuttleDetail: t.arg.string(),
 		teamInfo: t.arg.boolean(),
+		// Hinweis (nur zur Info) statt Termin
+		info: t.arg.boolean(),
 		// Genau diese Einteilung; weggelassen bleibt sie (bzw. neu: niemand)
 		people: t.arg({ type: [ItemPerson] })
 	};

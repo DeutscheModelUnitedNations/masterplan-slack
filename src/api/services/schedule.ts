@@ -113,6 +113,7 @@ export async function listItems(dayIds: number[], q: Executor = db): Promise<Sch
 		shuttleDetail: item.shuttleDetail,
 		locationLabel: itemLocationLabel(item, index),
 		teamInfo: item.teamInfo,
+		info: item.info,
 		sortOrder: item.sortOrder,
 		personIds: assignments.filter((a) => a.itemId === item.id).map((a) => a.personId),
 		driverIds: assignments.filter((a) => a.itemId === item.id && a.driver).map((a) => a.personId),
@@ -133,6 +134,7 @@ export interface ItemInput {
 	fromLocationId?: number | null;
 	shuttleDetail?: unknown;
 	teamInfo?: unknown;
+	info?: unknown;
 }
 
 function itemValues(input: ItemInput) {
@@ -151,7 +153,8 @@ function itemValues(input: ItemInput) {
 		locationId: input.locationId || null,
 		fromLocationId,
 		shuttleDetail,
-		teamInfo: Boolean(input.teamInfo)
+		teamInfo: Boolean(input.teamInfo),
+		info: fromLocationId == null && Boolean(input.info)
 	};
 }
 
@@ -205,8 +208,8 @@ export async function updateItem(id: number, dayId: number, input: ItemInput, op
 		if (!row) error(404, 'Programmpunkt nicht gefunden.');
 		if (opts.base) {
 			const assigned = await tx.select({ id: scheduleAssignments.personId, driver: scheduleAssignments.driver }).from(scheduleAssignments).where(eq(scheduleAssignments.itemId, id));
-			const { dayId, timeNote, title, locationId, fromLocationId, shuttleDetail, teamInfo } = row;
-			const current: ItemState = { dayId, time: hhmm(row.time), endTime: hhmm(row.endTime), timeNote, title, locationId, fromLocationId, shuttleDetail, teamInfo, people: assigned };
+			const { dayId, timeNote, title, locationId, fromLocationId, shuttleDetail, teamInfo, info } = row;
+			const current: ItemState = { dayId, time: hhmm(row.time), endTime: hhmm(row.endTime), timeNote, title, locationId, fromLocationId, shuttleDetail, teamInfo, info, people: assigned };
 			if (!sameState(opts.base, current)) {
 				const name = row.updatedBy ? (await listPeople(row.eventId)).find((p) => p.email === row.updatedBy)?.name : null;
 				return { current, by: name ?? row.updatedBy, at: row.updatedAt };
@@ -241,11 +244,13 @@ export async function setAssignment(itemId: number, personId: number, assigned: 
 
 // ---- Nachrichten aus dem Zeitplan bauen -------------------------------------
 
+const shownTitle = (i: ScheduleItem) => (i.info ? `Hinweis: ${i.title}` : i.title);
+
 function formatMessageBody(items: ScheduleItem[], people: Person[], showTeamColumn: boolean, personId: number): string {
 	const peopleById = new Map(people.map((p) => [p.id, p.name]));
 	const title = (item: ScheduleItem) => {
 		const extra = isShuttle(item) ? shuttleDetailText(item, personId, item.shuttleDetail, (id) => peopleById.get(id)) : '';
-		return extra ? `${item.title || 'Shuttle'} (${extra})` : item.title || '-';
+		return extra ? `${item.title || 'Shuttle'} (${extra})` : shownTitle(item) || '-';
 	};
 	const header = ['Uhrzeit', 'Programmpunkt', 'Ort', ...(showTeamColumn ? ['Team'] : [])];
 	const rows = items.map((item) => {
@@ -265,7 +270,7 @@ const planRows = (items: ScheduleItem[], personId: number, nameOf: Map<number, s
 	items.map((i) => ({
 		id: i.id,
 		time: timeLabel(i),
-		title: i.title,
+		title: shownTitle(i),
 		location: i.locationLabel ?? '',
 		// Nur, wenn die Nachricht die Fahrer:innen nennt
 		drivers: isShuttle(i) && shuttleDetailText(i, personId, i.shuttleDetail, () => 'x').startsWith('Fahrer:') ? i.driverIds.map((id) => nameOf.get(id)).filter(Boolean).join(', ') : ''

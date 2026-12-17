@@ -4034,6 +4034,14 @@ export const schema = {
                 }
               },
               {
+                "name": "info",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
+                }
+              },
+              {
                 "name": "locationId",
                 "type": {
                   "kind": "SCALAR",
@@ -5536,6 +5544,14 @@ export const schema = {
                     "kind": "SCALAR",
                     "ofType": null
                   }
+                }
+              },
+              {
+                "name": "info",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
                 }
               },
               {
@@ -8618,6 +8634,18 @@ export const schema = {
             "args": []
           },
           {
+            "name": "info",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "location",
             "type": {
               "kind": "OBJECT",
@@ -8817,6 +8845,14 @@ export const schema = {
           },
           {
             "name": "id",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "info",
             "type": {
               "kind": "ENUM",
               "name": "SortingParameter",
@@ -9046,6 +9082,14 @@ export const schema = {
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "IntWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "info",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "BooleanWhereInputArgument",
               "ofType": null
             }
           },

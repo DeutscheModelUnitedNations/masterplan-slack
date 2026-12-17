@@ -204,8 +204,9 @@
 	const upcoming = $derived((lage?.shuttles ?? []).filter((s) => !s.departedAt).sort(byTime));
 	const done = $derived((lage?.shuttles ?? []).filter((s) => s.arrivedAt).sort(byTime));
 	const unknown = $derived(shown.filter((p) => p.kind === 'unknown').map((p) => p.personId));
-	const warnings = $derived((lage?.warnings ?? []).filter((w) => inFilter(w.personId)));
-	const active = $derived(warnings.filter((w) => !w.muted));
+	const warnings = $derived((lage?.warnings ?? []).filter((w) => (w.personIds ? w.personIds.some(inFilter) : inFilter(w.personId))));
+	const active = $derived(warnings.filter((w) => !w.muted && w.kind !== 'double_booked'));
+	const doubles = $derived(warnings.filter((w) => !w.muted && w.kind === 'double_booked'));
 	const muted = $derived(warnings.filter((w) => w.muted));
 
 	async function mute(key: string, on: boolean) {
@@ -244,6 +245,27 @@
 	const unreachable = $derived((lage?.slack.unreachable ?? []).filter((u) => inFilter(u.personId)));
 	const clock = (d: Date) => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 </script>
+
+{#snippet warningRow(w: Warning)}
+	<div class="bg-warning/10 border-warning flex items-start gap-3 border-l-4 px-4 py-2.5 text-sm">
+		<i class="fa-solid fa-triangle-exclamation text-warning mt-0.5" aria-hidden="true"></i>
+		<span class="flex-1">
+			{#each w.parts ?? [w.text] as part, pi (pi)}
+				{#if typeof part === 'string'}{part}{:else if linkable(w, part)}<button
+						type="button"
+						class="link link-hover font-semibold"
+						title={'personId' in part ? 'Tagesverlauf dieser Person' : editsItem(w) ? 'Bearbeiten' : 'Fahrt öffnen'}
+						onclick={() => follow(w, part)}>{part.text}</button
+					>{:else}{part.text}{/if}
+			{/each}
+		</span>
+		{#if canEdit}
+			<button class="btn btn-ghost btn-xs" onclick={() => mute(w.key, true)} title="Diese Warnung stummschalten">
+				<i class="fa-solid fa-bell-slash"></i> Stumm
+			</button>
+		{/if}
+	</div>
+{/snippet}
 
 {#snippet figure(label: string, value: number, tone: string)}
 	<div class="bg-base-100 flex flex-col gap-1 px-5 py-4">
@@ -393,29 +415,16 @@
 				</details>
 			{/if}
 
-			{#if active.length || muted.length}
+			{#if active.length || doubles.length || muted.length}
 				<section class="flex flex-col gap-2" aria-label="Warnungen">
 					<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">Warnungen</h2>
-					{#each active as w (w.key)}
-						<div class="bg-warning/10 border-warning flex items-start gap-3 border-l-4 px-4 py-2.5 text-sm">
-							<i class="fa-solid fa-triangle-exclamation text-warning mt-0.5" aria-hidden="true"></i>
-							<span class="flex-1">
-								{#each w.parts ?? [w.text] as part, pi (pi)}
-									{#if typeof part === 'string'}{part}{:else if linkable(w, part)}<button
-											type="button"
-											class="link link-hover font-semibold"
-											title={'personId' in part ? 'Tagesverlauf dieser Person' : editsItem(w) ? 'Bearbeiten' : 'Fahrt öffnen'}
-											onclick={() => follow(w, part)}>{part.text}</button
-										>{:else}{part.text}{/if}
-								{/each}
-							</span>
-							{#if canEdit}
-								<button class="btn btn-ghost btn-xs" onclick={() => mute(w.key, true)} title="Diese Warnung stummschalten">
-									<i class="fa-solid fa-bell-slash"></i> Stumm
-								</button>
-							{/if}
-						</div>
-					{/each}
+					{#each active as w (w.key)}{@render warningRow(w)}{/each}
+					{#if doubles.length}
+						<details class="text-sm">
+							<summary class="cursor-pointer font-semibold">Doppelbelegungen ({doubles.length}) <span class="text-base-content/60 font-normal">– zwei Termine zur gleichen Zeit</span></summary>
+							<div class="mt-2 flex flex-col gap-2">{#each doubles as w (w.key)}{@render warningRow(w)}{/each}</div>
+						</details>
+					{/if}
 					{#if muted.length}
 						<details class="text-sm">
 							<summary class="text-base-content/60 cursor-pointer">Stumm ({muted.length})</summary>

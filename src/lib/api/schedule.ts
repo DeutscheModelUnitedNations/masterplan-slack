@@ -32,6 +32,7 @@ export async function fetchItems(dayId: number, locations: Location[]): Promise<
 		arrivedAt: true,
 		delayMinutes: true,
 		teamInfo: true,
+		info: true,
 		sortOrder: true,
 		location: { id: true, eventId: true, name: true, scope: true, lat: true, lng: true, address: true, parentId: true },
 		assignments: { personId: true, driver: true, missed: true, addedLive: true }

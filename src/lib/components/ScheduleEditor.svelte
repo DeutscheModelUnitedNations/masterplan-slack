@@ -219,7 +219,7 @@
 			{#if warnings.length}
 				<details class="bg-warning/15 px-4 py-2 text-sm">
 					<summary class="cursor-pointer font-semibold">
-						<i class="fa-solid fa-triangle-exclamation text-warning"></i> {warnings.length} Shuttle-Warnung{warnings.length === 1 ? '' : 'en'} an diesem Tag
+						<i class="fa-solid fa-triangle-exclamation text-warning"></i> {warnings.length} Warnung{warnings.length === 1 ? '' : 'en'} an diesem Tag
 					</summary>
 					<ul class="mt-2 list-disc pl-5">
 						{#each warnings as w (w.key)}<li>{w.text}</li>{/each}
