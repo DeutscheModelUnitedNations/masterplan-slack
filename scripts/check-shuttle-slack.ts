@@ -41,6 +41,8 @@ assert.ok(!show({}, 2).includes('Mitfahrende ändern') && show({ driverIds: [] }
 assert.ok(show(gone, 2).includes('Angekommen') && !show(gone, 2).includes('Losgefahren'));
 assert.ok(!show(gone, 2).includes('<!channel>') && !show({}, 2).includes('<Landtag>'), 'Steuerzeichen maskiert');
 assert.ok(!show({ ...gone, arrivedAt: new Date() }, 1).includes('"actions"'));
+const gap = show({ personIds: [1, 2, 3], missedIds: [2] }, null);
+assert.ok(gap.includes('Mitfahrende: P3') && gap.includes('2 von 3 dabei · fehlt: P2'), 'Fehlende nicht unter Mitfahrende');
 assert.ok(show({}, 9).includes('nicht mehr eingeteilt') && !show({}, 9).includes('"actions"'));
 
 const place = { id: 1, eventId: 1, name: 'Landtag', scope: 'event' as const, lat: 54.33, lng: 10.15, address: 'Düsternbrooker Weg 70', parentId: null };

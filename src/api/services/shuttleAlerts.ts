@@ -26,7 +26,7 @@ async function openAlerts(dayId: number, all: boolean): Promise<Alert[]> {
 async function post(s: Settings, channel: string, alerts: Alert[], test: boolean): Promise<void> {
 	const title = `${test ? 'Test: ' : ''}${eventLabel(await getEvent(s.eventId))}`;
 	const url = env.ORIGIN ? `${env.ORIGIN}/lage?event=${s.eventId}` : null;
-	await slackClient(s.ws).chat.postMessage({ channel, ...renderAlerts(alerts, title, url) } as never);
+	await slackClient(s.ws).chat.postMessage({ channel, ...renderAlerts(alerts, title, url), unfurl_links: false, unfurl_media: false } as never);
 }
 
 // Läuft im Takt des Shuttle-Bots. ponytail: nur der heutige Tag; eine Fahrt über Mitternacht wird

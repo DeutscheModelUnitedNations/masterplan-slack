@@ -94,7 +94,9 @@ export function renderTrip(
 				? ':alarm_clock: *Seid ihr schon angekommen?* Die Ankunft ist noch nicht bestätigt.'
 				: null;
 
-	const detail = shuttleDetailText(trip, personId ?? -1, personId == null ? 'all' : trip.shuttleDetail, nameOf);
+	// Wer fehlt, steht nur unter „fehlt“.
+	const present = (ids: number[]) => ids.filter((id) => !trip.missedIds.includes(id));
+	const detail = shuttleDetailText({ personIds: present(trip.personIds), driverIds: present(trip.driverIds) }, personId ?? -1, personId == null ? 'all' : trip.shuttleDetail, nameOf);
 	const changes = [
 		trip.missedIds.length ? `fehlt: ${names(trip.missedIds)}` : '',
 		trip.addedIds.length ? `zusätzlich: ${names(trip.addedIds)}` : ''

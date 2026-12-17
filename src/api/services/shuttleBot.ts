@@ -108,7 +108,8 @@ async function syncTrip(itemId: number, at = new Date(), test?: MessageKind): Pr
 		const content = JSON.stringify(message);
 		if (content === m.content) continue;
 		try {
-			await slackClient(m.workspace as Workspace).chat.update({ channel: m.channel, ts: m.ts, ...message } as never);
+			// attachments leeren: sonst behält Slack beim Bearbeiten eine alte Link-Vorschau (Google Maps).
+			await slackClient(m.workspace as Workspace).chat.update({ channel: m.channel, ts: m.ts, ...message, attachments: [] } as never);
 			await db.update(shuttleMessages).set({ content }).where(eq(shuttleMessages.id, m.id));
 		} catch (e) {
 			console.error(`[shuttle-slack] Nachricht ${m.id} nicht aktualisiert:`, e instanceof Error ? e.message : e);
@@ -154,7 +155,7 @@ async function send(itemId: number, personId: number | null, kind: MessageKind, 
 	const [row] = await db.insert(shuttleMessages).values({ itemId, personId, kind, workspace: ws }).onConflictDoNothing().returning({ id: shuttleMessages.id });
 	if (!row) return null;
 	try {
-		const res = await slackClient(ws).chat.postMessage({ channel: to, ...message } as never);
+		const res = await slackClient(ws).chat.postMessage({ channel: to, ...message, unfurl_links: false, unfurl_media: false } as never);
 		await db.update(shuttleMessages).set({ channel: res.channel, ts: res.ts, content: JSON.stringify(message) }).where(eq(shuttleMessages.id, row.id));
 		return null;
 	} catch (e) {

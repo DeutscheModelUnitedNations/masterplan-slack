@@ -345,8 +345,8 @@ export async function getPersonalSchedule(personId: number, eventId: number): Pr
 		.filter((i) => i.personIds.includes(personId))
 		.map((i) => ({
 			...i,
-			...(i.teamInfo && { team: names(i.personIds.filter((id) => id !== personId)) }),
-			...(isShuttle(i) && { drivers: names(i.driverIds) })
+			...(i.teamInfo && { team: names(i.personIds.filter((id) => id !== personId && !i.missedIds.includes(id))) }),
+			...(isShuttle(i) && { drivers: names(i.driverIds.filter((id) => !i.missedIds.includes(id))) })
 		}));
 	return days.map((day) => ({ day, items: items.filter((i) => i.dayId === day.id) })).filter((d) => d.items.length > 0);
 }
