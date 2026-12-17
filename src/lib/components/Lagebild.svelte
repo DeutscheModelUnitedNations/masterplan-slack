@@ -81,7 +81,7 @@
 	let loadedAt = $state<Date | null>(null);
 	let groupId = $state<number | null>(null);
 	// Ansichten stehen in der URL; ohne Angabe „Jetzt“
-	const VIEWS = { now: 'Jetzt', fahrplan: 'Fahrplan', belegung: 'Belegung', wege: 'Wege', startorte: 'Startorte' } as const;
+	const VIEWS = { now: 'Jetzt', fahrplan: 'Fahrplan', belegung: 'Belegung', wege: 'Wege', startorte: 'Startorte', fahrzeuge: 'Fahrzeuge' } as const;
 	type View = keyof typeof VIEWS;
 	const mode = $derived.by<View>(() => {
 		const v = param('ansicht');
@@ -374,6 +374,8 @@
 
 		{#if !lage}
 			<span class="loading loading-spinner loading-sm"></span>
+		{:else if mode === 'fahrzeuge'}
+			<VehiclesEditor {eventId} shuttles={lage.shuttles} {canEdit} onChange={load} onEditItem={canEditSchedule ? (item) => edit(item) : undefined} />
 		{:else if mode === 'startorte'}
 			{#key day.id}
 				<DayStarts {day} {days} {people} {groups} {locations} filter={inFilter} {canEdit} onChange={load} planned={startOf} />
@@ -608,7 +610,5 @@
 				</div>
 			{/if}
 		{/if}
-
-		{#if eventId}<VehiclesEditor {eventId} onChange={load} />{/if}
 	</SidePanel>
 {/if}

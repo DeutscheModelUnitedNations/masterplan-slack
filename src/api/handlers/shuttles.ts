@@ -1,5 +1,6 @@
 // Shuttles: Startorte pro Tag, Status, Lagebild.
 import { error } from '@sveltejs/kit';
+import { can } from '$lib/permissions';
 import { db } from '$api/db/db';
 import { schemaBuilder, type ApiContext } from '$api/rumble';
 import { requireOn, requirePermission, requireSameEvent } from '$api/services/guard';
@@ -93,7 +94,8 @@ schemaBuilder.mutationFields((t) => {
 			type: 'Int',
 			args: { eventId: id(), name: t.arg.string({ required: true }), seats: id(), plate: t.arg.string() },
 			resolve: async (_root, { eventId, ...input }, ctx) => {
-				requirePermission(ctx.access, 'shuttles.edit', eventId);
+				// Auch wer Fahrten plant, legt im Programmpunkt ein neues Fahrzeug an
+				if (!can(ctx.access, 'schedule.edit', eventId)) requirePermission(ctx.access, 'shuttles.edit', eventId);
 				return createVehicle(eventId, input);
 			}
 		}),

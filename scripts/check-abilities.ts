@@ -251,6 +251,10 @@ try {
 		const made = await make(sh);
 		const bus = made.data?.createVehicle;
 		check('Fahrzeug: Shuttle-Rolle legt an, Leserolle und fremde Veranstaltung nicht', !!bus && !!(await make(r)).errors && !!(await make(sh, munsh.id)).errors, made);
+		await assign('check.plan@example.invalid', planner, dmun.editionId);
+		const pl = await login('check.plan@example.invalid');
+		const byPlanner = (await make(pl)).data?.createVehicle;
+		check('Fahrzeug: wer plant, legt auch an, ändert aber nicht', !!byPlanner && !!(await gql(pl, `mutation($i: Int!) { deleteVehicle(id: $i) }`, { i: byPlanner })).errors);
 		check('Fahrzeug: Leserolle sieht es, Fremde nicht', ids((await gql(r, `query($e: Int!) { vehicles(eventId: $e) { id } }`, { e: dmun.id })).data?.vehicles).includes(bus) && ((await gql(nobody, `query($e: Int!) { vehicles(eventId: $e) { id } }`, { e: dmun.id })).data?.vehicles ?? []).length === 0);
 		check('Fahrzeug: 0 Plätze wird abgelehnt, Leserolle darf nicht ändern', !!(await gql(sh, `mutation($i: Int!) { updateVehicle(id: $i, name: "x", seats: 0) }`, { i: bus })).errors && !!(await gql(r, `mutation($i: Int!) { deleteVehicle(id: $i) }`, { i: bus })).errors);
 		const { createEvent: other } = await must(admin, `mutation { createEvent(project: "munbw", year: 2091, kind: "vbt") { id } }`);

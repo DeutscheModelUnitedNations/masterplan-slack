@@ -1,13 +1,25 @@
-<!-- Fahrzeuge der Veranstaltung (Lagebild → Einstellungen): wird sofort gespeichert, wie alles dort. -->
+<!--
+	Lagebild → „Fahrzeuge“: je Fahrzeug die Fahrten des Tages auf einer Zeitleiste, rot bei überbucht oder
+	doppelt belegt. Mit shuttles.edit lassen sich die Fahrzeuge hier anlegen, ändern und löschen.
+-->
 <script lang="ts">
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
+	import { overlaps } from '$lib/shuttles';
+	import { parseMinutes } from '$lib/utils/dates';
+	import type { ScheduleItem, Vehicle } from '$lib/types';
 	import { confirmDialog } from '$lib/utils/dialogs.svelte';
-	import type { Vehicle } from '$lib/types';
 
-	let { eventId, onChange }: { eventId: number; onChange: () => void } = $props();
+	let {
+		eventId,
+		shuttles,
+		canEdit,
+		onChange,
+		onEditItem
+	}: { eventId: number; shuttles: ScheduleItem[]; canEdit: boolean; onChange: () => void; onEditItem?: (item: ScheduleItem) => void } = $props();
 
 	let list = $state<Vehicle[]>([]);
+	let editing = $state(false);
 	let draft = $state({ name: '', seats: 8, plate: '' });
 	const load = async () => (list = await client.query.vehicles({ __args: { eventId }, id: true, eventId: true, name: true, seats: true, plate: true }));
 	$effect(() => {
@@ -29,7 +41,40 @@
 		if (!(await confirmDialog({ title: `„${v.name}“ löschen?`, text: 'Fahrten mit diesem Fahrzeug bleiben, nur ohne Fahrzeug.', confirmLabel: 'Löschen', danger: true }))) return;
 		await run(() => client.mutate.deleteVehicle({ __args: { id: v.id } }));
 	}
+
+	// Fahrten mit Uhrzeit; ohne Ende als 30 Minuten gezeichnet
+	const timed = $derived(
+		shuttles
+			.map((s) => {
+				const start = parseMinutes(s.time);
+				const end = parseMinutes(s.endTime);
+				return start == null ? null : { s, start, end: end == null ? start + 30 : end < start ? end + 1440 : end };
+			})
+			.filter((t) => t != null)
+	);
+	// Zeitachse: volle Stunden um alle Fahrten, mindestens 6 Stunden
+	const from = $derived(Math.max(0, Math.floor(Math.min(...timed.map((t) => t.start), 8 * 60) / 60) - 1) * 60);
+	const to = $derived(Math.max(from + 360, Math.ceil(Math.max(...timed.map((t) => t.end), 18 * 60) / 60) * 60));
+	const hours = $derived(Array.from({ length: (to - from) / 60 + 1 }, (_, i) => from / 60 + i).filter((h, i, a) => a.length < 14 || h % 2 === 0));
+	const pct = (m: number) => `${((m - from) / (to - from)) * 100}%`;
+	const riding = (s: ScheduleItem) => s.personIds.filter((id) => !s.missedIds.includes(id)).length;
+	const rows = $derived(
+		list.map((v) => {
+			const trips = timed.filter((t) => t.s.vehicleId === v.id);
+			return {
+				v,
+				trips: trips.map((t) => ({ ...t, full: riding(t.s) > v.seats, clash: trips.some((o) => o.s.id !== t.s.id && overlaps(o.s, t.s)) }))
+			};
+		})
+	);
+	const without = $derived(shuttles.filter((s) => s.vehicleId == null).length);
+	const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 </script>
+
+{#snippet label(t: { s: ScheduleItem; start: number; full: boolean; clash: boolean }, seats: number)}
+	<span class="tabular-nums">{hhmm(t.start)}</span> {t.s.locationLabel ?? t.s.title}, <span class="tabular-nums">{riding(t.s)}/{seats}</span>
+	{#if t.full}<span class="font-semibold">überbucht</span>{/if}{#if t.clash}<span class="font-semibold"> zeitgleich mit einer anderen Fahrt</span>{/if}
+{/snippet}
 
 {#snippet fields(v: { name: string; seats: number; plate: string | null }, onchange?: () => void, label = '')}
 	<input class="input input-sm w-full" placeholder="Name, z.B. Bus 1" aria-label="Name{label}" bind:value={v.name} {onchange} />
@@ -37,17 +82,68 @@
 	<input class="input input-sm w-full" placeholder="Kennzeichen" aria-label="Kennzeichen{label}" bind:value={v.plate} {onchange} />
 {/snippet}
 
-<fieldset class="border-base-300 flex flex-col gap-3 border-t pt-5">
-	<legend class="sr-only">Fahrzeuge</legend>
-	<span class="font-bold" aria-hidden="true">Fahrzeuge</span>
-	<p class="text-base-content/70 text-sm">Im Programmpunkt einer Fahrt auswählbar. Die Plätze zählen alle Eingeteilten, auch wer fährt.</p>
-	<div class="grid grid-cols-[minmax(0,1fr)_4.5rem_minmax(0,0.8fr)_2rem] items-center gap-2">
-		<span class="text-base-content/70 text-xs">Name</span><span class="text-base-content/70 text-xs">Plätze</span><span class="text-base-content/70 text-xs">Kennzeichen</span><span></span>
-		{#each list as v (v.id)}
-			{@render fields(v, () => save(v), ` von ${v.name}`)}
-			<button class="btn btn-ghost btn-sm btn-square text-danger" onclick={() => remove(v)} aria-label="{v.name} löschen" title="Löschen"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-		{/each}
-		{@render fields(draft, undefined, ', neues Fahrzeug')}
-		<button class="btn btn-primary btn-sm btn-square" onclick={add} disabled={!draft.name.trim()} aria-label="Fahrzeug hinzufügen" title="Hinzufügen"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+<div class="flex flex-col gap-4">
+	<div class="flex flex-wrap items-center gap-3">
+		<p class="text-base-content/75 max-w-prose flex-1 text-sm">
+			{#if !list.length}Noch keine Fahrzeuge. Mit Fahrzeugen siehst du hier, wann welches unterwegs ist und ob die Plätze reichen.
+			{:else}Alle Eingeteilten zählen als Plätze, auch wer fährt. {without ? `${without} ${without === 1 ? 'Fahrt' : 'Fahrten'} an diesem Tag ohne Fahrzeug.` : ''}{/if}
+		</p>
+		{#if canEdit}
+			<button class="btn btn-sm {editing || !list.length ? 'btn-primary' : 'btn-outline'}" onclick={() => (editing = !editing)} aria-pressed={editing}>
+				<i class="fa-solid {editing ? 'fa-check' : 'fa-pen'}" aria-hidden="true"></i> {editing ? 'Fertig' : 'Fahrzeuge bearbeiten'}
+			</button>
+		{/if}
 	</div>
-</fieldset>
+
+	{#if editing && canEdit}
+		<div class="grid max-w-2xl grid-cols-[minmax(0,1fr)_4.5rem_minmax(0,0.8fr)_2rem] items-center gap-2">
+			<span class="text-base-content/70 text-xs">Name</span><span class="text-base-content/70 text-xs">Plätze</span><span class="text-base-content/70 text-xs">Kennzeichen</span><span></span>
+			{#each list as v (v.id)}
+				{@render fields(v, () => save(v), ` von ${v.name}`)}
+				<button class="btn btn-ghost btn-sm btn-square text-danger" onclick={() => remove(v)} aria-label="{v.name} löschen" title="Löschen"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+			{/each}
+			{@render fields(draft, undefined, ', neues Fahrzeug')}
+			<button class="btn btn-primary btn-sm btn-square" onclick={add} disabled={!draft.name.trim()} aria-label="Fahrzeug hinzufügen" title="Hinzufügen"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+		</div>
+	{:else if list.length}
+		<div class="grid grid-cols-[minmax(7rem,12rem)_minmax(0,1fr)] gap-x-4">
+			<span></span>
+			<div class="text-base-content/60 relative h-5 text-xs tabular-nums" aria-hidden="true">
+				{#each hours as h (h)}<span class="absolute -translate-x-1/2" style:left={pct(h * 60)}>{h % 24}</span>{/each}
+			</div>
+			{#each rows as { v, trips } (v.id)}
+				<div class="border-base-300/70 flex flex-col justify-center border-t py-2">
+					<span class="truncate font-semibold">{v.name}</span>
+					<span class="text-base-content/70 truncate text-sm">{v.seats} Plätze{v.plate ? `, ${v.plate}` : ''}</span>
+				</div>
+				<div class="border-base-300/70 relative border-t py-2">
+					<div class="bg-base-200 relative h-9 overflow-hidden">
+						{#each hours as h (h)}<span class="bg-base-300 absolute inset-y-0 w-px" style:left={pct(h * 60)} aria-hidden="true"></span>{/each}
+						{#each trips as t (t.s.id)}
+							{@const bad = t.full || t.clash}
+							{@const text = `${hhmm(t.start)}–${hhmm(t.end)} ${t.s.locationLabel ?? t.s.title}: ${riding(t.s)} von ${v.seats} Plätzen${t.full ? ', überbucht' : ''}${t.clash ? ', zur gleichen Zeit wie eine andere Fahrt' : ''}`}
+							{@const cls = `absolute inset-y-1 min-w-1 ${bad ? 'bg-error' : 'bg-primary'}`}
+							<span class={cls} style:left={pct(t.start)} style:width="calc({pct(t.end)} - {pct(t.start)})" title={text} aria-hidden="true"></span>
+						{/each}
+					</div>
+					{#if trips.length}
+						<ul class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+							{#each trips as t (t.s.id)}
+								{@const bad = t.full || t.clash}
+								<li class={bad ? 'text-error' : ''}>
+																			{#if onEditItem}
+											<button type="button" class="link link-hover text-left" onclick={() => onEditItem(t.s)} title="Fahrt bearbeiten">{@render label(t, v.seats)}</button>
+										{:else}
+											{@render label(t, v.seats)}
+										{/if}
+								</li>
+							{/each}
+						</ul>
+					{:else}
+						<span class="text-base-content/60 absolute inset-0 flex items-center px-3 text-sm">an diesem Tag frei</span>
+					{/if}
+				</div>
+			{/each}
+		</div>
+	{/if}
+</div>

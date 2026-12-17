@@ -264,8 +264,10 @@ Dazu **Warnungen** (gleiche Ursache bei mehreren Personen = eine Zeile):
 - Shuttle X Minuten nach Beginn nicht losgefahren bzw. nach Ende nicht
   angekommen (X pro Veranstaltung, Standard 10).
 
-**Fahrzeuge** (Name, Sitzplätze, Kennzeichen) legt an, wer `shuttles.edit` hat: im Lagebild unter
-„Einstellungen“, je Veranstaltung. Im Programmpunkt einer Fahrt wählt man das Fahrzeug; es steht
+**Fahrzeuge** (Name, Sitzplätze, Kennzeichen) gelten je Veranstaltung. Der Lagebild-Tab „Fahrzeuge“
+zeigt je Fahrzeug die Fahrten des Tages auf einer Zeitleiste (rot: überbucht oder doppelt belegt);
+dort legt sie an, ändert und löscht, wer `shuttles.edit` hat. Im Programmpunkt einer Fahrt wählt man
+das Fahrzeug oder legt über „+ Neues Fahrzeug“ gleich eins an (auch mit `schedule.edit`); es steht
 dann in der Fahrt und in der Slack-Nachricht. Warnungen: **überbucht** (mehr Eingeteilte als Plätze,
 Fahrer\*innen mitgezählt, „nicht mitgefahren“ nicht), **doppelt belegt** (zwei Fahrten zur gleichen
 Zeit), und am Steuer sitzt jemand mit **„Kann/Will nicht fahren“** (Schalter an der Person).

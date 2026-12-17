@@ -3,6 +3,7 @@
 	Liest seine Startwerte einmal beim Öffnen; nach dem Speichern onSaved, dann schließen.
 -->
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { untrack } from 'svelte';
 	import { vehicleLabel, type Group, type Location, type Person, type ScheduleDay, type ScheduleItem, type Vehicle } from '$lib/types';
 	import LocationMap from './LocationMap.svelte';
@@ -73,6 +74,21 @@
 		client.query.vehicles({ __args: { eventId }, id: true, eventId: true, name: true, seats: true, plate: true }).then((v) => (vehicles = v));
 	});
 	const vehicle = $derived(vehicles.find((v) => v.id === itemVehicleId) ?? null);
+	// „+ Neues Fahrzeug“ in der Auswahl: kleines Formular, angelegt wird sofort (nicht erst beim Speichern)
+	let newVehicle = $state<{ name: string; seats: number; plate: string } | null>(null);
+	async function addVehicle() {
+		const eventId = days[0]?.eventId;
+		if (!newVehicle?.name.trim() || !eventId) return;
+		const { name, seats, plate } = newVehicle;
+		let id = 0;
+		if (!(await act(async () => (id = (await client.mutate.createVehicle({ __args: { eventId, name, seats: Number(seats), plate: plate || null } })) as unknown as number)))) return;
+		// Direkt einfügen: eine gleiche Abfrage gleich danach liefert noch die alte Liste
+		vehicles = [...vehicles, { id, eventId, name: name.trim(), seats: Number(seats), plate: plate.trim() || null }].sort((a, b) => a.name.localeCompare(b.name));
+		newVehicle = null;
+		// Erst wenn die Option im DOM steht, sonst bleibt die Auswahl leer
+		await tick();
+		itemVehicleId = id;
+	}
 	let itemDriverIds = $state<Set<number>>(new Set(start?.driverIds ?? []));
 	let itemTeamInfo = $state(start?.teamInfo ?? false);
 	let itemInfo = $state(start?.info ?? false);
@@ -377,18 +393,33 @@
 	</div>
 
 	{#if itemShuttle}
-		<label class="flex flex-col gap-1">
-			<span class="text-sm font-bold">Fahrzeug <span class="text-base-content/70 font-normal">(optional)</span></span>
-			<select class="select w-full" bind:value={itemVehicleId}>
+		<div class="flex flex-col gap-1">
+			<label class="text-sm font-bold" for="item-vehicle">Fahrzeug <span class="text-base-content/70 font-normal">(optional)</span></label>
+			<select
+				id="item-vehicle"
+				class="select w-full"
+				bind:value={() => (newVehicle ? -1 : itemVehicleId), (v) => (v === -1 ? (newVehicle = { name: '', seats: 8, plate: '' }) : ((newVehicle = null), (itemVehicleId = v)))}
+			>
 				<option value={null}>Kein Fahrzeug</option>
 				{#each vehicles as v (v.id)}<option value={v.id}>{vehicleLabel(v)}, {v.seats} Plätze</option>{/each}
+				<option value={-1}>+ Neues Fahrzeug …</option>
 			</select>
+			{#if newVehicle}
+				<div class="bg-base-200 mt-1 grid grid-cols-[minmax(0,1fr)_4.5rem_minmax(0,0.8fr)] gap-2 p-3">
+					<!-- svelte-ignore a11y_autofocus -->
+					<input class="input input-sm w-full" placeholder="Name, z.B. Bus 1" aria-label="Name des neuen Fahrzeugs" bind:value={newVehicle.name} autofocus onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), addVehicle())} />
+					<input class="input input-sm w-full" type="number" min="1" max="99" aria-label="Sitzplätze des neuen Fahrzeugs" bind:value={newVehicle.seats} />
+					<input class="input input-sm w-full" placeholder="Kennzeichen" aria-label="Kennzeichen des neuen Fahrzeugs" bind:value={newVehicle.plate} />
+					<div class="col-span-3 flex gap-2">
+						<button type="button" class="btn btn-primary btn-sm" onclick={addVehicle} disabled={!newVehicle.name.trim()}>Fahrzeug anlegen</button>
+						<button type="button" class="btn btn-ghost btn-sm" onclick={() => (newVehicle = null)}>Abbrechen</button>
+					</div>
+				</div>
+			{/if}
 			{#if vehicle && itemPersonIds.size > vehicle.seats}
 				<span class="text-caution text-sm" role="status"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Überbucht: {itemPersonIds.size} Personen, {vehicle.seats} Plätze.</span>
-			{:else if !vehicles.length}
-				<span class="text-base-content/70 text-sm">Fahrzeuge legst du im Lagebild unter „Einstellungen“ an.</span>
 			{/if}
-		</label>
+		</div>
 	{/if}
 
 	<label class="flex cursor-pointer items-center gap-2 text-sm">
