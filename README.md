@@ -306,6 +306,8 @@ importierten Veranstaltung. Punkte an Tagen ohne Datum werden nicht geprüft.
 - **Ablaufplan:** Beim Einteilen sind Abwesende ausgegraut (lassen sich aber trotzdem anhaken), wer
   nur einen Teil der Zeit da ist, bekommt ein Uhr-Symbol. „Alle“ und Gruppen haken nur an, wer
   nicht die ganze Zeit fehlt. In der Liste heißt das „Alle Anwesenden“ bzw. der Gruppenname.
+- **Übersicht:** Personen → „Anwesenheit“ zeigt je Person und Tag eine Zeitleiste (0–24 Uhr), darüber
+  je Tag die Zahl der Anwesenden pro Stunde. Klick auf einen Namen öffnet die Person.
 - **Warnung** (Planung), wenn jemand eingeteilt ist, aber ganz oder teilweise fehlt.
 - **Lagebild:** Abwesende zählen nicht mit, weder live noch beim Ziehen durch den Tag.
 - **Slack** „Mitfahrende ändern“: Abwesende stehen in einer eigenen Gruppe „Abwesend“ ganz unten.

@@ -60,6 +60,15 @@ export function presenceChanges(presences: Presence[], date: string | null): num
 		.filter((m) => m > 0 && m < DAY);
 }
 
+// Wann an diesem Tag da, in Minuten seit Mitternacht (0 bis 1440). Ohne Eintrag: der ganze Tag.
+export function daySegments(presences: Presence[], date: string): [number, number][] {
+	if (!presences.length) return [[0, DAY]];
+	const day = dayMinutes(date);
+	return spans(presences)
+		.map(([a, b]): [number, number] => [Math.max(0, a - day), Math.min(DAY, b - day)])
+		.filter(([a, b]) => b > a);
+}
+
 // ---- Eingabe: Datum und Uhrzeit getrennt, leere Uhrzeit = ganzer Tag -----------------
 
 export interface PresenceRow {

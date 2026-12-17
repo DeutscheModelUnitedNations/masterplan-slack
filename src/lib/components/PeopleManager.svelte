@@ -7,10 +7,13 @@
 	import { fromRow, presencesLabel, rowError, toRow, type PresenceRow } from '$lib/presence';
 	import { confirmDialog } from '$lib/utils/dialogs.svelte';
 	import { leavePanel } from '$lib/utils/panel';
-	import { navigate, useOpen } from '$lib/utils/url.svelte';
+	import { navigate, param, useOpen } from '$lib/utils/url.svelte';
 	import PageHead from './PageHead.svelte';
 	import PeoplePicker from './PeoplePicker.svelte';
 	import PresenceEditor from './PresenceEditor.svelte';
+	import PresenceOverview from './PresenceOverview.svelte';
+	import { fetchDays } from '$lib/api/schedule';
+	import type { ScheduleDay } from '$lib/types';
 	import Segmented from './Segmented.svelte';
 	import SidePanel from './SidePanel.svelte';
 
@@ -23,6 +26,12 @@
 	}: { people: Person[]; groups?: Group[]; eventId: number | null; canEdit: boolean; reload: () => void } = $props();
 
 	let query = $state('');
+	// Liste oder Anwesenheitsübersicht (steht in der URL)
+	const overview = $derived(param('ansicht') === 'anwesenheit');
+	let days = $state<ScheduleDay[]>([]);
+	$effect(() => {
+		if (overview && eventId) fetchDays(eventId).then((d) => (days = d));
+	});
 	let filter = $state<'all' | 'no_email'>('all');
 	const withoutEmail = $derived(people.filter((p) => !p.email).length);
 	// Ist die letzte Lücke gefüllt, verschwindet der Filter und mit ihm seine Wirkung.
@@ -150,6 +159,15 @@
 {:else}
 	<div class="flex flex-col gap-4">
 		<div class="flex flex-wrap items-center gap-3">
+			<Segmented
+				label="Ansicht"
+				value={overview ? 'presence' : 'list'}
+				onchange={(v) => navigate({ ansicht: v === 'presence' ? 'anwesenheit' : null })}
+				options={[
+					{ id: 'list', label: 'Liste', icon: 'fa-list' },
+					{ id: 'presence', label: 'Anwesenheit', icon: 'fa-calendar-check' }
+				]}
+			/>
 			<label class="input input-sm w-72 max-w-full">
 				<i class="fa-solid fa-magnifying-glass opacity-50" aria-hidden="true"></i>
 				<input type="search" placeholder="Name oder E-Mail" aria-label="Personen suchen" bind:value={query} />
@@ -168,6 +186,9 @@
 			{/if}
 		</div>
 
+		{#if overview}
+			<PresenceOverview people={shown} {days} onOpen={canEdit ? open : undefined} />
+		{:else}
 		<div class="@container">
 		<ul class="border-base-300/70 gap-x-8 border-t @4xl:columns-2">
 			{#each shown as p (p.id)}
@@ -197,6 +218,7 @@
 			{/each}
 		</ul>
 		</div>
+		{/if}
 	</div>
 {/if}
 

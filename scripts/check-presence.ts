@@ -1,6 +1,6 @@
 // Selbsttest für Anwesenheiten: bun scripts/check-presence.ts
 import assert from 'node:assert/strict';
-import { availability, fromRow, presenceChanges, presenceLabel, presencesFromText, presencesToText, presentAt, presentOn, readPresences, rowError, toRow } from '../src/lib/presence';
+import { availability, daySegments, fromRow, presenceChanges, presenceLabel, presencesFromText, presencesToText, presentAt, presentOn, readPresences, rowError, toRow } from '../src/lib/presence';
 
 const stay = [{ from: '2091-03-13 14:00', to: '2091-03-16 00:00' }, { from: '2091-03-17 09:00', to: '2091-03-17 12:00' }];
 const at = (date: string | null, time: string | null, end: string | null = null) => availability(stay, date, time, end);
@@ -15,6 +15,7 @@ assert.equal(at('2091-03-17', '08:00', '13:00'), 'partly', 'früher da und läng
 assert.equal(availability([{ from: '2091-03-13 08:00', to: '2091-03-13 10:00' }, { from: '2091-03-13 10:00', to: '2091-03-13 12:00' }], '2091-03-13', '09:00', '11:00'), 'here', 'nahtlos');
 assert.deepEqual([presentOn(stay, '2091-03-16'), presentAt(stay, '2091-03-13', 839), presentAt(stay, '2091-03-13', 840), presentAt(stay, '2091-03-17', 720)], [false, false, true, false]);
 assert.deepEqual(presenceChanges(stay, '2091-03-17'), [540, 720]);
+assert.deepEqual([daySegments(stay, '2091-03-13'), daySegments(stay, '2091-03-15'), daySegments(stay, '2091-03-16'), daySegments([], '2091-03-16')], [[[840, 1440]], [[0, 1440]], [], [[0, 1440]]]);
 
 for (const p of stay) assert.deepEqual(fromRow(toRow(p)), p);
 assert.deepEqual(toRow(stay[0]), { fromDate: '2091-03-13', fromTime: '14:00', toDate: '2091-03-15', toTime: '' });
