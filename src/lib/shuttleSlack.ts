@@ -152,7 +152,7 @@ export interface PeopleState {
 	added: number[];
 }
 
-export function peopleModal(trip: Trip, roster: { id: number; name: string; busy: string | null; place: 'here' | 'away' | 'unknown' }[]): Record<string, unknown> {
+export function peopleModal(trip: Trip, roster: { id: number; name: string; busy: string | null; place: 'here' | 'away' | 'unknown'; absent: boolean }[]): Record<string, unknown> {
 	const option = (id: number, label: string) => ({ text: { type: 'plain_text', text: cut(label, 75) }, value: String(id) });
 	const names = new Map(roster.map((p) => [p.id, p.name]));
 	const planned = trip.personIds.map((id) => option(id, names.get(id) ?? `#${id}`));
@@ -160,12 +160,13 @@ export function peopleModal(trip: Trip, roster: { id: number; name: string; busy
 	const others = roster.filter((p) => !trip.personIds.includes(p.id) || trip.addedIds.includes(p.id));
 	const groups: { label: object; options: ReturnType<typeof option>[] }[] = [];
 	for (const [title, list] of [
-		['An deinem Ort', others.filter((p) => !p.busy && p.place === 'here')],
-		['An einem anderen Ort', others.filter((p) => !p.busy && p.place !== 'here')],
-		['Zur gleichen Zeit schon in einem anderen Shuttle', others.filter((p) => p.busy)]
+		['An deinem Ort', others.filter((p) => !p.absent && !p.busy && p.place === 'here')],
+		['An einem anderen Ort', others.filter((p) => !p.absent && !p.busy && p.place !== 'here')],
+		['Zur gleichen Zeit schon in einem anderen Shuttle', others.filter((p) => !p.absent && p.busy)],
+		['Abwesend', others.filter((p) => p.absent)]
 	] as const)
 		for (let i = 0; i < list.length; i += 100)
-			groups.push({ label: { type: 'plain_text', text: title }, options: list.slice(i, i + 100).map((p) => option(p.id, p.busy ? `${p.name} (${p.busy})` : p.place === 'unknown' ? `${p.name} (Ort unbekannt)` : p.name)) });
+			groups.push({ label: { type: 'plain_text', text: title }, options: list.slice(i, i + 100).map((p) => option(p.id, p.busy ? `${p.name} (${p.busy})` : p.place === 'unknown' && !p.absent ? `${p.name} (Ort unbekannt)` : p.name)) });
 
 	const pick = (block_id: string, text: string, placeholder: string, source: object, initial: object[]) => ({
 		type: 'input',
@@ -244,7 +245,7 @@ export function dueAlerts(
 		const planned = w.kind === 'late_arrival' ? plannedEnd(item) : parseMinutes(item.time);
 		if (w.kind === 'late_departure' || w.kind === 'late_arrival') {
 			if (near(planned == null ? null : planned + item.delayMinutes, 0, 120)) add(w.key, `:alarm_clock: ${esc(w.text)}`);
-		} else if (w.kind !== 'overlap' && w.kind !== 'double_booked' && near(planned, 30, 30)) {
+		} else if (w.kind !== 'overlap' && w.kind !== 'double_booked' && w.kind !== 'absent' && near(planned, 30, 30)) {
 			// Plan- und Live-Warnung zur selben Person und zum selben Punkt sind dieselbe Meldung.
 			add(`place:${w.personId}:${w.itemId}`, `:round_pushpin: ${esc(w.text)}`);
 		}

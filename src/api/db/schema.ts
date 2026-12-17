@@ -18,6 +18,7 @@ import {
 	type AnyPgColumn
 } from 'drizzle-orm/pg-core';
 import type { PlanRow } from '../../lib/planChanges';
+import type { Presence } from '../../lib/presence';
 
 // Projekt: bestimmt Akzentfarbe, Logo und Slack-Workspace (siehe PROJECTS in $lib/types).
 export const project = pgEnum('project', ['dmun', 'munsh', 'munbw']);
@@ -82,7 +83,9 @@ export const people = snakeCase.table(
 			.notNull()
 			.references(() => editions.id, { onDelete: 'cascade' }),
 		name: text().notNull(),
-		email: text()
+		email: text(),
+		// Wann die Person da ist ($lib/presence); leer = immer. Wird nur im Ganzen gelesen und ersetzt.
+		presences: jsonb().$type<Presence[]>().notNull().default([])
 	},
 	(t) => [
 		unique('people_edition_name').on(t.editionId, t.name),

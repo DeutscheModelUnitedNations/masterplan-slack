@@ -638,6 +638,10 @@ export type Mutation = {
     id: Int,
     scope: String
   }) => Boolean,
+  setPresences: (p: {
+    personIds: Int[],
+    presences: JSON
+  }) => Boolean,
   setShuttleAlertChannel: (p: {
     channel: String,
     eventId: Int
@@ -777,14 +781,16 @@ export type People = {
     orderBy?: GroupmembersOrderInputArgument | null | undefined,
     where?: GroupmembersWhereInputArgument | null | undefined
   }) => Groupmembers[],
-  name: String    
+  name: String,
+  presences: JSON    
 };
 		
 export type PeopleOrderInputArgument = {
   editionId?: SortingParameter | null | undefined,
   email?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
-  name?: SortingParameter | null | undefined    
+  name?: SortingParameter | null | undefined,
+  presences?: SortingParameter | null | undefined    
 };
 		
 export type PeopleWhereInputArgument = {
@@ -798,7 +804,8 @@ export type PeopleWhereInputArgument = {
   email?: StringWhereInputArgument | null | undefined,
   id?: IntWhereInputArgument | null | undefined,
   memberships?: GroupmembersWhereInputArgument | null | undefined,
-  name?: StringWhereInputArgument | null | undefined    
+  name?: StringWhereInputArgument | null | undefined,
+  presences?: JSONWhereInputArgument | null | undefined    
 };
 		
 export type PersonName = string;

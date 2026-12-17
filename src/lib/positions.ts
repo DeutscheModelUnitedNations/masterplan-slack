@@ -7,6 +7,7 @@
 //   „nicht mitgefahren“ = bleibt, wo sie war. Fahrer*innen zählen wie Mitfahrende.
 // „Geplant“ nimmt an, dass jedes Shuttle wie geplant fährt; „live“ folgt dem abgehakten Status.
 import { ancestry, locationPath, sameOrNested, type LocationIndex } from './locations';
+import { availability, presentAt, type Presence } from './presence';
 import { isShuttle, overlaps } from './shuttles';
 import { timeLabel, type ScheduleItem } from './types';
 import { parseMinutes } from './utils/dates';
@@ -26,9 +27,9 @@ export interface DayInput {
 
 export type Position = { kind: 'at'; locationId: number } | { kind: 'transit'; itemId: number } | { kind: 'unknown' };
 
-export type WarningKind = 'plan_mismatch' | 'live_mismatch' | 'chain' | 'overlap' | 'double_booked' | 'late_departure' | 'late_arrival';
+export type WarningKind = 'plan_mismatch' | 'live_mismatch' | 'chain' | 'overlap' | 'double_booked' | 'absent' | 'late_departure' | 'late_arrival';
 // Planungswarnungen hängen nicht an der Uhrzeit und erscheinen auch im Ablaufplan-Editor.
-export const PLANNING_KINDS: WarningKind[] = ['plan_mismatch', 'chain', 'overlap', 'double_booked'];
+export const PLANNING_KINDS: WarningKind[] = ['plan_mismatch', 'chain', 'overlap', 'double_booked', 'absent'];
 
 // Teil eines Warnungstexts: Klartext, Person oder Programmpunkt (im Lagebild als Link).
 export type WarningPart = string | { personId: number; text: string } | { itemId: number; text: string };
@@ -175,7 +176,7 @@ function doubleBookings(items: Item[], people: { id: number; name: string }[], i
 	return [...far, ...near];
 }
 
-export function situation(days: DayInput[], dayId: number, people: { id: number; name: string }[], index: LocationIndex, now: Now, lateMinutes: number) {
+export function situation(days: DayInput[], dayId: number, people: { id: number; name: string; presences?: Presence[] }[], index: LocationIndex, now: Now, lateMinutes: number) {
 	const idx = days.findIndex((d) => d.id === dayId);
 	if (idx < 0) return { positions: new Map<number, Position>(), starts: new Map<number, number | null>(), warnings: [] as Warning[] };
 	const day = days[idx];
@@ -190,15 +191,29 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 	const isToday = day.date === now.date;
 	const events = day.items.filter((i) => !isShuttle(i) && !i.info && i.locationId != null && start(i) != null).sort(byTime);
 
-	for (const { id: p, name } of people) {
+	for (const { id: p, name, presences } of people) {
 		const who = { personId: p, text: name };
 		const it = (i: Item, text: string) => ({ itemId: i.id, text });
 		positions.set(p, s.livePosition(idx, p));
 		starts.set(p, s.dayStart(idx, p, false));
 		const shuttles = s.shuttlesOf(day, p);
+		const there = (i: Item) => availability(presences, day.date, i.time, i.endTime);
+
+		// Eingeteilt, aber laut Anwesenheit nicht (die ganze Zeit) da. Wer fehlt, kann auch nicht am falschen Ort sein.
+		for (const i of day.items.filter((i) => !i.info && i.personIds.includes(p))) {
+			const a = there(i);
+			if (a === 'here') continue;
+			warnings.push({
+				key: `absent:${p}:${i.id}:${a}:${i.time}-${i.endTime}`,
+				kind: 'absent',
+				personId: p,
+				itemId: i.id,
+				...say(who, a === 'away' ? ': abwesend bei ' : ': nur teilweise anwesend bei ', it(i, isShuttle(i) ? `Shuttle ${shuttleName(i)}` : `„${i.title}“`), isShuttle(i) ? '.' : ` (${when(i)}).`)
+			});
+		}
 
 		// Termin woanders, als die Shuttles die Person laut Plan hinbringen.
-		for (const ev of events.filter((e) => e.personIds.includes(p))) {
+		for (const ev of events.filter((e) => e.personIds.includes(p) && there(e) !== 'away')) {
 			const pos = s.plannedAt(idx, p, start(ev)!);
 			if (pos != null && !sameOrNested(pos, ev.locationId!, index))
 				warnings.push({
@@ -213,7 +228,7 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 		// Shuttle startet woanders, als die Person laut Plan gerade ist.
 		let pos = s.dayStart(idx, p, false);
 		for (const sh of shuttles) {
-			if (pos != null && !sameOrNested(pos, sh.fromLocationId!, index))
+			if (pos != null && there(sh) !== 'away' && !sameOrNested(pos, sh.fromLocationId!, index))
 				warnings.push({
 					key: `chain:${p}:${sh.id}:${pos}:${sh.fromLocationId}`,
 					kind: 'chain',
@@ -239,8 +254,8 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 		// Live: weicht die echte Position vom Plan ab (z.B. Shuttle verpasst) und passt nicht zum
 		// laufenden oder nächsten Termin?
 		const live = positions.get(p)!;
-		if (isToday && live.kind === 'at' && s.plannedAt(idx, p, now.minutes) !== live.locationId) {
-			const next = events.find((e) => e.personIds.includes(p) && (start(e)! >= now.minutes || (plannedEnd(e) ?? start(e)!) > now.minutes));
+		if (isToday && presentAt(presences, day.date, now.minutes) && live.kind === 'at' && s.plannedAt(idx, p, now.minutes) !== live.locationId) {
+			const next = events.find((e) => e.personIds.includes(p) && there(e) !== 'away' && (start(e)! >= now.minutes || (plannedEnd(e) ?? start(e)!) > now.minutes));
 			if (next && !sameOrNested(live.locationId, next.locationId!, index))
 				warnings.push({
 					key: `live:${p}:${next.id}:${live.locationId}`,

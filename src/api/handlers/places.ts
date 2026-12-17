@@ -6,7 +6,8 @@ import { searchAddress, type GeocodeResult } from '$api/services/geocode';
 import { drivingRoute, validPoint } from '$api/services/routing';
 import { requireOn, requirePermission, requireSameEvent, requireSomewhere } from '$api/services/guard';
 import { viewerOf } from '$api/services/ownership';
-import { createPerson, deletePerson, mergePerson, updatePerson } from '$api/services/people';
+import { createPerson, deletePerson, isOwnPerson, mergePerson, setPresences, updatePerson } from '$api/services/people';
+import { requirePeopleOfEvent } from '$api/services/shuttles';
 import {
 	createGroup,
 	createLocation,
@@ -114,6 +115,17 @@ schemaBuilder.mutationFields((t) => {
 			resolve: async (_root, args, ctx) => {
 				await requireOn(ctx.access, 'people.edit', 'person', args.id);
 				return done(updatePerson(args.id, args.name, args.email));
+			}
+		}),
+		// presences: Presence[] ($lib/presence), ersetzt die bisherigen. Die eigenen darf jede Person selbst setzen.
+		setPresences: t.field({
+			type: 'Boolean',
+			args: { personIds: t.arg.intList({ required: true }), presences: t.arg({ type: 'JSON', required: true }) },
+			resolve: async (_root, { personIds, presences }, ctx) => {
+				const ids = [...new Set(personIds)];
+				if (!ids.length) return true;
+				if (ids.length > 1 || !(await isOwnPerson(ctx.email, ids[0]))) await requirePeopleOfEvent(ids, await requireOn(ctx.access, 'people.edit', 'person', ids[0]));
+				return done(setPresences(ids, presences));
 			}
 		}),
 		deletePerson: t.field({

@@ -5,6 +5,7 @@ import { error } from '@sveltejs/kit';
 import { eq, inArray } from 'drizzle-orm';
 import type { ImportPayload, ImportResult, ImportSummary, RawSheet } from '$lib/import';
 import { ancestry, indexLocations, locationPath } from '$lib/locations';
+import { presencesFromText, presencesToText } from '$lib/presence';
 import { SHUTTLE_DETAILS, isShuttle } from '$lib/shuttles';
 import { db, schema } from '$api/db/db';
 import { getEvent } from './events';
@@ -211,7 +212,15 @@ export async function importIntoEvent(eventId: number, payload: ImportPayload): 
 			return id;
 		};
 
-		for (const p of payload.people) await personId(p.name, p.email);
+		// Wie E-Mail und Koordinaten: schon Eingetragenes bleibt.
+		const hasPresence = new Set(existingPeople.filter((p) => p.presences.length).map((p) => p.id));
+		for (const p of payload.people) {
+			const id = await personId(p.name, p.email);
+			if (!p.presence || hasPresence.has(id)) continue;
+			const presences = presencesFromText(p.presence);
+			if (!presences) error(400, `Nichts importiert: Die Anwesenheit von „${p.name}“ ist nicht lesbar („${p.presence}“). Erwartet wird z.B. „2026-03-13 14:00 bis 2026-03-15“.`);
+			await tx.update(people).set({ presences }).where(eq(people.id, id));
+		}
 		// Erst einfache Namen samt „Übergeordnet“, dann Pfade - die finden so die schon verschachtelten Orte.
 		const isPath = (l: { name: string }) => l.name.includes('›');
 		const simple = payload.locations.filter((l) => !isPath(l));
@@ -425,8 +434,8 @@ export async function exportEvent(eventId: number): Promise<ArrayBuffer> {
 	}
 
 	const peopleSheet = workbook.addWorksheet('Personen');
-	peopleSheet.addRow(['Name', 'E-Mail']);
-	persons.forEach((p) => peopleSheet.addRow([p.name, p.email ?? '']));
+	peopleSheet.addRow(['Name', 'E-Mail', 'Anwesenheit']);
+	persons.forEach((p) => peopleSheet.addRow([p.name, p.email ?? '', presencesToText(p.presences)]));
 	styleHeader(peopleSheet);
 
 	const locationSheet = workbook.addWorksheet('Orte');

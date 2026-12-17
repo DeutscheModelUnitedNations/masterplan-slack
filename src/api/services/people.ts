@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { eq, inArray, sql } from 'drizzle-orm';
+import { readPresences } from '$lib/presence';
 import type { Event, Person } from '$lib/types';
 import { db, schema, type Executor } from '$api/db/db';
 import { getEvent, listEvents } from './events';
@@ -50,12 +51,26 @@ export async function updatePerson(id: number, name: unknown, email: unknown): P
 	}
 }
 
+// Ersetzt die Anwesenheiten aller genannten Personen; leere Liste = immer da.
+export async function setPresences(personIds: number[], value: unknown): Promise<void> {
+	const presences = readPresences(value);
+	if (!presences) error(400, 'Ungültige Anwesenheit: Das Ende muss nach dem Beginn liegen.');
+	if (personIds.length) await db.update(people).set({ presences }).where(inArray(people.id, personIds));
+}
+
+// Steht genau diese E-Mail bei der Person? (Eigene Angaben ohne Rolle, wie „Mein Plan“.)
+export async function isOwnPerson(email: string | null, personId: number): Promise<boolean> {
+	if (!email) return false;
+	const [row] = await db.select({ email: people.email }).from(people).where(eq(people.id, personId));
+	return row?.email != null && row.email === email.trim().toLowerCase();
+}
+
 export async function deletePerson(id: number): Promise<void> {
 	await db.delete(people).where(eq(people.id, id));
 }
 
-// Einteilungen und Gruppen von source auf target umhängen, source löschen, E-Mail übernehmen,
-// falls target keine hat.
+// Einteilungen und Gruppen von source auf target umhängen, source löschen, E-Mail und
+// Anwesenheiten übernehmen, falls target keine hat.
 async function movePerson(q: Executor, sourceId: number, targetId: number): Promise<void> {
 	const rows = await q.select().from(people).where(inArray(people.id, [sourceId, targetId])).for('update');
 	const source = rows.find((r) => r.id === sourceId);
@@ -77,6 +92,7 @@ async function movePerson(q: Executor, sourceId: number, targetId: number): Prom
 		on conflict do nothing`);
 	// Erst löschen, dann die E-Mail übernehmen - sonst kollidiert sie mit dem Unique-Key.
 	await q.delete(people).where(eq(people.id, sourceId));
+	if (!target.presences.length && source.presences.length) await q.update(people).set({ presences: source.presences }).where(eq(people.id, targetId));
 	if (!target.email && source.email) await q.update(people).set({ email: source.email }).where(eq(people.id, targetId));
 }
 

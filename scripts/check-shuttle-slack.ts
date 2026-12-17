@@ -53,14 +53,16 @@ assert.ok(show({ location: { ...place, lat: null, lng: null } }, 2).includes('de
 assert.ok(!show({}, 2).includes('Route starten') && !show({ location: place, ...gone, arrivedAt: new Date() }, 2).includes('Route starten'));
 
 // Slack lehnt mehr als 100 Optionen je Gruppe und unbekannte Vorauswahl ab.
-const roster = Array.from({ length: 250 }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, busy: i % 50 === 2 ? '08:00 Hotel → Landtag' : null, place: (['here', 'away', 'unknown'] as const)[i % 3] }));
+const roster = Array.from({ length: 250 }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, busy: i % 50 === 2 ? '08:00 Hotel → Landtag' : null, place: (['here', 'away', 'unknown'] as const)[i % 3], absent: i % 10 === 8 }));
 const modal = JSON.parse(JSON.stringify(peopleModal(trip({ personIds: [1, 2, 3], addedIds: [3], missedIds: [2] }), roster)));
 const [missed, added] = modal.blocks.slice(1).map((b: any) => b.element);
 assert.deepEqual(missed.initial_options.map((o: any) => o.value), ['2']);
 assert.deepEqual(added.initial_options.map((o: any) => o.value), ['3']);
 assert.ok(added.option_groups.every((g: any) => g.options.length <= 100));
 assert.equal(added.option_groups.flatMap((g: any) => g.options).length, 248);
-assert.deepEqual([...new Set(added.option_groups.map((g: any) => g.label.text))], ['An deinem Ort', 'An einem anderen Ort', 'Zur gleichen Zeit schon in einem anderen Shuttle']);
+assert.deepEqual([...new Set(added.option_groups.map((g: any) => g.label.text))], ['An deinem Ort', 'An einem anderen Ort', 'Zur gleichen Zeit schon in einem anderen Shuttle', 'Abwesend']);
+assert.equal(added.option_groups.filter((g: any) => g.label.text === 'Abwesend').flatMap((g: any) => g.options).length, 25);
+assert.ok(!added.option_groups.some((g: any) => g.label.text !== 'Abwesend' && g.options.some((o: any) => o.value === '9')), 'Abwesende nur dort');
 assert.ok(added.option_groups.some((g: any) => g.label.text === 'An einem anderen Ort' && g.options.some((o: any) => o.text.text === 'P6 (Ort unbekannt)')));
 
 assert.deepEqual(peopleChanges({ item: 1, missed: [1], added: [3] }, { missed: [2], added: [3, 4] }), { missed: [2], present: [1], added: [4], removed: [] });

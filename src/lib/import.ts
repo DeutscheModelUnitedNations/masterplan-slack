@@ -65,7 +65,8 @@ export interface ImportPayload {
 	groups: { name: string; people: string[] }[];
 	// parent: Name des übergeordneten Orts (Spalte „Übergeordnet“), optional
 	locations: { name: string; lat: number | null; lng: number | null; parent?: string | null }[];
-	people: { name: string; email: string | null }[];
+	// presence: Text aus der Spalte „Anwesenheit“, gelesen wird er beim Speichern
+	people: { name: string; email: string | null; presence?: string | null }[];
 	// Bereits vorhandene Tage mit gleichem Namen vorher loeschen - macht einen
 	// erneuten Import derselben Tabelle wiederholbar statt doppelt.
 	replaceExistingDays: boolean;
@@ -280,12 +281,13 @@ export function parseLocationsSheet(sheet: RawSheet): ImportPayload['locations']
 		.map((r) => ({ name: r[0].trim(), lat: coord(r[1]), lng: coord(r[2]), parent: (r[3] ?? '').trim() || null }));
 }
 
-export function parsePeopleSheet(sheet: RawSheet): { name: string; email: string | null }[] {
+export function parsePeopleSheet(sheet: RawSheet): ImportPayload['people'] {
 	const headerRow = guessHeaderRow(sheet.rows);
+	const presenceCol = (sheet.rows[headerRow] ?? []).findIndex((c) => /^anwesen/.test(norm(c)));
 	return sheet.rows
 		.slice(headerRow + 1)
 		.filter((r) => (r[0] ?? '').trim())
-		.map((r) => ({ name: r[0].trim(), email: (r[1] ?? '').trim().toLowerCase() || null }));
+		.map((r) => ({ name: r[0].trim(), email: (r[1] ?? '').trim().toLowerCase() || null, presence: (r[presenceCol] ?? '').trim() || null }));
 }
 
 export function parseDaySheet(

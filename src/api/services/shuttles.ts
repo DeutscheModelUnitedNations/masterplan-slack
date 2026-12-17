@@ -4,6 +4,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { indexLocations, sameOrNested } from '$lib/locations';
 import { can, type Access } from '$lib/permissions';
 import { situation, type DayInput, type Now, type Position, type Warning } from '$lib/positions';
+import { availability } from '$lib/presence';
 import { isShuttle, overlaps } from '$lib/shuttles';
 import type { ScheduleItem } from '$lib/types';
 import { db, schema } from '$api/db/db';
@@ -131,16 +132,16 @@ export async function listShuttles(dayId: number): Promise<ScheduleItem[]> {
 }
 
 // Alle Namen des Jahrgangs (für „Person hinzufügen“ durch Eingeteilte - nur Namen) und, wer zur
-// gleichen Zeit schon in einem anderen Shuttle sitzt.
-export async function shuttlePeople(item: ShuttleAccess['item']): Promise<{ id: number; name: string; busy: string | null }[]> {
-	const [persons, others] = await Promise.all([listPeople(item.eventId), listShuttles(item.dayId)]);
+// gleichen Zeit schon in einem anderen Shuttle sitzt oder die ganze Fahrt über abwesend ist.
+export async function shuttlePeople(item: ShuttleAccess['item']): Promise<{ id: number; name: string; busy: string | null; absent: boolean }[]> {
+	const [persons, others, day] = await Promise.all([listPeople(item.eventId), listShuttles(item.dayId), getDay(item.dayId)]);
 	const self = { time: item.time?.slice(0, 5) ?? null, endTime: item.endTime?.slice(0, 5) ?? null };
 	const busy = new Map<number, string>();
 	for (const other of others) {
 		if (other.id === item.id || !overlaps(self, other)) continue;
 		for (const p of other.personIds) if (!busy.has(p)) busy.set(p, `${other.time ?? ''} ${other.locationLabel ?? other.title}`.trim());
 	}
-	return persons.map((p) => ({ id: p.id, name: p.name, busy: busy.get(p.id) ?? null }));
+	return persons.map((p) => ({ id: p.id, name: p.name, busy: busy.get(p.id) ?? null, absent: availability(p.presences, day.date, self.time, self.endTime) === 'away' }));
 }
 
 // ---- Lagebild ---------------------------------------------------------------------

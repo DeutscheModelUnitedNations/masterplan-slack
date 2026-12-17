@@ -51,7 +51,7 @@ schemaBuilder.queryFields((t) => ({
 		}
 	}),
 	// Für „Person hinzufügen“: alle Namen des Jahrgangs (nur Namen) und wer zur gleichen Zeit schon
-	// in einem anderen Shuttle sitzt. JSON: { id, name, busy }[].
+	// in einem anderen Shuttle sitzt oder abwesend ist. JSON: { id, name, busy, absent }[].
 	shuttlePeople: t.field({
 		type: 'JSON',
 		args: { itemId: t.arg.int({ required: true }) },

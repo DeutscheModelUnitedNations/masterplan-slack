@@ -3,7 +3,7 @@ import type { Group, Location, Person } from '$lib/types';
 import { client } from './rumbleClient/client';
 
 export async function fetchPeople(eventId: number): Promise<Person[]> {
-	return [...(await client.query.people({ __args: { eventId }, id: true, editionId: true, name: true, email: true }))];
+	return [...(await client.query.people({ __args: { eventId }, id: true, editionId: true, name: true, email: true, presences: true }))] as Person[];
 }
 
 export async function fetchLocations(eventId: number): Promise<Location[]> {

@@ -136,4 +136,15 @@ const same = (p: number, text: string, kind: WarningKind = 'chain') => ({ key: `
 const grouped = groupWarnings([same(1, ': a'), same(2, ': a'), same(3, ': b'), { ...same(4, 'spät', 'late_departure'), personId: null, parts: ['spät'] }]);
 assert.deepEqual(grouped.map((g) => [g.keys.length, g.parts.map((x) => (typeof x === 'string' ? x : x.text)).join('')]), [[2, 'P1, P2: a'], [1, 'P3: b'], [1, 'spät']]);
 
+// Anwesenheit: Person 10 ist ab 11:30 da, 11 erst am Folgetag.
+{
+	const away = [{ ...people[0], presences: [{ from: '2091-01-01 11:30', to: '2091-01-02 00:00' }] }, { ...people[1], presences: [{ from: '2091-01-02 00:00', to: '2091-01-03 00:00' }] }];
+	const long = item({ id: 30, time: '11:00', endTime: '12:30', title: 'Lang', personIds: [10] });
+	const w = situation([{ ...days[0], items: [...days[0].items, long] }, days[1]], 100, away, index, now, 10).warnings;
+	const of = (p: number) => w.filter((x) => x.personId === p).map((x) => `${x.kind}:${x.itemId}`).sort();
+	assert.deepEqual(of(10), ['absent:1', 'absent:3', 'absent:30', 'plan_mismatch:4'], 'Mittag ist sie da, aber laut Fahrten woanders');
+	assert.ok(w.find((x) => x.itemId === 30)!.text.includes('nur teilweise'));
+	assert.deepEqual(of(11), ['absent:1', 'absent:2', 'absent:3', 'overlap:2'], 'kein falscher Ort für Abwesende');
+}
+
 console.log('positions ok');
