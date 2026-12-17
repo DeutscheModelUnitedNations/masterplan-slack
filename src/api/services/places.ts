@@ -50,19 +50,21 @@ export async function listLocations(eventId: number, q: Executor = db): Promise<
 		.orderBy(asc(locations.name));
 }
 
+const addressOf = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 300) : null);
+
 export async function createLocation(eventId: number, input: { name: unknown; lat?: unknown; lng?: unknown; address?: unknown }): Promise<Location> {
-	const address = typeof input.address === 'string' && input.address.trim() ? input.address.trim().slice(0, 300) : null;
 	const [row] = await db
 		.insert(locations)
-		.values({ eventId, name: requireName(input.name), lat: coordinate(input.lat, 90), lng: coordinate(input.lng, 180), address })
+		.values({ eventId, name: requireName(input.name), lat: coordinate(input.lat, 90), lng: coordinate(input.lng, 180), address: addressOf(input.address) })
 		.returning();
 	return row;
 }
 
-export async function updateLocation(id: number, input: { name: unknown; lat?: unknown; lng?: unknown }): Promise<void> {
+// Ohne `address` bleibt die gespeicherte Adresse stehen.
+export async function updateLocation(id: number, input: { name: unknown; lat?: unknown; lng?: unknown; address?: unknown }): Promise<void> {
 	await db
 		.update(locations)
-		.set({ name: requireName(input.name), lat: coordinate(input.lat, 90), lng: coordinate(input.lng, 180) })
+		.set({ name: requireName(input.name), lat: coordinate(input.lat, 90), lng: coordinate(input.lng, 180), ...(input.address === undefined ? {} : { address: addressOf(input.address) }) })
 		.where(eq(locations.id, id));
 }
 

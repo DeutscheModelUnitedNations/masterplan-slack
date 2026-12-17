@@ -149,7 +149,7 @@ schemaBuilder.mutationFields((t) => {
 		}),
 		updateLocation: t.field({
 			type: 'Boolean',
-			args: { id: id(), name: t.arg.string({ required: true }), lat: t.arg.float(), lng: t.arg.float() },
+			args: { id: id(), name: t.arg.string({ required: true }), lat: t.arg.float(), lng: t.arg.float(), address: t.arg.string() },
 			resolve: async (_root, { id, ...input }, ctx) => {
 				await requireOn(ctx.access, 'locations.edit', 'location', id);
 				return done(updateLocation(id, input));

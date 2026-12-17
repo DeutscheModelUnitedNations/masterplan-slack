@@ -701,6 +701,7 @@ export type Mutation = {
     title: String
   }) => JSON | null,
   updateLocation: (p: {
+    address?: String | null | undefined,
     id: Int,
     lat?: Float | null | undefined,
     lng?: Float | null | undefined,
