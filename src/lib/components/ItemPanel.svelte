@@ -378,7 +378,7 @@
 			</label>
 			{#if itemShuttle}
 				<label class="flex flex-col gap-1">
-					<span class="text-sm font-bold">In der Slack-Nachricht</span>
+					<span class="text-sm font-bold">Namen in der Slack-Nachricht</span>
 					<select class="select w-full" bind:value={itemShuttleDetail}>
 						{#each SHUTTLE_DETAILS as d (d.id)}<option value={d.id}>{d.label}</option>{/each}
 					</select>

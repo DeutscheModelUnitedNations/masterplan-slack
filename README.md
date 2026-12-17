@@ -247,7 +247,7 @@ Dazu **Warnungen**:
 
 Warnungen lassen sich einzeln **stummschalten** (`shuttles.edit`); ändern sich die
 beteiligten Daten, erscheint die Warnung wieder. Planungswarnungen zeigt auch
-der Ablaufplan-Editor. Pro Shuttle legt „In der Slack-Nachricht“ fest, ob die
+der Ablaufplan-Editor. Pro Shuttle legt „Namen in der Slack-Nachricht“ fest, ob die
 Nachricht Fahrer\*innen und Mitfahrende nennt (Standard: beide für alle).
 
 #### Slack-Nachrichten zu Fahrten
