@@ -233,12 +233,12 @@ try {
 	check('Verspätung: Fremde:r verweigert, ungültig verweigert', !!(await delayed(nobody, 10)).errors && !!(await delayed(pax, -5)).errors);
 	check('Mitfahrende:r: Verspätung melden geht', !(await delayed(pax, 10)).errors && (await lageOf(sh)).data?.lagebild?.shuttles?.find((i: { id: number }) => i.id === shuttle)?.delayMinutes === 10);
 	check('Mitfahrende:r: losgefahren geht', !(await departed(pax, true)).errors);
-	check('Mitfahrende:r: losgefahren zurücknehmen wird verweigert', !!(await departed(pax, false)).errors);
+	check('Mitfahrende: losgefahren zurücknehmen geht, Fremde nicht', !!(await departed(nobody, false)).errors && !(await departed(pax, false)).errors && !(await departed(pax, true)).errors);
 	check('Fremde:r: angekommen wird verweigert', !!(await arrived(nobody, true)).errors);
 	const arrivedAt = async () => (await lageOf(sh)).data?.lagebild?.shuttles?.find((i: { id: number }) => i.id === shuttle)?.arrivedAt;
 	check('Mitfahrende:r: angekommen geht', !(await arrived(pax, true)).errors);
+	check('Mitfahrende: Ankunft zurücknehmen geht, Fremde nicht', !!(await arrived(nobody, false)).errors && !(await arrived(pax, false)).errors && !(await arrivedAt()) && !(await arrived(pax, true)).errors);
 	const firstArrival = await arrivedAt();
-	check('Mitfahrende:r: Ankunft zurücknehmen wird verweigert', !!(await arrived(pax, false)).errors);
 	check('Fahrer:in: angekommen geht', !(await arrived(drv, true)).errors);
 	check('Mehrfach bestätigt: die erste Ankunft zählt', !!firstArrival && (await arrivedAt()) === firstArrival, firstArrival);
 	check('Fahrer:in: nicht mitgefahren setzen geht', !(await gql(drv, `mutation($i: Int!, $p: Int!) { setShuttleMissed(itemId: $i, personId: $p, missed: true) }`, { i: shuttle, p: pC.id })).errors);

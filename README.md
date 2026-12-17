@@ -98,11 +98,10 @@ anklicken; `admin@dev.test` ist Global Admin, die übrigen über die Ansicht
   vergeben, die er/sie im jeweiligen Geltungsbereich nicht selbst hat.
 - **Alle** sehen außerdem ihren eigenen Zeitplan, zugeordnet über ihre
   Login-E-Mail (siehe unten). Wer keine Rolle hat, sieht nur den.
-- **Fahrer:innen** brauchen keine Rolle: Wer in einem Shuttle als Fahrer:in
-  eingetragen ist (über die exakt hinterlegte Login-E-Mail), kann es in „Mein Plan“
-  als losgefahren/angekommen abhaken, „nicht mitgefahren“ setzen und Personen
-  hinzufügen (sieht dafür alle Namen des Jahrgangs, keine E-Mails). Mitfahrende
-  können dasselbe, nur losgefahren und angekommen nicht zurücknehmen.
+- **Fahrer:innen und Mitfahrende** brauchen keine Rolle: Wer in einem Shuttle
+  eingeteilt ist (über die exakt hinterlegte Login-E-Mail), kann es in „Mein Plan“
+  als losgefahren/angekommen abhaken und das zurücknehmen, „nicht mitgefahren“ setzen und Personen
+  hinzufügen (sieht dafür alle Namen des Jahrgangs, keine E-Mails).
 
 ### Zuordnung Login-E-Mail → Person
 
@@ -256,7 +255,8 @@ Im Lagebild einschaltbar (braucht `shuttles.edit` **und** `slack.send_live`, pro
 Veranstaltung, Standard: aus; „nur Test-Channel“ schickt je Fahrt eine Nachricht
 dorthin). Die Buttons ändern auch im Testbetrieb den echten Masterplan.
 - 10 Minuten (einstellbar) vor der Abfahrt bekommen alle Eingeteilten eine
-  Direktnachricht mit **Losgefahren**, danach wird daraus **Angekommen**. Es bleibt
+  Direktnachricht mit **Losgefahren**, danach wird daraus **Angekommen**. Beides lässt sich dort auch
+  zurücknehmen. Es bleibt
   eine Nachricht pro Fahrt; sie folgt dem Stand im Masterplan, egal wo abgehakt wird.
 - **Mitfahrende ändern** meldet, wer fehlt oder zusätzlich dabei ist (nur Personen
   aus dem Masterplan; zuerst die, die laut Lagebild gerade am Startort sind). Dürfen alle

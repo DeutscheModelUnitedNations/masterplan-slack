@@ -59,7 +59,6 @@ export async function copyDayStarts(fromDayId: number, toDayId: number): Promise
 export interface ShuttleAccess {
 	item: typeof scheduleItems.$inferSelect;
 	editor: boolean;
-	driver: boolean;
 	passenger: boolean;
 }
 
@@ -70,12 +69,12 @@ export async function shuttleAccess(email: string | null, access: Access, itemId
 	const { planning } = await getDay(item.dayId);
 	const mine = email && !planning
 		? await db
-				.select({ driver: scheduleAssignments.driver })
+				.select({ id: scheduleAssignments.id })
 				.from(scheduleAssignments)
 				.innerJoin(people, eq(people.id, scheduleAssignments.personId))
 				.where(and(eq(scheduleAssignments.itemId, itemId), eq(people.email, email.trim().toLowerCase())))
 		: [];
-	return { item, editor: can(access, 'shuttles.edit', item.eventId), driver: mine.some((m) => m.driver), passenger: mine.length > 0 };
+	return { item, editor: can(access, 'shuttles.edit', item.eventId), passenger: mine.length > 0 };
 }
 
 // Zurücknehmen von „losgefahren“ nimmt auch „angekommen“ zurück; „angekommen“ setzt „losgefahren“ mit.

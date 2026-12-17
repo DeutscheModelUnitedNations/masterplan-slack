@@ -90,13 +90,11 @@ schemaBuilder.mutationFields((t) => {
 				return true;
 			}
 		}),
-		// „Losgefahren“ und „angekommen“ darf auch, wer mitfährt - aber nicht zurücknehmen.
 		setShuttleDeparted: t.field({
 			type: 'Boolean',
 			args: { itemId: id(), departed: t.arg.boolean({ required: true }) },
 			resolve: async (_root, { itemId, departed }, ctx) => {
-				const a = await shuttleAccess(ctx.email, ctx.access, itemId);
-				if (!a.editor && !a.driver && !(a.passenger && departed)) error(403, DENIED);
+				await requirePassengerOrEditor(ctx, itemId);
 				await setDeparted(itemId, departed, ctx.email);
 				tripChanged(itemId);
 				return true;
@@ -106,8 +104,7 @@ schemaBuilder.mutationFields((t) => {
 			type: 'Boolean',
 			args: { itemId: id(), arrived: t.arg.boolean({ required: true }) },
 			resolve: async (_root, { itemId, arrived }, ctx) => {
-				const a = await shuttleAccess(ctx.email, ctx.access, itemId);
-				if (!a.editor && !a.driver && !(a.passenger && arrived)) error(403, DENIED);
+				await requirePassengerOrEditor(ctx, itemId);
 				await setArrived(itemId, arrived, ctx.email);
 				tripChanged(itemId);
 				return true;
@@ -118,8 +115,7 @@ schemaBuilder.mutationFields((t) => {
 			type: 'Boolean',
 			args: { itemId: id(), minutes: id() },
 			resolve: async (_root, { itemId, minutes }, ctx) => {
-				const a = await shuttleAccess(ctx.email, ctx.access, itemId);
-				if (!a.editor && !a.passenger) error(403, DENIED);
+				await requirePassengerOrEditor(ctx, itemId);
 				await setDelay(itemId, minutes);
 				tripChanged(itemId);
 				return true;

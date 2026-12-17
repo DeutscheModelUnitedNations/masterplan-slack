@@ -36,11 +36,13 @@ assert.equal(delayText(trip({ ...gone, endTime: null, delayMinutes: 20 })), '+20
 
 const show = (o: Partial<Trip>, personId: number | null) =>
 	JSON.stringify(renderTrip(trip(o), { personId, kind: 'trip', nameOf: (id) => `P${id}`, clock: () => '12:00', departedBy: '<!channel>' }));
-assert.ok(show({}, 1).includes('Losgefahren') && show({}, 1).includes('Mitfahrende ändern'));
+assert.ok(show({}, 1).includes('"Losgefahren"') && show({}, 1).includes('Mitfahrende ändern'));
 assert.ok(show({}, 2).includes('Mitfahrende ändern'), 'auch wer nur mitfährt');
-assert.ok(show(gone, 2).includes('Angekommen') && !show(gone, 2).includes('Losgefahren'));
+assert.ok(show(gone, 2).includes('Angekommen') && !show(gone, 2).includes('"Losgefahren"'));
 assert.ok(!show(gone, 2).includes('<!channel>') && !show({}, 2).includes('<Landtag>'), 'Steuerzeichen maskiert');
-assert.ok(!show({ ...gone, arrivedAt: new Date() }, 1).includes('"actions"'));
+assert.ok(!show({}, 2).includes('zurücknehmen') && show(gone, 2).includes('Losgefahren zurücknehmen'));
+const done = show({ ...gone, arrivedAt: new Date() }, 2);
+assert.ok(done.includes('Ankunft zurücknehmen') && !done.includes('Mitfahrende ändern') && !done.includes('Losgefahren zurücknehmen'));
 const gap = show({ personIds: [1, 2, 3], missedIds: [2] }, null);
 assert.ok(gap.includes('Mitfahrende: P3') && gap.includes('2 von 3 dabei · fehlt: P2'), 'Fehlende nicht unter Mitfahrende');
 assert.ok(show({}, 9).includes('nicht mehr eingeteilt') && !show({}, 9).includes('"actions"'));

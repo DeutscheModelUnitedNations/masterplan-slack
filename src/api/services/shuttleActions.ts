@@ -95,7 +95,8 @@ export async function handleInteraction(ws: Workspace, payload: Payload): Promis
 				const a = await authorize(ws, user, itemId);
 				if (action.action_id === ACTIONS.departed) await setDeparted(itemId, true, a.email);
 				else if (action.action_id === ACTIONS.delay) await setDelay(itemId, minutes);
-				else await setArrived(itemId, true, a.email);
+				else if (action.action_id === ACTIONS.undoDeparted) await setDeparted(itemId, false, a.email);
+				else await setArrived(itemId, action.action_id === ACTIONS.arrived, a.email);
 				tripChanged(itemId);
 			} catch (e) {
 				report(e);

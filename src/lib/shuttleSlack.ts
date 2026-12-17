@@ -9,7 +9,14 @@ import { parseMinutes } from './utils/dates';
 export type ShuttleSlackMode = 'off' | 'test' | 'live';
 export type MessageKind = 'trip' | 'late_departure' | 'late_arrival';
 
-export const ACTIONS = { departed: 'shuttle_departed', arrived: 'shuttle_arrived', people: 'shuttle_people', delay: 'shuttle_delay' } as const;
+export const ACTIONS = {
+	departed: 'shuttle_departed',
+	arrived: 'shuttle_arrived',
+	undoDeparted: 'shuttle_undo_departed',
+	undoArrived: 'shuttle_undo_arrived',
+	people: 'shuttle_people',
+	delay: 'shuttle_delay'
+} as const;
 
 type Trip = Pick<
 	ScheduleItem,
@@ -108,17 +115,19 @@ export function renderTrip(
 	const delay = delayText(trip);
 	blocks.push(section(delay ? `:hourglass_flowing_sand: *Verspätung ${delay}*\n${status}` : status));
 
-	if (!trip.arrivedAt) {
-		const button = (text: string, action_id: string, primary = false) => ({
-			type: 'button',
-			text: { type: 'plain_text', text },
-			action_id,
-			value: String(trip.id),
-			...(primary ? { style: 'primary' } : {})
-		});
+	const button = (text: string, action_id: string, primary = false) => ({
+		type: 'button',
+		text: { type: 'plain_text', text },
+		action_id,
+		value: String(trip.id),
+		...(primary ? { style: 'primary' } : {})
+	});
+	if (trip.arrivedAt) blocks.push({ type: 'actions', elements: [button('Ankunft zurücknehmen', ACTIONS.undoArrived)] });
+	else {
 		const elements = [
 			trip.departedAt ? button('Angekommen', ACTIONS.arrived, true) : button('Losgefahren', ACTIONS.departed, true),
-			button('Mitfahrende ändern', ACTIONS.people)
+			button('Mitfahrende ändern', ACTIONS.people),
+			...(trip.departedAt ? [button('Losgefahren zurücknehmen', ACTIONS.undoDeparted)] : [])
 		];
 		const option = (minutes: number) => ({ text: { type: 'plain_text', text: minutes ? `${minutes} Min. später` : 'Pünktlich' }, value: `${trip.id}:${minutes}` });
 		const select = {

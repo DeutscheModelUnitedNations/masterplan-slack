@@ -1,8 +1,7 @@
 <!--
 	Ein Shuttle zum Abhaken: Status, „losgefahren“/„angekommen“ (mit Zurücknehmen), Mitfahrende mit
 	„nicht mitgefahren“ und „Person hinzufügen“. Was angezeigt wird, folgt der Rolle - der Server prüft
-	dasselbe noch einmal: Bearbeiten (shuttles.edit) und Fahrer:innen alles, Mitfahrende alles außer
-	„losgefahren“ und „angekommen“ zurücknehmen.
+	dasselbe noch einmal: alle Eingeteilten dürfen das, Personen entfernen nur mit shuttles.edit.
 -->
 <script lang="ts">
 	import { client } from '$lib/api/rumbleClient/client';
@@ -33,8 +32,7 @@
 		onEdit?: () => void;
 	} = $props();
 
-	const driver = $derived(editor || (myPersonId != null && item.driverIds.includes(myPersonId)));
-	const passenger = $derived(myPersonId != null && item.personIds.includes(myPersonId));
+	const member = $derived(editor || (myPersonId != null && item.personIds.includes(myPersonId)));
 	const clock = (d: Date | string) => new Date(d).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 
 	let roster = $state<{ id: number; name: string; busy: string | null }[] | null>(null);
@@ -47,7 +45,7 @@
 		roster = (await client.query.shuttlePeople({ __args: { itemId: item.id } } as never)) as unknown as typeof roster;
 	}
 	$effect(() => {
-		if (open && (driver || passenger) && !roster) loadRoster();
+		if (open && member && !roster) loadRoster();
 	});
 
 	async function run(work: () => Promise<unknown>) {
@@ -140,7 +138,7 @@
 	{#if item.drivers?.length}<p class="text-sm"><span class="opacity-70">{item.drivers.length === 1 ? 'Fahrer:in' : 'Fahrer:innen'}:</span> <strong>{item.drivers.join(', ')}</strong></p>{/if}
 	{#if item.team?.length}<p class="text-sm"><span class="opacity-70">Mit</span> {item.team.join(', ')}</p>{/if}
 
-	{#if driver}
+	{#if member}
 		<div class="flex flex-wrap gap-2">
 			{#if !item.departedAt}
 				<button class="btn btn-primary grow sm:grow-0" onclick={() => departed(true)}><i class="fa-solid fa-play"></i> Losgefahren</button>
@@ -151,13 +149,7 @@
 				<button class="btn btn-ghost btn-sm" onclick={() => arrived(false)}><i class="fa-solid fa-rotate-left"></i> Ankunft zurücknehmen</button>
 			{/if}
 		</div>
-	{:else if passenger && !item.departedAt}
-		<button class="btn btn-primary w-full sm:w-fit" onclick={() => departed(true)}><i class="fa-solid fa-play"></i> Wir sind losgefahren</button>
-	{:else if passenger && !item.arrivedAt}
-		<button class="btn btn-primary w-full sm:w-fit" onclick={() => arrived(true)}><i class="fa-solid fa-flag-checkered"></i> Wir sind angekommen</button>
-	{/if}
 
-	{#if driver || passenger}
 		<details class="bg-base-100 p-3" bind:open>
 			<summary class="cursor-pointer text-sm font-semibold">Mitfahrende</summary>
 			{#if !roster}
@@ -199,7 +191,7 @@
 		</details>
 	{/if}
 
-	{#if (driver || passenger) && !item.arrivedAt}
+	{#if member && !item.arrivedAt}
 		<label class="flex flex-wrap items-center gap-2 text-sm">
 			<span class="opacity-70">Verspätung</span>
 			<select class="select select-bordered select-xs w-auto" value={item.delayMinutes} onchange={(e) => delay(Number((e.target as HTMLSelectElement).value))}>
