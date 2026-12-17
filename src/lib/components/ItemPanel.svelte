@@ -64,10 +64,13 @@
 	let itemShuttleDetail = $state<ShuttleDetail>(start?.shuttleDetail ?? DEFAULT_SHUTTLE_DETAIL);
 	let itemVehicleId = $state<number | null>(start?.vehicleId ?? null);
 	let vehicles = $state<Vehicle[]>([]);
+	// Einmal je Veranstaltung laden, sobald es ein Shuttle ist (nicht an vehicles hängen: leer bliebe es eine Schleife).
+	let vehiclesOf: number | null = null;
 	$effect(() => {
 		const eventId = days[0]?.eventId;
-		if (itemShuttle && eventId && !vehicles.length)
-			client.query.vehicles({ __args: { eventId }, id: true, eventId: true, name: true, seats: true, plate: true }).then((v) => (vehicles = v));
+		if (!itemShuttle || !eventId || vehiclesOf === eventId) return;
+		vehiclesOf = eventId;
+		client.query.vehicles({ __args: { eventId }, id: true, eventId: true, name: true, seats: true, plate: true }).then((v) => (vehicles = v));
 	});
 	const vehicle = $derived(vehicles.find((v) => v.id === itemVehicleId) ?? null);
 	let itemDriverIds = $state<Set<number>>(new Set(start?.driverIds ?? []));
