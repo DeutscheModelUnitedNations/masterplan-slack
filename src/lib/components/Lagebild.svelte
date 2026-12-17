@@ -20,6 +20,7 @@
 	import ShuttleCard from './ShuttleCard.svelte';
 	import DayMovements from './DayMovements.svelte';
 	import ItemPanel from './ItemPanel.svelte';
+	import Fold from './Fold.svelte';
 	import PersonFilter from './PersonFilter.svelte';
 	import PageHead from './PageHead.svelte';
 	import Segmented from './Segmented.svelte';
@@ -235,6 +236,12 @@
 	const overdue = $derived(groupWarnings(warnings.filter((w) => !w.muted && LATE.includes(w.kind))));
 	const doubles = $derived(groupWarnings(warnings.filter((w) => !w.muted && w.kind === 'double_booked')));
 	const warningCount = $derived(overdue.length + active.length + doubles.length);
+	function showWarnings() {
+		const el = document.getElementById('warnungen') as HTMLDetailsElement | null;
+		if (!el) return;
+		el.open = true;
+		el.scrollIntoView({ behavior: 'smooth' });
+	}
 	const FEW = 5;
 	let allWarnings = $state(false);
 	const muted = $derived(warnings.filter((w) => w.muted));
@@ -346,7 +353,7 @@
 					{#each groups as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
 				</select>
 				{#if mode === 'now' && warningCount}
-					<button class="btn btn-ghost btn-sm text-caution sm:ml-auto" onclick={() => document.getElementById('warnungen')?.scrollIntoView({ behavior: 'smooth' })}>
+					<button class="btn btn-ghost btn-sm text-caution sm:ml-auto" onclick={showWarnings}>
 						<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {warningCount} {warningCount === 1 ? 'Warnung' : 'Warnungen'}
 					</button>
 				{/if}
@@ -388,8 +395,7 @@
 				now={nowMinutes}
 			/>
 
-			<section class="flex flex-col" aria-label="Wer ist wo">
-				<h2 class="section-title">Wer ist wo</h2>
+			<Fold id="wer-ist-wo" title="Wer ist wo" count={shown.length}>
 						{#each [...transit] as [itemId, ids] (itemId)}
 							{@const sh = lage.shuttles.find((s) => s.id === itemId)}
 							<article class="border-base-300 grid gap-x-8 gap-y-1 border-b py-3 sm:grid-cols-[17rem_minmax(0,1fr)]">
@@ -424,12 +430,12 @@
 							</article>
 						{/each}
 						{#if !shown.length}<p class="text-base-content/70 py-4 text-sm">Niemand gefunden.</p>{/if}
-			</section>
+			</Fold>
 
 			<div class="@container">
 				<div class="grid items-start gap-x-10 gap-y-8 @4xl:grid-cols-2">
-						<section class="flex flex-col gap-3" aria-label="Fahrten">
-							<h2 class="section-title">Fahrten</h2>
+						<Fold id="fahrten" title="Fahrten" count={trips.length}>
+							<div class="flex flex-col gap-3 pt-3">
 							{#each [['Unterwegs', moving, moving.length], [nowMinutes == null ? 'Noch nicht abgehakt' : 'Als Nächstes', upcoming, NEXT]] as [title, list, most] (title)}
 								{#if (list as ScheduleItem[]).length}
 									<h3 class="text-sm font-bold">{title}</h3>
@@ -445,11 +451,12 @@
 							{:else}
 								<p class="text-base-content/70 text-sm">Keine Fahrten an diesem Tag. Shuttles werden im Ablaufplan angelegt.</p>
 							{/if}
-						</section>
+							</div>
+						</Fold>
 
 						{#if warningCount || muted.length || lage.slack.noEmails || unreachable.length}
-							<section id="warnungen" class="flex scroll-mt-6 flex-col gap-3" aria-label="Warnungen">
-								<h2 class="section-title">Warnungen</h2>
+							<Fold id="warnungen" title="Warnungen" count={warningCount}>
+								<div class="flex flex-col gap-3 pt-3">
 								{#if overdue.length}
 									<details class="text-sm" open={overdue.length <= 3}>
 										<summary class="text-caution cursor-pointer font-semibold">{overdue.length} {overdue.length === 1 ? 'Fahrt' : 'Fahrten'} nicht abgehakt</summary>
@@ -498,7 +505,8 @@
 										{/each}
 									</details>
 								{/if}
-							</section>
+								</div>
+							</Fold>
 						{/if}
 				</div>
 			</div>
