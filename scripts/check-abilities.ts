@@ -208,6 +208,9 @@ try {
 	check('Fahrer:in: sieht alle Namen, keine E-Mails', Array.isArray(roster) && roster.some((p: { name: string }) => p.name === 'Check Person C') && !JSON.stringify(roster).includes('@'), roster);
 	check('Mitfahrende:r: Namensliste wird verweigert', !!(await gql(pax, `query($i: Int!) { shuttlePeople(itemId: $i) }`, { i: shuttle })).errors);
 	check('Fremde:r: losgefahren wird verweigert', !!(await departed(nobody, true)).errors);
+	const delayed = (s: typeof drv, m: number) => gql(s, `mutation($i: Int!, $m: Int!) { setShuttleDelay(itemId: $i, minutes: $m) }`, { i: shuttle, m });
+	check('Verspätung: Fremde:r verweigert, ungültig verweigert', !!(await delayed(nobody, 10)).errors && !!(await delayed(pax, -5)).errors);
+	check('Mitfahrende:r: Verspätung melden geht', !(await delayed(pax, 10)).errors && (await lageOf(sh)).data?.lagebild?.shuttles?.find((i: { id: number }) => i.id === shuttle)?.delayMinutes === 10);
 	check('Mitfahrende:r: losgefahren geht', !(await departed(pax, true)).errors);
 	check('Mitfahrende:r: losgefahren zurücknehmen wird verweigert', !!(await departed(pax, false)).errors);
 	check('Fremde:r: angekommen wird verweigert', !!(await arrived(nobody, true)).errors);
@@ -253,6 +256,9 @@ try {
 	const sendTest = (s: typeof sh) => gql(s, `mutation($i: Int!) { sendShuttleTest(itemId: $i, kind: "trip") }`, { i: shuttle });
 	check('Testnachricht: ohne Slack-Recht verweigert', !!(await sendTest(sh)).errors && !!(await sendTest(drv)).errors);
 	check('Testnachricht: nur im Testmodus', !!(await sendTest(admin)).errors?.[0].message.includes('nur Test-Channel'));
+	check('Orga-Channel: ohne Slack-Recht verweigert', !!(await gql(sh, `mutation($e: Int!) { setShuttleAlertChannel(eventId: $e, channel: "") }`, { e: dmun.id })).errors);
+	check('Orga-Channel: Name statt ID wird verweigert', !!(await gql(admin, `mutation($e: Int!) { setShuttleAlertChannel(eventId: $e, channel: "#orga") }`, { e: dmun.id })).errors);
+	check('Test-Meldungen: ohne Slack-Recht verweigert', !!(await gql(sh, `mutation($d: Int!) { sendShuttleAlertTest(dayId: $d) }`, { d: day.id })).errors);
 	const form = (path: string) => request(admin, `${BASE}${path}`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'https://evil.example' }, body: 'payload={}' });
 	check('Slack-Adresse ohne gültige Signatur: 401', (await form('/api/slack/dmun')).status === 401);
 	check('Fremdes Formular an die übrige App: 403', (await form('/api/graphql')).status === 403);

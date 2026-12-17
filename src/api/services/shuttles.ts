@@ -1,6 +1,6 @@
 // Shuttles: Startorte pro Tag, Status (losgefahren/angekommen/nicht mitgefahren), Lagebild.
 import { error } from '@sveltejs/kit';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { indexLocations, sameOrNested } from '$lib/locations';
 import { can, type Access } from '$lib/permissions';
 import { situation, type DayInput, type Now, type Position, type Warning } from '$lib/positions';
@@ -105,6 +105,17 @@ export async function setArrived(itemId: number, on: boolean, email: string | nu
 		.where(eq(scheduleItems.id, itemId));
 }
 
+// Minuten gegenüber dem Plan (nicht zusätzlich): melden es mehrere, addiert sich nichts.
+export async function setDelay(itemId: number, minutes: number): Promise<void> {
+	if (!Number.isInteger(minutes) || minutes < 0 || minutes > 240) error(400, 'Bitte 0 bis 240 Minuten.');
+	const rows = await db
+		.update(scheduleItems)
+		.set({ delayMinutes: minutes })
+		.where(and(eq(scheduleItems.id, itemId), isNull(scheduleItems.arrivedAt)))
+		.returning({ id: scheduleItems.id });
+	if (rows.length === 0) error(400, 'Die Fahrt ist schon angekommen.');
+}
+
 export async function setMissed(itemId: number, personId: number, missed: boolean): Promise<void> {
 	const rows = await db
 		.update(scheduleAssignments)
@@ -152,14 +163,15 @@ export function parseNow(date: unknown, minutes: unknown): Now {
 
 // Ganze Veranstaltung laden: der Tagesbeginn hängt am Ende des Vortags.
 // ponytail: alles pro Abruf neu berechnet; bei vielen hundert Personen und Polling ggf. cachen.
-async function loadSituation(dayId: number, now: Now) {
+export async function loadSituation(dayId: number, now: Now) {
 	const { eventId } = await getDay(dayId);
 	const days = await listDays(eventId);
 	const dayIds = days.map((d) => d.id);
-	const [items, starts, persons, [event], allLocations] = await Promise.all([
+	const [items, starts, persons, mutes, [event], allLocations] = await Promise.all([
 		listItems(dayIds),
 		db.select().from(personDayStarts).where(inArray(personDayStarts.dayId, dayIds)),
 		listPeople(eventId),
+		db.select({ key: mutedWarnings.key }).from(mutedWarnings).where(eq(mutedWarnings.eventId, eventId)),
 		db.select({ lateMinutes: events.shuttleLateMinutes }).from(events).where(eq(events.id, eventId)),
 		db.select().from(locations)
 	]);
@@ -170,8 +182,10 @@ async function loadSituation(dayId: number, now: Now) {
 		starts: new Map(starts.filter((s) => s.dayId === d.id).map((s) => [s.personId, s.locationId]))
 	}));
 	const index = indexLocations(allLocations);
-	const shuttles = items.filter((i) => i.dayId === dayId && isShuttle(i));
-	return { eventId, persons, index, shuttles, lateMinutes: event.lateMinutes, ...situation(input, dayId, persons, index, now, event.lateMinutes) };
+	const dayItems = items.filter((i) => i.dayId === dayId);
+	const muted = new Set(mutes.map((m) => m.key));
+	const { positions, starts: dayStarts, warnings } = situation(input, dayId, persons, index, now, event.lateMinutes);
+	return { eventId, persons, index, dayItems, lateMinutes: event.lateMinutes, positions, dayStarts, warnings: warnings.map((w) => ({ ...w, muted: muted.has(w.key) })) };
 }
 
 // Wer ist laut Lagebild gerade am Startort des Shuttles? Ohne Ortsnamen, weil auch Fahrer:innen das sehen.
@@ -183,14 +197,13 @@ export async function whoIsHere(item: ShuttleAccess['item'], now: Now): Promise<
 }
 
 export async function lagebild(dayId: number, now: Now): Promise<Lagebild> {
-	const { eventId, persons, shuttles, lateMinutes, positions, starts: dayStarts, warnings } = await loadSituation(dayId, now);
-	const mutes = await db.select({ key: mutedWarnings.key }).from(mutedWarnings).where(eq(mutedWarnings.eventId, eventId));
-	const muted = new Set(mutes.map((m) => m.key));
+	const { eventId, persons, dayItems, lateMinutes, positions, dayStarts, warnings } = await loadSituation(dayId, now);
+	const shuttles = dayItems.filter(isShuttle);
 	return {
 		lateMinutes,
 		positions: [...positions].map(([personId, pos]) => ({ personId, ...pos })),
 		starts: [...dayStarts].map(([personId, locationId]) => ({ personId, locationId })),
-		warnings: warnings.map((w) => ({ ...w, muted: muted.has(w.key) })),
+		warnings,
 		shuttles,
 		slack: await slackReach(eventId, persons, shuttles)
 	};

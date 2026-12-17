@@ -194,6 +194,7 @@ export type Events = {
   }) => Mutedwarnings[],
   name: String | null,
   project: String,
+  shuttleAlertChannel: String | null,
   shuttleLateMinutes: Int,
   shuttleSlack: ShuttleslackEnum,
   shuttleSlackLead: Int,
@@ -205,6 +206,7 @@ export type EventsOrderInputArgument = {
   id?: SortingParameter | null | undefined,
   kind?: SortingParameter | null | undefined,
   name?: SortingParameter | null | undefined,
+  shuttleAlertChannel?: SortingParameter | null | undefined,
   shuttleLateMinutes?: SortingParameter | null | undefined,
   shuttleSlack?: SortingParameter | null | undefined,
   shuttleSlackLead?: SortingParameter | null | undefined    
@@ -224,6 +226,7 @@ export type EventsWhereInputArgument = {
   locations?: LocationsWhereInputArgument | null | undefined,
   mutedWarnings?: MutedwarningsWhereInputArgument | null | undefined,
   name?: StringWhereInputArgument | null | undefined,
+  shuttleAlertChannel?: StringWhereInputArgument | null | undefined,
   shuttleLateMinutes?: IntWhereInputArgument | null | undefined,
   shuttleSlack?: ShuttleslackEnum | null | undefined,
   shuttleSlackLead?: IntWhereInputArgument | null | undefined    
@@ -583,6 +586,9 @@ export type Mutation = {
     test?: Boolean | null | undefined,
     workspace?: String | null | undefined
   }) => String,
+  sendShuttleAlertTest: (p: {
+    dayId: Int
+  }) => Int,
   sendShuttleTest: (p: {
     itemId: Int,
     kind: String
@@ -615,9 +621,17 @@ export type Mutation = {
     id: Int,
     scope: String
   }) => Boolean,
+  setShuttleAlertChannel: (p: {
+    channel: String,
+    eventId: Int
+  }) => Boolean,
   setShuttleArrived: (p: {
     arrived: Boolean,
     itemId: Int
+  }) => Boolean,
+  setShuttleDelay: (p: {
+    itemId: Int,
+    minutes: Int
   }) => Boolean,
   setShuttleDeparted: (p: {
     departed: Boolean,
@@ -1037,6 +1051,7 @@ export type Scheduleitems = {
     where?: ScheduledaysWhereInputArgument | null | undefined
   }) => Scheduledays,
   dayId: Int,
+  delayMinutes: Int,
   departedAt: DateTime | null,
   departedBy: String | null,
   endTime: String | null,
@@ -1068,6 +1083,7 @@ export type ScheduleitemsOrderInputArgument = {
   arrivedAt?: SortingParameter | null | undefined,
   arrivedBy?: SortingParameter | null | undefined,
   dayId?: SortingParameter | null | undefined,
+  delayMinutes?: SortingParameter | null | undefined,
   departedAt?: SortingParameter | null | undefined,
   departedBy?: SortingParameter | null | undefined,
   endTime?: SortingParameter | null | undefined,
@@ -1092,6 +1108,7 @@ export type ScheduleitemsWhereInputArgument = {
   assignments?: ScheduleassignmentsWhereInputArgument | null | undefined,
   day?: ScheduledaysWhereInputArgument | null | undefined,
   dayId?: IntWhereInputArgument | null | undefined,
+  delayMinutes?: IntWhereInputArgument | null | undefined,
   departedAt?: DateTimeWhereInputArgument | null | undefined,
   departedBy?: StringWhereInputArgument | null | undefined,
   endTime?: StringWhereInputArgument | null | undefined,

@@ -136,6 +136,8 @@ export interface ScheduleItem {
 	// Shuttle-Status; missedIds: „nicht mitgefahren“
 	departedAt: Date | null;
 	arrivedAt: Date | null;
+	// Gemeldete Verspätung in Minuten, 0 = pünktlich
+	delayMinutes: number;
 	missedIds: number[];
 	// nachträglich über „Person hinzufügen“ dazugekommen
 	addedIds: number[];

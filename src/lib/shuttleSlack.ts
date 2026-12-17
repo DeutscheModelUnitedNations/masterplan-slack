@@ -1,19 +1,19 @@
 // Slack-Nachrichten zu Shuttles: was ist wann fällig, und wie sieht die Nachricht aus? Reine
 // Funktionen - gesendet wird in src/api/services/shuttleBot.ts, scripts/check-shuttle-slack.ts prüft sie.
 import { routeUrls } from './locations';
-import { plannedEnd } from './positions';
-import { shuttleDetailText } from './shuttles';
+import { plannedEnd, type Warning } from './positions';
+import { DELAYS, delayText, isShuttle, shuttleDetailText } from './shuttles';
 import { timeLabel, type ScheduleItem } from './types';
 import { parseMinutes } from './utils/dates';
 
 export type ShuttleSlackMode = 'off' | 'test' | 'live';
 export type MessageKind = 'trip' | 'late_departure' | 'late_arrival';
 
-export const ACTIONS = { departed: 'shuttle_departed', arrived: 'shuttle_arrived', people: 'shuttle_people' } as const;
+export const ACTIONS = { departed: 'shuttle_departed', arrived: 'shuttle_arrived', people: 'shuttle_people', delay: 'shuttle_delay' } as const;
 
 type Trip = Pick<
 	ScheduleItem,
-	'id' | 'time' | 'endTime' | 'timeNote' | 'title' | 'locationLabel' | 'location' | 'shuttleDetail' | 'personIds' | 'driverIds' | 'missedIds' | 'addedIds' | 'departedAt' | 'arrivedAt'
+	'id' | 'time' | 'endTime' | 'timeNote' | 'title' | 'locationLabel' | 'location' | 'shuttleDetail' | 'personIds' | 'driverIds' | 'missedIds' | 'addedIds' | 'departedAt' | 'arrivedAt' | 'delayMinutes'
 >;
 
 // Danach wird nicht mehr erinnert: sonst löste das Einschalten alte Fahrten des Tages aus.
@@ -23,18 +23,18 @@ const REMIND_FOR = 60;
 export const absoluteMinutes = (date: string, minutes: number) => Date.parse(`${date}T00:00:00Z`) / 60_000 + minutes;
 
 // `now` wie absoluteMinutes. Die Fahrt-Nachricht kommt ab `lead` Minuten vorher, die Erinnerungen
-// ab `late` Minuten nach der geplanten Abfahrt bzw. Ankunft.
+// ab `late` Minuten nach der geplanten Abfahrt bzw. Ankunft - beides um die gemeldete Verspätung später.
 export function dueKinds(trip: Trip, date: string, now: number, lead: number, late: number): MessageKind[] {
 	const start = parseMinutes(trip.time);
 	if (start == null) return [];
-	const from = absoluteMinutes(date, start);
+	const from = absoluteMinutes(date, start) + trip.delayMinutes;
 	const end = plannedEnd(trip);
 	const out: MessageKind[] = [];
 	const overdue = from + Math.max(late, 1);
 	if (!trip.departedAt && now >= from - lead && now < overdue) out.push('trip');
 	if (!trip.departedAt && now >= overdue && now < overdue + REMIND_FOR) out.push('late_departure');
 	if (end != null && trip.departedAt && !trip.arrivedAt) {
-		const to = absoluteMinutes(date, end);
+		const to = absoluteMinutes(date, end) + trip.delayMinutes;
 		if (now >= to + late && now < to + late + REMIND_FOR) out.push('late_arrival');
 	}
 	return out;
@@ -107,7 +107,8 @@ export function renderTrip(
 	const links = trip.arrivedAt ? null : routeUrls(trip.location);
 	if (links) blocks.push(section(`:round_pushpin: Ziel: ${esc(trip.location!.address ?? trip.location!.name)}\nRoute starten: <${esc(links.google)}|Google Maps> · <${esc(links.apple)}|Apple Karten>`));
 	if (changes.length) blocks.push(section(`${trip.personIds.length - trip.missedIds.length} von ${trip.personIds.length} dabei · ${esc(changes.join(' · '))}`));
-	blocks.push(section(status));
+	const delay = delayText(trip);
+	blocks.push(section(delay ? `:hourglass_flowing_sand: *Verspätung ${delay}*\n${status}` : status));
 
 	if (!trip.arrivedAt) {
 		const button = (text: string, action_id: string, primary = false) => ({
@@ -119,7 +120,16 @@ export function renderTrip(
 		});
 		const elements = [trip.departedAt ? button('Angekommen', ACTIONS.arrived, true) : button('Losgefahren', ACTIONS.departed, true)];
 		if (personId == null || managesPassengers(trip, personId)) elements.push(button('Mitfahrende ändern', ACTIONS.people));
-		blocks.push({ type: 'actions', elements });
+		const option = (minutes: number) => ({ text: { type: 'plain_text', text: minutes ? `${minutes} Min. später` : 'Pünktlich' }, value: `${trip.id}:${minutes}` });
+		const select = {
+			type: 'static_select',
+			action_id: ACTIONS.delay,
+			placeholder: { type: 'plain_text', text: 'Verspätung melden' },
+			options: [...DELAYS, 0].map(option),
+			...(DELAYS.includes(trip.delayMinutes) ? { initial_option: option(trip.delayMinutes) } : {})
+		};
+		// Neue block_id, sonst behält Slack die alte Auswahl in der Anzeige.
+		blocks.push({ type: 'actions', block_id: `trip-${trip.delayMinutes}`, elements: [...elements, select] });
 	}
 	// text = Vorschau in der Benachrichtigung
 	return { text: `${reminder ? 'Erinnerung: ' : ''}${esc(route)}`, blocks };
@@ -188,4 +198,57 @@ export function peopleChanges(before: PeopleState, after: { missed: number[]; ad
 		added: diff(after.added, before.added),
 		removed: diff(before.added, after.added)
 	};
+}
+
+// ---- Meldungen ans Orga-Team ----
+
+export interface Alert {
+	key: string;
+	text: string;
+}
+
+// Was das Orga-Team jetzt wissen muss. Nur Aktuelles, damit beim Einschalten nicht der ganze Tag
+// gemeldet wird; `all` (Test von Hand) lässt die Zeitfenster weg.
+export function dueAlerts(
+	warnings: (Warning & { muted: boolean })[],
+	items: Pick<ScheduleItem, 'id' | 'time' | 'endTime' | 'title' | 'timeNote' | 'locationLabel' | 'fromLocationId' | 'missedIds' | 'delayMinutes' | 'departedAt' | 'arrivedAt'>[],
+	nameOf: (id: number) => string | undefined,
+	now: number,
+	all = false
+): Alert[] {
+	const byId = new Map(items.map((i) => [i.id, i]));
+	const near = (minutes: number | null, before: number, after: number) => all || (minutes != null && now >= minutes - before && now <= minutes + after);
+	const out = new Map<string, Alert>();
+	const add = (key: string, text: string) => void (out.has(key) || out.set(key, { key, text }));
+
+	for (const i of items.filter(isShuttle)) {
+		const name = `${timeLabel(i)} ${i.locationLabel ?? i.title}`.trim();
+		const end = plannedEnd(i) ?? parseMinutes(i.time);
+		if (!near(end, 24 * 60, 120)) continue;
+		const delay = delayText(i);
+		if (delay) add(`delay:${i.id}:${i.delayMinutes}`, `:hourglass_flowing_sand: ${esc(name)}: Verspätung ${delay}`);
+		for (const p of i.missedIds) add(`missed:${i.id}:${p}`, `:bust_in_silhouette: ${esc(nameOf(p) ?? '?')} fehlt bei ${esc(name)}`);
+	}
+	for (const w of warnings) {
+		const item = byId.get(w.itemId);
+		if (w.muted || !item) continue;
+		const planned = w.kind === 'late_arrival' ? plannedEnd(item) : parseMinutes(item.time);
+		if (w.kind === 'late_departure' || w.kind === 'late_arrival') {
+			if (near(planned == null ? null : planned + item.delayMinutes, 0, 120)) add(w.key, `:alarm_clock: ${esc(w.text)}`);
+		} else if (w.kind !== 'overlap' && near(planned, 30, 30)) {
+			// Plan- und Live-Warnung zur selben Person und zum selben Punkt sind dieselbe Meldung.
+			add(`place:${w.personId}:${w.itemId}`, `:round_pushpin: ${esc(w.text)}`);
+		}
+	}
+	return [...out.values()];
+}
+
+export function renderAlerts(alerts: Alert[], title: string, url: string | null): Rendered {
+	const MAX = 30;
+	const lines = alerts.slice(0, MAX).map((a) => a.text);
+	if (alerts.length > MAX) lines.push(`… und ${alerts.length - MAX} weitere im Lagebild`);
+	const blocks: Record<string, unknown>[] = [{ type: 'section', text: { type: 'mrkdwn', text: `*${esc(title)}*${url ? ` · <${esc(url)}|Lagebild öffnen>` : ''}` } }];
+	// Ein Abschnitt darf höchstens 3000 Zeichen haben.
+	for (let i = 0; i < lines.length; i += 10) blocks.push({ type: 'section', text: { type: 'mrkdwn', text: cut(lines.slice(i, i + 10).join('\n'), 2900) } });
+	return { text: `${esc(title)}: ${alerts.length} ${alerts.length === 1 ? 'Meldung' : 'Meldungen'}`, blocks };
 }

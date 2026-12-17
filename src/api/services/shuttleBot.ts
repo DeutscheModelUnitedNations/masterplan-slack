@@ -26,17 +26,18 @@ export function berlinNow(at = new Date()): { date: string; minutes: number } {
 }
 const clock = (d: Date) => berlin.format(d).split(' ')[1];
 
-interface Settings {
+export interface Settings {
 	eventId: number;
 	mode: ShuttleSlackMode;
 	lead: number;
 	late: number;
 	ws: Workspace;
+	alertChannel: string | null;
 }
 
-const settingsColumns = { eventId: events.id, mode: events.shuttleSlack, lead: events.shuttleSlackLead, late: events.shuttleLateMinutes, project: editions.project };
+const settingsColumns = { eventId: events.id, mode: events.shuttleSlack, lead: events.shuttleSlackLead, late: events.shuttleLateMinutes, alertChannel: events.shuttleAlertChannel, project: editions.project };
 
-async function settingsOf(eventId: number): Promise<Settings> {
+export async function settingsOf(eventId: number): Promise<Settings> {
 	const [row] = await db.select(settingsColumns).from(events).innerJoin(editions, eq(editions.id, events.editionId)).where(eq(events.id, eventId));
 	if (!row) error(404, 'Veranstaltung nicht gefunden.');
 	return { ...row, ws: workspaceOf(row.project) };
@@ -52,7 +53,7 @@ export async function workspaceOfEvent(eventId: number): Promise<Workspace> {
 // Läufe würden sich beim Aktualisieren überholen.
 // ponytail: eine Schlange für alle Workspaces; je Workspace eine, falls Konferenzen parallel laufen.
 let queue: Promise<unknown> = Promise.resolve();
-function enqueue(work: () => Promise<void>): Promise<void> {
+export function enqueue(work: () => Promise<void>): Promise<void> {
 	const next = queue.then(work).catch((e) => console.error('[shuttle-slack]', e instanceof Error ? e.message : e));
 	queue = next;
 	return next;
@@ -210,13 +211,16 @@ export async function tick(at = new Date()): Promise<void> {
 
 // Auf globalThis, damit ein Neuladen im Dev-Server keinen zweiten Takt startet.
 const holder = globalThis as { shuttleBot?: ReturnType<typeof setInterval> };
-export function startShuttleBot(): void {
+export function startShuttleBot(also: () => Promise<void>): void {
 	clearInterval(holder.shuttleBot);
 	let waiting = false;
 	holder.shuttleBot = setInterval(() => {
 		if (waiting) return;
 		waiting = true;
-		enqueue(() => tick()).finally(() => (waiting = false));
+		enqueue(async () => {
+			await tick();
+			await also();
+		}).finally(() => (waiting = false));
 	}, TICK);
 	// Der Takt allein soll den Prozess beim Beenden nicht am Leben halten.
 	holder.shuttleBot.unref();
@@ -237,6 +241,7 @@ export async function setShuttleSlack(eventId: number, mode: unknown, lead: numb
 export interface SlackReach {
 	mode: ShuttleSlackMode;
 	leadMinutes: number;
+	alertChannel: string | null;
 	// Mitfahrende des Tages, die keine Nachricht bekommen (nur bei „live“)
 	unreachable: { personId: number; reason: 'no_email' | 'not_in_slack' }[];
 	// Slack liefert gar keine E-Mails: Scope users:read.email fehlt oder Slack ist nicht erreichbar
@@ -244,8 +249,8 @@ export interface SlackReach {
 }
 
 export async function slackReach(eventId: number, people: Person[], shuttles: ScheduleItem[]): Promise<SlackReach> {
-	const { mode, lead, ws } = await settingsOf(eventId);
-	const out: SlackReach = { mode, leadMinutes: lead, unreachable: [], noEmails: false };
+	const { mode, lead, ws, alertChannel } = await settingsOf(eventId);
+	const out: SlackReach = { mode, leadMinutes: lead, alertChannel, unreachable: [], noEmails: false };
 	if (mode !== 'live') return out;
 	const travelling = new Set(shuttles.flatMap((s) => s.personIds));
 	const riders = people.filter((p) => travelling.has(p.id));

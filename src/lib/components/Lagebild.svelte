@@ -51,6 +51,7 @@
 		slack: {
 			mode: ShuttleSlackMode;
 			leadMinutes: number;
+			alertChannel: string | null;
 			unreachable: { personId: number; reason: 'no_email' | 'not_in_slack' }[];
 			noEmails: boolean;
 		};
@@ -128,6 +129,7 @@
 		dayId;
 		lage = null;
 		scrub = null;
+		alertResult = '';
 		load();
 		const timer = setInterval(load, 20_000);
 		return () => clearInterval(timer);
@@ -209,6 +211,19 @@
 		// Auch nach einem Fehler: die Auswahl soll den echten Stand zeigen.
 		load();
 	}
+	async function setAlertChannel(channel: string) {
+		if (eventId) await act(() => client.mutate.setShuttleAlertChannel({ __args: { eventId: eventId!, channel } }));
+		load();
+	}
+	let alertResult = $state('');
+	async function testAlerts() {
+		alertResult = '…';
+		const sent = await act(async () => {
+			const n = (await client.mutate.sendShuttleAlertTest({ __args: { dayId: dayId! } })) as unknown as number;
+			alertResult = n ? `${n} gesendet` : 'Für diesen Tag gibt es nichts zu melden';
+		});
+		if (!sent) alertResult = '';
+	}
 	const slackTest = $derived(canEdit && canSendTest && lage?.slack.mode === 'test');
 	const unreachable = $derived((lage?.slack.unreachable ?? []).filter((u) => inFilter(u.personId)));
 	const clock = (d: Date) => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
@@ -286,6 +301,23 @@
 							/>
 							Minuten vorher
 						</label>
+						{#if canSendLive}
+							<label class="flex items-center gap-2" title="Verspätet, fehlt oder am falschen Ort. Im Testmodus gehen die Meldungen immer in den Test-Channel.">
+								Orga-Channel
+								{#key lage}
+									<input
+										class="input input-bordered input-sm w-36"
+										placeholder="ID, z. B. C0123…"
+										value={slack.alertChannel ?? ''}
+										onchange={(e) => setAlertChannel((e.target as HTMLInputElement).value)}
+									/>
+								{/key}
+							</label>
+						{/if}
+						{#if slackTest}
+							<button class="btn btn-outline btn-sm" onclick={testAlerts}>Meldungen testen</button>
+							{#if alertResult}<span role="status">{alertResult}</span>{/if}
+						{/if}
 					{/if}
 				</div>
 				<label class="flex items-center gap-2">

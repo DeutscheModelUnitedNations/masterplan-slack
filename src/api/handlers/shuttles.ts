@@ -14,12 +14,14 @@ import {
 	requirePeopleOfEvent,
 	setArrived,
 	setDayStarts,
+	setDelay,
 	setDeparted,
 	setMissed,
 	shuttleAccess,
 	shuttlePeople
 } from '$api/services/shuttles';
 import { sendTest, setShuttleSlack, tripChanged } from '$api/services/shuttleBot';
+import { sendAlertTest, setAlertChannel } from '$api/services/shuttleAlerts';
 import { DayStartRef } from './objects';
 
 const DENIED = 'Dafür fehlt dir die Berechtigung.';
@@ -104,6 +106,18 @@ schemaBuilder.mutationFields((t) => {
 				return true;
 			}
 		}),
+		// Verspätung melden darf, wer mitfährt. 0 = doch pünktlich.
+		setShuttleDelay: t.field({
+			type: 'Boolean',
+			args: { itemId: id(), minutes: id() },
+			resolve: async (_root, { itemId, minutes }, ctx) => {
+				const a = await shuttleAccess(ctx.email, ctx.access, itemId);
+				if (!a.editor && !a.passenger) error(403, DENIED);
+				await setDelay(itemId, minutes);
+				tripChanged(itemId);
+				return true;
+			}
+		}),
 		setShuttleMissed: t.field({
 			type: 'Boolean',
 			args: { itemId: id(), personId: id(), missed: t.arg.boolean({ required: true }) },
@@ -142,6 +156,27 @@ schemaBuilder.mutationFields((t) => {
 				if (mode !== 'off') requirePermission(ctx.access, 'slack.send_live', eventId);
 				await setShuttleSlack(eventId, mode, leadMinutes);
 				return true;
+			}
+		}),
+		// Orga-Channel: dieselben Rechte wie das Einschalten; leer = keine Meldungen.
+		setShuttleAlertChannel: t.field({
+			type: 'Boolean',
+			args: { eventId: id(), channel: t.arg.string({ required: true }) },
+			resolve: async (_root, { eventId, channel }, ctx) => {
+				requirePermission(ctx.access, 'shuttles.edit', eventId);
+				requirePermission(ctx.access, 'slack.send_live', eventId);
+				await setAlertChannel(eventId, channel);
+				return true;
+			}
+		}),
+		// Alle offenen Meldungen eines Tages in den Test-Channel (nur im Testmodus); liefert die Anzahl.
+		sendShuttleAlertTest: t.field({
+			type: 'Int',
+			args: { dayId: id() },
+			resolve: async (_root, { dayId }, ctx) => {
+				const eventId = await requireOn(ctx.access, 'shuttles.edit', 'day', dayId);
+				requirePermission(ctx.access, 'slack.send_test', eventId);
+				return sendAlertTest(dayId);
 			}
 		}),
 		// Nachricht zu einer Fahrt von Hand in den Test-Channel schicken (nur im Testmodus).

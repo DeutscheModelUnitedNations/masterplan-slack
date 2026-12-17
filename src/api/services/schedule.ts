@@ -111,6 +111,7 @@ export async function listItems(dayIds: number[], q: Executor = db): Promise<Sch
 		driverIds: assignments.filter((a) => a.itemId === item.id && a.driver).map((a) => a.personId),
 		departedAt: item.departedAt,
 		arrivedAt: item.arrivedAt,
+		delayMinutes: item.delayMinutes,
 		missedIds: assignments.filter((a) => a.itemId === item.id && a.missed).map((a) => a.personId),
 		addedIds: assignments.filter((a) => a.itemId === item.id && a.addedLive).map((a) => a.personId)
 	}));
@@ -172,7 +173,13 @@ export async function createItemOnDays(days: Pick<ScheduleDay, 'id' | 'eventId'>
 
 // dayId: Punkt auf einen anderen Tag derselben Veranstaltung verschieben.
 export async function updateItem(id: number, dayId: number, input: ItemInput): Promise<void> {
-	await db.update(scheduleItems).set({ ...itemValues(input), dayId }).where(eq(scheduleItems.id, id));
+	const values = itemValues(input);
+	// Die gemeldete Verspätung galt der alten Uhrzeit.
+	const sameTime = sql`${scheduleItems.time} is not distinct from ${values.time}::time and ${scheduleItems.endTime} is not distinct from ${values.endTime}::time and ${scheduleItems.dayId} = ${dayId}`;
+	await db
+		.update(scheduleItems)
+		.set({ ...values, dayId, delayMinutes: sql`case when ${sameTime} then ${scheduleItems.delayMinutes} else 0 end` })
+		.where(eq(scheduleItems.id, id));
 }
 
 export async function deleteItem(id: number): Promise<void> {

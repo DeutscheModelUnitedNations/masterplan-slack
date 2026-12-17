@@ -1487,6 +1487,15 @@ export const schema = {
             "args": []
           },
           {
+            "name": "shuttleAlertChannel",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
             "name": "shuttleLateMinutes",
             "type": {
               "kind": "NON_NULL",
@@ -1567,6 +1576,14 @@ export const schema = {
           },
           {
             "name": "name",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "shuttleAlertChannel",
             "type": {
               "kind": "ENUM",
               "name": "SortingParameter",
@@ -1713,6 +1730,14 @@ export const schema = {
           },
           {
             "name": "name",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "StringWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "shuttleAlertChannel",
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "StringWhereInputArgument",
@@ -4608,6 +4633,30 @@ export const schema = {
             ]
           },
           {
+            "name": "sendShuttleAlertTest",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "dayId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
             "name": "sendShuttleTest",
             "type": {
               "kind": "NON_NULL",
@@ -4894,6 +4943,41 @@ export const schema = {
             ]
           },
           {
+            "name": "setShuttleAlertChannel",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "channel",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "String",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "eventId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
             "name": "setShuttleArrived",
             "type": {
               "kind": "NON_NULL",
@@ -4917,6 +5001,41 @@ export const schema = {
               },
               {
                 "name": "itemId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "name": "setShuttleDelay",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "itemId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "minutes",
                 "type": {
                   "kind": "NON_NULL",
                   "ofType": {
@@ -8196,6 +8315,18 @@ export const schema = {
             "args": []
           },
           {
+            "name": "delayMinutes",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "departedAt",
             "type": {
               "kind": "SCALAR",
@@ -8443,6 +8574,14 @@ export const schema = {
             }
           },
           {
+            "name": "delayMinutes",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
             "name": "departedAt",
             "type": {
               "kind": "ENUM",
@@ -8622,6 +8761,14 @@ export const schema = {
           },
           {
             "name": "dayId",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IntWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "delayMinutes",
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "IntWhereInputArgument",

@@ -62,7 +62,9 @@ export const events = snakeCase.table(
 		shuttleLateMinutes: smallint().notNull().default(10),
 		shuttleSlack: shuttleSlack().notNull().default('off'),
 		// So viele Minuten vor der Abfahrt kommt die Nachricht
-		shuttleSlackLead: smallint().notNull().default(10)
+		shuttleSlackLead: smallint().notNull().default(10),
+		// Channel-ID für Meldungen ans Orga-Team (verspätet, fehlt, am falschen Ort); null = keine
+		shuttleAlertChannel: text()
 	},
 	(t) => [index('events_edition').on(t.editionId)]
 );
@@ -148,6 +150,8 @@ export const scheduleItems = snakeCase.table(
 		departedBy: text(),
 		arrivedAt: timestamp({ withTimezone: true }),
 		arrivedBy: text(),
+		// Gemeldete Verspätung; verschiebt erwartete Abfahrt (bzw. unterwegs nur die Ankunft), nicht den Plan.
+		delayMinutes: smallint().notNull().default(0),
 		teamInfo: boolean().notNull().default(false),
 		sortOrder: integer().notNull().default(0)
 	},
@@ -247,6 +251,19 @@ export const shuttleMessages = snakeCase.table(
 		createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [unique('shuttle_messages_item_person_kind').on(t.itemId, t.personId, t.kind).nullsNotDistinct(), index('shuttle_messages_created').on(t.createdAt)]
+);
+
+// Schon ans Orga-Team gemeldet, damit jede Meldung nur einmal kommt.
+export const shuttleAlerts = snakeCase.table(
+	'shuttle_alerts',
+	{
+		id: id(),
+		eventId: integer()
+			.notNull()
+			.references(() => events.id, { onDelete: 'cascade' }),
+		key: text().notNull()
+	},
+	(t) => [unique('shuttle_alerts_event_key').on(t.eventId, t.key)]
 );
 
 // Stummgeschaltete Lagebild-Warnungen. Der Schlüssel enthält die beteiligten Daten (siehe

@@ -3,6 +3,7 @@ import { json, redirect, text, type Handle, type ServerInit } from '@sveltejs/ki
 import { sequence } from '@sveltejs/kit/hooks';
 import { authHandle, sessionEmail } from '$api/services/auth';
 import { loadAccess } from '$api/services/access';
+import { alertTick } from '$api/services/shuttleAlerts';
 import { startShuttleBot } from '$api/services/shuttleBot';
 import { startSlackSockets, stopSlackSockets } from '$api/services/slackSocket';
 
@@ -40,7 +41,7 @@ export const handle = sequence(sameOrigin, authHandle, app);
 
 export const init: ServerInit = () => {
 	if (building) return;
-	startShuttleBot();
+	startShuttleBot(alertTick);
 	startSlackSockets();
 	process.once('sveltekit:shutdown', stopSlackSockets);
 };

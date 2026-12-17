@@ -26,6 +26,16 @@ export function overlaps(a: Timed, b: Timed): boolean {
 	return as === bs || (as < be && bs < ae);
 }
 
+export const DELAYS = [5, 10, 15, 20, 30, 45, 60];
+// "+10 Min., Abfahrt ca. 08:10"; unterwegs die Ankunft (nur mit Endzeit). Leer = pünktlich oder schon da.
+export function delayText(item: Pick<ScheduleItem, 'time' | 'endTime' | 'delayMinutes' | 'departedAt' | 'arrivedAt'>): string {
+	if (!item.delayMinutes || item.arrivedAt) return '';
+	const planned = parseMinutes(item.departedAt ? item.endTime : item.time);
+	const pad = (n: number) => String(n).padStart(2, '0');
+	const at = planned == null ? null : (planned + item.delayMinutes) % 1440;
+	return `+${item.delayMinutes} Min.${at == null ? '' : `, ${item.departedAt ? 'Ankunft' : 'Abfahrt'} ca. ${pad(Math.floor(at / 60))}:${pad(at % 60)}`}`;
+}
+
 // Was die Slack-Nachricht zu einem Shuttle zusätzlich zeigt - pro Shuttle im Editor gewählt.
 export type ShuttleDetail = ScheduleItem['shuttleDetail'];
 export const SHUTTLE_DETAILS: { id: ShuttleDetail; label: string }[] = [

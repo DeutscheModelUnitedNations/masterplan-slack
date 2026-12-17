@@ -14,7 +14,7 @@ import { parseMinutes } from './utils/dates';
 type Item = Pick<
 	ScheduleItem,
 	'id' | 'time' | 'endTime' | 'timeNote' | 'title' | 'locationId' | 'fromLocationId' | 'locationLabel' | 'sortOrder' | 'personIds' | 'missedIds'
-> & { departedAt: unknown; arrivedAt: unknown };
+> & { departedAt: unknown; arrivedAt: unknown; delayMinutes?: number };
 
 export interface DayInput {
 	id: number;
@@ -214,10 +214,12 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 		for (const sh of day.items.filter(isShuttle)) {
 			const st = start(sh);
 			const end = parseMinutes(sh.endTime);
-			if (st != null && !sh.departedAt && (past || now.minutes > st + lateMinutes))
-				warnings.push({ key: `late_dep:${sh.id}:${sh.time}`, kind: 'late_departure', personId: null, itemId: sh.id, ...say('Shuttle ', { itemId: sh.id, text: shuttleName(sh) }, ' ist noch nicht losgefahren.') });
-			if (end != null && sh.departedAt && !sh.arrivedAt && (past || now.minutes > end + lateMinutes))
-				warnings.push({ key: `late_arr:${sh.id}:${sh.endTime}`, kind: 'late_arrival', personId: null, itemId: sh.id, ...say('Shuttle ', { itemId: sh.id, text: shuttleName(sh) }, ' ist noch nicht angekommen.') });
+			const allowed = lateMinutes + (sh.delayMinutes ?? 0);
+			const suffix = sh.delayMinutes ? `:+${sh.delayMinutes}` : '';
+			if (st != null && !sh.departedAt && (past || now.minutes > st + allowed))
+				warnings.push({ key: `late_dep:${sh.id}:${sh.time}${suffix}`, kind: 'late_departure', personId: null, itemId: sh.id, ...say('Shuttle ', { itemId: sh.id, text: shuttleName(sh) }, ' ist noch nicht losgefahren.') });
+			if (end != null && sh.departedAt && !sh.arrivedAt && (past || now.minutes > end + allowed))
+				warnings.push({ key: `late_arr:${sh.id}:${sh.endTime}${suffix}`, kind: 'late_arrival', personId: null, itemId: sh.id, ...say('Shuttle ', { itemId: sh.id, text: shuttleName(sh) }, ' ist noch nicht angekommen.') });
 		}
 	}
 

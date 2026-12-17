@@ -214,6 +214,13 @@ dorthin). Die Buttons ändern auch im Testbetrieb den echten Masterplan.
   in Google Maps oder Apple Karten.
 - Je eine Erinnerung an alle, wenn Abfahrt oder Ankunft nach der
   Verspätungsschwelle nicht bestätigt ist (Ankunft nur bei Fahrten mit Endzeit).
+- **Verspätung melden** (auch im Lagebild und in „Mein Plan“) dürfen alle auf der Fahrt.
+  Die Minuten gelten gegenüber dem Plan; Warnungen und Erinnerungen verschieben sich mit.
+  Ändert sich die geplante Uhrzeit, verfällt die Meldung.
+- **Orga-Channel** (Channel-ID im Lagebild, Bot muss Mitglied sein): meldet einmalig
+  überfällige und verspätete Fahrten, Fehlende und Personen, die bis 30 Minuten vor einem
+  Punkt am falschen Ort sind. Stummgeschaltete Warnungen nicht. Im Testmodus geht alles in
+  den Test-Channel; „Meldungen testen“ schickt alle offenen Meldungen des gewählten Tages.
 - Im Modus „nur Test-Channel“ lassen sich die Nachrichten an jeder Fahrt auch **von
   Hand auslösen** (`shuttles.edit` und `slack.send_test`), unabhängig von der
   Uhrzeit. Erneutes Senden ersetzt die vorige Testnachricht.

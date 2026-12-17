@@ -9,7 +9,7 @@ import { db, schema } from '$api/db/db';
 import { loadAccess } from './access';
 import { setAssignment } from './schedule';
 import { berlinNow, tripChanged, workspaceOfEvent } from './shuttleBot';
-import { addPassengerLive, listShuttles, requirePeopleOfEvent, setArrived, setDeparted, setMissed, shuttleAccess, shuttlePeople, whoIsHere, type ShuttleAccess } from './shuttles';
+import { addPassengerLive, listShuttles, requirePeopleOfEvent, setArrived, setDelay, setDeparted, setMissed, shuttleAccess, shuttlePeople, whoIsHere, type ShuttleAccess } from './shuttles';
 import { emailOfSlackUser, slackClient } from './slack';
 
 const { scheduleAssignments } = schema;
@@ -29,7 +29,7 @@ interface Payload {
 	user?: { id: string };
 	trigger_id?: string;
 	response_url?: string;
-	actions?: { action_id: string; value?: string }[];
+	actions?: { action_id: string; value?: string; selected_option?: { value: string } }[];
 	view?: { callback_id: string; private_metadata: string; state: { values: Record<string, Record<string, { selected_options?: { value: string }[] }>> } };
 }
 
@@ -92,7 +92,8 @@ export async function handleInteraction(ws: Workspace, payload: Payload): Promis
 		if (!action || !(Object.values(ACTIONS) as string[]).includes(action.action_id)) return null;
 		void (async () => {
 			try {
-				const itemId = Number(action.value);
+				// Verspätung: "<Fahrt>:<Minuten>"
+				const [itemId, minutes] = (action.value ?? action.selected_option?.value ?? '').split(':').map(Number);
 				if (action.action_id === ACTIONS.people) {
 					const { item } = await authorizePeople(ws, user, itemId);
 					const [shuttles, people, places] = await Promise.all([listShuttles(item.dayId), shuttlePeople(item), whoIsHere(item, berlinNow())]);
@@ -104,6 +105,7 @@ export async function handleInteraction(ws: Workspace, payload: Payload): Promis
 				const a = await authorize(ws, user, itemId);
 				if (!a.editor && !a.passenger) error(403, DENIED);
 				if (action.action_id === ACTIONS.departed) await setDeparted(itemId, true, a.email);
+				else if (action.action_id === ACTIONS.delay) await setDelay(itemId, minutes);
 				else await setArrived(itemId, true, a.email);
 				tripChanged(itemId);
 			} catch (e) {

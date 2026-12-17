@@ -1,0 +1,238 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c5c2c096-51cb-4895-b6a3-3ded481c91c5",
+  "prevIds": [
+    "aee6218a-a5bf-460a-a6f0-adf0946a627e"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "shuttle_alerts"
+      ],
+      "writes": [
+        "s|tbl|public.shuttle_alerts",
+        "n|tbl|public.shuttle_alerts",
+        "e|tbl|public.shuttle_alerts",
+        "n|rel|public.shuttle_alerts",
+        "n|type|public.shuttle_alerts",
+        "n|rel|public.shuttle_alerts_pkey",
+        "n|rel|public.shuttle_alerts_event_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "events",
+        "shuttle_alert_channel"
+      ],
+      "writes": [
+        "s|col|public.events.shuttle_alert_channel",
+        "n|col|public.events.shuttle_alert_channel",
+        "e|col|public.events.shuttle_alert_channel"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "schedule_items",
+        "delay_minutes"
+      ],
+      "writes": [
+        "s|col|public.schedule_items.delay_minutes",
+        "n|col|public.schedule_items.delay_minutes",
+        "e|col|public.schedule_items.delay_minutes"
+      ],
+      "reads": [
+        "n|tbl|public.schedule_items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "shuttle_alerts"
+      ],
+      "writes": [
+        "s|fk|public.shuttle_alerts.shuttle_alerts_event_id_events_id_fkey",
+        "n|fk|public.shuttle_alerts.shuttle_alerts_event_id_events_id_fkey",
+        "e|fk|public.shuttle_alerts.shuttle_alerts_event_id_events_id_fkey",
+        "n|con|public.shuttle_alerts.shuttle_alerts_event_id_events_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.shuttle_alerts",
+        "n|sch|public",
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|col|public.shuttle_alerts.event_id",
+        "n|col|public.events.id",
+        "e|uniqueness|public.events.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "shuttle_alerts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "shuttle_alert_channel",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "schedule_items",
+        "name": "delay_minutes",
+        "type": "smallint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shuttle_alerts",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "shuttle_alerts_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shuttle_alerts",
+        "name": "event_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shuttle_alerts",
+        "name": "key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shuttle_alerts",
+        "name": "shuttle_alerts_event_id_events_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "event_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "events",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shuttle_alerts",
+        "name": "shuttle_alerts_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "shuttle_alerts",
+        "name": "shuttle_alerts_event_key",
+        "nameExplicit": true,
+        "columns": [
+          "event_id",
+          "key"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

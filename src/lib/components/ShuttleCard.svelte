@@ -9,6 +9,7 @@
 	import { act } from '$lib/api/call';
 	import { routeUrls } from '$lib/locations';
 	import { canTest, type MessageKind } from '$lib/shuttleSlack';
+	import { DELAYS, delayText } from '$lib/shuttles';
 	import { timeLabel, type ScheduleItem } from '$lib/types';
 
 	let {
@@ -51,6 +52,7 @@
 	}
 	const departed = (on: boolean) => run(() => client.mutate.setShuttleDeparted({ __args: { itemId: item.id, departed: on } }));
 	const arrived = (on: boolean) => run(() => client.mutate.setShuttleArrived({ __args: { itemId: item.id, arrived: on } }));
+	const delay = (minutes: number) => run(() => client.mutate.setShuttleDelay({ __args: { itemId: item.id, minutes } }));
 	const missed = (personId: number, on: boolean) => run(() => client.mutate.setShuttleMissed({ __args: { itemId: item.id, personId, missed: on } }));
 	const TESTS: { kind: MessageKind; label: string; hint: string }[] = [
 		{ kind: 'trip', label: 'Fahrt-Nachricht', hint: '' },
@@ -184,6 +186,19 @@
 		<button class="btn btn-primary btn-sm w-fit" onclick={() => departed(true)}><i class="fa-solid fa-play"></i> Wir sind losgefahren</button>
 	{:else if passenger && !item.arrivedAt}
 		<button class="btn btn-primary btn-sm w-fit" onclick={() => arrived(true)}><i class="fa-solid fa-flag-checkered"></i> Wir sind angekommen</button>
+	{/if}
+
+	{#if (driver || passenger) && !item.arrivedAt}
+		<label class="flex flex-wrap items-center gap-2 text-sm">
+			<span class="opacity-70">Verspätung</span>
+			<select class="select select-bordered select-xs w-auto" value={item.delayMinutes} onchange={(e) => delay(Number((e.target as HTMLSelectElement).value))}>
+				<option value={0}>keine</option>
+				{#each DELAYS as m (m)}<option value={m}>{m} Minuten</option>{/each}
+			</select>
+			{#if delayText(item)}<span class="text-warning font-semibold">{delayText(item)}</span>{/if}
+		</label>
+	{:else if delayText(item)}
+		<span class="text-warning text-sm font-semibold">Verspätung {delayText(item)}</span>
 	{/if}
 
 	{#if slackTest}

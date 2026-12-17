@@ -1,11 +1,12 @@
 // Selbsttest für die Slack-Nachrichten zu Fahrten: bun scripts/check-shuttle-slack.ts
 import assert from 'node:assert/strict';
-import { absoluteMinutes, canTest, dueKinds, peopleChanges, peopleModal, renderTrip } from '../src/lib/shuttleSlack';
+import { delayText } from '../src/lib/shuttles';
+import { absoluteMinutes, canTest, dueAlerts, dueKinds, peopleChanges, peopleModal, renderAlerts, renderTrip } from '../src/lib/shuttleSlack';
 
 type Trip = Parameters<typeof dueKinds>[0];
 const trip = (o: Partial<Trip> = {}): Trip => ({
 	id: 1, time: '23:50', endTime: '00:20', timeNote: null, title: 'Shuttle', locationLabel: 'Hotel → <Landtag>', shuttleDetail: 'all', location: null,
-	personIds: [1, 2], driverIds: [1], missedIds: [], addedIds: [], departedAt: null, arrivedAt: null, ...o
+	personIds: [1, 2], driverIds: [1], missedIds: [], addedIds: [], departedAt: null, arrivedAt: null, delayMinutes: 0, ...o
 });
 const D = '2026-03-08';
 const at = (m: number) => absoluteMinutes(D, 23 * 60 + 50) + m; // Minuten nach der Abfahrt
@@ -25,6 +26,13 @@ assert.deepEqual(due(40, { ...gone, arrivedAt: new Date() }), []);
 assert.deepEqual(due(0, { time: null }), []);
 
 assert.deepEqual((['trip', 'late_departure', 'late_arrival'] as const).map((k) => [canTest(trip(), k), canTest(trip(gone), k), canTest(trip({ ...gone, arrivedAt: new Date() }), k)]), [[true, true, true], [true, false, false], [false, true, false]]);
+
+// Verspätung verschiebt alles, auch über Mitternacht
+assert.deepEqual([due(-10, { delayMinutes: 20 }), due(10, { delayMinutes: 20 }), due(30, { delayMinutes: 20 })], [[], ['trip'], ['late_departure']]);
+assert.deepEqual([due(40, { ...gone, delayMinutes: 20 }), due(60, { ...gone, delayMinutes: 20 })], [[], ['late_arrival']]);
+assert.equal(delayText(trip({ delayMinutes: 20 })), '+20 Min., Abfahrt ca. 00:10');
+assert.equal(delayText(trip({ ...gone, delayMinutes: 20 })), '+20 Min., Ankunft ca. 00:40');
+assert.equal(delayText(trip({ ...gone, endTime: null, delayMinutes: 20 })), '+20 Min.');
 
 const show = (o: Partial<Trip>, personId: number | null) =>
 	JSON.stringify(renderTrip(trip(o), { personId, kind: 'trip', nameOf: (id) => `P${id}`, clock: () => '12:00', departedBy: '<!channel>' }));
@@ -52,4 +60,20 @@ assert.deepEqual([...new Set(added.option_groups.map((g: any) => g.label.text))]
 assert.ok(added.option_groups.some((g: any) => g.label.text === 'An einem anderen Ort' && g.options.some((o: any) => o.text.text === 'P6 (Ort unbekannt)')));
 
 assert.deepEqual(peopleChanges({ item: 1, missed: [1], added: [3] }, { missed: [2], added: [3, 4] }), { missed: [2], present: [1], added: [4], removed: [] });
+
+// Meldungen ans Orga-Team: Fahrt 10:00-10:30
+const ride = { ...trip({ time: '10:00', endTime: '10:30', missedIds: [2] }), fromLocationId: 1 };
+const event = { ...trip({ id: 2, time: '11:00', endTime: null, title: 'Sitzung' }), fromLocationId: null };
+const warn = (kind: any, itemId: number, o = {}) => ({ key: `${kind}:${itemId}`, kind, personId: 1, itemId, text: kind, parts: [], muted: false, ...o });
+const keys = (w: any[], now: number, all = false, items: any[] = [ride, event]) => dueAlerts(w, items, (id) => `P${id}`, now, all).map((a) => a.key);
+assert.deepEqual(keys([], 600), ['missed:1:2']);
+assert.deepEqual(keys([], 800), [], 'längst vorbei');
+assert.ok(keys([warn('late_departure', 1)], 611).includes('late_departure:1') && !keys([warn('late_departure', 1)], 800).includes('late_departure:1'));
+const wrong = [warn('plan_mismatch', 2), warn('live_mismatch', 2)];
+assert.deepEqual(keys(wrong, 635).filter((k) => k.startsWith('place')), ['place:1:2'], 'Plan und live: eine Meldung');
+assert.deepEqual(keys(wrong, 620).filter((k) => k.startsWith('place')), [], 'mehr als 30 Minuten vorher');
+assert.deepEqual(keys([warn('live_mismatch', 2, { muted: true }), warn('overlap', 1)], 600, true), ['missed:1:2'], 'stumm und reine Planung nicht');
+assert.ok(keys([], 600, false, [{ ...ride, delayMinutes: 10 }]).includes('delay:1:10'));
+const many = renderAlerts(Array.from({ length: 80 }, (_, i) => ({ key: `${i}`, text: 'x'.repeat(500) })), 'T', 'http://x');
+assert.ok(JSON.stringify(many).includes('50 weitere') && many.blocks.every((b: any) => b.text.text.length <= 3000));
 console.log('shuttle-slack ok');
