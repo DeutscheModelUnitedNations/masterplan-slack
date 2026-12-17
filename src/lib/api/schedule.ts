@@ -4,8 +4,10 @@ import { itemLocationLabel } from '$lib/shuttles';
 import type { Location, ScheduleDay, ScheduleItem } from '$lib/types';
 import { client } from './rumbleClient/client';
 
-// Datum kommt je nach Exchange als Date (UTC-Mitternacht) oder als "YYYY-MM-DD".
+// Der Client ist auf Date getippt, geliefert wird "YYYY-MM-DD".
 export const isoDate = (d: Date | string | null): string | null => (d == null ? null : typeof d === 'string' ? d.slice(0, 10) : d.toISOString().slice(0, 10));
+// Zeitstempel kommen als ISO-Text.
+const stamp = (v: Date | string | null) => (v == null ? null : new Date(v));
 // Postgres liefert "09:30:00", die App rechnet mit "09:30".
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : null);
 
@@ -41,6 +43,8 @@ export async function fetchItems(dayId: number, locations: Location[]): Promise<
 		...i,
 		time: hhmm(i.time),
 		endTime: hhmm(i.endTime),
+		departedAt: stamp(i.departedAt),
+		arrivedAt: stamp(i.arrivedAt),
 		location: i.location ? { ...i.location, ...(locationCoords(i.location.id, index) ?? {}), address: locationAddress(i.location.id, index) ?? i.location.address } : null,
 		locationLabel: itemLocationLabel(i, index) ?? i.location?.name ?? null,
 		personIds: assignments.map((a) => a.personId),

@@ -483,13 +483,15 @@ export type MessageEntry = {
   kind: String,
   matchQuality: String,
   matchScore: Float,
+  matchedBy: String,
   messageBody: String,
   messageHead: String,
   nItems: Int,
   nameSlack: String | null,
   personId: Int,
   personName: String,
-  plan: String    
+  plan: String,
+  slackId: String | null    
 };
 		
 export type Mutation = {
@@ -596,7 +598,7 @@ export type Mutation = {
     eventId: Int,
     test?: Boolean | null | undefined,
     workspace?: String | null | undefined
-  }) => String,
+  }) => JSON,
   sendShuttleAlertTest: (p: {
     dayId: Int
   }) => Int,
@@ -1164,6 +1166,7 @@ export type SendEntry = {
   personId?: Int | null | undefined,
   plan?: String | null | undefined,
   recipient: String,
+  slackId?: String | null | undefined,
   text: String    
 };
 		
@@ -1181,6 +1184,7 @@ export type SlackStatus = {
 		
 export type SlackUser = {
   id: String,
+  label: String,
   realName: String    
 };
 		

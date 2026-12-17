@@ -64,27 +64,21 @@
 	}
 
 	async function loadPeople() {
-		if (!selectedEventId) {
-			people = [];
-			return;
-		}
-		people = await fetchPeople(selectedEventId).catch(() => []);
+		const id = selectedEventId;
+		const rows = id ? await fetchPeople(id).catch(() => []) : [];
+		if (id === selectedEventId) people = rows;
 	}
 
 	async function loadLocations() {
-		if (!selectedEventId) {
-			locations = [];
-			return;
-		}
-		locations = await fetchLocations(selectedEventId).catch(() => []);
+		const id = selectedEventId;
+		const rows = id ? await fetchLocations(id).catch(() => []) : [];
+		if (id === selectedEventId) locations = rows;
 	}
 
 	async function loadGroups() {
-		if (!selectedEventId) {
-			groups = [];
-			return;
-		}
-		groups = await fetchGroups(selectedEventId).catch(() => []);
+		const id = selectedEventId;
+		const rows = id ? await fetchGroups(id).catch(() => []) : [];
+		if (id === selectedEventId) groups = rows;
 	}
 
 	// ---- Schritt 1: Verbindung -------------------------------------------
@@ -106,7 +100,9 @@
 	}
 
 	async function loadUsers() {
-		users = [...(await client.query.slackUsers({ __args: { workspace }, id: true, realName: true }))];
+		const ws = workspace;
+		const rows = [...(await client.query.slackUsers({ __args: { workspace: ws }, id: true, realName: true, label: true }))];
+		if (ws === workspace) users = rows;
 	}
 
 	function changeWorkspace(ws: Workspace) {
@@ -167,6 +163,8 @@
 				kind: true,
 				plan: true,
 				personName: true,
+				slackId: true,
+				matchedBy: true,
 				nameSlack: true,
 				matchScore: true,
 				matchQuality: true,
@@ -184,26 +182,27 @@
 		}
 	}
 
-	function recipientOf(i: number, entry: MessageEntry) {
-		return picks[i] ?? entry.nameSlack ?? '';
-	}
-
-	function includedOf(i: number, entry: MessageEntry) {
-		return includes[i] ?? entry.include;
-	}
+	// Auswahl je Person (personId), damit sie beim Entfernen gesendeter Nachrichten nicht verrutscht.
+	const recipientOf = (entry: MessageEntry) => picks[entry.personId] ?? entry.nameSlack ?? '';
+	// Von Hand eingetragen zählt nur ein Name aus der Liste.
+	const slackIdOf = (entry: MessageEntry) => {
+		const pick = picks[entry.personId];
+		return pick == null || pick === entry.nameSlack ? entry.slackId : (users.find((u) => u.label === pick)?.id ?? null);
+	};
+	const includedOf = (entry: MessageEntry) => includes[entry.personId] ?? entry.include;
 
 	// „Alles entfällt“ ist auch eine Änderung und kein leerer Zeitplan.
 	const isEmpty = (e: MessageEntry) => e.nItems === 0 && e.kind !== 'changes';
 	let hasEmpty = $derived((messages ?? []).some(isEmpty));
 
 	function excludeEmpty() {
-		(messages ?? []).forEach((e, i) => {
-			if (isEmpty(e)) includes[i] = false;
+		(messages ?? []).forEach((e) => {
+			if (isEmpty(e)) includes[e.personId] = false;
 		});
 	}
 
 	function includedEntries() {
-		return (messages ?? []).map((entry, i) => ({ entry, i })).filter(({ entry, i }) => includedOf(i, entry));
+		return (messages ?? []).filter(includedOf);
 	}
 
 	function messageText(entry: MessageEntry) {
@@ -220,34 +219,48 @@
 		const included = includedEntries();
 		return {
 			total: included.length,
-			good: included.filter((x) => x.entry.matchQuality === 'good').length,
-			weak: included.filter((x) => x.entry.matchQuality === 'weak').length,
-			poor: included.filter((x) => x.entry.matchQuality === 'poor').length,
-			empty: included.filter((x) => isEmpty(x.entry)).length
+			picked: included.filter((x) => picks[x.personId] != null).length,
+			good: included.filter((x) => picks[x.personId] == null && x.matchQuality === 'good').length,
+			weak: included.filter((x) => picks[x.personId] == null && x.matchQuality === 'weak').length,
+			poor: included.filter((x) => picks[x.personId] == null && x.matchQuality === 'poor').length,
+			empty: included.filter(isEmpty).length
 		};
 	});
 
 	async function doSend() {
-		const entries = includedEntries().map(({ entry, i }) => ({
-			recipient: recipientOf(i, entry),
+		const entries = includedEntries().map((entry) => ({
+			recipient: recipientOf(entry) || entry.personName,
+			slackId: slackIdOf(entry),
 			text: messageText(entry),
 			personId: entry.personId,
 			plan: entry.plan
 		}));
+		const eventId = selectedEventId;
+		if (eventId == null) return;
+		const test = testMode || !allowed('slack.send_live');
 		sending = true;
 		try {
-			const eventId = selectedEventId;
-			if (eventId == null) return;
-			sendStatus = (await client.mutate.sendMessages({
-				__args: { entries, test: testMode || !allowed('slack.send_live'), eventId, workspace, dayId: builtDayId }
-			} as never)) as unknown as string;
-			// Was geklappt hat, fällt aus der Liste; Fehlgeschlagenes bleibt stehen.
-			if (changesOnly) await build();
+			const result = (await client.mutate.sendMessages({
+				__args: { entries, test, eventId, workspace, dayId: builtDayId }
+			} as never)) as unknown as { message: string; failed: number[] };
+			sendStatus = result.message;
+			// Gesendetes fällt sofort aus der Liste, damit ein zweiter Klick nichts doppelt schickt. Nach
+			// einem Test des ganzen Plans bleibt sie stehen: dieselbe Liste geht danach an alle.
+			if (!test || changesOnly) {
+				const sent = new Set(entries.map((e) => e.personId).filter((id) => !result.failed.includes(id)));
+				const rest = (messages ?? []).filter((m) => !sent.has(m.personId));
+				messages = rest.length ? rest : null;
+			}
 		} catch (e) {
 			sendStatus = errorMessage(e, 'Versand fehlgeschlagen.');
+			return;
 		} finally {
 			sending = false;
 		}
+		if (!changesOnly) return;
+		await build().catch(() => {
+			sendStatus += ' Die Liste der Änderungen ließ sich danach nicht neu laden – bitte „Nachrichten erstellen“ klicken.';
+		});
 	}
 
 	function clickSend() {
@@ -341,7 +354,7 @@
 		gruppen: { title: 'Gruppen', text: 'Teams, die im Ablaufplan gemeinsam eingeteilt werden.' },
 		orte: { title: 'Orte', text: 'Räume und Treffpunkte mit Kartenposition.' },
 		versand: { title: 'Slack-Versand', text: 'Jede Person bekommt ihren Auszug als Direktnachricht. Zuerst immer an den Test-Channel.' },
-		daten: { title: 'Veranstaltungen & Daten', text: 'Veranstaltungen anlegen und den Masterplan als .xlsx importieren oder exportieren.' },
+		daten: { title: 'Veranstaltungen & Daten', text: 'Veranstaltungen anlegen und den Masterplan aus Excel oder Google Sheets importieren und dorthin exportieren.' },
 		rollen: { title: 'Rollen', text: 'Berechtigungen zu Rollen bündeln und per E-Mail zuweisen – für alle Veranstaltungen oder einen Jahrgang.' }
 	};
 
@@ -412,10 +425,13 @@
 	let sendDays = $state<ScheduleDay[]>([]);
 	$effect(() => {
 		if (view !== 'versand' || !selectedEventId) return;
-		fetchDays(selectedEventId).then((days) => {
-				sendDays = days;
-				if (!sendDays.some((x) => x.id === selectedDayId)) selectedDayId = pickInitialDay(sendDays)?.id ?? null;
-			});
+		const id = selectedEventId;
+		sendDays = [];
+		fetchDays(id).then((days) => {
+			if (id !== selectedEventId) return;
+			sendDays = days;
+			if (!sendDays.some((x) => x.id === selectedDayId)) selectedDayId = pickInitialDay(sendDays)?.id ?? null;
+		});
 	});
 </script>
 
@@ -605,19 +621,26 @@
 						{/if}
 						<datalist id="slack-users">
 							{#each users as u (u.id)}
-								<option value={u.realName}></option>
+								<option value={u.label}></option>
 							{/each}
 						</datalist>
 						<div class="flex flex-col gap-2">
-							{#each messages as entry, i (entry.personName)}
+							{#each messages as entry (entry.personId)}
 								<div class="bg-base-200">
 									<div class="flex flex-col gap-2 p-4">
 										<div class="flex justify-between items-start flex-wrap gap-2">
 											<div>
 												<div class="font-semibold">{entry.personName}</div>
 												<div class="text-sm text-base-content/60">
-													Bester Treffer: {entry.nameSlack ?? '—'} · {Math.round(entry.matchScore * 100)}% Ähnlichkeit
+													{#if entry.matchedBy === 'email'}
+														Über die E-Mail: {entry.nameSlack}
+													{:else}
+														Ähnlichster Name: {entry.nameSlack ?? '—'} · {Math.round(entry.matchScore * 100)}% Ähnlichkeit
+													{/if}
 												</div>
+												{#if entry.matchedBy === 'email' && entry.matchQuality !== 'good'}
+													<div class="text-sm font-semibold"><i class="fa-solid fa-triangle-exclamation text-warning" aria-hidden="true"></i> Der Slack-Name weicht stark ab. Stimmt die E-Mail dieser Person?</div>
+												{/if}
 											</div>
 											<div class="flex gap-1">
 												{#if entry.matchQuality === 'good'}
@@ -644,17 +667,18 @@
 												<input
 													class="input input-bordered w-full"
 													list="slack-users"
-													value={recipientOf(i, entry)}
-													oninput={(e) => (picks[i] = (e.target as HTMLInputElement).value)}
+													value={recipientOf(entry)}
+													oninput={(e) => (picks[entry.personId] = (e.target as HTMLInputElement).value)}
 												/>
+												{#if recipientOf(entry) && !slackIdOf(entry)}<p class="text-error text-xs">Niemand in der Slack-Liste heißt so. Bitte aus den Vorschlägen wählen.</p>{/if}
 											</fieldset>
 											<label class="label cursor-pointer gap-2">
 												<span class="label-text">Senden</span>
 												<input
 													type="checkbox"
 													class="toggle toggle-primary"
-													checked={includedOf(i, entry)}
-													onchange={(e) => (includes[i] = (e.target as HTMLInputElement).checked)}
+													checked={includedOf(entry)}
+													onchange={(e) => (includes[entry.personId] = (e.target as HTMLInputElement).checked)}
 												/>
 											</label>
 										</div>
@@ -781,6 +805,7 @@
 				<li>{confirmSummary.good} sichere Treffer</li>
 				<li>{confirmSummary.weak} unsichere Treffer</li>
 				<li>{confirmSummary.poor} ohne guten Treffer</li>
+				{#if confirmSummary.picked}<li>{confirmSummary.picked} von Hand gewählt</li>{/if}
 				<li>{confirmSummary.empty} mit leerem Zeitplan</li>
 			</ul>
 			{#if confirmSummary.poor > 0}

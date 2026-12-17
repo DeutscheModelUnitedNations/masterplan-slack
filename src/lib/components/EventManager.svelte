@@ -73,9 +73,9 @@
 
 	async function removeEvent() {
 		const id = selectedId;
-		if (id == null) return;
-		if (!confirm('Veranstaltung inkl. aller Tage, Orte und Gruppen wirklich löschen? Ist sie die letzte ihres Jahrgangs, verschwinden auch dessen Personen.')) return;
-		await run(async () => (await client.mutate.deleteEvent({ __args: { id } }), true));
+		if (id == null || !selected) return;
+		if (!confirm(`„${eventLabel(selected)}“ inkl. aller Tage, Orte und Gruppen wirklich löschen? Ist sie die letzte ihres Jahrgangs, verschwinden auch dessen Personen.`)) return;
+		if (!(await run(async () => (await client.mutate.deleteEvent({ __args: { id } }), true)))) return;
 		selectedId = null;
 		await reload();
 	}

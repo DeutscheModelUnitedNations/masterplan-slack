@@ -13,6 +13,8 @@ export interface SlackStatus {
 export interface SlackUser {
 	id: string;
 	realName: string;
+	// Eindeutig für die Auswahl: bei gleichen Namen mit E-Mail dahinter
+	label: string;
 }
 
 export type MatchQuality = 'good' | 'weak' | 'poor';
@@ -24,7 +26,10 @@ export interface MessageEntry {
 	// Stand des Plans in dieser Nachricht (PlanRow[] als JSON), geht beim Senden zurück
 	plan: string;
 	personName: string;
+	// Vorgeschlagener Empfänger: über die hinterlegte E-Mail, sonst der ähnlichste Name
+	slackId: string | null;
 	nameSlack: string | null;
+	matchedBy: 'email' | 'name';
 	matchScore: number;
 	matchQuality: MatchQuality;
 	nItems: number;

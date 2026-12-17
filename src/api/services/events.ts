@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { EVENT_KINDS, PROJECTS, type Event, type EventKind, type Project } from '$lib/types';
 import { db, schema, type Executor } from '$api/db/db';
 import { viewerOf } from './ownership';
@@ -91,6 +91,24 @@ export async function updateEvent(id: number, fields: EventFields): Promise<void
 export async function deleteEvent(id: number): Promise<void> {
 	const v = await viewerOf(id);
 	await db.transaction(async (tx) => {
+		// Gruppennamen sind je Veranstaltung eindeutig: gleichnamige bekommen vor dem Umzug eine Nummer.
+		const [next] = await tx
+			.select({ id: events.id })
+			.from(events)
+			.where(and(eq(events.editionId, v.editionId), ne(events.id, id)))
+			.orderBy(events.id)
+			.limit(1);
+		if (next) {
+			const rows = await tx.select().from(groups).where(inArray(groups.eventId, [id, next.id]));
+			const taken = new Set(rows.map((g) => g.name));
+			const theirs = new Set(rows.filter((g) => g.eventId === next.id).map((g) => g.name));
+			for (const g of rows.filter((g) => g.eventId === id && g.scope !== 'event' && theirs.has(g.name))) {
+				let n = 2;
+				while (taken.has(`${g.name} (${n})`)) n++;
+				taken.add(`${g.name} (${n})`);
+				await tx.update(groups).set({ name: `${g.name} (${n})` }).where(eq(groups.id, g.id));
+			}
+		}
 		for (const table of [locations, groups]) {
 			await tx.execute(sql`
 				update ${table} r set event_id = coalesce((

@@ -63,7 +63,14 @@ async function refreshUsers(state: WorkspaceState) {
 	state.teamId = (await state.client.auth.test()).team_id ?? '';
 	const members: NonNullable<UsersListResponse['members']> = [];
 	for await (const page of state.client.paginate('users.list', { limit: 1000 })) members.push(...((page as UsersListResponse).members ?? []));
-	state.users = members.filter((m) => !m.deleted && m.real_name).map((m) => ({ id: m.id!, realName: m.real_name! }));
+	const named = members.filter((m) => !m.deleted && m.real_name);
+	const count = new Map<string, number>();
+	for (const m of named) count.set(m.real_name!, (count.get(m.real_name!) ?? 0) + 1);
+	state.users = named.map((m) => ({
+		id: m.id!,
+		realName: m.real_name!,
+		label: count.get(m.real_name!)! > 1 ? `${m.real_name} (${m.profile?.email ?? m.id})` : m.real_name!
+	}));
 	state.byEmail = new Map(
 		// team_id: Gäste aus verbundenen Workspaces bestimmen ihre E-Mail selbst und zählen nicht.
 		members.flatMap((m) => (m.id && !m.deleted && !m.is_bot && m.team_id === state.teamId && m.profile?.email ? [[m.profile.email.toLowerCase(), m.id] as const] : []))
@@ -72,10 +79,14 @@ async function refreshUsers(state: WorkspaceState) {
 	state.refreshed = formatAge(new Date());
 }
 
-function ensureLoaded(state: WorkspaceState) {
-	state.load ??= refreshUsers(state).catch(() => {});
-	return state.load;
+// Scheitert das Laden, versucht es die nächste Anfrage erneut.
+function load(state: WorkspaceState) {
+	return (state.load = refreshUsers(state).catch((e) => {
+		console.error('[slack] Nutzerliste nicht geladen:', e instanceof Error ? e.message : e);
+		state.load = null;
+	}));
 }
+const ensureLoaded = (state: WorkspaceState) => state.load ?? load(state);
 
 export async function getStatus(ws: Workspace): Promise<SlackStatus> {
 	const state = stateOf(ws);
@@ -90,8 +101,7 @@ export async function getStatus(ws: Workspace): Promise<SlackStatus> {
 
 export async function refreshSlackData(ws: Workspace): Promise<SlackStatus> {
 	const state = stateOf(ws);
-	state.load = refreshUsers(state).catch(() => {});
-	await state.load;
+	await load(state);
 	return getStatus(ws);
 }
 
@@ -125,8 +135,7 @@ export async function slackIdsByEmail(ws: Workspace, wanted: string[] = []): Pro
 	await ensureLoaded(state);
 	if (Date.now() - state.loadedAt > 600_000 && wanted.some((e) => !state.byEmail.has(e))) {
 		state.loadedAt = Date.now();
-		state.load = refreshUsers(state).catch(() => {});
-		await state.load;
+		await load(state);
 	}
 	return state.byEmail;
 }
@@ -142,28 +151,29 @@ export async function emailOfSlackUser(ws: Workspace, userId: string): Promise<s
 	return user && !user.deleted && !user.is_bot && user.team_id === stateOf(ws).teamId ? (user.profile?.email?.toLowerCase() ?? null) : null;
 }
 
-interface SendResult {
+export interface SendResult {
+	personId?: number | null;
 	recipient: string;
 	ok: boolean;
 }
 
 // onSent läuft nach jeder angenommenen Nachricht, damit ein Abbruch mittendrin nichts Falsches vermerkt.
-export async function sendMessages<E extends { recipient: string; text: string }>(ws: Workspace, entries: E[], test: boolean, onSent: (entry: E) => Promise<void> = async () => {}): Promise<SendResult[]> {
+export async function sendMessages<E extends { recipient: string; slackId?: string | null; text: string; personId?: number | null }>(ws: Workspace, entries: E[], test: boolean, onSent: (entry: E) => Promise<void> = async () => {}): Promise<SendResult[]> {
 	const state = stateOf(ws);
 	await ensureLoaded(state);
 	const results: SendResult[] = [];
 	for (const entry of entries) {
-		const channel = test ? state.testChannel : state.users.find((u) => u.realName === entry.recipient)?.id;
+		const channel = test ? state.testChannel : state.users.find((u) => u.id === entry.slackId)?.id;
 		if (!channel) {
-			results.push({ recipient: entry.recipient, ok: false });
+			results.push({ personId: entry.personId, recipient: entry.recipient, ok: false });
 			continue;
 		}
 		try {
 			const res = await state.client.chat.postMessage({ channel, text: entry.text });
-			results.push({ recipient: entry.recipient, ok: Boolean(res.ok) });
+			results.push({ personId: entry.personId, recipient: entry.recipient, ok: Boolean(res.ok) });
 			if (res.ok) await onSent(entry).catch((e) => console.error('[slack] Stand nicht vermerkt:', e instanceof Error ? e.message : e));
 		} catch {
-			results.push({ recipient: entry.recipient, ok: false });
+			results.push({ personId: entry.personId, recipient: entry.recipient, ok: false });
 		}
 	}
 	return results;

@@ -40,11 +40,10 @@
 	let loadingItems = $state(false);
 
 	async function loadDays() {
-		if (!eventId) {
-			days = [];
-			return;
-		}
-		days = await fetchDays(eventId);
+		const id = eventId;
+		const rows = id ? await fetchDays(id) : [];
+		if (id !== eventId) return;
+		days = rows;
 		if (selectedDayId != null && !days.some((d) => d.id === selectedDayId)) selectedDayId = null;
 		if (selectedDayId == null && days.length > 0) selectedDayId = pickInitialDay(days)!.id;
 	}
@@ -94,6 +93,7 @@
 	$effect(() => {
 		eventId;
 		selectedDayId = null;
+		days = [];
 		loadDays();
 	});
 	$effect(() => {

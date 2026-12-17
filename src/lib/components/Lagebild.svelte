@@ -113,7 +113,11 @@
 
 	$effect(() => {
 		if (!eventId) return;
-		fetchDays(eventId).then((d) => {
+		const id = eventId;
+		days = [];
+		dayId = null;
+		fetchDays(id).then((d) => {
+			if (id !== eventId) return;
 			days = d;
 			dayId = pickInitialDay(d)?.id ?? null;
 		});

@@ -3729,6 +3729,18 @@ export const schema = {
             "args": []
           },
           {
+            "name": "matchedBy",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "String",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "messageBody",
             "type": {
               "kind": "NON_NULL",
@@ -3806,6 +3818,15 @@ export const schema = {
                 "kind": "SCALAR",
                 "ofType": null
               }
+            },
+            "args": []
+          },
+          {
+            "name": "slackId",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
             },
             "args": []
           }
@@ -4663,7 +4684,7 @@ export const schema = {
             "type": {
               "kind": "NON_NULL",
               "ofType": {
-                "name": "String",
+                "name": "JSON",
                 "kind": "SCALAR",
                 "ofType": null
               }
@@ -9222,6 +9243,14 @@ export const schema = {
             }
           },
           {
+            "name": "slackId",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            }
+          },
+          {
             "name": "text",
             "type": {
               "kind": "NON_NULL",
@@ -9331,6 +9360,18 @@ export const schema = {
         "fields": [
           {
             "name": "id",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "String",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
+            "name": "label",
             "type": {
               "kind": "NON_NULL",
               "ofType": {

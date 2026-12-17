@@ -95,11 +95,29 @@ export function bestMatch(name: string, candidates: string[]): { name: string | 
 	return { name: best, score: bestScore };
 }
 
-export function bestSlackMatch(name: string, users: SlackUser[]): { name: string | null; score: number } {
-	return bestMatch(
-		name,
+export interface SlackMatch {
+	user: SlackUser | null;
+	by: 'email' | 'name';
+	score: number;
+	quality: MatchQuality;
+}
+
+// Die hinterlegte E-Mail geht vor. Dann ist der Treffer sicher, außer der Slack-Name weicht stark ab
+// (falsche Adresse eingetragen?). Ohne Treffer per E-Mail zählt der ähnlichste Name.
+export function slackMatch(person: { name: string; email: string | null }, users: SlackUser[], byEmail: Map<string, string>): SlackMatch {
+	const id = person.email ? byEmail.get(person.email) : undefined;
+	const own = id ? users.find((u) => u.id === id) : undefined;
+	if (own) {
+		const score = nameSimilarity(person.name, own.realName);
+		return { user: own, by: 'email', score, quality: matchQuality(score) === 'poor' ? 'weak' : 'good' };
+	}
+	const { name, score } = bestMatch(
+		person.name,
 		users.map((u) => u.realName)
 	);
+	const same = users.filter((u) => u.realName === name);
+	const quality = matchQuality(score);
+	return { user: same[0] ?? null, by: 'name', score, quality: same.length > 1 && quality === 'good' ? 'weak' : quality };
 }
 
 export function matchQuality(score: number | null | undefined): MatchQuality {

@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { and, asc, eq, inArray, notInArray, sql } from 'drizzle-orm';
-import { bestSlackMatch, matchQuality } from '$lib/matching';
+import { slackMatch } from '$lib/matching';
 import { timeLabel, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackUser } from '$lib/types';
 import { indexLocations, locationAddress, locationCoords } from '$lib/locations';
 import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, itemLocationLabel, shuttleDetailText, type ShuttleDetail } from '$lib/shuttles';
@@ -287,7 +287,7 @@ export async function rememberSentPlan(personId: number, dayId: number, test: bo
 }
 
 // changesSince: nur Personen, deren Plan sich seit dem letzten (Test- bzw. echten) Versand geändert hat.
-export async function buildMessagesForDay(dayId: number, slackUsers: SlackUser[], changesSince?: 'test' | 'live'): Promise<MessageEntry[]> {
+export async function buildMessagesForDay(dayId: number, slack: { users: SlackUser[]; byEmail: Map<string, string> }, changesSince?: 'test' | 'live'): Promise<MessageEntry[]> {
 	const day = await getDay(dayId);
 	const [items, people] = await Promise.all([listItems([dayId]), listPeople(day.eventId)]);
 	const showTeamColumn = items.some((i) => i.teamInfo);
@@ -310,15 +310,17 @@ export async function buildMessagesForDay(dayId: number, slackUsers: SlackUser[]
 		const before = sent?.get(person.id);
 		const changes = before ? planChanges(before, plan) : '';
 		if (sent && (before ? !changes : plan.length === 0)) return [];
-		const bm = bestSlackMatch(person.name, slackUsers);
+		const match = slackMatch(person, slack.users, slack.byEmail);
 		return {
 			personId: person.id,
 			kind: !sent ? 'plan' : before ? 'changes' : 'new',
 			plan: JSON.stringify(plan),
 			personName: person.name,
-			nameSlack: bm.name,
-			matchScore: bm.score,
-			matchQuality: matchQuality(bm.score),
+			slackId: match.user?.id ?? null,
+			nameSlack: match.user?.label ?? null,
+			matchedBy: match.by,
+			matchScore: match.score,
+			matchQuality: match.quality,
 			nItems: relevantItems.length,
 			include: true,
 			messageHead: `${before ? 'Änderungen im Zeitplan' : 'Zeitplan'} für ${person.name}\nTag: ${day.label}${day.date ? ` (${formatDateDE(day.date)})` : ''}`,
