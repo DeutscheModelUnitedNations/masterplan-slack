@@ -51,7 +51,8 @@ export const SHUTTLE_DETAILS: { id: ShuttleDetail; label: string }[] = [
 ];
 export const DEFAULT_SHUTTLE_DETAIL: ShuttleDetail = 'all';
 
-// Zusatz für Person `personId` zu einem Shuttle, z.B. "Am Steuer: Anna; Mitfahrende: Ben, Cem".
+// Zusatz für Person `personId` zu einem Shuttle, z.B. "Fahrer*in: Anna; Mitfahrende: Ben, Cem".
+// Stern statt Doppelpunkt, weil Slack „:in:“ als Emoji lesen könnte.
 export function shuttleDetailText(
 	item: Pick<ScheduleItem, 'personIds' | 'driverIds'>,
 	personId: number,
@@ -59,7 +60,7 @@ export function shuttleDetailText(
 	nameOf: (id: number) => string | undefined
 ): string {
 	const list = (ids: number[]) => ids.map(nameOf).filter(Boolean).join(', ') || '–';
-	const drivers = `Am Steuer: ${list(item.driverIds)}`;
+	const drivers = `Fahrer*${item.driverIds.length > 1 ? 'innen' : 'in'}: ${list(item.driverIds)}`;
 	const passengers = `Mitfahrende: ${list(item.personIds.filter((id) => !item.driverIds.includes(id)))}`;
 	if (detail === 'driver') return drivers;
 	if (detail === 'roles') return item.driverIds.includes(personId) ? passengers : drivers;

@@ -12,7 +12,7 @@ export interface PlanRow {
 }
 
 const TEXT = ['time', 'title', 'location', 'drivers'] as const;
-const LABEL = { time: 'Uhrzeit', title: 'Programmpunkt', location: 'Ort', drivers: 'Fahrer:innen' };
+const LABEL = { time: 'Uhrzeit', title: 'Programmpunkt', location: 'Ort', drivers: 'Fahrer*innen' };
 
 // Der Stand kommt beim Senden vom Browser zurück; alles Unerwartete ergibt null.
 export function parsePlan(json: string): PlanRow[] | null {

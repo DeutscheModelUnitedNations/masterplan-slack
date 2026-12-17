@@ -12,7 +12,7 @@ assert.equal(planChanges(plan, [row(101, { time: '08:30', title: 'Punkt 1' }), p
 assert.equal(planChanges(plan, [row(1, { time: '08:30', location: '' }), plan[1]]), 'Geändert: 08:30 · Punkt 1\n    Uhrzeit: 08:30 statt 08:00\n    Ort: – statt Landtag');
 assert.equal(planChanges(plan, [plan[0], row(3)]), 'Neu: 08:00 · Punkt 3 · Landtag\nEntfällt: 09:00 · Punkt 2 · Landtag');
 assert.ok(planChanges(plan, []).split('\n').every((l) => l.startsWith('Entfällt')));
-assert.ok(planChanges([row(1, { drivers: 'Anna' })], [row(1, { drivers: 'Ben' })]).includes('Fahrer:innen: Ben statt Anna'));
+assert.ok(planChanges([row(1, { drivers: 'Anna' })], [row(1, { drivers: 'Ben' })]).includes('Fahrer*innen: Ben statt Anna'));
 
 assert.deepEqual(parsePlan(JSON.stringify(plan)), plan);
 for (const bad of ['', '{}', '[1]', '[null]', '[{"id":1}]', JSON.stringify([{ ...row(1), time: 5 }])]) assert.equal(parsePlan(bad), null, bad);

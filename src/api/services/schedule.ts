@@ -273,7 +273,7 @@ const planRows = (items: ScheduleItem[], personId: number, nameOf: Map<number, s
 		title: shownTitle(i),
 		location: i.locationLabel ?? '',
 		// Nur, wenn die Nachricht die Fahrer:innen nennt
-		drivers: isShuttle(i) && shuttleDetailText(i, personId, i.shuttleDetail, () => 'x').startsWith('Am Steuer:') ? i.driverIds.map((id) => nameOf.get(id)).filter(Boolean).join(', ') : ''
+		drivers: isShuttle(i) && shuttleDetailText(i, personId, i.shuttleDetail, () => 'x').startsWith('Fahrer*') ? i.driverIds.map((id) => nameOf.get(id)).filter(Boolean).join(', ') : ''
 	}));
 
 // Nach erfolgreichem Versand: was die Person jetzt kennt.

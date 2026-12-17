@@ -292,8 +292,8 @@ try {
 		)?.messageBody as string;
 	};
 	check('Slack: Fahrer:in sieht Mitfahrende (Auswahl „roles“)', (await body('roles'))?.includes('Mitfahrende: Check Person C'), await body('roles'));
-	check('Slack: Standard zeigt Fahrer:innen und Mitfahrende', (await body('all'))?.includes('Am Steuer: Check Person A; Mitfahrende: Check Person C'), await body('all'));
-	check('Slack: „Nur die Zeile“ ohne Namen', !(await body('line'))?.includes('Fahrer:'), await body('line'));
+	check('Slack: Standard zeigt Fahrer:innen und Mitfahrende', (await body('all'))?.includes('Fahrer*in: Check Person A; Mitfahrende: Check Person C'), await body('all'));
+	check('Slack: „Nur die Zeile“ ohne Namen', !(await body('line'))?.includes('Fahrer*'), await body('line'));
 	check(
 		'Slack: unbekannte Shuttle-Auswahl wird verweigert',
 		!!(await gql(admin, `mutation($i: Int!, $d: Int!, $f: Int!, $l: Int!) { updateItem(id: $i, dayId: $d, title: "x", fromLocationId: $f, locationId: $l, shuttleDetail: "x") }`, { i: shuttle, d: day.id, f: locYear.id, l: locEvent.id })).errors
