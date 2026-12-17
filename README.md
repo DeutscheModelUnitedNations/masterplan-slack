@@ -114,6 +114,13 @@ Buchstabe des Vornamens + Nachname) dient dort nur noch als Vorschlag.
 
 ## Funktionen im Detail
 
+### Zuordnung zu Slack
+Ist bei einer Person eine E-Mail hinterlegt und gibt es dazu ein Slack-Konto, geht die Nachricht
+**immer dorthin** (braucht den Scope `users:read.email`). Weicht der Slack-Name stark ab (< 75 %
+Ähnlichkeit), erscheint eine Warnung, weil dann vermutlich die falsche Adresse hinterlegt ist.
+Nur ohne Treffer per E-Mail zählt der Name. Gesendet wird an die Slack-ID; haben mehrere Konten
+denselben Namen, steht in der Auswahl die E-Mail dahinter.
+
 ### Intelligenter Namens-Abgleich (Slack)
 Die Zuordnung Personen-Name → Slack-Nutzer läuft über einen normalisierten,
 token-sortierten **Jaro-Winkler-Vergleich** kombiniert mit einer
@@ -276,9 +283,12 @@ Bestehende Masterpläne lassen sich übernehmen, statt sie abzutippen – im
 gleichen Format wie die bisherigen Google Sheets:
 
 - **ein Blatt pro Tag**, zuerst Kopfspalten (`Uhrzeit`, `Bis`,
-  `Programmpunkt`, `Ort`, `Team Info`, optional `Datum` und `Zeit-Hinweis`), danach **eine
-  Spalte pro Person** mit `1` (oder `x`) für "nimmt teil". Spalten, die mit
-  `Summe`, `Mapping` oder `Gruppe` beginnen, zählen nicht als Person.
+  `Programmpunkt`, `Ort`, `Team Info`, optional `Datum`, `Zeit-Hinweis` und `Tagesname`), danach
+  **eine Spalte pro Person** mit `1` (oder `x`) für "nimmt teil". Spalten wie
+  `Summe`, `Mapping` oder `Gruppe` zählen nicht als Person.
+- **Fahrten** haben zusätzlich einen `Startort` (`Ort` ist das Ziel), Fahrer:innen stehen als `F`
+  statt `1`. Optional `Fahrt-Details` (`line`, `driver`, `roles`, `all`).
+- gleichnamige Orte mit Pfad: `Landtag › Plenarsaal`.
 - eine Spalte `Mapping`/`Gruppe` im Tagesblatt wie im alten Tool: dort
   eingetragene Gruppen (`Vorstand;Presse`) oder `Alle` werden der Zeile
   zugeordnet.
@@ -293,7 +303,10 @@ stattdessen, das Sheet für diese Adresse freizugeben – der Import-Dialog
 zeigt sie an. Ohne die beiden Variablen bleibt es bei der Link-Freigabe. Vor dem Speichern zeigt der
 Dialog pro Blatt die erkannten Spalten und eine Vorschau; beides lässt sich
 anpassen. Personen, Orte und Gruppen werden über den Namen zugeordnet und
-fehlende angelegt. Ein erneuter Import ersetzt gleichnamige Tage.
+fehlende angelegt. E-Mails werden nur übernommen, nie geraten; gehört eine Adresse schon jemand
+anderem, bricht der Import mit einer Meldung ab. Ein erneuter Import ersetzt die Programmpunkte
+gleichnamiger Tage; Planungsmodus, Startorte der Personen und der Stand für „Nur Änderungen“
+bleiben. Gingen dabei Fahrten oder deren Status verloren, fragt der Dialog vorher nach.
 
 Uhrzeiten werden als echte Zeiten gespeichert: `9:00`, `09:00` und `15,45`
 werden erkannt, `-` oder leer heißt „keine Uhrzeit“, anderer Text (z.B.
@@ -303,6 +316,11 @@ Uhrzeit angezeigt wird.
 Der Export schreibt eine `.xlsx` in genau diesem Format – sie lässt sich
 also z.B. als Vorlage für eine neue Veranstaltung wieder importieren
 (Export → Import → Export ergibt dieselbe Datei).
+
+Mit dem Service-Account geht der Export auch **direkt in ein vorhandenes Google Sheet**: das Sheet
+für `GOOGLEAUTH_EMAIL` als *Bearbeiter* freigeben und den Link einfügen. Nach einer Rückfrage wird
+der **ganze Inhalt ersetzt**. Im Google-Cloud-Projekt des Service-Accounts muss dafür die
+*Google Drive API* eingeschaltet sein.
 
 ---
 

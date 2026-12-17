@@ -14,6 +14,7 @@
 		personColumns,
 		type DaySheetMapping,
 		type ImportPayload,
+		type ImportResult,
 		type ImportSummary,
 		type RawSheet,
 		type SheetRole
@@ -54,6 +55,40 @@
 	let importing = $state(false);
 	let errorMsg = $state<string | null>(null);
 	let summary = $state<ImportSummary | null>(null);
+	// Was ein Ersetzen verlöre - gespeichert wird erst nach Bestätigung
+	let losses = $state<string[]>([]);
+
+	// ---- Export nach Google Sheets ----
+	let showGoogle = $state(false);
+	let googleLink = $state('');
+	let googleBusy = $state(false);
+	let googleError = $state<string | null>(null);
+	let target = $state<{ name: string; isPublic: boolean; written: boolean } | null>(null);
+
+	function openGoogle() {
+		googleError = null;
+		target = null;
+		showGoogle = true;
+	}
+
+	async function exportGoogle(confirmed: boolean) {
+		googleBusy = true;
+		googleError = null;
+		try {
+			const res = await fetch('/api/export', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ eventId, url: googleLink, confirmed })
+			});
+			const data = await res.json();
+			if (!res.ok) throw new Error(data.message ?? 'Export fehlgeschlagen.');
+			target = data;
+		} catch (e) {
+			googleError = e instanceof Error ? e.message : 'Export fehlgeschlagen.';
+		} finally {
+			googleBusy = false;
+		}
+	}
 
 	let sheets = $state<RawSheet[]>([]);
 	let configs = $state<{ role: SheetRole; mapping: DaySheetMapping; open: boolean }[]>([]);
@@ -66,6 +101,7 @@
 		configs = [];
 		errorMsg = null;
 		summary = null;
+		losses = [];
 		showModal = true;
 	}
 
@@ -138,13 +174,26 @@
 
 	let totalItems = $derived(payload.days.reduce((sum, d) => sum + d.items.length, 0));
 
+	// Geänderte Auswahl: die Rückfrage gilt nicht mehr.
+	$effect(() => {
+		payload;
+		losses = [];
+	});
+
 	async function doImport() {
 		if (!eventId) return;
 		importing = true;
 		errorMsg = null;
 		try {
 			const id = eventId;
-			summary = (await client.mutate.importMasterplan({ __args: { eventId: id, payload: $state.snapshot(payload) } } as never)) as unknown as typeof summary;
+			const result = (await client.mutate.importMasterplan({
+				__args: { eventId: id, payload: { ...$state.snapshot(payload), confirmed: losses.length > 0 } }
+			} as never)) as unknown as ImportResult;
+			if ('losses' in result) {
+				losses = result.losses;
+				return;
+			}
+			summary = result.summary;
 			onImported();
 		} catch (e) {
 			errorMsg = errorMessage(e, 'Import fehlgeschlagen.');
@@ -163,7 +212,7 @@
 			<p class="text-sm text-base-content/60">
 				Masterpläne aus Google Sheets oder Excel übernehmen – ein Blatt pro Tag, danach eine Spalte pro Person.
 			</p>
-			<div class="grid grid-cols-2 gap-2">
+			<div class="flex flex-wrap gap-2">
 				{#if canImport}
 					<button class="btn btn-outline btn-sm" onclick={openModal}>
 						<i class="fa-solid fa-file-import"></i> Importieren
@@ -171,8 +220,11 @@
 				{/if}
 				{#if canExport}
 					<a class="btn btn-outline btn-sm" href="/api/export?eventId={eventId}" download>
-						<i class="fa-solid fa-file-export"></i> Exportieren
+						<i class="fa-solid fa-file-export"></i> Als Excel exportieren
 					</a>
+					<button class="btn btn-outline btn-sm" onclick={openGoogle}>
+						<i class="fa-solid fa-table"></i> In Google Sheet exportieren
+					</button>
 				{/if}
 			</div>
 		{/if}
@@ -196,6 +248,9 @@
 						<div class="text-sm">
 							{summary.days} Tag(e) mit {summary.items} Programmpunkten angelegt{#if summary.replacedDays > 0}, {summary.replacedDays} alte(r) Tag(e) ersetzt{/if}.
 							Neu: {summary.newPeople} Personen, {summary.newLocations} Orte, {summary.newGroups} Gruppen.
+							{#if summary.ambiguousLocations.length}
+								<br />Diese Orte gibt es mehrfach, bitte die Zuordnung prüfen: {summary.ambiguousLocations.join(', ')}.
+							{/if}
 						</div>
 					</div>
 				</div>
@@ -349,6 +404,15 @@
 						<span class="label-text text-sm">Vorhandene Tage mit gleichem Namen ersetzen (statt doppelt anzulegen)</span>
 					</label>
 
+					{#if losses.length}
+						<div role="alert" class="alert alert-warning mt-3 text-sm">
+							<div>
+								<p class="font-semibold">Noch nichts importiert. Beim Ersetzen geht verloren:</p>
+								<ul class="mt-1 list-inside list-disc">{#each losses as loss (loss)}<li>{loss}</li>{/each}</ul>
+							</div>
+						</div>
+					{/if}
+
 					<div class="modal-action items-center">
 						<span class="text-sm text-base-content/60 mr-auto">
 							{payload.days.length} Tag(e), {totalItems} Programmpunkte, {newPeopleCount} neue Person(en)
@@ -356,7 +420,7 @@
 						<button class="btn" onclick={() => (showModal = false)}>Abbrechen</button>
 						<button class="btn btn-primary" onclick={doImport} disabled={importing || (totalItems === 0 && payload.people.length === 0 && payload.groups.length === 0 && payload.locations.length === 0)}>
 							{#if importing}<span class="loading loading-spinner loading-sm"></span>{/if}
-							Importieren
+							{losses.length ? 'Trotzdem importieren' : 'Importieren'}
 						</button>
 					</div>
 				{:else}
@@ -367,5 +431,52 @@
 			{/if}
 		</div>
 		<button class="modal-backdrop" onclick={() => (showModal = false)} aria-label="Schließen"></button>
+	</div>
+{/if}
+
+{#if showGoogle}
+	<div class="modal modal-open">
+		<div class="modal-box">
+			<h3 class="mb-1 text-lg font-bold">In Google Sheet exportieren</h3>
+			{#if !googleAccount}
+				<p class="text-sm">
+					Dafür muss am Server ein Google-Dienstkonto eingerichtet sein (<code>GOOGLEAUTH_EMAIL</code> und <code>GOOGLEAUTH_SECRET</code>). Bis dahin: als
+					Excel exportieren und in Google Sheets über Datei → Importieren hochladen.
+				</p>
+			{:else if target?.written}
+				<div role="status" class="alert alert-success text-sm">
+					<i class="fa-solid fa-circle-check"></i> „{target.name}“ enthält jetzt den Stand von {eventName}.
+				</div>
+			{:else}
+				<p class="text-base-content/60 text-sm">
+					Das Sheet für <span class="font-mono select-all">{googleAccount}</span> als <strong>Bearbeiter</strong> freigeben und den Link einfügen.
+				</p>
+				<fieldset class="fieldset">
+					<legend class="fieldset-legend">Google-Sheets-Link</legend>
+					<input class="input input-bordered w-full" placeholder="https://docs.google.com/spreadsheets/d/…" bind:value={googleLink} oninput={() => (target = null)} />
+				</fieldset>
+				{#if target}
+					<div role="alert" class="alert alert-warning text-sm">
+						<div>
+							<p><strong>Alle Blätter in „{target.name}“ werden ersetzt</strong> durch den Stand von {eventName}.</p>
+							{#if target.isPublic}
+								<p class="mt-1">Achtung: Das Sheet ist für „Jeder mit dem Link“ freigegeben. Damit wären alle Namen und E-Mail-Adressen offen einsehbar.</p>
+							{/if}
+						</div>
+					</div>
+				{/if}
+				{#if googleError}<div role="alert" class="alert alert-error text-sm">{googleError}</div>{/if}
+			{/if}
+			<div class="modal-action">
+				<button class="btn" onclick={() => (showGoogle = false)}>{target?.written || !googleAccount ? 'Schließen' : 'Abbrechen'}</button>
+				{#if googleAccount && !target?.written}
+					<button class="btn {target ? 'btn-error' : 'btn-primary'}" onclick={() => exportGoogle(target != null)} disabled={googleBusy || !googleLink.trim()}>
+						{#if googleBusy}<span class="loading loading-spinner loading-sm"></span>{/if}
+						{target ? 'Inhalt ersetzen' : 'Sheet prüfen'}
+					</button>
+				{/if}
+			</div>
+		</div>
+		<button class="modal-backdrop" onclick={() => (showGoogle = false)} aria-label="Schließen"></button>
 	</div>
 {/if}
