@@ -9,7 +9,7 @@
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
 	import { ancestry, indexLocations, locationTree } from '$lib/locations';
-	import { plannedEnd, plannedPosition, type Position, type Warning, type WarningPart } from '$lib/positions';
+	import { groupWarnings, plannedPosition, type Position, type Warning, type WarningKind, type WarningPart } from '$lib/positions';
 	import type { ShuttleSlackMode } from '$lib/shuttleSlack';
 	import { parseMinutes, toISODate } from '$lib/utils/dates';
 	import type { Group, Location, Person, ScheduleDay, ScheduleItem } from '$lib/types';
@@ -23,7 +23,7 @@
 	import PageHead from './PageHead.svelte';
 	import Segmented from './Segmented.svelte';
 	import SidePanel from './SidePanel.svelte';
-	import TimeScrubber from './TimeScrubber.svelte';
+	import DayChart from './DayChart.svelte';
 
 	let {
 		people,
@@ -75,12 +75,14 @@
 	let lage = $state<Lage | null>(null);
 	let loadedAt = $state<Date | null>(null);
 	let groupId = $state<number | null>(null);
-	// Ansicht samt Unteransicht des Tagesverlaufs in einem Parameter; ohne = „Jetzt“
-	const TABS = { plan: 'fahrplan', load: 'belegung', routes: 'wege' } as const;
-	type Tab = keyof typeof TABS;
-	const openTab = $derived((Object.keys(TABS) as Tab[]).find((t) => TABS[t] === param('ansicht')));
-	const dayTab = $derived<Tab>(openTab ?? 'plan');
-	const mode = $derived<'now' | 'day' | 'starts'>(param('ansicht') === 'startorte' ? 'starts' : openTab ? 'day' : 'now');
+	// Ansichten stehen in der URL; ohne Angabe „Jetzt“
+	const VIEWS = { now: 'Jetzt', fahrplan: 'Fahrplan', belegung: 'Belegung', wege: 'Wege', startorte: 'Startorte' } as const;
+	type View = keyof typeof VIEWS;
+	const mode = $derived.by<View>(() => {
+		const v = param('ansicht');
+		return v && v in VIEWS ? (v as View) : 'now';
+	});
+	const show = (v: View) => navigate({ ansicht: v === 'now' ? null : v });
 	let showSettings = $state(false);
 	function selectDay(id: number | null) {
 		if (id !== dayId && leavePanel()) navigate({ tag: id });
@@ -96,25 +98,25 @@
 	let scrub = $state<number | null>(null);
 	let editing = $state<ScheduleItem | null>(null);
 	let editingDayItems = $state<ScheduleItem[]>([]);
-	// Tagesverlauf von außen steuern (Links in den Warnungen)
-	let daySearch = $state('');
+	// Namensfilter, gilt wie die Gruppe in allen Ansichten
+	let search = $state('');
 	let openTrip = $state<number | null>(null);
 
 	// Programmpunkt in einer Warnung: mit schedule.edit der Dialog; bei Verspätung (oder ohne Recht)
 	// die Fahrt im Tagesverlauf aufgeklappt, dort wird abgehakt.
 	const LATE = ['late_departure', 'late_arrival'];
 	const shuttle = (itemId: number) => lage?.shuttles.find((s) => s.id === itemId) ?? null;
-	const editsItem = (w: Warning) => canEditSchedule && !LATE.includes(w.kind);
-	const linkable = (w: Warning, part: WarningPart) =>
-		typeof part !== 'string' && ('personId' in part || editsItem(w) || shuttle(part.itemId) != null);
-	async function follow(w: Warning, part: WarningPart) {
+	const editsItem = (kind: WarningKind) => canEditSchedule && !LATE.includes(kind);
+	const linkable = (kind: WarningKind, part: WarningPart) =>
+		typeof part !== 'string' && ('personId' in part || editsItem(kind) || shuttle(part.itemId) != null);
+	async function follow(kind: WarningKind, part: WarningPart) {
 		if (typeof part === 'string' || !day) return;
 		if ('personId' in part) {
-			navigate({ ansicht: TABS.routes });
-			daySearch = part.text;
+			show('wege');
+			search = part.text;
 			return;
 		}
-		if (editsItem(w)) {
+		if (editsItem(kind)) {
 			const all = await fetchItems(day.id, locations);
 			const item = all.find((i) => i.id === part.itemId);
 			if (item) {
@@ -124,7 +126,7 @@
 		}
 		if (!shuttle(part.itemId)) return;
 		openTrip = part.itemId;
-		await navigate({ ansicht: TABS.plan });
+		await show('fahrplan');
 		await tick();
 		document.getElementById(`trip-${part.itemId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 	}
@@ -172,25 +174,17 @@
 	const nameOf = $derived(new Map(people.map((p) => [p.id, p.name])));
 	const inFilter = $derived.by(() => {
 		const g = groups.find((x) => x.id === groupId);
-		return (personId: number | null) => !g || personId == null || g.personIds.includes(personId);
+		const q = search.trim().toLowerCase();
+		return (personId: number | null) => personId == null || ((!g || g.personIds.includes(personId)) && (!q || (nameOf.get(personId) ?? '').toLowerCase().includes(q)));
 	});
 	const positions = $derived((lage?.positions ?? []).filter((p) => inFilter(p.personId)));
 	const nowMinutes = $derived(loadedAt && day?.date === toISODate(loadedAt) ? loadedAt.getHours() * 60 + loadedAt.getMinutes() : null);
-	// Fahrten mit Uhrzeit, für die Zeitleiste
-	const trips = $derived(
-		(lage?.shuttles ?? [])
-			.filter((s) => s.personIds.some(inFilter))
-			.flatMap((s) => {
-				const from = parseMinutes(s.time);
-				return from == null ? [] : [{ from, to: plannedEnd(s) ?? from }];
-			})
-	);
+	const startOf = $derived(new Map((lage?.starts ?? []).map((x) => [x.personId, x.locationId])));
 	// Was die Karten zeigen: live oder laut Plan zur gewählten Uhrzeit.
 	const shown = $derived.by(() => {
 		const at = scrub;
 		if (at == null || !lage) return positions;
-		const { starts, shuttles } = lage;
-		const startOf = new Map(starts.map((s) => [s.personId, s.locationId]));
+		const { shuttles } = lage;
 		return positions.map(({ personId }) => ({ personId, ...plannedPosition(startOf.get(personId) ?? null, shuttles, personId, at) }));
 	});
 
@@ -219,20 +213,29 @@
 		}
 		return out;
 	});
-	const atCount = $derived(positions.filter((p) => p.kind === 'at').length);
-	const transitCount = $derived(positions.filter((p) => p.kind === 'transit').length);
 	const byTime = (a: ScheduleItem, b: ScheduleItem) => (a.time ?? '99').localeCompare(b.time ?? '99') || a.sortOrder - b.sortOrder;
-	const moving = $derived((lage?.shuttles ?? []).filter((s) => s.departedAt && !s.arrivedAt).sort(byTime));
-	const upcoming = $derived((lage?.shuttles ?? []).filter((s) => !s.departedAt).sort(byTime));
-	const done = $derived((lage?.shuttles ?? []).filter((s) => s.arrivedAt).sort(byTime));
+	const trips = $derived((lage?.shuttles ?? []).filter((s) => s.personIds.some(inFilter)).sort(byTime));
+	const moving = $derived(trips.filter((s) => s.departedAt && !s.arrivedAt));
+	// Überfällige stehen schon in den Warnungen, sonst verdeckten vergessene Fahrten die nächsten.
+	const late = $derived(new Set((lage?.warnings ?? []).filter((w) => LATE.includes(w.kind)).map((w) => w.itemId)));
+	const upcoming = $derived(trips.filter((s) => !s.departedAt && (nowMinutes == null || !late.has(s.id))));
+	const NEXT = 3;
 	const unknown = $derived(shown.filter((p) => p.kind === 'unknown').map((p) => p.personId));
 	const warnings = $derived((lage?.warnings ?? []).filter((w) => (w.personIds ? w.personIds.some(inFilter) : inFilter(w.personId))));
-	const active = $derived(warnings.filter((w) => !w.muted && w.kind !== 'double_booked'));
-	const doubles = $derived(warnings.filter((w) => !w.muted && w.kind === 'double_booked'));
+	const active = $derived(groupWarnings(warnings.filter((w) => !w.muted && w.kind !== 'double_booked' && !LATE.includes(w.kind))));
+	const overdue = $derived(groupWarnings(warnings.filter((w) => !w.muted && LATE.includes(w.kind))));
+	const doubles = $derived(groupWarnings(warnings.filter((w) => !w.muted && w.kind === 'double_booked')));
+	const warningCount = $derived(overdue.length + active.length + doubles.length);
+	const FEW = 5;
+	let allWarnings = $state(false);
 	const muted = $derived(warnings.filter((w) => w.muted));
 
-	async function mute(key: string, on: boolean) {
-		if (eventId && (await act(() => client.mutate.muteWarning({ __args: { eventId: eventId!, key, muted: on } })))) load();
+	async function mute(keys: string[], on: boolean) {
+		const ok = await act(async () => {
+			for (const key of keys) await client.mutate.muteWarning({ __args: { eventId: eventId!, key, muted: on } });
+		});
+		// Auch nach einem Fehler: ein Teil kann schon gespeichert sein.
+		if (ok || keys.length > 1) load();
 	}
 	async function setLate(value: string) {
 		const minutes = Number(value);
@@ -268,49 +271,41 @@
 	const clock = (d: Date) => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 </script>
 
-{#snippet warningRow(w: Warning)}
-	<div class="bg-warning/10 flex items-start gap-3 px-4 py-2.5 text-sm">
+{#snippet warningRow(w: (typeof active)[number])}
+	<li class="border-base-300 flex items-start gap-3 border-b py-2.5 text-sm">
 		<i class="fa-solid fa-triangle-exclamation text-caution mt-0.5" aria-hidden="true"></i>
-		<span class="flex-1">
-			{#each w.parts ?? [w.text] as part, pi (pi)}
-				{#if typeof part === 'string'}{part}{:else if linkable(w, part)}<button
+		<span class="min-w-0 flex-1">
+			{#each w.parts as part, pi (pi)}
+				{#if typeof part === 'string'}{part}{:else if linkable(w.kind, part)}<button
 						type="button"
-						class="link link-hover font-semibold"
-						title={'personId' in part ? 'Tagesverlauf dieser Person' : editsItem(w) ? 'Bearbeiten' : 'Fahrt öffnen'}
-						onclick={() => follow(w, part)}>{part.text}</button
+						class="link link-hover text-left font-semibold"
+						title={'personId' in part ? 'Wege dieser Person' : editsItem(w.kind) ? 'Bearbeiten' : 'Fahrt öffnen'}
+						onclick={() => follow(w.kind, part)}>{part.text}</button
 					>{:else}{part.text}{/if}
 			{/each}
 		</span>
 		{#if canEdit}
-			<button class="btn btn-ghost btn-xs" onclick={() => mute(w.key, true)} title="Diese Warnung stummschalten">
-				<i class="fa-solid fa-bell-slash"></i> Stumm
+			<button class="btn btn-ghost btn-xs btn-square" onclick={() => mute(w.keys, true)} title="Stummschalten" aria-label="Diese Warnung stummschalten">
+				<i class="fa-solid fa-bell-slash" aria-hidden="true"></i>
 			</button>
 		{/if}
-	</div>
+	</li>
 {/snippet}
 
-{#snippet figure(label: string, value: number, alarm = false)}
-	<div class="flex items-baseline gap-2">
-		<dd class="order-first text-2xl font-light tabular-nums {alarm && value ? 'text-caution font-bold' : ''}">{value}</dd>
-		<dt class="text-sm">{label}</dt>
-	</div>
+{#snippet names(ids: number[])}
+	<ul class="text-base-content/85 gap-x-4 text-sm leading-6 [column-width:10rem]">
+		{#each [...ids].sort((a, b) => (nameOf.get(a) ?? '').localeCompare(nameOf.get(b) ?? '', 'de')) as id (id)}
+			<li class="truncate">{nameOf.get(id) ?? `#${id}`}</li>
+		{/each}
+	</ul>
 {/snippet}
 
-{#snippet chips(ids: number[])}
-	{@const sorted = [...ids].sort((a, b) => (nameOf.get(a) ?? '').localeCompare(nameOf.get(b) ?? '', 'de'))}
-	{#snippet list()}
-		<div class="flex flex-wrap gap-1">
-			{#each sorted as id (id)}<span class="badge badge-sm bg-base-100">{nameOf.get(id) ?? `#${id}`}</span>{/each}
-		</div>
-	{/snippet}
-	{#if sorted.length <= 24}
-		{@render list()}
-	{:else}
-		<details>
-			<summary class="cursor-pointer text-sm opacity-70">{sorted.length} Namen anzeigen</summary>
-			<div class="mt-2">{@render list()}</div>
-		</details>
-	{/if}
+{#snippet place(title: string, icon: string, color: string, n: number)}
+	<div class="flex items-baseline gap-3">
+		<i class="fa-solid {icon} {color} w-5 text-center" aria-hidden="true"></i>
+		<h3 class="min-w-0 flex-1 text-lg leading-6 font-bold">{title}</h3>
+		<span class="text-lg">{n}</span>
+	</div>
 {/snippet}
 
 <PageHead title="Lagebild" text="Wer gerade wo ist, berechnet aus Startorten und Shuttles.">
@@ -334,32 +329,36 @@
 	<DayTabs {days} bind:selectedId={() => dayId, selectDay} />
 	{#if day}
 		<div class="flex flex-wrap items-center gap-3">
-			<Segmented
-				label="Ansicht"
-				value={mode}
-				onchange={(v) => navigate({ ansicht: v === 'now' ? null : v === 'starts' ? 'startorte' : TABS.plan })}
-				options={[
-					{ id: 'now', label: 'Jetzt' },
-					{ id: 'day', label: 'Tagesverlauf' },
-					{ id: 'starts', label: 'Startorte' }
-				]}
-			/>
-			<select class="select select-sm w-48" bind:value={groupId} aria-label="Nach Gruppe filtern" disabled={mode === 'starts'}>
-				<option value={null}>Alle Personen</option>
-				{#each groups as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
-			</select>
+			<Segmented label="Ansicht" value={mode} onchange={show} options={Object.entries(VIEWS).map(([id, label]) => ({ id: id as View, label }))} />
+			<div class="flex min-w-0 flex-1 flex-wrap gap-2">
+				<label class="input input-sm min-w-40 flex-1 sm:max-w-56">
+					<i class="fa-solid fa-magnifying-glass opacity-50" aria-hidden="true"></i>
+					<input type="search" placeholder="Person suchen" aria-label="Person suchen" bind:value={search} />
+				</label>
+				<select class="select select-sm min-w-36 flex-1 sm:max-w-48" bind:value={groupId} aria-label="Nach Gruppe filtern">
+					<option value={null}>Alle Gruppen</option>
+					{#each groups as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
+				</select>
+				{#if mode === 'now' && warningCount}
+					<button class="btn btn-ghost btn-sm text-caution sm:ml-auto" onclick={() => document.getElementById('warnungen')?.scrollIntoView({ behavior: 'smooth' })}>
+						<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {warningCount} {warningCount === 1 ? 'Warnung' : 'Warnungen'}
+					</button>
+				{/if}
+			</div>
 		</div>
 
 		{#if !lage}
 			<span class="loading loading-spinner loading-sm"></span>
-		{:else if mode === 'starts'}
+		{:else if mode === 'startorte'}
 			{#key day.id}
-				<DayStarts {day} {days} {people} {groups} {locations} {canEdit} onChange={load} planned={new Map(lage.starts.map((x) => [x.personId, x.locationId]))} />
+				<DayStarts {day} {days} {people} {groups} {locations} filter={inFilter} {canEdit} onChange={load} planned={startOf} />
 			{/key}
-		{:else if mode === 'day'}
+		{:else if mode !== 'now'}
 			<DayMovements
+				view={mode}
 				shuttles={lage.shuttles}
 				starts={lage.starts}
+				late={nowMinutes == null ? new Set() : late}
 				{people}
 				{locations}
 				filter={inFilter}
@@ -367,142 +366,136 @@
 				{slackTest}
 				onChange={load}
 				onEditItem={canEditSchedule ? (item) => edit(item) : undefined}
-				bind:tab={() => dayTab, (t) => navigate({ ansicht: TABS[t] })}
-				bind:search={daySearch}
 				bind:openTrip
 				now={nowMinutes}
 			/>
 		{:else}
-			<dl class="bg-base-200 grid grid-cols-2 gap-x-8 gap-y-1 px-4 py-3 sm:flex sm:flex-wrap" aria-label="Kennzahlen">
-				{@render figure('vor Ort', atCount)}
-				{@render figure('unterwegs', transitCount)}
-				{@render figure('nicht erfasst', positions.filter((p) => p.kind === 'unknown').length)}
-				{@render figure(active.length === 1 ? 'Warnung' : 'Warnungen', active.length, true)}
-			</dl>
+			<DayChart
+				bind:value={scrub}
+				shuttles={trips}
+				starts={startOf}
+				personIds={positions.map((p) => p.personId)}
+				{index}
+				counts={total}
+				liveIds={positions.flatMap((p) => (p.kind === 'at' ? [p.locationId] : []))}
+				summary="{shown.filter((p) => p.kind === 'transit').length} unterwegs{unknown.length ? `, ${unknown.length} ohne bekannten Ort` : ''}"
+				now={nowMinutes}
+			/>
 
-			{#if lage.slack.noEmails}
-				<p class="bg-warning/10 px-4 py-2.5 text-sm">
-					Slack liefert keine E-Mail-Adressen, deshalb geht keine Nachricht zu Fahrten raus. Slack ist nicht erreichbar oder der App fehlt der Scope <code>users:read.email</code>.
-				</p>
-			{:else if unreachable.length}
-				<details class="bg-warning/10 px-4 py-2.5 text-sm">
-					<summary class="cursor-pointer">Nicht per Slack erreichbar: {unreachable.length} Mitfahrende dieses Tages</summary>
-					{#each [['no_email', 'Keine E-Mail im Masterplan'], ['not_in_slack', 'E-Mail gehört zu keinem Slack-Konto']] as [reason, title] (reason)}
-						{@const ids = unreachable.filter((u) => u.reason === reason).map((u) => u.personId)}
-						{#if ids.length}
-							<div class="mt-2 flex flex-col gap-1"><span class="font-semibold">{title}</span>{@render chips(ids)}</div>
+			<!-- Auf dem Handy zuerst das, was man abhakt; mit genug Platz steht „Wer ist wo“ links daneben. -->
+			<div class="@container">
+				<div class="grid gap-x-10 gap-y-8 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+					<div class="flex min-w-0 flex-col gap-8">
+						<section class="flex flex-col gap-3" aria-label="Fahrten">
+							<h2 class="section-title">Fahrten</h2>
+							{#each [['Unterwegs', moving, moving.length], [nowMinutes == null ? 'Noch nicht abgehakt' : 'Als Nächstes', upcoming, NEXT]] as [title, list, most] (title)}
+								{#if (list as ScheduleItem[]).length}
+									<h3 class="text-sm font-bold">{title}</h3>
+									{#each (list as ScheduleItem[]).slice(0, most as number) as item (item.id)}
+										<ShuttleCard {item} editor={canEdit} onChange={load} onEdit={canEditSchedule ? () => edit(item) : undefined} />
+									{/each}
+								{/if}
+							{/each}
+							{#if trips.length}
+								<button class="btn btn-outline btn-sm self-start" onclick={() => show('fahrplan')}>
+									{trips.length === 1 ? 'Im Fahrplan ansehen' : `Alle ${trips.length} Fahrten im Fahrplan`}
+								</button>
+							{:else}
+								<p class="text-base-content/70 text-sm">Keine Fahrten an diesem Tag. Shuttles werden im Ablaufplan angelegt.</p>
+							{/if}
+						</section>
+
+						{#if warningCount || muted.length || lage.slack.noEmails || unreachable.length}
+							<section id="warnungen" class="flex scroll-mt-6 flex-col gap-3" aria-label="Warnungen">
+								<h2 class="section-title">Warnungen</h2>
+								{#if overdue.length}
+									<details class="text-sm" open={overdue.length <= 3}>
+										<summary class="text-caution cursor-pointer font-semibold">{overdue.length} {overdue.length === 1 ? 'Fahrt' : 'Fahrten'} nicht abgehakt</summary>
+										<ul>{#each overdue as w (w.keys[0])}{@render warningRow(w)}{/each}</ul>
+									</details>
+								{/if}
+								{#if active.length}
+									<ul class="border-base-300 {overdue.length ? 'border-t' : '-mt-3'}">
+										{#each allWarnings ? active : active.slice(0, FEW) as w (w.keys[0])}{@render warningRow(w)}{/each}
+									</ul>
+									{#if active.length > FEW}
+										<button class="btn btn-outline btn-sm self-start" aria-expanded={allWarnings} onclick={() => (allWarnings = !allWarnings)}>
+											{allWarnings ? 'Weniger zeigen' : `Alle ${active.length} Unstimmigkeiten zeigen`}
+										</button>
+									{/if}
+								{/if}
+								{#if lage.slack.noEmails}
+									<p class="text-sm">
+										Slack liefert keine E-Mail-Adressen, deshalb geht keine Nachricht zu Fahrten raus. Slack ist nicht erreichbar oder der App fehlt der Scope <code>users:read.email</code>.
+									</p>
+								{:else if unreachable.length}
+									<details class="text-sm">
+										<summary class="cursor-pointer font-semibold">Nicht per Slack erreichbar: {unreachable.length}</summary>
+										{#each [['no_email', 'Keine E-Mail im Masterplan'], ['not_in_slack', 'E-Mail gehört zu keinem Slack-Konto']] as [reason, title] (reason)}
+											{@const ids = unreachable.filter((u) => u.reason === reason).map((u) => u.personId)}
+											{#if ids.length}
+												<div class="mt-2 flex flex-col gap-1"><span class="text-base-content/75">{title}</span>{@render names(ids)}</div>
+											{/if}
+										{/each}
+									</details>
+								{/if}
+								{#if doubles.length}
+									<details class="text-sm">
+										<summary class="cursor-pointer font-semibold">Zwei Termine zur gleichen Zeit: {doubles.length}</summary>
+										<ul>{#each doubles as w (w.keys[0])}{@render warningRow(w)}{/each}</ul>
+									</details>
+								{/if}
+								{#if muted.length}
+									<details class="text-sm">
+										<summary class="text-base-content/75 cursor-pointer">Stummgeschaltet: {muted.length}</summary>
+										{#each muted as w (w.key)}
+											<div class="flex items-start gap-3 py-1.5">
+												<span class="text-base-content/75 flex-1">{w.text}</span>
+												{#if canEdit}<button class="btn btn-ghost btn-xs" onclick={() => mute([w.key], false)}>Wieder anzeigen</button>{/if}
+											</div>
+										{/each}
+									</details>
+								{/if}
+							</section>
 						{/if}
-					{/each}
-				</details>
-			{/if}
+					</div>
 
-			{#if active.length || doubles.length || muted.length}
-				<section class="flex flex-col gap-2" aria-label="Warnungen">
-					<h2 class="section-title">Warnungen</h2>
-					{#each active as w (w.key)}{@render warningRow(w)}{/each}
-					{#if doubles.length}
-						<details class="text-sm">
-							<summary class="cursor-pointer font-semibold">Doppelbelegungen ({doubles.length}) <span class="text-base-content/60 font-normal">– zwei Termine zur gleichen Zeit</span></summary>
-							<div class="mt-2 flex flex-col gap-2">{#each doubles as w (w.key)}{@render warningRow(w)}{/each}</div>
-						</details>
-					{/if}
-					{#if muted.length}
-						<details class="text-sm">
-							<summary class="text-base-content/60 cursor-pointer">Stumm ({muted.length})</summary>
-							{#each muted as w (w.key)}
-								<div class="flex items-start gap-3 px-4 py-1 opacity-70">
-									<span class="flex-1">{w.text}</span>
-									{#if canEdit}<button class="btn btn-ghost btn-xs" onclick={() => mute(w.key, false)}>Wieder anzeigen</button>{/if}
+					<section class="flex min-w-0 flex-col @4xl:order-first" aria-label="Wer ist wo">
+						<h2 class="section-title">Wer ist wo</h2>
+						{#each [...transit] as [itemId, ids] (itemId)}
+							{@const sh = lage.shuttles.find((s) => s.id === itemId)}
+							<article class="border-base-300 flex flex-col gap-2 border-b py-4">
+								{@render place(sh?.locationLabel ?? 'Shuttle', 'fa-van-shuttle', 'text-caution', ids.length)}
+								<div class="flex flex-col gap-1 pl-8">
+									<span class="text-caution text-sm">Unterwegs{#if scrub != null}{#if sh?.endTime}{` bis ${sh.endTime}`}{/if}{:else if sh?.departedAt}{` seit ${clock(sh.departedAt)}`}{/if}</span>
+									{@render names(ids)}
 								</div>
-							{/each}
-						</details>
-					{/if}
-				</section>
-			{/if}
-
-			<!-- Auf dem Handy zuerst das, was man abhakt; auf breiten Bildschirmen stehen die Shuttles rechts. -->
-			<div class="grid gap-x-10 gap-y-8 2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-			<section class="flex min-w-0 flex-col gap-3" aria-label="Shuttles">
-				<h2 class="section-title">Shuttles</h2>
-				{#if !lage.shuttles.length}
-					<p class="text-base-content/60 text-sm">Keine Shuttles an diesem Tag. Shuttles werden im Ablaufplan angelegt.</p>
-				{/if}
-				{#each [['Unterwegs', moving], ['Als Nächstes', upcoming]] as [title, list] (title)}
-					{#if (list as ScheduleItem[]).length}
-						<h3 class="text-sm font-bold">{title} <span class="text-base-content/70 font-normal">{(list as ScheduleItem[]).length}</span></h3>
-						<div class="grid gap-3 lg:grid-cols-2 2xl:grid-cols-1">
-							{#each list as ScheduleItem[] as item (item.id)}
-								<ShuttleCard {item} editor={canEdit} onChange={load} {slackTest} onEdit={canEditSchedule ? () => edit(item) : undefined} />
-							{/each}
-						</div>
-					{/if}
-				{/each}
-				{#if done.length}
-					<details>
-						<summary class="cursor-pointer text-sm font-bold">Erledigt <span class="text-base-content/70 font-normal">{done.length}</span></summary>
-						<div class="mt-3 grid gap-3 lg:grid-cols-2 2xl:grid-cols-1">
-							{#each done as item (item.id)}
-								<ShuttleCard {item} editor={canEdit} onChange={load} {slackTest} onEdit={canEditSchedule ? () => edit(item) : undefined} />
-							{/each}
-						</div>
-					</details>
-				{/if}
-			</section>
-
-			<section class="flex min-w-0 flex-col gap-3 2xl:order-first" aria-label="Wer ist wo">
-				<h2 class="section-title">Wer ist wo</h2>
-				<TimeScrubber bind:value={scrub} {trips} now={nowMinutes} />
-				<div class="grid gap-3 sm:grid-cols-2">
-					{#each [...transit] as [itemId, ids] (itemId)}
-						{@const sh = lage.shuttles.find((s) => s.id === itemId)}
-						<article class="bg-warning/10 flex flex-col gap-3 p-4">
-							<div class="flex items-start justify-between gap-3">
-								<div class="flex flex-col">
-									<span class="text-caution text-sm font-bold">
-										<i class="fa-solid fa-van-shuttle mr-1" aria-hidden="true"></i>Unterwegs{#if scrub != null}{#if sh?.endTime}{` bis ${sh.endTime}`}{/if}{:else if sh?.departedAt}{` seit ${clock(sh.departedAt)}`}{/if}
-									</span>
-									<span class="font-semibold">{sh?.locationLabel ?? 'Shuttle'}</span>
+							</article>
+						{/each}
+						{#if unknown.length}
+							<article class="border-base-300 flex flex-col gap-2 border-b py-4">
+								{@render place('Ort nicht bekannt', 'fa-circle-question', 'text-caution', unknown.length)}
+								<div class="flex flex-col gap-1 pl-8">
+									<span class="text-base-content/75 text-sm">Kein Startort und keine Fahrt. {#if canEdit}<button class="link link-primary" onclick={() => show('startorte')}>Startort festlegen</button>{/if}</span>
+									{@render names(unknown)}
 								</div>
-								<span class="text-3xl leading-none font-light tabular-nums">{ids.length}</span>
-							</div>
-							{@render chips(ids)}
-						</article>
-					{/each}
-					{#each cards as { root, subs } (root.id)}
-						<article class="bg-base-200 flex flex-col gap-3 p-4">
-							<div class="flex items-start justify-between gap-3">
-								<span class="text-lg font-semibold"><i class="fa-solid fa-location-dot text-primary mr-1.5" aria-hidden="true"></i>{root.name}</span>
-								<span class="text-3xl leading-none font-light tabular-nums">{total.get(root.id)}</span>
-							</div>
-							{#if here.get(root.id)}{@render chips(here.get(root.id)!)}{/if}
-							{#each subs as { loc, depth } (loc.id)}
-								<div class="border-base-300 flex flex-col gap-1.5 border-l-2 pl-3" style:margin-left="{(depth - 1) * 0.75}rem">
-									<div class="flex items-center justify-between gap-2 text-sm">
-										<span class="font-semibold">{loc.name}</span>
-										<span class="badge badge-sm">{total.get(loc.id)}</span>
+							</article>
+						{/if}
+						{#each cards as { root, subs } (root.id)}
+							<article class="border-base-300 flex flex-col gap-2 border-b py-4">
+								{@render place(root.name, 'fa-location-dot', 'text-primary', total.get(root.id) ?? 0)}
+								{#if here.get(root.id)}<div class="pl-8">{@render names(here.get(root.id)!)}</div>{/if}
+								{#each subs as { loc, depth } (loc.id)}
+									<div class="flex flex-col gap-0.5" style:padding-left="{2 + (depth - 1) * 0.75}rem">
+										<div class="flex justify-between gap-2 text-sm font-semibold"><span>{loc.name}</span><span class="tabular-nums">{total.get(loc.id)}</span></div>
+										{#if here.get(loc.id)}{@render names(here.get(loc.id)!)}{/if}
 									</div>
-									{#if here.get(loc.id)}{@render chips(here.get(loc.id)!)}{/if}
-								</div>
-							{/each}
-						</article>
-					{/each}
-					{#if unknown.length}
-						<article class="border-base-300 flex flex-col gap-3 border-2 border-dashed p-4">
-							<div class="flex items-start justify-between gap-3">
-								<div class="flex flex-col">
-									<span class="font-semibold"><i class="fa-solid fa-circle-question mr-1.5 opacity-50" aria-hidden="true"></i>Nicht erfasst</span>
-									<span class="text-xs opacity-60">kein Startort und kein Shuttle</span>
-								</div>
-								<span class="text-3xl leading-none font-light opacity-60">{unknown.length}</span>
-							</div>
-							{@render chips(unknown)}
-						</article>
-					{/if}
+								{/each}
+							</article>
+						{/each}
+						{#if !shown.length}<p class="text-base-content/70 py-4 text-sm">Niemand gefunden.</p>{/if}
+					</section>
 				</div>
-				{#if !cards.length && !transit.size && !unknown.length}
-					<p class="text-base-content/60 text-sm">Noch niemand erfasst.</p>
-				{/if}
-			</section>
 			</div>
 		{/if}
 	{:else}

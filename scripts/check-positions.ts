@@ -1,7 +1,7 @@
 // Selbsttest für das Lagebild (Positionen und Warnungen): bun scripts/check-positions.ts
 import assert from 'node:assert/strict';
 import { indexLocations, searchLocations } from '../src/lib/locations';
-import { plannedFrom, plannedPosition, situation, createSituation, type DayInput } from '../src/lib/positions';
+import { plannedFrom, plannedPosition, situation, createSituation, type DayInput, groupWarnings, type WarningKind } from '../src/lib/positions';
 
 const index = indexLocations([
 	{ id: 1, name: 'Hotel', parentId: null, lat: null, lng: null },
@@ -130,5 +130,10 @@ assert.equal(searchLocations(all, 'plsaal', index)[0]?.loc.name, 'Plenarsaal', '
 assert.equal(searchLocations(all, 'land', index)[0]?.loc.name, 'Landtag', 'Name vor Pfad');
 assert.ok(searchLocations(all, 'landtag', index).some((r) => r.loc.name === 'Plenarsaal'), 'Unterorte über den Pfad');
 assert.equal(searchLocations(all, 'xyz', index).length, 0);
+
+// Gleiche Ursache = eine Zeile
+const same = (p: number, text: string, kind: WarningKind = 'chain') => ({ key: `${kind}:${p}:${text}`, kind, personId: p, itemId: 1, text, parts: [{ personId: p, text: `P${p}` }, text] });
+const grouped = groupWarnings([same(1, ': a'), same(2, ': a'), same(3, ': b'), { ...same(4, 'spät', 'late_departure'), personId: null, parts: ['spät'] }]);
+assert.deepEqual(grouped.map((g) => [g.keys.length, g.parts.map((x) => (typeof x === 'string' ? x : x.text)).join('')]), [[2, 'P1, P2: a'], [1, 'P3: b'], [1, 'spät']]);
 
 console.log('positions ok');

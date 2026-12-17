@@ -230,13 +230,20 @@ am Start ihres ersten Shuttles. Danach zählt der abgehakte Status: angekommen =
 am Ziel, losgefahren = unterwegs, „nicht mitgefahren“ = bleibt, wo sie war.
 Fahrer\*innen ziehen mit um wie Mitfahrende (Leerfahrten als eigenes Shuttle).
 
-Das **Lagebild** (`shuttles.read`) zeigt pro Ort (mit Unterorten), wer dort ist,
-wer unterwegs ist und wer nicht erfasst ist, filterbar nach Gruppe, und
-aktualisiert sich bei jeder Änderung sofort (bei getrennter Verbindung einmal pro Minute).
-Auch **Ablaufplan** und **„Mein Plan“** laden Änderungen von selbst nach, solange „Live“ angezeigt wird. Verspätungsschwelle,
-Slack-Nachrichten und Orga-Channel stehen unter „Einstellungen“, die Startorte in einer eigenen Ansicht. Der **Tagesverlauf** zeigt alle Fahrten des Tages
-in Zeitreihenfolge und den Weg jeder Person (Tagesbeginn → Ziele ihrer Shuttles).
-Dazu **Warnungen**:
+Das **Lagebild** (`shuttles.read`) aktualisiert sich bei jeder Änderung sofort (bei getrennter Verbindung
+einmal pro Minute). Namenssuche und Gruppe filtern alle Ansichten:
+- **Jetzt** – oben ein Bildfahrplan wie bei der Bahn: jeder Ort eine Linie, so dick wie Personen dort sind, jede
+  Fahrt eine Schräge. Ziehen zeigt, wer laut Plan zu einer anderen Uhrzeit wo ist. Darunter wer wo ist (mit
+  Unterorten), die nächsten Fahrten zum Abhaken und die Warnungen. Andere Tage als heute beginnen im Plan.
+- **Fahrplan** – alle Fahrten des Tages; was gleichzeitig dieselbe Strecke fährt, steht zusammen.
+- **Belegung** – Personen je Ort und Abfahrtszeit, mit Namen beim Antippen.
+- **Wege** – der Weg jeder Person (Tagesbeginn → Ziele ihrer Shuttles).
+- **Startorte** – wer den Tag wo beginnt, für mehrere Personen auf einmal änderbar.
+
+Auch **Ablaufplan** und **„Mein Plan“** laden Änderungen von selbst nach, solange „Live“ angezeigt wird.
+Verspätungsschwelle, Slack-Nachrichten und Orga-Channel stehen unter „Einstellungen“.
+
+Dazu **Warnungen** (gleiche Ursache bei mehreren Personen = eine Zeile):
 - Termin woanders, als die Shuttles die Person hinbringen (geplant, und live
   z.B. nach einem verpassten Shuttle). Ein Ort, der den anderen enthält, zählt
   als gleich.

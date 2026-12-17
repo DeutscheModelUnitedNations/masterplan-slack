@@ -45,6 +45,22 @@ export interface Warning {
 	parts: WarningPart[];
 }
 
+// Gleiche Ursache bei mehreren Personen = eine Zeile. Der Text nennt die Person nur am Anfang, der Rest
+// ist dann wortgleich.
+export function groupWarnings<T extends Warning>(warnings: T[]): { kind: WarningKind; keys: string[]; parts: WarningPart[] }[] {
+	const groups = new Map<string, { kind: WarningKind; keys: string[]; who: WarningPart[]; rest: WarningPart[] }>();
+	for (const w of warnings) {
+		const who = w.personId != null ? w.parts[0] : null;
+		const rest = who ? w.parts.slice(1) : w.parts;
+		const id = who ? JSON.stringify([w.kind, rest]) : w.key;
+		const g = groups.get(id) ?? { kind: w.kind, keys: [] as string[], who: [] as WarningPart[], rest };
+		g.keys.push(w.key);
+		if (who) g.who.push(...(g.who.length ? [', '] : []), who);
+		groups.set(id, g);
+	}
+	return [...groups.values()].map((g) => ({ kind: g.kind, keys: g.keys, parts: [...g.who, ...g.rest] }));
+}
+
 // Text und Teile aus einer Folge von Teilen.
 function say(...parts: WarningPart[]): { text: string; parts: WarningPart[] } {
 	return { text: parts.map((p) => (typeof p === 'string' ? p : p.text)).join(''), parts };
@@ -150,7 +166,7 @@ function doubleBookings(items: Item[], people: { id: number; name: string }[], i
 				personIds: ids,
 				itemId: b.id,
 				...say(
-					'„', { itemId: a.id, text: a.title }, `“ (${when(a)}) und „`, { itemId: b.id, text: b.title }, `“ (${when(b)})${apart ? ' an verschiedenen Orten' : ''}: `,
+					{ itemId: a.id, text: `„${a.title}“` }, ` (${when(a)}) und `, { itemId: b.id, text: `„${b.title}“` }, ` (${when(b)})${apart ? ' an verschiedenen Orten' : ''}: `,
 					...who,
 					both.length > NAMES ? ` und ${both.length - NAMES} weitere` : ''
 				)
@@ -190,7 +206,7 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 					kind: 'plan_mismatch',
 					personId: p,
 					itemId: ev.id,
-					...say(who, ': „', it(ev, ev.title), `“ (${when(ev)}) ist in ${path(ev.locationId)}, laut Lagebild ist ${name} dann in ${path(pos)}.`)
+					...say(who, ': ', it(ev, `„${ev.title}“`), ` (${when(ev)}) ist in ${path(ev.locationId)}, laut Lagebild dann aber in ${path(pos)}.`)
 				});
 		}
 
@@ -203,7 +219,7 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 					kind: 'chain',
 					personId: p,
 					itemId: sh.id,
-					...say(who, ': Shuttle ', it(sh, shuttleName(sh)), ` startet in ${path(sh.fromLocationId)}, ${name} ist laut Lagebild dann in ${path(pos)}.`)
+					...say(who, ': Shuttle ', it(sh, shuttleName(sh)), ` startet in ${path(sh.fromLocationId)}, laut Lagebild dann aber in ${path(pos)}.`)
 				});
 			pos = sh.locationId;
 		}
@@ -217,7 +233,7 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 						kind: 'overlap',
 						personId: p,
 						itemId: shuttles[b].id,
-						...say(who, ' sitzt zur gleichen Zeit in zwei Shuttles: ', it(shuttles[a], shuttleName(shuttles[a])), ' und ', it(shuttles[b], shuttleName(shuttles[b])), '.')
+						...say(who, ': zur gleichen Zeit in zwei Shuttles, ', it(shuttles[a], shuttleName(shuttles[a])), ' und ', it(shuttles[b], shuttleName(shuttles[b])), '.')
 					});
 
 		// Live: weicht die echte Position vom Plan ab (z.B. Shuttle verpasst) und passt nicht zum
@@ -231,7 +247,7 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 					kind: 'live_mismatch',
 					personId: p,
 					itemId: next.id,
-					...say(who, ` ist in ${path(live.locationId)}, hat aber „`, it(next, next.title), `“ (${when(next)}) in ${path(next.locationId)}.`)
+					...say(who, `: jetzt in ${path(live.locationId)}, aber `, it(next, `„${next.title}“`), ` (${when(next)}) in ${path(next.locationId)}.`)
 				});
 		}
 	}
@@ -245,12 +261,14 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 		for (const sh of day.items.filter(isShuttle)) {
 			const st = start(sh);
 			const end = plannedEnd(sh);
+			// Oft fahren mehrere zur gleichen Zeit dieselbe Strecke, der Titel unterscheidet sie.
+			const vehicle = sh.locationLabel && sh.title ? ` („${sh.title}“)` : '';
 			const allowed = lateMinutes + (sh.delayMinutes ?? 0);
 			const suffix = sh.delayMinutes ? `:+${sh.delayMinutes}` : '';
 			if (st != null && !sh.departedAt && minutes > st + allowed)
-				warnings.push({ key: `late_dep:${sh.id}:${sh.time}${suffix}`, kind: 'late_departure', personId: null, itemId: sh.id, ...say('Shuttle ', { itemId: sh.id, text: shuttleName(sh) }, ' ist noch nicht losgefahren.') });
+				warnings.push({ key: `late_dep:${sh.id}:${sh.time}${suffix}`, kind: 'late_departure', personId: null, itemId: sh.id, ...say('Shuttle ', { itemId: sh.id, text: shuttleName(sh) }, `${vehicle} ist noch nicht losgefahren.`) });
 			if (end != null && sh.departedAt && !sh.arrivedAt && minutes > end + allowed)
-				warnings.push({ key: `late_arr:${sh.id}:${sh.endTime}${suffix}`, kind: 'late_arrival', personId: null, itemId: sh.id, ...say('Shuttle ', { itemId: sh.id, text: shuttleName(sh) }, ' ist noch nicht angekommen.') });
+				warnings.push({ key: `late_arr:${sh.id}:${sh.endTime}${suffix}`, kind: 'late_arrival', personId: null, itemId: sh.id, ...say('Shuttle ', { itemId: sh.id, text: shuttleName(sh) }, `${vehicle} ist noch nicht angekommen.`) });
 		}
 	}
 
