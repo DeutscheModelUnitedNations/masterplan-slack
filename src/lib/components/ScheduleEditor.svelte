@@ -8,6 +8,7 @@
 	import ItemPanel from './ItemPanel.svelte';
 	import ItemDetails from './ItemDetails.svelte';
 	import Menu from './Menu.svelte';
+	import PersonFilter from './PersonFilter.svelte';
 	import PageHead from './PageHead.svelte';
 	import ScheduleCalendar from './ScheduleCalendar.svelte';
 	import ScheduleList from './ScheduleList.svelte';
@@ -129,11 +130,22 @@
 		if (!param('ansicht')) navigate({ ansicht: localStorage.getItem('ablauf-ansicht') === 'calendar' ? 'kalender' : 'liste' }, true);
 	});
 	let query = $state('');
+	let picked = $state<number[]>([]);
+	const filtered = $derived(query.trim() !== '' || picked.length > 0);
 	const nameOf = $derived(new Map(people.map((p) => [p.id, p.name.toLowerCase()])));
 	const shownItems = $derived.by(() => {
 		const q = query.trim().toLowerCase();
-		if (!q) return items;
-		return items.filter((i) => i.title.toLowerCase().includes(q) || i.locationLabel?.toLowerCase().includes(q) || i.personIds.some((id) => nameOf.get(id)?.includes(q)));
+		const mine = picked.length ? items.filter((i) => i.personIds.some((id) => picked.includes(id))) : items;
+		if (!q) return mine;
+		return mine.filter((i) => i.title.toLowerCase().includes(q) || i.locationLabel?.toLowerCase().includes(q) || i.personIds.some((id) => nameOf.get(id)?.includes(q)));
+	});
+	const countOf = $derived.by(() => {
+		const map = new Map<number, number>();
+		for (const id of items.flatMap((i) => i.personIds)) map.set(id, (map.get(id) ?? 0) + 1);
+		return (id: number) => {
+			const n = map.get(id) ?? 0;
+			return n === 1 ? '1 Punkt' : `${n || 'keine'} Punkte`;
+		};
 	});
 	const warned = $derived.by(() => {
 		const out = new Map<number, string[]>();
@@ -252,20 +264,18 @@
 				{#if canEdit}<button class="btn btn-primary btn-sm" onclick={() => openDay(null)}>Tag anlegen</button>{/if}
 			</div>
 		{:else}
-			<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+			<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 				<h2 class="text-xl font-bold">{selectedDay.label}</h2>
 				<span class="text-base-content/70 text-sm">
-					{query.trim() ? `${shownItems.length} von ${items.length}` : items.length} {items.length === 1 ? 'Punkt' : 'Punkte'}
+					{filtered ? `${shownItems.length} von ${items.length}` : items.length} {items.length === 1 ? 'Punkt' : 'Punkte'}
 				</span>
-				<div class="ml-auto flex w-full items-center gap-2 sm:w-auto">
+				<!-- Auf dem Handy beginnt hier eine neue Zeile, sonst rückt die Suche nach rechts. -->
+				<span class="basis-full sm:flex-1 sm:basis-0"></span>
 					{#if selectedDay.date === todayISO() && layout === 'list'}<a class="btn btn-ghost btn-sm shrink-0" href="#jetzt" onclick={(e) => {
 						e.preventDefault();
 						document.getElementById('jetzt')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 					}}>Zu jetzt</a>{/if}
-					<label class="input input-sm min-w-0 flex-1 sm:w-64 sm:flex-none">
-						<i class="fa-solid fa-magnifying-glass opacity-50" aria-hidden="true"></i>
-						<input type="search" placeholder="Punkt, Ort oder Person" aria-label="Im Tag suchen" bind:value={query} />
-					</label>
+					<PersonFilter {people} bind:picked bind:query hint={countOf} placeholder="Punkt, Ort oder Person" />
 					{#if canEdit}
 						<Menu label="Aktionen für diesen Tag">
 							{#snippet trigger()}Tag <i class="fa-solid fa-chevron-down text-xs" aria-hidden="true"></i>{/snippet}
@@ -274,7 +284,6 @@
 							<li><button class="text-danger" onclick={() => removeDay(selectedDay!)}>Tag löschen</button></li>
 						</Menu>
 					{/if}
-				</div>
 			</div>
 
 			{#if selectedDay.planning}
@@ -306,7 +315,7 @@
 			{#if loadingItems}
 				<span class="loading loading-spinner loading-sm" aria-label="Lädt"></span>
 			{:else}
-				{@const empty = query.trim() ? `Nichts gefunden für „${query.trim()}“.` : canEdit ? 'Noch keine Programmpunkte. Lege oben rechts den ersten an.' : 'Noch keine Programmpunkte für diesen Tag.'}
+				{@const empty = query.trim() ? `Nichts gefunden für „${query.trim()}“.` : picked.length ? 'An diesem Tag ist niemand der Ausgewählten eingeteilt.' : canEdit ? 'Noch keine Programmpunkte. Lege oben rechts den ersten an.' : 'Noch keine Programmpunkte für diesen Tag.'}
 				{#if layout === 'list'}
 					<ScheduleList items={shownItems} date={selectedDay.date} {people} {groups} {warned} openId={panel?.item?.id} emptyMessage={empty} onOpen={openItem} />
 				{:else}

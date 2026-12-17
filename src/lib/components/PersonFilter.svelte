@@ -1,19 +1,28 @@
 <!--
 	Suche, die Personen vorschlägt (mit `hint`, z.B. wo sie gerade sind) und beliebig viele sammelt.
+	Mit `bind:query` und eigenem `placeholder` ist das Feld zugleich Textsuche, etwa nach Orten.
 	Tastatur: ↑↓, Enter, Esc; Rücktaste im leeren Feld nimmt die letzte wieder heraus.
 -->
 <script lang="ts">
 	import type { Person } from '$lib/types';
 
-	let { people, picked = $bindable(), hint }: { people: Person[]; picked: number[]; hint?: (id: number) => string } = $props();
+	let {
+		people,
+		picked = $bindable(),
+		hint,
+		query = $bindable(''),
+		placeholder
+	}: { people: Person[]; picked: number[]; hint?: (id: number) => string; query?: string; placeholder?: string } = $props();
 
 	const listId = $props.id();
-	let query = $state('');
 	let open = $state(false);
 	let active = $state(0);
 	let input: HTMLInputElement;
 	const nameOf = $derived(new Map(people.map((p) => [p.id, p.name])));
 	const matches = $derived(people.filter((p) => !picked.includes(p.id) && p.name.toLowerCase().includes(query.trim().toLowerCase())));
+
+	// Als Textsuche muss niemand so heißen, dann bleibt die Liste einfach weg.
+	const listed = $derived(open && (matches.length > 0 || !placeholder));
 
 	function add(id: number) {
 		picked = [...picked, id];
@@ -34,15 +43,16 @@
 		else if (e.key === 'ArrowUp') move(-1);
 		else if (e.key === 'Enter' && open && matches[active]) add(matches[active].id);
 		else if (e.key === 'Escape' && (open || query)) {
+			// Als Textsuche schließt Esc erst die Liste, der Text filtert weiter.
+			if (!placeholder || !listed) query = '';
 			open = false;
-			query = '';
 		} else if (e.key === 'Backspace' && !query && picked.length) picked = picked.slice(0, -1);
 		else return;
 		e.preventDefault();
 	}
 </script>
 
-<div class="relative min-w-48 flex-1 sm:max-w-72">
+<div class="relative min-w-40 flex-1 sm:max-w-72">
 	<label class="input input-sm w-full">
 		<i class="fa-solid fa-magnifying-glass opacity-50" aria-hidden="true"></i>
 		<input
@@ -51,9 +61,9 @@
 			type="text"
 			role="combobox"
 			autocomplete="off"
-			placeholder={picked.length ? 'Weitere Person' : 'Personen suchen'}
-			aria-label="Personen suchen"
-			aria-expanded={open}
+			placeholder={placeholder ?? (picked.length ? 'Weitere Person' : 'Personen suchen')}
+			aria-label={placeholder ?? 'Personen suchen'}
+			aria-expanded={listed}
 			aria-controls={listId}
 			aria-activedescendant={open && matches.length ? `${listId}-${active}` : undefined}
 			onfocus={() => (open = true)}
@@ -66,7 +76,7 @@
 			{onkeydown}
 		/>
 	</label>
-	{#if open}
+	{#if listed}
 		<ul id={listId} role="listbox" aria-label="Personen" class="bg-base-100 border-base-300 absolute z-20 mt-1 max-h-80 w-full min-w-72 overflow-y-auto border shadow-lg">
 			{#each matches as p, i (p.id)}
 				<!-- mousedown statt click: sonst schließt der Fokusverlust die Liste vorher -->

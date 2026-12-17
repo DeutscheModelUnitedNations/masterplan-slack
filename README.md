@@ -303,6 +303,8 @@ Person) und den **Kalender** (zeigt Überschneidungen; Klick auf eine freie Zeit
 Punkt an). Beide zeigen heute eine Linie mit der aktuellen Uhrzeit, heben laufende Punkte
 hervor und grauen vergangene aus. „Mein Plan“ nennt oben, was gerade läuft und was als
 Nächstes kommt.
+Die Suche gilt in beiden Ansichten. Aus den Vorschlägen lassen sich mehrere Personen auswählen, dann bleiben die Punkte, bei
+denen mindestens eine davon eingeteilt ist.
 
 ### Import & Export (Excel / Google Sheets)
 Bestehende Masterpläne lassen sich übernehmen, statt sie abzutippen – im
