@@ -219,6 +219,22 @@ try {
 	const starts = (await gql(sh, `query($d: Int!, $e: Int!) { dayStarts(dayId: $d) { personId locationId } people(eventId: $e) { id } }`, { d: day.id, e: dmun.id })).data;
 	check('Shuttle-Rolle: sieht Startorte und Personenliste', starts?.dayStarts?.[0]?.locationId === locYear.id && ids(starts.people).includes(pDmun.id), starts);
 	check('Leserolle ohne Shuttles: sieht keine Startorte', ((await gql(r, `query($d: Int!) { dayStarts(dayId: $d) { id } }`, { d: day.id })).data?.dayStarts ?? []).length === 0);
+	// ---- Fahrzeuge ----
+	{
+		const make = (s: typeof sh, e = dmun.id) => gql(s, `mutation($e: Int!) { createVehicle(eventId: $e, name: "Check-Bus", seats: 2) }`, { e });
+		const made = await make(sh);
+		const bus = made.data?.createVehicle;
+		check('Fahrzeug: Shuttle-Rolle legt an, Leserolle und fremde Veranstaltung nicht', !!bus && !!(await make(r)).errors && !!(await make(sh, munsh.id)).errors, made);
+		check('Fahrzeug: Leserolle sieht es, Fremde nicht', ids((await gql(r, `query($e: Int!) { vehicles(eventId: $e) { id } }`, { e: dmun.id })).data?.vehicles).includes(bus) && ((await gql(nobody, `query($e: Int!) { vehicles(eventId: $e) { id } }`, { e: dmun.id })).data?.vehicles ?? []).length === 0);
+		check('Fahrzeug: 0 Plätze wird abgelehnt, Leserolle darf nicht ändern', !!(await gql(sh, `mutation($i: Int!) { updateVehicle(id: $i, name: "x", seats: 0) }`, { i: bus })).errors && !!(await gql(r, `mutation($i: Int!) { deleteVehicle(id: $i) }`, { i: bus })).errors);
+		const { createEvent: other } = await must(admin, `mutation { createEvent(project: "munbw", year: 2091, kind: "vbt") { id } }`);
+		created.events.push(other.id);
+		const { createVehicle: foreign } = await must(admin, `mutation($e: Int!) { createVehicle(eventId: $e, name: "Fremd", seats: 3) }`, { e: other.id });
+		const useVehicle = (v: number) => gql(admin, `mutation($d: [Int!]!, $v: Int!, $l: Int!) { createItem(dayIds: $d, title: "Check-Fahrt", time: "11:00", fromLocationId: $l, locationId: ${locEvent.id}, vehicleId: $v) }`, { d: [day.id], v, l: locYear.id });
+		check('Fahrzeug: im Programmpunkt nur aus derselben Veranstaltung', !(await useVehicle(bus)).errors && !!(await useVehicle(foreign)).errors);
+		check('Fahrzeug löschen geht', !(await gql(sh, `mutation($i: Int!) { deleteVehicle(id: $i) }`, { i: bus })).errors);
+	}
+
 	const { createDay: day2 } = await must(admin, `mutation($e: Int!) { createDay(eventId: $e, label: "Check-Tag 2") { id } }`, { e: dmun.id });
 	await must(sh, `mutation($f: Int!, $t: Int!) { copyDayStarts(fromDayId: $f, toDayId: $t) }`, { f: day.id, t: day2.id });
 	const copied = (await must(sh, `query($d: Int!) { dayStarts(dayId: $d) { personId locationId } }`, { d: day2.id })).dayStarts;

@@ -11,6 +11,7 @@ export interface ItemState {
 	locationId: number | null;
 	fromLocationId: number | null;
 	shuttleDetail: ScheduleItem['shuttleDetail'];
+	vehicleId: number | null;
 	teamInfo: boolean;
 	info: boolean;
 	people: { id: number; driver: boolean }[];
@@ -32,6 +33,7 @@ const LABEL = {
 	locationId: 'Ort',
 	fromLocationId: 'Startort',
 	shuttleDetail: 'Slack-Nachricht',
+	vehicleId: 'Fahrzeug',
 	teamInfo: 'Team-Info',
 	info: 'Nur Hinweis'
 };
@@ -54,6 +56,7 @@ export interface Names {
 	person: (id: number) => string;
 	location: (id: number) => string;
 	day: (id: number) => string;
+	vehicle: (id: number) => string;
 }
 
 export function describeChanges(before: ItemState, after: ItemState, names: Names): string[] {
@@ -62,6 +65,7 @@ export function describeChanges(before: ItemState, after: ItemState, names: Name
 		if (typeof v === 'boolean') return v ? 'ja' : 'nein';
 		if (v == null || v === '') return '–';
 		if (k === 'dayId') return names.day(v as number);
+		if (k === 'vehicleId') return names.vehicle(v as number);
 		if (k === 'locationId' || k === 'fromLocationId') return names.location(v as number);
 		return String(v);
 	};

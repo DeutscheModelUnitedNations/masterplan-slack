@@ -102,19 +102,19 @@ schemaBuilder.mutationFields((t) => {
 		// ---- Personen ----
 		createPerson: t.drizzleField({
 			type: PersonRef,
-			args: { eventId: id(), name: t.arg.string({ required: true }), email: t.arg.string() },
-			resolve: async (query, _root, { eventId, name, email }, ctx) => {
+			args: { eventId: id(), name: t.arg.string({ required: true }), email: t.arg.string(), noDriving: t.arg.boolean() },
+			resolve: async (query, _root, { eventId, name, email, noDriving }, ctx) => {
 				requirePermission(ctx.access, 'people.edit', eventId);
-				const person = await createPerson(eventId, name, email);
+				const person = await createPerson(eventId, name, email, Boolean(noDriving));
 				return db.query.people.findFirst(query(await readPerson(ctx, person.id))).then(assertFindFirstExists);
 			}
 		}),
 		updatePerson: t.field({
 			type: 'Boolean',
-			args: { id: id(), name: t.arg.string({ required: true }), email: t.arg.string() },
+			args: { id: id(), name: t.arg.string({ required: true }), email: t.arg.string(), noDriving: t.arg.boolean() },
 			resolve: async (_root, args, ctx) => {
 				await requireOn(ctx.access, 'people.edit', 'person', args.id);
-				return done(updatePerson(args.id, args.name, args.email));
+				return done(updatePerson(args.id, args.name, args.email, args.noDriving));
 			}
 		}),
 		// presences: Presence[] ($lib/presence), ersetzt die bisherigen in dieser Veranstaltung. Die eigenen

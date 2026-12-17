@@ -15,6 +15,7 @@ export const relations = defineRelations(schema, (r) => ({
 		items: r.many.scheduleItems(),
 		locations: r.many.locations(),
 		groups: r.many.groups(),
+		vehicles: r.many.vehicles(),
 		mutedWarnings: r.many.mutedWarnings()
 	},
 	mutedWarnings: {
@@ -41,7 +42,12 @@ export const relations = defineRelations(schema, (r) => ({
 		event: r.one.events({ from: r.scheduleItems.eventId, to: r.events.id, optional: false }),
 		location: r.one.locations({ from: r.scheduleItems.locationId, to: r.locations.id, alias: 'item_location' }),
 		fromLocation: r.one.locations({ from: r.scheduleItems.fromLocationId, to: r.locations.id, alias: 'item_from_location' }),
+		vehicle: r.one.vehicles({ from: r.scheduleItems.vehicleId, to: r.vehicles.id }),
 		assignments: r.many.scheduleAssignments()
+	},
+	vehicles: {
+		event: r.one.events({ from: r.vehicles.eventId, to: r.events.id, optional: false }),
+		items: r.many.scheduleItems()
 	},
 	scheduleAssignments: {
 		item: r.one.scheduleItems({ from: r.scheduleAssignments.itemId, to: r.scheduleItems.id, optional: false }),

@@ -198,6 +198,12 @@ export type Events = {
   shuttleLateMinutes: Int,
   shuttleSlack: ShuttleslackEnum,
   shuttleSlackLead: Int,
+  vehicles: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: VehiclesOrderInputArgument | null | undefined,
+    where?: VehiclesWhereInputArgument | null | undefined
+  }) => Vehicles[],
   year: Int    
 };
 		
@@ -229,7 +235,8 @@ export type EventsWhereInputArgument = {
   shuttleAlertChannel?: StringWhereInputArgument | null | undefined,
   shuttleLateMinutes?: IntWhereInputArgument | null | undefined,
   shuttleSlack?: ShuttleslackEnum | null | undefined,
-  shuttleSlackLead?: IntWhereInputArgument | null | undefined    
+  shuttleSlackLead?: IntWhereInputArgument | null | undefined,
+  vehicles?: VehiclesWhereInputArgument | null | undefined    
 };
 		
 export type Float = number;
@@ -525,7 +532,8 @@ export type Mutation = {
     teamInfo?: Boolean | null | undefined,
     time?: String | null | undefined,
     timeNote?: String | null | undefined,
-    title: String
+    title: String,
+    vehicleId?: Int | null | undefined
   }) => Int[],
   createLocation: (p: {
     address?: String | null | undefined,
@@ -537,7 +545,8 @@ export type Mutation = {
   createPerson: (p: {
     email?: String | null | undefined,
     eventId: Int,
-    name: String
+    name: String,
+    noDriving?: Boolean | null | undefined
   }) => People,
   createRole: (p: {
     name: String,
@@ -548,6 +557,12 @@ export type Mutation = {
     email: String,
     roleId: Int
   }) => Roleassignments,
+  createVehicle: (p: {
+    eventId: Int,
+    name: String,
+    plate?: String | null | undefined,
+    seats: Int
+  }) => Int,
   deleteDay: (p: {
     id: Int
   }) => Boolean,
@@ -570,6 +585,9 @@ export type Mutation = {
     id: Int
   }) => Boolean,
   deleteRoleAssignment: (p: {
+    id: Int
+  }) => Boolean,
+  deleteVehicle: (p: {
     id: Int
   }) => Boolean,
   importMasterplan: (p: {
@@ -703,7 +721,8 @@ export type Mutation = {
     teamInfo?: Boolean | null | undefined,
     time?: String | null | undefined,
     timeNote?: String | null | undefined,
-    title: String
+    title: String,
+    vehicleId?: Int | null | undefined
   }) => JSON | null,
   updateLocation: (p: {
     address?: String | null | undefined,
@@ -715,12 +734,19 @@ export type Mutation = {
   updatePerson: (p: {
     email?: String | null | undefined,
     id: Int,
-    name: String
+    name: String,
+    noDriving?: Boolean | null | undefined
   }) => Boolean,
   updateRole: (p: {
     id: Int,
     name: String,
     permissions: String[]
+  }) => Boolean,
+  updateVehicle: (p: {
+    id: Int,
+    name: String,
+    plate?: String | null | undefined,
+    seats: Int
   }) => Boolean    
 };
 		
@@ -783,6 +809,7 @@ export type People = {
     where?: GroupmembersWhereInputArgument | null | undefined
   }) => Groupmembers[],
   name: String,
+  noDriving: Boolean,
   presences: JSON    
 };
 		
@@ -791,6 +818,7 @@ export type PeopleOrderInputArgument = {
   email?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
   name?: SortingParameter | null | undefined,
+  noDriving?: SortingParameter | null | undefined,
   presences?: SortingParameter | null | undefined    
 };
 		
@@ -806,6 +834,7 @@ export type PeopleWhereInputArgument = {
   id?: IntWhereInputArgument | null | undefined,
   memberships?: GroupmembersWhereInputArgument | null | undefined,
   name?: StringWhereInputArgument | null | undefined,
+  noDriving?: BooleanWhereInputArgument | null | undefined,
   presences?: JSONWhereInputArgument | null | undefined    
 };
 		
@@ -916,7 +945,10 @@ export type Query = {
   }) => SlackStatus,
   slackUsers: (p?: {
     workspace?: String | null | undefined
-  }) => SlackUser[]    
+  }) => SlackUser[],
+  vehicles: (p: {
+    eventId: Int
+  }) => Vehicles[]    
 };
 		
 export type Roleassignments = {
@@ -1112,7 +1144,12 @@ export type Scheduleitems = {
   timeNote: String | null,
   title: String,
   updatedAt: DateTime | null,
-  updatedBy: String | null    
+  updatedBy: String | null,
+  vehicle: (p?: {
+    orderBy?: VehiclesOrderInputArgument | null | undefined,
+    where?: VehiclesWhereInputArgument | null | undefined
+  }) => Vehicles | null,
+  vehicleId: Int | null    
 };
 		
 export type ScheduleitemsOrderInputArgument = {
@@ -1135,7 +1172,8 @@ export type ScheduleitemsOrderInputArgument = {
   timeNote?: SortingParameter | null | undefined,
   title?: SortingParameter | null | undefined,
   updatedAt?: SortingParameter | null | undefined,
-  updatedBy?: SortingParameter | null | undefined    
+  updatedBy?: SortingParameter | null | undefined,
+  vehicleId?: SortingParameter | null | undefined    
 };
 		
 export type ScheduleitemsWhereInputArgument = {
@@ -1166,7 +1204,9 @@ export type ScheduleitemsWhereInputArgument = {
   timeNote?: StringWhereInputArgument | null | undefined,
   title?: StringWhereInputArgument | null | undefined,
   updatedAt?: DateTimeWhereInputArgument | null | undefined,
-  updatedBy?: StringWhereInputArgument | null | undefined    
+  updatedBy?: StringWhereInputArgument | null | undefined,
+  vehicle?: VehiclesWhereInputArgument | null | undefined,
+  vehicleId?: IntWhereInputArgument | null | undefined    
 };
 		
 export type ScopeEnum = "event" | "project" | "year";
@@ -1250,6 +1290,45 @@ export type Subscription = {
     orderBy?: EditionsOrderInputArgument | null | undefined,
     where?: EditionsWhereInputArgument | null | undefined
   }) => Editions[]    
+};
+		
+export type Vehicles = {
+  event: (p?: {
+    orderBy?: EventsOrderInputArgument | null | undefined,
+    where?: EventsWhereInputArgument | null | undefined
+  }) => Events,
+  eventId: Int,
+  id: Int,
+  items: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: ScheduleitemsOrderInputArgument | null | undefined,
+    where?: ScheduleitemsWhereInputArgument | null | undefined
+  }) => Scheduleitems[],
+  name: String,
+  plate: String | null,
+  seats: Int    
+};
+		
+export type VehiclesOrderInputArgument = {
+  eventId?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  name?: SortingParameter | null | undefined,
+  plate?: SortingParameter | null | undefined,
+  seats?: SortingParameter | null | undefined    
+};
+		
+export type VehiclesWhereInputArgument = {
+  AND?: VehiclesWhereInputArgument[] | undefined,
+  NOT?: VehiclesWhereInputArgument | null | undefined,
+  OR?: VehiclesWhereInputArgument[] | undefined,
+  event?: EventsWhereInputArgument | null | undefined,
+  eventId?: IntWhereInputArgument | null | undefined,
+  id?: IntWhereInputArgument | null | undefined,
+  items?: ScheduleitemsWhereInputArgument | null | undefined,
+  name?: StringWhereInputArgument | null | undefined,
+  plate?: StringWhereInputArgument | null | undefined,
+  seats?: IntWhereInputArgument | null | undefined    
 };
 		
 export const defaultOptions: ConstructorParameters<Client>[0] = {

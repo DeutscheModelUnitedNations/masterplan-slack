@@ -61,6 +61,10 @@ abilityBuilder.personDayStarts.allow('read').when((ctx) => {
 	return r === 'all' ? 'allow' : { where: { day: { eventId: { in: r.events } } } };
 });
 
+// Fahrzeuge: im Ablaufplan auswählbar, im Lagebild gepflegt.
+abilityBuilder.vehicles.allow('read').when((ctx) => inEvents(anyOf(ctx, ['schedule.read', 'shuttles.read'])));
+abilityBuilder.vehicles.allow(['update', 'delete']).when((ctx) => inEvents(ctx.reach('shuttles.edit')));
+
 abilityBuilder.mutedWarnings.allow('read').when((ctx) => inEvents(ctx.reach('shuttles.read')));
 
 // Ablaufplan und Gruppen brauchen die Personenliste zum Einteilen.

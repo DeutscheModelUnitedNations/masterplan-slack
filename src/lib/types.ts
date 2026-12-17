@@ -91,7 +91,20 @@ export interface Person {
 	email: string | null;
 	// Zeiträume, in denen die Person in der gewählten Veranstaltung da ist; leer = immer
 	presences: Presence[];
+	// „Kann/Will nicht fahren“
+	noDriving: boolean;
 }
+
+// Fahrzeug für Shuttles; seats zählt alle Eingeteilten
+export interface Vehicle {
+	id: number;
+	eventId: number;
+	name: string;
+	seats: number;
+	plate: string | null;
+}
+
+export const vehicleLabel = (v: Pick<Vehicle, 'name' | 'plate'>) => (v.plate ? `${v.name} (${v.plate})` : v.name);
 
 export interface ScheduleDay {
 	id: number;
@@ -142,6 +155,9 @@ export interface ScheduleItem {
 	fromLocationId: number | null;
 	// Was die Slack-Nachricht zu diesem Shuttle nennt (siehe SHUTTLE_DETAILS)
 	shuttleDetail: 'line' | 'driver' | 'roles' | 'all';
+	// Nur bei Shuttles
+	vehicleId: number | null;
+	vehicle: Vehicle | null;
 	// Voller Pfad "Landtag › Plenarsaal" bzw. bei Shuttles "Hotel → Landtag", für Anzeige und Slack
 	locationLabel: string | null;
 	teamInfo: boolean;

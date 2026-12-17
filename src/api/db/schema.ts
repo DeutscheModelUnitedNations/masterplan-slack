@@ -86,7 +86,9 @@ export const people = snakeCase.table(
 		email: text(),
 		// Wann die Person da ist, je Veranstaltung: { [eventId]: Presence[] } ($lib/presence). Fehlt die
 		// Veranstaltung oder ist die Liste leer = immer da. Gelesen und ersetzt wird je Veranstaltung im Ganzen.
-		presences: jsonb().$type<Record<string, Presence[]>>().notNull().default({})
+		presences: jsonb().$type<Record<string, Presence[]>>().notNull().default({}),
+		// „Kann/Will nicht fahren“: am Steuer eines Shuttles gibt es dann eine Warnung
+		noDriving: boolean().notNull().default(false)
 	},
 	(t) => [
 		unique('people_edition_name').on(t.editionId, t.name),
@@ -152,6 +154,8 @@ export const scheduleItems = snakeCase.table(
 		locationId: integer().references(() => locations.id, { onDelete: 'set null' }),
 		// Gesetzt = Shuttle von hier nach locationId. Wo eine Person ist, ergibt sich aus ihren Shuttles.
 		fromLocationId: integer().references(() => locations.id, { onDelete: 'set null' }),
+		// Nur bei Shuttles: welches Fahrzeug fährt (Sitzplätze, Kennzeichen)
+		vehicleId: integer().references((): AnyPgColumn => vehicles.id, { onDelete: 'set null' }),
 		shuttleDetail: shuttleDetail().notNull().default('all'),
 		// Shuttle-Status mit Login-E-Mail, wer getippt hat (zum Nachvollziehen und Zurücknehmen).
 		departedAt: timestamp({ withTimezone: true }),
@@ -296,6 +300,21 @@ export const shuttleAlerts = snakeCase.table(
 		key: text().notNull()
 	},
 	(t) => [unique('shuttle_alerts_event_key').on(t.eventId, t.key)]
+);
+
+// Fahrzeuge einer Veranstaltung für Shuttles. Sitzplätze zählen alle Eingeteilten, auch Fahrer*innen.
+export const vehicles = snakeCase.table(
+	'vehicles',
+	{
+		id: id(),
+		eventId: integer()
+			.notNull()
+			.references(() => events.id, { onDelete: 'cascade' }),
+		name: text().notNull(),
+		seats: smallint().notNull(),
+		plate: text()
+	},
+	(t) => [index('vehicles_event').on(t.eventId), check('vehicles_seats', sql`${t.seats} between 1 and 99`)]
 );
 
 // Stummgeschaltete Lagebild-Warnungen. Der Schlüssel enthält die beteiligten Daten (siehe

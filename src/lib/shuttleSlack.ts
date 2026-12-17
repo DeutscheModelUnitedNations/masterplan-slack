@@ -3,7 +3,7 @@
 import { routeUrls } from './locations';
 import { plannedEnd, type Warning } from './positions';
 import { DELAYS, delayText, isShuttle, shuttleDetailText } from './shuttles';
-import { timeLabel, type ScheduleItem } from './types';
+import { timeLabel, vehicleLabel, type ScheduleItem } from './types';
 import { parseMinutes } from './utils/dates';
 
 export type ShuttleSlackMode = 'off' | 'test' | 'live';
@@ -20,7 +20,7 @@ export const ACTIONS = {
 
 type Trip = Pick<
 	ScheduleItem,
-	'id' | 'time' | 'endTime' | 'timeNote' | 'title' | 'locationLabel' | 'location' | 'shuttleDetail' | 'personIds' | 'driverIds' | 'missedIds' | 'addedIds' | 'departedAt' | 'arrivedAt' | 'delayMinutes'
+	'id' | 'time' | 'endTime' | 'timeNote' | 'title' | 'locationLabel' | 'location' | 'shuttleDetail' | 'vehicle' | 'personIds' | 'driverIds' | 'missedIds' | 'addedIds' | 'departedAt' | 'arrivedAt' | 'delayMinutes'
 >;
 
 // Danach wird nicht mehr erinnert: sonst löste das Einschalten alte Fahrten des Tages aus.
@@ -108,7 +108,8 @@ export function renderTrip(
 	const blocks: Record<string, unknown>[] = [];
 	if (opts.note) blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: cut(`:test_tube: ${esc(opts.note)}`, 2900) }] });
 	if (reminder) blocks.push(section(reminder));
-	blocks.push(section([`:minibus: *${esc(route)}*`, esc(trip.title), detail ? esc(detail) : ''].filter(Boolean).join('\n')));
+	const vehicle = trip.vehicle ? `Fahrzeug: ${vehicleLabel(trip.vehicle)}` : '';
+	blocks.push(section([`:minibus: *${esc(route)}*`, esc(trip.title), vehicle && esc(vehicle), detail ? esc(detail) : ''].filter(Boolean).join('\n')));
 	const links = trip.arrivedAt ? null : routeUrls(trip.location);
 	if (links) blocks.push(section(`:round_pushpin: Ziel: ${esc(trip.location!.address ?? trip.location!.name)}\nRoute starten: <${esc(links.google)}|Google Maps> · <${esc(links.apple)}|Apple Karten>`));
 	if (changes.length) blocks.push(section(`${trip.personIds.length - trip.missedIds.length} von ${trip.personIds.length} dabei · ${esc(changes.join(' · '))}`));
@@ -245,7 +246,7 @@ export function dueAlerts(
 		const planned = w.kind === 'late_arrival' ? plannedEnd(item) : parseMinutes(item.time);
 		if (w.kind === 'late_departure' || w.kind === 'late_arrival') {
 			if (near(planned == null ? null : planned + item.delayMinutes, 0, 120)) add(w.key, `:alarm_clock: ${esc(w.text)}`);
-		} else if (w.kind !== 'overlap' && w.kind !== 'double_booked' && w.kind !== 'absent' && near(planned, 30, 30)) {
+		} else if ((w.kind === 'plan_mismatch' || w.kind === 'live_mismatch' || w.kind === 'chain') && near(planned, 30, 30)) {
 			// Plan- und Live-Warnung zur selben Person und zum selben Punkt sind dieselbe Meldung.
 			add(`place:${w.personId}:${w.itemId}`, `:round_pushpin: ${esc(w.text)}`);
 		}

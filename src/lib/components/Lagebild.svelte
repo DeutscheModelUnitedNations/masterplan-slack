@@ -28,6 +28,7 @@
 	import Segmented from './Segmented.svelte';
 	import SidePanel from './SidePanel.svelte';
 	import DayChart from './DayChart.svelte';
+	import VehiclesEditor from './VehiclesEditor.svelte';
 
 	let {
 		people,
@@ -607,5 +608,7 @@
 				</div>
 			{/if}
 		{/if}
+
+		{#if eventId}<VehiclesEditor {eventId} onChange={load} />{/if}
 	</SidePanel>
 {/if}

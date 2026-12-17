@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { describeChanges, mergeStates, sameState, type ItemState } from '../src/lib/itemState';
 
-const names = { person: (id: number) => `P${id}`, location: (id: number) => `O${id}`, day: (id: number) => `T${id}` };
-const base: ItemState = { dayId: 1, time: '08:00', endTime: null, timeNote: null, title: 'Sitzung', locationId: 1, fromLocationId: null, shuttleDetail: 'all', teamInfo: false, info: false, people: [{ id: 1, driver: false }, { id: 2, driver: false }] };
+const names = { person: (id: number) => `P${id}`, location: (id: number) => `O${id}`, day: (id: number) => `T${id}`, vehicle: (id: number) => `F${id}` };
+const base: ItemState = { dayId: 1, time: '08:00', endTime: null, timeNote: null, title: 'Sitzung', locationId: 1, fromLocationId: null, shuttleDetail: 'all', vehicleId: null, teamInfo: false, info: false, people: [{ id: 1, driver: false }, { id: 2, driver: false }] };
 
 assert.ok(sameState(base, { ...base, people: [...base.people].reverse() }), 'Reihenfolge der Personen ist egal');
 assert.ok(!sameState(base, { ...base, people: [{ id: 1, driver: true }, { id: 2, driver: false }] }), 'Fahrer*in zählt');

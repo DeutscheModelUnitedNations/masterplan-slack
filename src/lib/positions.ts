@@ -16,7 +16,7 @@ import { parseMinutes } from './utils/dates';
 type Item = Pick<
 	ScheduleItem,
 	'id' | 'time' | 'endTime' | 'timeNote' | 'title' | 'locationId' | 'fromLocationId' | 'locationLabel' | 'sortOrder' | 'personIds' | 'missedIds' | 'info'
-> & { departedAt: unknown; arrivedAt: unknown; delayMinutes?: number };
+> & { departedAt: unknown; arrivedAt: unknown; delayMinutes?: number; driverIds?: number[]; vehicle?: { id: number; name: string; seats: number } | null };
 
 export interface DayInput {
 	id: number;
@@ -28,9 +28,9 @@ export interface DayInput {
 
 export type Position = { kind: 'at'; locationId: number } | { kind: 'transit'; itemId: number } | { kind: 'unknown' };
 
-export type WarningKind = 'plan_mismatch' | 'live_mismatch' | 'chain' | 'overlap' | 'double_booked' | 'absent' | 'late_departure' | 'late_arrival';
+export type WarningKind = 'plan_mismatch' | 'live_mismatch' | 'chain' | 'overlap' | 'double_booked' | 'absent' | 'no_driving' | 'overbooked' | 'vehicle_double' | 'late_departure' | 'late_arrival';
 // Planungswarnungen hängen nicht an der Uhrzeit und erscheinen auch im Ablaufplan-Editor.
-export const PLANNING_KINDS: WarningKind[] = ['plan_mismatch', 'chain', 'overlap', 'double_booked', 'absent'];
+export const PLANNING_KINDS: WarningKind[] = ['plan_mismatch', 'chain', 'overlap', 'double_booked', 'absent', 'no_driving', 'overbooked', 'vehicle_double'];
 
 // Teil eines Warnungstexts: Klartext, Person oder Programmpunkt (im Lagebild als Link).
 export type WarningPart = string | { personId: number; text: string } | { itemId: number; text: string };
@@ -177,7 +177,7 @@ function doubleBookings(items: Item[], people: { id: number; name: string }[], i
 	return [...far, ...near];
 }
 
-export function situation(days: DayInput[], dayId: number, people: { id: number; name: string; presences?: Presence[] }[], index: LocationIndex, now: Now, lateMinutes: number) {
+export function situation(days: DayInput[], dayId: number, people: { id: number; name: string; presences?: Presence[]; noDriving?: boolean }[], index: LocationIndex, now: Now, lateMinutes: number) {
 	const idx = days.findIndex((d) => d.id === dayId);
 	if (idx < 0) return { positions: new Map<number, Position>(), starts: new Map<number, number | null>(), warnings: [] as Warning[] };
 	const day = days[idx];
@@ -269,6 +269,25 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 	}
 
 	warnings.push(...doubleBookings(day.items, people, index, when));
+
+	// Fahrzeuge: am Steuer, wer nicht fahren kann/will; überbucht; dasselbe Fahrzeug zweimal zur gleichen Zeit.
+	const trip = (i: Item) => ({ itemId: i.id, text: shuttleName(i) });
+	const noDriving = new Map(people.filter((p) => p.noDriving).map((p) => [p.id, p.name]));
+	const trips = day.items.filter(isShuttle).sort(byTime);
+	for (const [n, sh] of trips.entries()) {
+		for (const id of sh.driverIds ?? []) {
+			const name = noDriving.get(id);
+			if (name) warnings.push({ key: `no_driving:${id}:${sh.id}`, kind: 'no_driving', personId: id, itemId: sh.id, ...say({ personId: id, text: name }, ': kann/will nicht fahren, sitzt aber am Steuer von Shuttle ', trip(sh), '.') });
+		}
+		const v = sh.vehicle;
+		if (!v) continue;
+		const riding = sh.personIds.filter((id) => !sh.missedIds.includes(id)).length;
+		if (riding > v.seats)
+			warnings.push({ key: `overbooked:${sh.id}:${v.id}:${v.seats}:${riding}`, kind: 'overbooked', personId: null, itemId: sh.id, ...say('Shuttle ', trip(sh), `: ${riding} Personen, aber ${v.name} hat ${v.seats} Plätze.`) });
+		for (const o of trips.slice(n + 1))
+			if (o.vehicle?.id === v.id && overlaps(sh, o))
+				warnings.push({ key: `vehicle_double:${sh.id}:${o.id}:${sh.time}-${sh.endTime}:${o.time}-${o.endTime}`, kind: 'vehicle_double', personId: null, itemId: o.id, ...say(`${v.name} ist zur gleichen Zeit für zwei Fahrten eingeteilt: `, trip(sh), ' und ', trip(o), '.') });
+	}
 
 	// Verspätet: nicht losgefahren X Minuten nach Beginn bzw. nicht angekommen X Minuten nach Ende.
 	if (day.date && day.date <= now.date) {

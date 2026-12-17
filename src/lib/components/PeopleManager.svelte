@@ -38,7 +38,7 @@
 			.join(', ');
 
 	// ---- Seitenpanel: person null = neu ----------------------------------------
-	let form = $state<{ person: Person | null; name: string; email: string; presences: PresenceRow[] } | null>(null);
+	let form = $state<{ person: Person | null; name: string; email: string; noDriving: boolean; presences: PresenceRow[] } | null>(null);
 	let saving = $state(false);
 	// Nur ein Vorschlag auf Knopfdruck - die Adresse entscheidet, wer den Plan sieht.
 	const suggestion = $derived.by(() => {
@@ -46,7 +46,7 @@
 		return local && !form?.email.trim() ? `${local}@dmun.de` : '';
 	});
 	const presencesChanged = () => form != null && JSON.stringify(form.presences) !== JSON.stringify((form.person?.presences ?? []).map(toRow));
-	const dirty = $derived(form != null && !saving && (form.name !== (form.person?.name ?? '') || form.email !== (form.person?.email ?? '') || presencesChanged()));
+	const dirty = $derived(form != null && !saving && (form.name !== (form.person?.name ?? '') || form.email !== (form.person?.email ?? '') || form.noDriving !== (form.person?.noDriving ?? false) || presencesChanged()));
 
 	// Einfache Formatprüfung gegen Tippfehler; ein leeres Feld ist gültig.
 	const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -55,7 +55,7 @@
 	async function open(person: Person | null) {
 		if (!(await leavePanel())) return;
 		mergeIntoId = null;
-		form = { person, name: person?.name ?? '', email: person?.email ?? '', presences: (person?.presences ?? []).map(toRow) };
+		form = { person, name: person?.name ?? '', email: person?.email ?? '', noDriving: person?.noDriving ?? false, presences: (person?.presences ?? []).map(toRow) };
 		navigate({ offen: person?.id ?? null });
 	}
 
@@ -70,7 +70,7 @@
 		const { person, name, email } = form;
 		const presences = presencesChanged() ? form.presences.map(fromRow) : null;
 		const id = eventId;
-		const input = { name: name.trim(), email: email.trim() || null };
+		const input = { name: name.trim(), email: email.trim() || null, noDriving: form.noDriving };
 		saving = true;
 		const ok = await act(async () => {
 			let personId = person?.id;
@@ -221,6 +221,11 @@
 				{/if}
 				<p class="text-base-content/70 text-sm">Wer sich mit genau dieser Adresse anmeldet, sieht den Plan dieser Person. Auch Slack-Nachrichten gehen zuerst an sie.</p>
 			</div>
+
+			<label class="flex cursor-pointer items-start gap-2 text-sm">
+				<input type="checkbox" class="checkbox checkbox-sm checkbox-primary mt-0.5" bind:checked={form.noDriving} />
+				<span class="flex flex-col"><span>Kann/Will nicht fahren</span><span class="text-base-content/70">Am Steuer eines Shuttles gibt es dann eine Warnung.</span></span>
+			</label>
 
 			<div class="flex flex-col gap-2">
 				<h3 class="text-sm font-bold">Anwesenheit <span class="text-base-content/70 font-normal">in dieser Veranstaltung</span></h3>

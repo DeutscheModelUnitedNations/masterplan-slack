@@ -35,19 +35,20 @@ export async function listPeople(eventId: number): Promise<Person[]> {
 	return rows.map((p) => ({ ...p, presences: p.presences[eventId] ?? [] }));
 }
 
-export async function createPerson(eventId: number, name: unknown, email: unknown): Promise<Person> {
+export async function createPerson(eventId: number, name: unknown, email: unknown, noDriving = false): Promise<Person> {
 	const { editionId } = await getEvent(eventId);
 	try {
-		const [row] = await db.insert(people).values({ editionId, name: requireName(name), email: normalizeEmail(email) }).returning();
+		const [row] = await db.insert(people).values({ editionId, name: requireName(name), email: normalizeEmail(email), noDriving }).returning();
 		return { ...row, presences: [] };
 	} catch (e) {
 		rethrowDuplicate(e);
 	}
 }
 
-export async function updatePerson(id: number, name: unknown, email: unknown): Promise<void> {
+// noDriving weggelassen: bleibt, wie es ist
+export async function updatePerson(id: number, name: unknown, email: unknown, noDriving?: boolean | null): Promise<void> {
 	try {
-		await db.update(people).set({ name: requireName(name), email: normalizeEmail(email) }).where(eq(people.id, id));
+		await db.update(people).set({ name: requireName(name), email: normalizeEmail(email), ...(noDriving == null ? {} : { noDriving }) }).where(eq(people.id, id));
 	} catch (e) {
 		rethrowDuplicate(e);
 	}

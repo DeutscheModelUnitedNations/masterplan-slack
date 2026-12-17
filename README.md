@@ -254,6 +254,12 @@ Dazu **Warnungen** (gleiche Ursache bei mehreren Personen = eine Zeile):
 - Shuttle X Minuten nach Beginn nicht losgefahren bzw. nach Ende nicht
   angekommen (X pro Veranstaltung, Standard 10).
 
+**Fahrzeuge** (Name, Sitzplätze, Kennzeichen) legt an, wer `shuttles.edit` hat: im Lagebild unter
+„Einstellungen“, je Veranstaltung. Im Programmpunkt einer Fahrt wählt man das Fahrzeug; es steht
+dann in der Fahrt und in der Slack-Nachricht. Warnungen: **überbucht** (mehr Eingeteilte als Plätze,
+Fahrer\*innen mitgezählt, „nicht mitgefahren“ nicht), **doppelt belegt** (zwei Fahrten zur gleichen
+Zeit), und am Steuer sitzt jemand mit **„Kann/Will nicht fahren“** (Schalter an der Person).
+
 Warnungen lassen sich einzeln **stummschalten** (`shuttles.edit`); ändern sich die
 beteiligten Daten, erscheint die Warnung wieder. Planungswarnungen zeigt auch
 der Ablaufplan-Editor. Pro Shuttle legt „Namen in der Slack-Nachricht“ fest, ob die

@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import type { Group, Location, Person, ScheduleDay, ScheduleItem } from '$lib/types';
+	import { vehicleLabel, type Group, type Location, type Person, type ScheduleDay, type ScheduleItem, type Vehicle } from '$lib/types';
 	import LocationMap from './LocationMap.svelte';
 	import LocationPicker from './LocationPicker.svelte';
 	import PeoplePicker from './PeoplePicker.svelte';
@@ -62,6 +62,14 @@
 	let itemShuttle = $state(start ? isShuttle(start) : false);
 	let itemFromLocationId = $state<number | null>(start?.fromLocationId ?? null);
 	let itemShuttleDetail = $state<ShuttleDetail>(start?.shuttleDetail ?? DEFAULT_SHUTTLE_DETAIL);
+	let itemVehicleId = $state<number | null>(start?.vehicleId ?? null);
+	let vehicles = $state<Vehicle[]>([]);
+	$effect(() => {
+		const eventId = days[0]?.eventId;
+		if (itemShuttle && eventId && !vehicles.length)
+			client.query.vehicles({ __args: { eventId }, id: true, eventId: true, name: true, seats: true, plate: true }).then((v) => (vehicles = v));
+	});
+	const vehicle = $derived(vehicles.find((v) => v.id === itemVehicleId) ?? null);
 	let itemDriverIds = $state<Set<number>>(new Set(start?.driverIds ?? []));
 	let itemTeamInfo = $state(start?.teamInfo ?? false);
 	let itemInfo = $state(start?.info ?? false);
@@ -178,7 +186,8 @@
 	const names: Names = {
 		person: (id) => people.find((p) => p.id === id)?.name ?? '?',
 		location: (id) => locationPath(id, locationIndex) ?? '?',
-		day: (id) => days.find((d) => d.id === id)?.label ?? '?'
+		day: (id) => days.find((d) => d.id === id)?.label ?? '?',
+		vehicle: (id) => vehicles.find((v) => v.id === id)?.name ?? '?'
 	};
 
 	const mine = (): ItemState => ({
@@ -190,6 +199,7 @@
 		locationId: itemLocationId,
 		fromLocationId: itemShuttle ? itemFromLocationId : null,
 		shuttleDetail: itemShuttleDetail,
+		vehicleId: itemShuttle ? itemVehicleId : null,
 		teamInfo: itemTeamInfo,
 		info: !itemShuttle && itemInfo,
 		people: [...itemPersonIds].map((id) => ({ id, driver: itemShuttle && itemDriverIds.has(id) }))
@@ -213,6 +223,7 @@
 		itemShuttle = s.fromLocationId != null;
 		itemFromLocationId = s.fromLocationId;
 		itemShuttleDetail = s.shuttleDetail;
+		itemVehicleId = s.vehicleId;
 		itemTeamInfo = s.teamInfo;
 		itemInfo = s.info;
 		itemPersonIds = new Set(s.people.map((p) => p.id));
@@ -362,6 +373,21 @@
 		{/if}
 	</div>
 
+	{#if itemShuttle}
+		<label class="flex flex-col gap-1">
+			<span class="text-sm font-bold">Fahrzeug <span class="text-base-content/70 font-normal">(optional)</span></span>
+			<select class="select w-full" bind:value={itemVehicleId}>
+				<option value={null}>Kein Fahrzeug</option>
+				{#each vehicles as v (v.id)}<option value={v.id}>{vehicleLabel(v)}, {v.seats} Plätze</option>{/each}
+			</select>
+			{#if vehicle && itemPersonIds.size > vehicle.seats}
+				<span class="text-caution text-sm" role="status"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Überbucht: {itemPersonIds.size} Personen, {vehicle.seats} Plätze.</span>
+			{:else if !vehicles.length}
+				<span class="text-base-content/70 text-sm">Fahrzeuge legst du im Lagebild unter „Einstellungen“ an.</span>
+			{/if}
+		</label>
+	{/if}
+
 	<label class="flex cursor-pointer items-center gap-2 text-sm">
 		<input type="checkbox" class="checkbox checkbox-sm checkbox-primary" bind:checked={itemTeamInfo} /> Team-Info: Eingeteilte sehen, wer noch dabei ist
 	</label>
@@ -406,7 +432,7 @@
 			onToggle={togglePerson}
 			onSet={setPeople}
 			{availabilityOf}
-			summary={itemShuttle ? `${driverCount} am Steuer, ${itemPersonIds.size - driverCount} Mitfahrende` : undefined}
+			summary={itemShuttle ? `${driverCount} am Steuer, ${itemPersonIds.size - driverCount} Mitfahrende${vehicle ? `, ${itemPersonIds.size} von ${vehicle.seats} Plätzen` : ''}` : undefined}
 		>
 			{#snippet extra(p)}
 				{@const clash = overlapping.get(p.id)}
@@ -429,9 +455,9 @@
 				{#if itemShuttle}
 					<button
 						type="button"
-						class="btn btn-sm btn-square {itemDriverIds.has(p.id) ? 'btn-primary' : 'btn-ghost opacity-50'}"
-						title="Fährt dieses Shuttle"
-						aria-label="{p.name} fährt"
+						class="btn btn-sm btn-square {itemDriverIds.has(p.id) ? (p.noDriving ? 'btn-warning' : 'btn-primary') : 'btn-ghost opacity-50'}"
+						title={p.noDriving ? 'Kann/Will nicht fahren' : 'Fährt dieses Shuttle'}
+						aria-label="{p.name} fährt{p.noDriving ? ' (kann/will nicht fahren)' : ''}"
 						aria-pressed={itemDriverIds.has(p.id)}
 						onclick={() => toggleDriver(p.id)}
 					>

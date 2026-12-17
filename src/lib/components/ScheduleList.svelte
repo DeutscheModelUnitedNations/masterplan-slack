@@ -6,7 +6,7 @@
 	import type { Snippet } from 'svelte';
 	import { availability } from '$lib/presence';
 	import { isShuttle } from '$lib/shuttles';
-	import type { Group, Person, ScheduleItem } from '$lib/types';
+	import { vehicleLabel, type Group, type Person, type ScheduleItem } from '$lib/types';
 	import { parseMinutes } from '$lib/utils/dates';
 	import { phaseOf, useNow } from '$lib/utils/now.svelte';
 
@@ -127,10 +127,11 @@
 						<span class={item.info ? '' : 'font-medium'}>{item.title}</span>
 						{#if warnings}<i class="fa-solid fa-triangle-exclamation text-caution ml-1" title={warnings.join('\n')} aria-label="Warnung: {warnings.join(' ')}"></i>{/if}
 					</span>
-					{#if item.locationLabel || item.timeNote || item.teamInfo}
+					{#if item.locationLabel || item.timeNote || item.teamInfo || item.vehicle}
 						<span class="text-base-content/70 flex flex-wrap gap-x-3 text-sm leading-5">
 							{#if item.timeNote}<span>{item.timeNote}</span>{/if}
 							{#if item.locationLabel}<span>{item.locationLabel}</span>{/if}
+							{#if item.vehicle}<span>{vehicleLabel(item.vehicle)}</span>{/if}
 							{#if item.teamInfo && !item.team}<span>Team-Info</span>{/if}
 						</span>
 						{#if item.team?.length}<span class="text-base-content/70 line-clamp-2 text-sm leading-5">Mit {item.team.join(', ')}</span>{/if}

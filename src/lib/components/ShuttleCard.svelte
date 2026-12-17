@@ -10,7 +10,7 @@
 	import { routeUrls } from '$lib/locations';
 	import { canTest, type MessageKind } from '$lib/shuttleSlack';
 	import { DELAYS, delayText } from '$lib/shuttles';
-	import { timeLabel, type ScheduleItem } from '$lib/types';
+	import { timeLabel, vehicleLabel, type ScheduleItem } from '$lib/types';
 
 	let {
 		item,
@@ -99,13 +99,14 @@
 <article class="flex flex-col gap-3 {compact ? '' : 'bg-base-200 p-4'}">
 	{#if compact}
 		<span class="text-sm opacity-70">
-			{item.title}: {drivers} am Steuer, {item.personIds.length - drivers} Mitfahrende{#if item.missedIds.length}, {item.missedIds.length} nicht mitgefahren{/if}{#if item.addedIds.length}, {item.addedIds.length} nachträglich dazu{/if}
+			{item.title}{item.vehicle ? ` (${vehicleLabel(item.vehicle)})` : ''}: {drivers} am Steuer, {item.personIds.length - drivers} Mitfahrende{#if item.missedIds.length}, {item.missedIds.length} nicht mitgefahren{/if}{#if item.addedIds.length}, {item.addedIds.length} nachträglich dazu{/if}
 		</span>
 	{:else}
 	<div class="flex flex-wrap items-start justify-between gap-2">
 		<div class="flex flex-col">
 			<span class="text-sm opacity-70"><strong>{timeLabel(item) || 'Ohne Uhrzeit'}</strong> {item.title}</span>
 			<span class="text-lg font-bold"><i class="fa-solid fa-van-shuttle text-primary mr-1" aria-hidden="true"></i>{item.locationLabel}</span>
+			{#if item.vehicle}<span class="text-sm">{vehicleLabel(item.vehicle)}</span>{/if}
 			<span class="text-sm opacity-70">
 				{drivers} am Steuer, {item.personIds.length - drivers} Mitfahrende{#if item.missedIds.length}, {item.missedIds.length} nicht mitgefahren{/if}{#if item.addedIds.length}, {item.addedIds.length} nachträglich dazu{/if}
 			</span>

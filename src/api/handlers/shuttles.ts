@@ -7,6 +7,9 @@ import { setAssignment, touchItem } from '$api/services/schedule';
 import {
 	addPassengerLive,
 	copyDayStarts,
+	createVehicle,
+	deleteVehicle,
+	updateVehicle,
 	lagebild,
 	muteWarning,
 	parseNow,
@@ -23,7 +26,7 @@ import {
 import { sendTest, setShuttleSlack, tripChanged } from '$api/services/shuttleBot';
 import { changes } from '$api/services/live';
 import { sendAlertTest, setAlertChannel } from '$api/services/shuttleAlerts';
-import { DayStartRef } from './objects';
+import { DayStartRef, VehicleRef } from './objects';
 
 const DENIED = 'Dafür fehlt dir die Berechtigung.';
 // Bearbeiten (alle Shuttles) oder in genau diesem Shuttle eingeteilt, ob am Steuer oder nicht.
@@ -39,6 +42,12 @@ schemaBuilder.queryFields((t) => ({
 		args: { dayId: t.arg.int({ required: true }) },
 		resolve: async (query, _root, { dayId }, ctx) =>
 			db.query.personDayStarts.findMany(query({ ...(await ctx.abilities.personDayStarts.filter('read')).merge({ where: { dayId } }).query.many, orderBy: { id: 'asc' } }))
+	}),
+	vehicles: t.drizzleField({
+		type: [VehicleRef],
+		args: { eventId: t.arg.int({ required: true }) },
+		resolve: async (query, _root, { eventId }, ctx) =>
+			db.query.vehicles.findMany(query({ ...(await ctx.abilities.vehicles.filter('read')).merge({ where: { eventId } }).query.many, orderBy: { name: 'asc', id: 'asc' } }))
 	}),
 	// Positionen, Warnungen (mit `muted`) und Shuttles eines Tages. today/minutes: Browser-Lokalzeit.
 	// JSON: Lagebild (services/shuttles.ts).
@@ -77,6 +86,33 @@ schemaBuilder.mutationFields((t) => {
 				await requirePeopleOfEvent(personIds, eventId);
 				if (locationId != null) await requireSameEvent('location', locationId, eventId);
 				await setDayStarts(dayId, [...new Set(personIds)], locationId ?? null);
+				return true;
+			}
+		}),
+		createVehicle: t.field({
+			type: 'Int',
+			args: { eventId: id(), name: t.arg.string({ required: true }), seats: id(), plate: t.arg.string() },
+			resolve: async (_root, { eventId, ...input }, ctx) => {
+				requirePermission(ctx.access, 'shuttles.edit', eventId);
+				return createVehicle(eventId, input);
+			}
+		}),
+		updateVehicle: t.field({
+			type: 'Boolean',
+			args: { id: id(), name: t.arg.string({ required: true }), seats: id(), plate: t.arg.string() },
+			resolve: async (_root, { id, ...input }, ctx) => {
+				await requireOn(ctx.access, 'shuttles.edit', 'vehicle', id);
+				await updateVehicle(id, input);
+				return true;
+			}
+		}),
+		// Fahrten mit diesem Fahrzeug bleiben, nur ohne Fahrzeug.
+		deleteVehicle: t.field({
+			type: 'Boolean',
+			args: { id: id() },
+			resolve: async (_root, { id }, ctx) => {
+				await requireOn(ctx.access, 'shuttles.edit', 'vehicle', id);
+				await deleteVehicle(id);
 				return true;
 			}
 		}),

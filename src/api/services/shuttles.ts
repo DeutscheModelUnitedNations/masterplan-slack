@@ -13,7 +13,7 @@ import { getDay, listDays, listItems } from './schedule';
 import { viewerOf } from './ownership';
 import { slackReach, type SlackReach } from './shuttleBot';
 
-const { events, locations, mutedWarnings, people, personDayStarts, scheduleAssignments, scheduleItems } = schema;
+const { events, locations, mutedWarnings, people, personDayStarts, scheduleAssignments, scheduleItems, vehicles } = schema;
 
 // Alle Personen müssen zum Jahrgang der Veranstaltung gehören.
 export async function requirePeopleOfEvent(personIds: number[], eventId: number): Promise<void> {
@@ -220,6 +220,26 @@ export async function muteWarning(eventId: number, key: unknown, muted: boolean,
 	if (typeof key !== 'string' || !key || key.length > 2000) error(400, 'Ungültige Warnung.');
 	if (muted) await db.insert(mutedWarnings).values({ eventId, key, mutedBy: email }).onConflictDoNothing();
 	else await db.delete(mutedWarnings).where(and(eq(mutedWarnings.eventId, eventId), eq(mutedWarnings.key, key)));
+}
+
+// ---- Fahrzeuge ----
+function vehicleValues(input: { name: unknown; seats: unknown; plate?: unknown }) {
+	const name = typeof input.name === 'string' ? input.name.trim() : '';
+	if (!name) error(400, 'Das Fahrzeug braucht einen Namen.');
+	const seats = Number(input.seats);
+	if (!Number.isInteger(seats) || seats < 1 || seats > 99) error(400, 'Sitzplätze: 1 bis 99.');
+	const plate = typeof input.plate === 'string' && input.plate.trim() ? input.plate.trim() : null;
+	return { name, seats, plate };
+}
+export async function createVehicle(eventId: number, input: { name: unknown; seats: unknown; plate?: unknown }): Promise<number> {
+	const [row] = await db.insert(vehicles).values({ eventId, ...vehicleValues(input) }).returning({ id: vehicles.id });
+	return row.id;
+}
+export async function updateVehicle(id: number, input: { name: unknown; seats: unknown; plate?: unknown }): Promise<void> {
+	await db.update(vehicles).set(vehicleValues(input)).where(eq(vehicles.id, id));
+}
+export async function deleteVehicle(id: number): Promise<void> {
+	await db.delete(vehicles).where(eq(vehicles.id, id));
 }
 
 export async function setLateMinutes(eventId: number, minutes: number): Promise<void> {

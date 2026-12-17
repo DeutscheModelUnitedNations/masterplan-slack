@@ -136,6 +136,17 @@ const same = (p: number, text: string, kind: WarningKind = 'chain') => ({ key: `
 const grouped = groupWarnings([same(1, ': a'), same(2, ': a'), same(3, ': b'), { ...same(4, 'spät', 'late_departure'), personId: null, parts: ['spät'] }]);
 assert.deepEqual(grouped.map((g) => [g.keys.length, g.parts.map((x) => (typeof x === 'string' ? x : x.text)).join('')]), [[2, 'P1, P2: a'], [1, 'P3: b'], [1, 'spät']]);
 
+// Fahrzeuge und „Kann/Will nicht fahren“
+{
+	const bus = { id: 7, name: 'Bus', seats: 1 };
+	const a = item({ id: 50, time: '14:00', endTime: '14:30', fromLocationId: 1, locationId: 2, personIds: [10, 11], driverIds: [11], vehicle: bus });
+	const b = item({ id: 51, time: '14:15', fromLocationId: 2, locationId: 1, personIds: [], vehicle: bus });
+	const c = item({ id: 52, time: '15:00', fromLocationId: 2, locationId: 1, personIds: [10], missedIds: [], vehicle: bus });
+	const ppl = [people[0], { ...people[1], noDriving: true }];
+	const w = situation([{ ...days[0], items: [a, b, c] }], 100, ppl, index, now, 10).warnings.filter((x) => ['no_driving', 'overbooked', 'vehicle_double'].includes(x.kind));
+	assert.deepEqual(w.map((x) => `${x.kind}:${x.itemId}`), ['no_driving:50', 'overbooked:50', 'vehicle_double:51'], 'c beginnt nach dem Ende von a');
+}
+
 // Ein Tag ohne Datum erbt nichts vom Tag davor.
 {
 	const loose: DayInput = { id: 102, date: null, items: [item({ id: 40, time: '10:00', title: 'Ciao', locationId: 4, personIds: [10] })], starts: new Map() };

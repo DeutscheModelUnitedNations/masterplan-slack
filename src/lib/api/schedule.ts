@@ -30,6 +30,8 @@ export async function fetchItems(dayId: number, locations: Location[]): Promise<
 		locationId: true,
 		fromLocationId: true,
 		shuttleDetail: true,
+		vehicleId: true,
+		vehicle: { id: true, eventId: true, name: true, seats: true, plate: true },
 		departedAt: true,
 		arrivedAt: true,
 		delayMinutes: true,

@@ -50,13 +50,16 @@ schemaBuilder.mutationFields((t) => {
 		fromLocationId: t.arg.int(),
 		// nur bei Shuttles: line | driver | roles | all (Standard), siehe SHUTTLE_DETAILS
 		shuttleDetail: t.arg.string(),
+		// nur bei Shuttles: Fahrzeug derselben Veranstaltung
+		vehicleId: t.arg.int(),
 		teamInfo: t.arg.boolean(),
 		// Hinweis (nur zur Info) statt Termin
 		info: t.arg.boolean(),
 		// Genau diese Einteilung; weggelassen bleibt sie (bzw. neu: niemand)
 		people: t.arg({ type: [ItemPerson] })
 	};
-	const sameEventLocations = async (input: { locationId?: number | null; fromLocationId?: number | null }, eventId: number) => {
+	const sameEventLocations = async (input: { locationId?: number | null; fromLocationId?: number | null; vehicleId?: number | null }, eventId: number) => {
+		if (input.vehicleId) await requireSameEvent('vehicle', input.vehicleId, eventId);
 		if (input.locationId) await requireSameEvent('location', input.locationId, eventId);
 		if (input.fromLocationId) await requireSameEvent('location', input.fromLocationId, eventId);
 	};

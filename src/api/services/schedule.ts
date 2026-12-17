@@ -9,7 +9,7 @@ import { parsePlan, planChanges, type PlanRow } from '$lib/planChanges';
 import { db, schema, type Executor } from '$api/db/db';
 import { listPeople } from './people';
 
-const { locations, sentPlans, scheduleAssignments, scheduleDays, scheduleItems } = schema;
+const { locations, sentPlans, scheduleAssignments, scheduleDays, scheduleItems, vehicles } = schema;
 
 // ---- Tage -------------------------------------------------------------------
 
@@ -83,9 +83,10 @@ const note = (value: unknown) => (typeof value === 'string' && value.trim() ? va
 export async function listItems(dayIds: number[], q: Executor = db): Promise<ScheduleItem[]> {
 	if (dayIds.length === 0) return [];
 	const rows = await q
-		.select({ item: scheduleItems, location: locations })
+		.select({ item: scheduleItems, location: locations, vehicle: vehicles })
 		.from(scheduleItems)
 		.leftJoin(locations, eq(locations.id, scheduleItems.locationId))
+		.leftJoin(vehicles, eq(vehicles.id, scheduleItems.vehicleId))
 		.where(inArray(scheduleItems.dayId, dayIds))
 		.orderBy(asc(scheduleItems.sortOrder), asc(scheduleItems.id));
 	if (rows.length === 0) return [];
@@ -100,7 +101,7 @@ export async function listItems(dayIds: number[], q: Executor = db): Promise<Sch
 				rows.map((r) => r.item.id)
 			)
 		);
-	return rows.map(({ item, location }) => ({
+	return rows.map(({ item, location, vehicle }) => ({
 		id: item.id,
 		dayId: item.dayId,
 		time: hhmm(item.time),
@@ -111,6 +112,8 @@ export async function listItems(dayIds: number[], q: Executor = db): Promise<Sch
 		location: location && { ...location, ...(locationCoords(location.id, index) ?? {}), address: locationAddress(location.id, index) },
 		fromLocationId: item.fromLocationId,
 		shuttleDetail: item.shuttleDetail,
+		vehicleId: item.vehicleId,
+		vehicle,
 		locationLabel: itemLocationLabel(item, index),
 		teamInfo: item.teamInfo,
 		info: item.info,
@@ -133,6 +136,7 @@ export interface ItemInput {
 	locationId?: number | null;
 	fromLocationId?: number | null;
 	shuttleDetail?: unknown;
+	vehicleId?: number | null;
 	teamInfo?: unknown;
 	info?: unknown;
 }
@@ -153,6 +157,7 @@ function itemValues(input: ItemInput) {
 		locationId: input.locationId || null,
 		fromLocationId,
 		shuttleDetail,
+		vehicleId: fromLocationId == null ? null : input.vehicleId || null,
 		teamInfo: Boolean(input.teamInfo),
 		info: fromLocationId == null && Boolean(input.info)
 	};
@@ -208,8 +213,8 @@ export async function updateItem(id: number, dayId: number, input: ItemInput, op
 		if (!row) error(404, 'Programmpunkt nicht gefunden.');
 		if (opts.base) {
 			const assigned = await tx.select({ id: scheduleAssignments.personId, driver: scheduleAssignments.driver }).from(scheduleAssignments).where(eq(scheduleAssignments.itemId, id));
-			const { dayId, timeNote, title, locationId, fromLocationId, shuttleDetail, teamInfo, info } = row;
-			const current: ItemState = { dayId, time: hhmm(row.time), endTime: hhmm(row.endTime), timeNote, title, locationId, fromLocationId, shuttleDetail, teamInfo, info, people: assigned };
+			const { dayId, timeNote, title, locationId, fromLocationId, shuttleDetail, vehicleId, teamInfo, info } = row;
+			const current: ItemState = { dayId, time: hhmm(row.time), endTime: hhmm(row.endTime), timeNote, title, locationId, fromLocationId, shuttleDetail, vehicleId, teamInfo, info, people: assigned };
 			if (!sameState(opts.base, current)) {
 				const name = row.updatedBy ? (await listPeople(row.eventId)).find((p) => p.email === row.updatedBy)?.name : null;
 				return { current, by: name ?? row.updatedBy, at: row.updatedAt };

@@ -5,7 +5,7 @@ import { absoluteMinutes, canTest, dueAlerts, dueKinds, peopleChanges, peopleMod
 
 type Trip = Parameters<typeof dueKinds>[0];
 const trip = (o: Partial<Trip> = {}): Trip => ({
-	id: 1, time: '23:50', endTime: '00:20', timeNote: null, title: 'Shuttle', locationLabel: 'Hotel → <Landtag>', shuttleDetail: 'all', location: null,
+	id: 1, time: '23:50', endTime: '00:20', timeNote: null, title: 'Shuttle', locationLabel: 'Hotel → <Landtag>', shuttleDetail: 'all', vehicle: null, location: null,
 	personIds: [1, 2], driverIds: [1], missedIds: [], addedIds: [], departedAt: null, arrivedAt: null, delayMinutes: 0, ...o
 });
 const D = '2026-03-08';
@@ -46,6 +46,8 @@ assert.ok(done.includes('Ankunft zurücknehmen') && !done.includes('Mitfahrende 
 const gap = show({ personIds: [1, 2, 3], missedIds: [2] }, null);
 assert.ok(gap.includes('Mitfahrende: P3') && gap.includes('2 von 3 dabei · fehlt: P2'), 'Fehlende nicht unter Mitfahrende');
 assert.ok(show({}, 9).includes('nicht mehr eingeteilt') && !show({}, 9).includes('"actions"'));
+
+assert.ok(show({ vehicle: { id: 1, eventId: 1, name: 'Bus 1', seats: 8, plate: 'KI-AB 12' } }, 2).includes('Fahrzeug: Bus 1 (KI-AB 12)'));
 
 const place = { id: 1, eventId: 1, name: 'Landtag', scope: 'event' as const, lat: 54.33, lng: 10.15, address: 'Düsternbrooker Weg 70', parentId: null };
 assert.ok(show({ location: place }, 2).includes('destination=54.33,10.15') && show({ location: place }, 2).includes('Düsternbrooker Weg 70'));
