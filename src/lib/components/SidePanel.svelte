@@ -5,8 +5,8 @@
 -->
 <script lang="ts">
 	import { onMount, untrack, type Snippet } from 'svelte';
-	import { beforeNavigate } from '$app/navigation';
-	import { leavePanel, registerPanel } from '$lib/utils/panel';
+	import { beforeNavigate, goto } from '$app/navigation';
+	import { closePanel, leavePanel, mayLeavePanel, panelDirty, registerPanel } from '$lib/utils/panel';
 	import { isOwnNavigation, whileLeaving } from '$lib/utils/url.svelte';
 
 	let {
@@ -39,14 +39,33 @@
 		};
 	});
 
-	beforeNavigate(({ cancel, willUnload, to }) => {
+	// Der Wechsel kann nicht auf die Antwort warten: erst abbrechen, nach „Verwerfen“ nachholen.
+	// Beim Schließen oder Neuladen des Tabs fragt der Browser selbst, dort ist nichts Eigenes möglich.
+	beforeNavigate(({ cancel, willUnload, to, delta }) => {
 		if (willUnload) {
 			if (dirty) cancel();
-		} else if (!isOwnNavigation(to?.url) && !whileLeaving(leavePanel)) cancel();
+			return;
+		}
+		if (isOwnNavigation(to?.url)) return;
+		if (!panelDirty()) return whileLeaving(closePanel);
+		cancel();
+		mayLeavePanel().then((ok) => {
+			if (!ok) return;
+			whileLeaving(closePanel);
+			if (delta) history.go(delta);
+			else if (to) goto(to.url);
+		});
 	});
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('.modal-open') && leavePanel()} />
+<svelte:window
+	onkeydown={(e) => {
+		if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.modal-open, dialog[open]')) return;
+		// Sonst schließt dasselbe Esc die Rückfrage gleich wieder.
+		e.preventDefault();
+		leavePanel();
+	}}
+/>
 
 <div
 	bind:this={panel}

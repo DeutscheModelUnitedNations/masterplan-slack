@@ -1,5 +1,5 @@
 <!--
-	Personen auswählen: suchen und anhaken, oder eine ganze Gruppe auf einmal. Enter im Suchfeld hakt den
+	Personen auswählen: suchen und anhaken, oder eine ganze Gruppe auf einmal (an und wieder ab). Enter im Suchfeld hakt den
 	ersten Treffer an, so lassen sich mehrere Namen hintereinander tippen. `extra` hängt Hinweise oder
 	Knöpfe an eine Zeile.
 -->
@@ -12,7 +12,7 @@
 		groups = [],
 		selected,
 		onToggle,
-		onAdd,
+		onSet,
 		summary,
 		disabled = false,
 		extra
@@ -21,7 +21,7 @@
 		groups?: Group[];
 		selected: Set<number>;
 		onToggle: (id: number) => void;
-		onAdd?: (ids: number[]) => void;
+		onSet?: (ids: number[], on: boolean) => void;
 		summary?: string;
 		disabled?: boolean;
 		extra?: Snippet<[Person]>;
@@ -45,11 +45,17 @@
 		{/if}
 	</div>
 
-	{#if onAdd && !disabled && groups.length}
-		<div class="flex flex-wrap gap-1.5" role="group" aria-label="Ganze Gruppe hinzufügen">
+	{#if onSet && !disabled && groups.length}
+		<div class="flex flex-wrap gap-1.5" role="group" aria-label="Ganze Gruppe an- oder abwählen">
 			{#each groups.filter((g) => g.personIds.length) as g (g.id)}
 				{@const n = missing(g).length}
-				<button type="button" class="btn btn-xs {n ? 'btn-outline' : 'btn-ghost'}" disabled={!n} onclick={() => onAdd(g.personIds)} title={n ? `${n} Personen hinzufügen` : 'Alle schon dabei'}>
+				<button
+					type="button"
+					class="btn btn-xs {n ? 'btn-outline' : 'btn-primary'}"
+					aria-pressed={!n}
+					onclick={() => onSet(g.personIds, n > 0)}
+					title={n ? `${n} ${n === 1 ? 'Person' : 'Personen'} hinzufügen` : 'Ganze Gruppe abwählen'}
+				>
 					<i class="fa-solid {n ? 'fa-plus' : 'fa-check'}" aria-hidden="true"></i>{g.name}
 				</button>
 			{/each}

@@ -3,6 +3,7 @@
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
 	import { SCOPES, type Group, type Person, type Scope } from '$lib/types';
+	import { confirmDialog } from '$lib/utils/dialogs.svelte';
 	import { leavePanel } from '$lib/utils/panel';
 	import { navigate, useOpen } from '$lib/utils/url.svelte';
 	import PageHead from './PageHead.svelte';
@@ -37,8 +38,8 @@
 		form != null && !saving && (form.name !== (form.group?.name ?? '') || form.scope !== (form.group?.scope ?? 'event') || memberDiff.add.length + memberDiff.remove.length > 0)
 	);
 
-	function open(group: Group | null) {
-		if (!leavePanel()) return;
+	async function open(group: Group | null) {
+		if (!(await leavePanel())) return;
 		form = { group, name: group?.name ?? '', scope: group?.scope ?? 'event', members: new Set(group?.personIds ?? []) };
 		navigate({ offen: group?.id ?? null });
 	}
@@ -76,7 +77,7 @@
 	}
 
 	async function remove(group: Group) {
-		if (!confirm(`Gruppe „${group.name}“ löschen? Die Personen und ihre Einteilungen bleiben.`)) return;
+		if (!(await confirmDialog({ title: `Gruppe „${group.name}“ löschen?`, text: 'Die Personen und ihre Einteilungen bleiben.', confirmLabel: 'Löschen', danger: true }))) return;
 		if (!(await act(() => client.mutate.deleteGroup({ __args: { id: group.id } })))) return;
 		close();
 		reload();

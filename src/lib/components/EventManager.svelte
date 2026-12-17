@@ -8,6 +8,7 @@
 	import { client } from '$lib/api/rumbleClient/client';
 	import { errorMessage } from '$lib/api/call';
 	import { EVENT_KINDS, PROJECTS, editionLabel, eventLabel, type Event, type EventKind, type Project } from '$lib/types';
+	import { confirmDialog } from '$lib/utils/dialogs.svelte';
 	import { leavePanel } from '$lib/utils/panel';
 	import { navigate, useOpen } from '$lib/utils/url.svelte';
 	import SidePanel from './SidePanel.svelte';
@@ -39,8 +40,8 @@
 	const snapshot = (f: Form) => JSON.stringify([f.name, f.project, f.kind, String(f.year)]);
 	const dirty = $derived(form != null && !saving && snapshot(form) !== clean);
 
-	function open(event: Event | null) {
-		if (!leavePanel()) return;
+	async function open(event: Event | null) {
+		if (!(await leavePanel())) return;
 		const current = events.find((e) => e.id === selectedId);
 		form = event
 			? { event, name: event.name ?? '', project: event.project, kind: event.kind, year: String(event.year) }
@@ -86,7 +87,7 @@
 	}
 
 	async function remove(event: Event) {
-		if (!confirm(`„${eventLabel(event)}“ mit allen Tagen, Orten und Gruppen löschen? Ist sie die letzte ihres Jahrgangs, verschwinden auch dessen Personen.`)) return;
+		if (!(await confirmDialog({ title: `„${eventLabel(event)}“ mit allen Tagen, Orten und Gruppen löschen?`, text: 'Ist sie die letzte ihres Jahrgangs, verschwinden auch dessen Personen.', confirmLabel: 'Löschen', danger: true }))) return;
 		if (!(await run(async () => (await client.mutate.deleteEvent({ __args: { id: event.id } }), true)))) return;
 		close();
 		if (selectedId === event.id) selectedId = null;
@@ -115,7 +116,7 @@
 							{#if e.id === selectedId}
 								<span class="text-base-content/70 text-sm">ausgewählt</span>
 							{:else}
-								<button class="btn btn-ghost btn-xs" onclick={() => leavePanel() && (selectedId = e.id)} aria-label="{eventLabel(e)} auswählen">Auswählen</button>
+								<button class="btn btn-ghost btn-xs" onclick={async () => (await leavePanel()) && (selectedId = e.id)} aria-label="{eventLabel(e)} auswählen">Auswählen</button>
 							{/if}
 							{#if canEdit(e.id)}<button class="btn btn-ghost btn-xs" onclick={() => open(e)} aria-label="{eventLabel(e)} bearbeiten">Bearbeiten</button>{/if}
 						</li>

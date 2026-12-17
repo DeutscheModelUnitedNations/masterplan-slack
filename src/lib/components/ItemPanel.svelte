@@ -91,6 +91,14 @@
 		itemPersonIds = next;
 	}
 
+	// Eine ganze Gruppe; wer rausfliegt, sitzt auch nicht mehr am Steuer.
+	function setPeople(ids: number[], on: boolean) {
+		const next = new Set(itemPersonIds);
+		for (const id of ids) on ? next.add(id) : next.delete(id);
+		itemPersonIds = next;
+		itemDriverIds = new Set([...itemDriverIds].filter((id) => next.has(id)));
+	}
+
 	function toggleDriver(id: number, on = !itemDriverIds.has(id)) {
 		const next = new Set(itemDriverIds);
 		if (on) next.add(id);
@@ -393,7 +401,7 @@
 			{groups}
 			selected={itemPersonIds}
 			onToggle={togglePerson}
-			onAdd={(ids) => (itemPersonIds = new Set([...itemPersonIds, ...ids]))}
+			onSet={setPeople}
 			summary={itemShuttle ? `${driverCount} am Steuer, ${itemPersonIds.size - driverCount} Mitfahrende` : undefined}
 		>
 			{#snippet extra(p)}

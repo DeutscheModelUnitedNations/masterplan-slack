@@ -326,12 +326,15 @@
 	let myOpenId = $state<number | null>(null);
 	// Aus den geladenen Daten, damit der Stand im Panel dem Abhaken folgt.
 	const myOpen = $derived(myDays.flatMap((d) => d.items).find((i) => i.id === myOpenId) ?? null);
-	function openMine(item: ScheduleItem | null) {
-		if (item && !leavePanel()) return;
+	async function openMine(item: ScheduleItem | null) {
+		if (item && !(await leavePanel())) return;
 		myOpenId = item?.id ?? null;
 		navigate({ offen: myOpenId });
 	}
 	useOpen(() => (view === 'plan' ? myDays.flatMap((d) => d.items).filter((i) => i.dayId === myDayId) : []), () => myOpenId, openMine);
+	async function selectMyDay(id: number | null) {
+		if (await leavePanel()) navigate({ tag: id });
+	}
 	let mySelected = $derived(myDays.find((d) => d.day.id === myDayId) ?? null);
 
 	// Eine überholte Antwort (Live-Update, Wechsel) wird verworfen.
@@ -423,8 +426,8 @@
 	// In „Mein Plan“ wählt die Seitenleiste unter den eigenen Veranstaltungen, sonst unter allen.
 	const sidebarEvents = $derived(view === 'plan' ? myEvents : events);
 	const sidebarEventId = $derived(view === 'plan' ? (myMatch?.eventId ?? null) : selectedEventId);
-	function selectEvent(id: number) {
-		if (!leavePanel()) return;
+	async function selectEvent(id: number) {
+		if (!(await leavePanel())) return;
 		navOpen = false;
 		navigate({ event: id, tag: null, offen: null });
 	}
@@ -513,7 +516,7 @@
 					<p class="bg-base-200 p-6">Für dich ist noch nichts eingetragen.</p>
 				{:else}
 					<NowPanel days={myDays} />
-					<DayTabs days={myDays.map((d) => d.day)} bind:selectedId={() => myDayId, (id) => leavePanel() && navigate({ tag: id })} />
+					<DayTabs days={myDays.map((d) => d.day)} bind:selectedId={() => myDayId, selectMyDay} />
 					{#if mySelected}
 						{#key mySelected.day.id}
 							{#if myLayout === 'list'}

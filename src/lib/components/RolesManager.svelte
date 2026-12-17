@@ -8,6 +8,7 @@
 	import { editionLabel, type Event } from '$lib/types';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { errorMessage } from '$lib/api/call';
+	import { confirmDialog } from '$lib/utils/dialogs.svelte';
 	import { leavePanel } from '$lib/utils/panel';
 	import { navigate, useOpen } from '$lib/utils/url.svelte';
 	import PageHead from './PageHead.svelte';
@@ -65,8 +66,8 @@
 	let clean = '';
 	const dirty = $derived(form != null && !saving && JSON.stringify(form) !== clean);
 
-	function open(next: Form) {
-		if (!leavePanel()) return;
+	async function open(next: Form) {
+		if (!(await leavePanel())) return;
 		form = next;
 		clean = JSON.stringify(next);
 		navigate({ offen: next.type === 'role' ? next.id : null });
@@ -91,7 +92,7 @@
 		if (ok) close();
 	}
 	async function removeRole(id: number, name: string) {
-		if (!confirm(`Rolle „${name}“ und alle ihre Zuweisungen löschen?`)) return;
+		if (!(await confirmDialog({ title: `Rolle „${name}“ und alle ihre Zuweisungen löschen?`, confirmLabel: 'Löschen', danger: true }))) return;
 		if (await call(() => client.mutate.deleteRole({ __args: { id } }))) close();
 	}
 	async function saveAssignment() {
@@ -99,8 +100,8 @@
 		const { email, roleId, scope } = form;
 		if (await call(() => client.mutate.createRoleAssignment({ __args: { email, roleId, editionId: scope ? Number(scope) : null }, id: true }))) close();
 	}
-	function removeAssignment(a: RoleAssignment) {
-		if (confirm(`${a.email} die Rolle „${roleName(a.roleId)}“ (${scopeName(a.editionId)}) entziehen?`)) call(() => client.mutate.deleteRoleAssignment({ __args: { id: a.id } }));
+	async function removeAssignment(a: RoleAssignment) {
+		if ((await confirmDialog({ title: `Rolle „${roleName(a.roleId)}“ entziehen?`, text: `${a.email} verliert sie für: ${scopeName(a.editionId)}.`, confirmLabel: 'Entziehen', danger: true }))) call(() => client.mutate.deleteRoleAssignment({ __args: { id: a.id } }));
 	}
 
 	const roleName = (id: number) => roles.find((r) => r.id === id)?.name ?? '?';

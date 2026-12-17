@@ -17,6 +17,7 @@
 	import DayTabs from './DayTabs.svelte';
 	import { PLANNING_KINDS, type Warning } from '$lib/positions';
 	import { todayISO, toISODate } from '$lib/utils/dates';
+	import { confirmDialog } from '$lib/utils/dialogs.svelte';
 	import { leavePanel } from '$lib/utils/panel';
 	import { navigate, param, useDay, useOpen } from '$lib/utils/url.svelte';
 	import { client } from '$lib/api/rumbleClient/client';
@@ -119,8 +120,8 @@
 	let selectedDay = $derived(days.find((d) => d.id === selectedDayId) ?? null);
 
 	// Der andere Tag hat andere Punkte, deshalb vorher das offene Panel schließen (fragt bei Änderungen nach).
-	function selectDay(id: number | null) {
-		if (id !== selectedDayId && leavePanel()) navigate({ tag: id });
+	async function selectDay(id: number | null) {
+		if (id !== selectedDayId && (await leavePanel())) navigate({ tag: id });
 	}
 
 	// ---- Ansicht ---------------------------------------------------------------
@@ -163,8 +164,8 @@
 	let savingDay = $state(false);
 	const dayDirty = $derived(dayForm != null && !savingDay && JSON.stringify(dayForm) !== dayFormClean);
 
-	function openDay(day: ScheduleDay | null) {
-		if (!leavePanel()) return;
+	async function openDay(day: ScheduleDay | null) {
+		if (!(await leavePanel())) return;
 		dayForm = { id: day?.id ?? null, label: day?.label ?? '', date: day?.date ?? '' };
 		dayFormClean = JSON.stringify(dayForm);
 	}
@@ -187,8 +188,8 @@
 	}
 
 	async function removeDay(day: ScheduleDay) {
-		if (!leavePanel()) return;
-		if (!confirm(`„${day.label}“ mit allen Programmpunkten löschen?`)) return;
+		if (!(await leavePanel())) return;
+		if (!(await confirmDialog({ title: `„${day.label}“ mit allen Programmpunkten löschen?`, confirmLabel: 'Löschen', danger: true }))) return;
 		if (!(await act(() => client.mutate.deleteDay({ __args: { id: day.id } })))) return;
 		await loadDays();
 	}
@@ -203,9 +204,9 @@
 	// `key` baut das Panel für jeden Punkt neu auf, weil es seine Startwerte nur einmal liest.
 	let panel = $state.raw<{ key: number; item: ScheduleItem | null; dayId: number; time: string | null } | null>(null);
 	let panelKey = 0;
-	function openItem(item: ScheduleItem | null, time: string | null = null) {
+	async function openItem(item: ScheduleItem | null, time: string | null = null) {
 		const dayId = item?.dayId ?? selectedDayId;
-		if (dayId == null || !leavePanel()) return;
+		if (dayId == null || !(await leavePanel())) return;
 		panel = { key: ++panelKey, item, dayId, time };
 		navigate({ offen: item?.id ?? null });
 	}
@@ -216,7 +217,7 @@
 	useOpen(() => items.filter((i) => i.dayId === selectedDayId), () => panel?.item?.id, (item) => openItem(item));
 
 	async function removeItem(id: number) {
-		if (!confirm('Diesen Programmpunkt löschen?')) return;
+		if (!(await confirmDialog({ title: 'Diesen Programmpunkt löschen?', confirmLabel: 'Löschen', danger: true }))) return;
 		if (!(await act(() => client.mutate.deleteItem({ __args: { id } })))) return;
 		closeItem();
 		await loadItems();

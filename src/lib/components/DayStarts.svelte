@@ -7,6 +7,7 @@
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
 	import { locationPath, indexLocations } from '$lib/locations';
+	import { confirmDialog } from '$lib/utils/dialogs.svelte';
 	import { leavePanel } from '$lib/utils/panel';
 	import LocationPicker from './LocationPicker.svelte';
 	import PeoplePicker from './PeoplePicker.svelte';
@@ -67,8 +68,8 @@
 	let saving = $state(false);
 	const snapshot = () => form && [form.locationId, ...[...form.ids].sort((a, b) => a - b)].join();
 	let clean = $state<string | null>(null);
-	function open(ids: number[]) {
-		if (!leavePanel()) return;
+	async function open(ids: number[]) {
+		if (!(await leavePanel())) return;
 		const own = new Set(ids.map((id) => starts.get(id) ?? null));
 		form = { ids: new Set(ids), locationId: own.size === 1 ? [...own][0] : null };
 		clean = snapshot();
@@ -77,6 +78,11 @@
 		const ids = new Set(form!.ids);
 		if (!ids.delete(id)) ids.add(id);
 		form!.ids = ids;
+	}
+	function setPeople(ids: number[], on: boolean) {
+		const next = new Set(form!.ids);
+		for (const id of ids) on ? next.add(id) : next.delete(id);
+		form!.ids = next;
 	}
 	async function save() {
 		if (!form) return;
@@ -92,7 +98,7 @@
 	async function copy(select: HTMLSelectElement) {
 		const from = days.find((d) => d.id === Number(select.value));
 		select.value = '';
-		if (!from || !confirm(`Alle Startorte dieses Tages durch die von „${from.label}“ ersetzen?`)) return;
+		if (!from || !(await confirmDialog({ title: `Alle Startorte dieses Tages durch die von „${from.label}“ ersetzen?`, confirmLabel: 'Ersetzen', danger: true }))) return;
 		if (await act(() => client.mutate.copyDayStarts({ __args: { fromDayId: from.id, toDayId: day.id } }))) {
 			await load();
 			onChange?.();
@@ -161,7 +167,7 @@
 			<span class="text-sm font-bold">Startort</span>
 			<LocationPicker {locations} bind:value={form.locationId} noneLabel="Kein eigener ({inherited})" label="Startort" />
 		</div>
-		<PeoplePicker {people} {groups} selected={form.ids} onToggle={toggle} onAdd={(ids) => (form!.ids = new Set([...form!.ids, ...ids]))} />
+		<PeoplePicker {people} {groups} selected={form.ids} onToggle={toggle} onSet={setPeople} />
 		{#snippet footer()}
 			<button class="btn btn-primary" onclick={save} disabled={!form?.ids.size || saving}>
 				{form?.ids.size ? `Für ${form.ids.size} ${form.ids.size === 1 ? 'Person' : 'Personen'} speichern` : 'Speichern'}

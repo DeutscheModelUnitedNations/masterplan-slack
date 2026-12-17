@@ -4,6 +4,7 @@
 	import { act } from '$lib/api/call';
 	import { SCOPES, type Location, type Scope } from '$lib/types';
 	import { indexLocations, locationCoords, locationTree, searchLocations } from '$lib/locations';
+	import { confirmDialog } from '$lib/utils/dialogs.svelte';
 	import { leavePanel } from '$lib/utils/panel';
 	import { navigate, useOpen } from '$lib/utils/url.svelte';
 	import LocationMap from './LocationMap.svelte';
@@ -39,8 +40,8 @@
 	const snapshot = (f: Form) => JSON.stringify({ ...f, loc: null });
 	const dirty = $derived(form != null && !saving && snapshot(form) !== clean);
 
-	function open(loc: Location | null) {
-		if (!leavePanel()) return;
+	async function open(loc: Location | null) {
+		if (!(await leavePanel())) return;
 		form = {
 			loc,
 			name: loc?.name ?? '',
@@ -108,7 +109,7 @@
 	}
 
 	async function remove(loc: Location) {
-		if (!confirm(`„${loc.name}“ löschen? Programmpunkte verlieren dann ihren Ort, Unterorte werden zu eigenständigen Orten.`)) return;
+		if (!(await confirmDialog({ title: `„${loc.name}“ löschen?`, text: 'Programmpunkte verlieren dann ihren Ort, Unterorte werden zu eigenständigen Orten.', confirmLabel: 'Löschen', danger: true }))) return;
 		if (!(await act(() => client.mutate.deleteLocation({ __args: { id: loc.id } })))) return;
 		close();
 		reload();

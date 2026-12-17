@@ -13,6 +13,7 @@
 	import type { ShuttleSlackMode } from '$lib/shuttleSlack';
 	import { parseMinutes, toISODate } from '$lib/utils/dates';
 	import type { Group, Location, Person, ScheduleDay, ScheduleItem } from '$lib/types';
+	import { confirmDialog } from '$lib/utils/dialogs.svelte';
 	import { leavePanel } from '$lib/utils/panel';
 	import { navigate, param, useDay, useOpen } from '$lib/utils/url.svelte';
 	import DayTabs from './DayTabs.svelte';
@@ -86,12 +87,12 @@
 	});
 	const show = (v: View) => navigate({ ansicht: v === 'now' ? null : v });
 	let showSettings = $state(false);
-	function selectDay(id: number | null) {
-		if (id !== dayId && leavePanel()) navigate({ tag: id });
+	async function selectDay(id: number | null) {
+		if (id !== dayId && (await leavePanel())) navigate({ tag: id });
 	}
 	// Fahrt oder Programmpunkt im Seitenpanel bearbeiten; `all` = alle Punkte des Tages für die Hinweise.
-	function edit(item: ScheduleItem, all: ScheduleItem[] = []) {
-		if (!leavePanel()) return;
+	async function edit(item: ScheduleItem, all: ScheduleItem[] = []) {
+		if (!(await leavePanel())) return;
 		editingDayItems = all;
 		editing = item;
 		navigate({ offen: item.id });
@@ -259,7 +260,7 @@
 	}
 	async function setSlack(next: ShuttleSlackMode, leadMinutes: number) {
 		if (!eventId) return;
-		if (next === 'live' && lage?.slack.mode !== 'live' && !confirm('Ab jetzt bekommen alle Mitfahrenden vor jeder Fahrt automatisch eine Slack-Nachricht. Einschalten?')) return void slackReset++;
+		if (next === 'live' && lage?.slack.mode !== 'live' && !(await confirmDialog({ title: 'Slack-Nachrichten für alle einschalten?', text: 'Ab jetzt bekommen alle Mitfahrenden vor jeder Fahrt automatisch eine Slack-Nachricht.', confirmLabel: 'Einschalten' }))) return void slackReset++;
 		await act(() => client.mutate.setShuttleSlack({ __args: { eventId: eventId!, mode: next, leadMinutes } }));
 		// Auch nach einem Fehler: die Auswahl soll den echten Stand zeigen.
 		await load();
@@ -332,7 +333,7 @@
 		<button class="btn btn-ghost btn-sm btn-square" onclick={load} aria-label="Aktualisieren" title="Aktualisieren"><i class="fa-solid fa-rotate" aria-hidden="true"></i></button>
 	{/if}
 	{#if canEdit && lage}
-		<button class="btn btn-outline btn-sm" onclick={() => leavePanel() && (showSettings = true)}>
+		<button class="btn btn-outline btn-sm" onclick={async () => (await leavePanel()) && (showSettings = true)}>
 			<i class="fa-solid fa-gear" aria-hidden="true"></i> Einstellungen
 			{#if lage.slack.mode !== 'off'}<span class="badge badge-sm {lage.slack.mode === 'live' ? 'badge-success' : 'badge-ghost'}">Slack {lage.slack.mode === 'live' ? 'an' : 'Test'}</span>{/if}
 		</button>

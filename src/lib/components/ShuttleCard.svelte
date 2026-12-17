@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import { client } from '$lib/api/rumbleClient/client';
+	import { toast } from 'svelte-sonner';
 	import { act } from '$lib/api/call';
 	import { routeUrls } from '$lib/locations';
 	import { canTest, type MessageKind } from '$lib/shuttleSlack';
@@ -76,7 +77,7 @@
 
 	function add() {
 		const person = candidates.find((p) => p.name.toLowerCase() === addName.trim().toLowerCase());
-		if (!person) return alert('Diese Person gibt es im Jahrgang nicht.');
+		if (!person) return void toast.error('Diese Person gibt es im Jahrgang nicht.');
 		addName = '';
 		passengerSet(person.id, true);
 	}

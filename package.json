@@ -48,6 +48,7 @@
 		"graphql-yoga": "^6.1.0",
 		"maplibre-gl": "^6.19.0",
 		"pg": "^8.23.1",
-		"svelte-maplibre": "^2.0.1"
+		"svelte-maplibre": "^2.0.1",
+		"svelte-sonner": "^1.2.3"
 	}
 }

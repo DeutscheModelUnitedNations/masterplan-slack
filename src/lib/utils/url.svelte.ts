@@ -26,7 +26,8 @@ export function navigate(patch: Patch, replace = false): Promise<void> {
 	if (leaving) return tail;
 	untrack(() => (pending = { ...pending, ...patch }));
 	push ||= !replace;
-	return (tail = tail.then(flush).catch(() => {}));
+	// Erst im nächsten Task: „altes Panel zu“ und nach `await leavePanel()` „neues auf“ ist ein Schritt.
+	return (tail = tail.then(() => new Promise((r) => setTimeout(r))).then(flush).catch(() => {}));
 }
 
 async function flush() {

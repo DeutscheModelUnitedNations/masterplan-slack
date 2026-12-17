@@ -4,6 +4,7 @@
 	import { act } from '$lib/api/call';
 	import type { Group, Person } from '$lib/types';
 	import { expectedLocalPart, nameSimilarity } from '$lib/matching';
+	import { confirmDialog } from '$lib/utils/dialogs.svelte';
 	import { leavePanel } from '$lib/utils/panel';
 	import { navigate, useOpen } from '$lib/utils/url.svelte';
 	import PageHead from './PageHead.svelte';
@@ -47,8 +48,8 @@
 	const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 	const emailValid = $derived(!form?.email.trim() || EMAIL_RE.test(form.email.trim()));
 
-	function open(person: Person | null) {
-		if (!leavePanel()) return;
+	async function open(person: Person | null) {
+		if (!(await leavePanel())) return;
 		mergeIntoId = null;
 		form = { person, name: person?.name ?? '', email: person?.email ?? '' };
 		navigate({ offen: person?.id ?? null });
@@ -76,7 +77,7 @@
 	}
 
 	async function remove(person: Person) {
-		if (!confirm(`„${person.name}“ löschen? Alle Einteilungen im Ablaufplan gehen dabei verloren.`)) return;
+		if (!(await confirmDialog({ title: `„${person.name}“ löschen?`, text: 'Alle Einteilungen im Ablaufplan gehen dabei verloren.', confirmLabel: 'Löschen', danger: true }))) return;
 		if (!(await act(() => client.mutate.deletePerson({ __args: { id: person.id } })))) return;
 		close();
 		reload();
@@ -97,7 +98,7 @@
 	async function merge(source: Person) {
 		const target = people.find((p) => p.id === mergeIntoId);
 		if (!target) return;
-		if (!confirm(`„${source.name}“ in „${target.name}“ zusammenführen? Einteilungen und Gruppen gehen auf „${target.name}“ über, „${source.name}“ wird gelöscht.`)) return;
+		if (!(await confirmDialog({ title: `„${source.name}“ in „${target.name}“ zusammenführen?`, text: `Einteilungen und Gruppen gehen auf „${target.name}“ über, „${source.name}“ wird gelöscht.`, confirmLabel: 'Zusammenführen', danger: true }))) return;
 		if (!(await act(() => client.mutate.mergePerson({ __args: { id: source.id, intoId: target.id } })))) return;
 		close();
 		reload();

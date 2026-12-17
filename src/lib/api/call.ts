@@ -1,4 +1,5 @@
 import type { CombinedError } from '@urql/core';
+import { toast } from 'svelte-sonner';
 
 // Die deutsche Meldung des Servers (ohne urqls „[GraphQL] “-Präfix).
 export function errorMessage(e: unknown, fallback = 'Es ist ein Fehler aufgetreten.'): string {
@@ -12,7 +13,7 @@ export async function act(work: () => Promise<unknown>): Promise<boolean> {
 		await work();
 		return true;
 	} catch (e) {
-		alert(errorMessage(e));
+		toast.error(errorMessage(e));
 		return false;
 	}
 }
