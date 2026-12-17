@@ -102,8 +102,7 @@ anklicken; `admin@dev.test` ist Global Admin, die übrigen über die Ansicht
   eingetragen ist (über die exakt hinterlegte Login-E-Mail), kann es in „Mein Plan“
   als losgefahren/angekommen abhaken, „nicht mitgefahren“ setzen und Personen
   hinzufügen (sieht dafür alle Namen des Jahrgangs, keine E-Mails). Mitfahrende
-  können ihr Shuttle als losgefahren und angekommen markieren, aber nicht
-  zurücknehmen.
+  können dasselbe, nur losgefahren und angekommen nicht zurücknehmen.
 
 ### Zuordnung Login-E-Mail → Person
 
@@ -260,8 +259,8 @@ dorthin). Die Buttons ändern auch im Testbetrieb den echten Masterplan.
   Direktnachricht mit **Losgefahren**, danach wird daraus **Angekommen**. Es bleibt
   eine Nachricht pro Fahrt; sie folgt dem Stand im Masterplan, egal wo abgehakt wird.
 - **Mitfahrende ändern** meldet, wer fehlt oder zusätzlich dabei ist (nur Personen
-  aus dem Masterplan; zuerst die, die laut Lagebild gerade am Startort sind). Dürfen Fahrer:innen und `shuttles.edit`; ist niemand als
-  Fahrer:in eingetragen, alle Mitfahrenden.
+  aus dem Masterplan; zuerst die, die laut Lagebild gerade am Startort sind). Dürfen alle
+  Eingeteilten und `shuttles.edit`.
 - Die Nachricht nennt die Zieladresse; zwei Links starten die Navigation
   in Google Maps oder Apple Karten.
 - Je eine Erinnerung an alle, wenn Abfahrt oder Ankunft nach der

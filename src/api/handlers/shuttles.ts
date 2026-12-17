@@ -26,10 +26,10 @@ import { sendAlertTest, setAlertChannel } from '$api/services/shuttleAlerts';
 import { DayStartRef } from './objects';
 
 const DENIED = 'Dafür fehlt dir die Berechtigung.';
-// Bearbeiten (alle Shuttles) oder Fahrer:in genau dieses Shuttles.
-async function requireDriverOrEditor(ctx: ApiContext, itemId: number) {
+// Bearbeiten (alle Shuttles) oder in genau diesem Shuttle eingeteilt, ob am Steuer oder nicht.
+async function requirePassengerOrEditor(ctx: ApiContext, itemId: number) {
 	const a = await shuttleAccess(ctx.email, ctx.access, itemId);
-	if (!a.editor && !a.driver) error(403, DENIED);
+	if (!a.editor && !a.passenger) error(403, DENIED);
 	return a;
 }
 
@@ -55,7 +55,7 @@ schemaBuilder.queryFields((t) => ({
 	shuttlePeople: t.field({
 		type: 'JSON',
 		args: { itemId: t.arg.int({ required: true }) },
-		resolve: async (_root, { itemId }, ctx) => shuttlePeople((await requireDriverOrEditor(ctx, itemId)).item)
+		resolve: async (_root, { itemId }, ctx) => shuttlePeople((await requirePassengerOrEditor(ctx, itemId)).item)
 	})
 }));
 
@@ -129,7 +129,7 @@ schemaBuilder.mutationFields((t) => {
 			type: 'Boolean',
 			args: { itemId: id(), personId: id(), missed: t.arg.boolean({ required: true }) },
 			resolve: async (_root, { itemId, personId, missed }, ctx) => {
-				await requireDriverOrEditor(ctx, itemId);
+				await requirePassengerOrEditor(ctx, itemId);
 				await setMissed(itemId, personId, missed);
 				tripChanged(itemId);
 				return true;
@@ -203,7 +203,7 @@ schemaBuilder.mutationFields((t) => {
 			type: 'Boolean',
 			args: { itemId: id(), personId: id(), assigned: t.arg.boolean({ required: true }) },
 			resolve: async (_root, { itemId, personId, assigned }, ctx) => {
-				const a = await requireDriverOrEditor(ctx, itemId);
+				const a = await requirePassengerOrEditor(ctx, itemId);
 				if (!assigned && !a.editor) error(403, DENIED);
 				await requirePeopleOfEvent([personId], a.item.eventId);
 				if (assigned) await addPassengerLive(itemId, personId);

@@ -35,27 +35,16 @@ interface Payload {
 
 const DENIED = 'Dafür fehlt dir die Berechtigung.';
 
-// Die Fahrt muss zum Workspace gehören, aus dem der (signierte) Klick kommt.
+// Wer eingeteilt ist oder Shuttles bearbeiten darf. Die Fahrt muss zum Workspace gehören, aus dem
+// der (signierte) Klick kommt.
 async function authorize(ws: Workspace, userId: string, itemId: number): Promise<ShuttleAccess & { email: string }> {
 	if (!Number.isInteger(itemId)) error(400, 'Shuttle nicht gefunden.');
 	const email = await emailOfSlackUser(ws, userId);
 	if (!email) error(403, 'Deine Slack-E-Mail ist nicht lesbar. Bitte bestätige im Masterplan.');
 	const a = await shuttleAccess(email, await loadAccess(email), itemId);
 	if ((await workspaceOfEvent(a.item.eventId)) !== ws) error(404, 'Shuttle nicht gefunden.');
+	if (!a.editor && !a.passenger) error(403, DENIED);
 	return { ...a, email };
-}
-
-// „Mitfahrende ändern“: wie in der App, dazu bei Fahrten ohne eingetragene Fahrer:in alle Mitfahrenden.
-async function authorizePeople(ws: Workspace, userId: string, itemId: number): Promise<ShuttleAccess & { email: string }> {
-	const a = await authorize(ws, userId, itemId);
-	if (a.editor || a.driver) return a;
-	const [driver] = await db
-		.select({ id: scheduleAssignments.id })
-		.from(scheduleAssignments)
-		.where(and(eq(scheduleAssignments.itemId, itemId), eq(scheduleAssignments.driver, true)))
-		.limit(1);
-	if (!a.passenger || driver) error(403, DENIED);
-	return a;
 }
 
 async function savePeople(item: ShuttleAccess['item'], before: PeopleState, after: { missed: number[]; added: number[] }, by: string): Promise<void> {
@@ -96,7 +85,7 @@ export async function handleInteraction(ws: Workspace, payload: Payload): Promis
 				// Verspätung: "<Fahrt>:<Minuten>"
 				const [itemId, minutes] = (action.value ?? action.selected_option?.value ?? '').split(':').map(Number);
 				if (action.action_id === ACTIONS.people) {
-					const { item } = await authorizePeople(ws, user, itemId);
+					const { item } = await authorize(ws, user, itemId);
 					const [shuttles, people, places] = await Promise.all([listShuttles(item.dayId), shuttlePeople(item), whoIsHere(item, berlinNow())]);
 					const trip = shuttles.find((s) => s.id === itemId)!;
 					const roster = people.map((p) => ({ ...p, place: places.get(p.id) ?? ('unknown' as const) }));
@@ -104,7 +93,6 @@ export async function handleInteraction(ws: Workspace, payload: Payload): Promis
 					return;
 				}
 				const a = await authorize(ws, user, itemId);
-				if (!a.editor && !a.passenger) error(403, DENIED);
 				if (action.action_id === ACTIONS.departed) await setDeparted(itemId, true, a.email);
 				else if (action.action_id === ACTIONS.delay) await setDelay(itemId, minutes);
 				else await setArrived(itemId, true, a.email);
@@ -128,7 +116,7 @@ export async function handleInteraction(ws: Workspace, payload: Payload): Promis
 		const ids = (block: string) => (values[block]?.people?.selected_options ?? []).map((o) => Number(o.value)).filter(Number.isInteger);
 		try {
 			const before = JSON.parse(payload.view.private_metadata) as PeopleState;
-			const { item, email } = await authorizePeople(ws, user, before.item);
+			const { item, email } = await authorize(ws, user, before.item);
 			await savePeople(item, before, { missed: ids('missed'), added: ids('added') }, email);
 			tripChanged(item.id);
 			return null;

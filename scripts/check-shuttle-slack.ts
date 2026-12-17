@@ -37,7 +37,7 @@ assert.equal(delayText(trip({ ...gone, endTime: null, delayMinutes: 20 })), '+20
 const show = (o: Partial<Trip>, personId: number | null) =>
 	JSON.stringify(renderTrip(trip(o), { personId, kind: 'trip', nameOf: (id) => `P${id}`, clock: () => '12:00', departedBy: '<!channel>' }));
 assert.ok(show({}, 1).includes('Losgefahren') && show({}, 1).includes('Mitfahrende ändern'));
-assert.ok(!show({}, 2).includes('Mitfahrende ändern') && show({ driverIds: [] }, 2).includes('Mitfahrende ändern'));
+assert.ok(show({}, 2).includes('Mitfahrende ändern'), 'auch wer nur mitfährt');
 assert.ok(show(gone, 2).includes('Angekommen') && !show(gone, 2).includes('Losgefahren'));
 assert.ok(!show(gone, 2).includes('<!channel>') && !show({}, 2).includes('<Landtag>'), 'Steuerzeichen maskiert');
 assert.ok(!show({ ...gone, arrivedAt: new Date() }, 1).includes('"actions"'));

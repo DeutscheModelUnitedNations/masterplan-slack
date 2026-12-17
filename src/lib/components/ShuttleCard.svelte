@@ -1,8 +1,8 @@
 <!--
 	Ein Shuttle zum Abhaken: Status, „losgefahren“/„angekommen“ (mit Zurücknehmen), Mitfahrende mit
 	„nicht mitgefahren“ und „Person hinzufügen“. Was angezeigt wird, folgt der Rolle - der Server prüft
-	dasselbe noch einmal: Bearbeiten (shuttles.edit) und Fahrer:innen alles, Mitfahrende nur
-	„losgefahren“ und „angekommen“ setzen.
+	dasselbe noch einmal: Bearbeiten (shuttles.edit) und Fahrer:innen alles, Mitfahrende alles außer
+	„losgefahren“ und „angekommen“ zurücknehmen.
 -->
 <script lang="ts">
 	import { client } from '$lib/api/rumbleClient/client';
@@ -47,7 +47,7 @@
 		roster = (await client.query.shuttlePeople({ __args: { itemId: item.id } } as never)) as unknown as typeof roster;
 	}
 	$effect(() => {
-		if (open && driver && !roster) loadRoster();
+		if (open && (driver || passenger) && !roster) loadRoster();
 	});
 
 	async function run(work: () => Promise<unknown>) {
@@ -151,7 +151,13 @@
 				<button class="btn btn-ghost btn-sm" onclick={() => arrived(false)}><i class="fa-solid fa-rotate-left"></i> Ankunft zurücknehmen</button>
 			{/if}
 		</div>
+	{:else if passenger && !item.departedAt}
+		<button class="btn btn-primary w-full sm:w-fit" onclick={() => departed(true)}><i class="fa-solid fa-play"></i> Wir sind losgefahren</button>
+	{:else if passenger && !item.arrivedAt}
+		<button class="btn btn-primary w-full sm:w-fit" onclick={() => arrived(true)}><i class="fa-solid fa-flag-checkered"></i> Wir sind angekommen</button>
+	{/if}
 
+	{#if driver || passenger}
 		<details class="bg-base-100 p-3" bind:open>
 			<summary class="cursor-pointer text-sm font-semibold">Mitfahrende</summary>
 			{#if !roster}
@@ -191,10 +197,6 @@
 				</div>
 			{/if}
 		</details>
-	{:else if passenger && !item.departedAt}
-		<button class="btn btn-primary w-full sm:w-fit" onclick={() => departed(true)}><i class="fa-solid fa-play"></i> Wir sind losgefahren</button>
-	{:else if passenger && !item.arrivedAt}
-		<button class="btn btn-primary w-full sm:w-fit" onclick={() => arrived(true)}><i class="fa-solid fa-flag-checkered"></i> Wir sind angekommen</button>
 	{/if}
 
 	{#if (driver || passenger) && !item.arrivedAt}

@@ -222,7 +222,12 @@ try {
 	check('Fahrer:in: Person entfernen wird verweigert', !!(await passengerSet(drv, pC.id, false)).errors);
 	const roster = (await gql(drv, `query($i: Int!) { shuttlePeople(itemId: $i) }`, { i: shuttle })).data?.shuttlePeople;
 	check('Fahrer:in: sieht alle Namen, keine E-Mails', Array.isArray(roster) && roster.some((p: { name: string }) => p.name === 'Check Person C') && !JSON.stringify(roster).includes('@'), roster);
-	check('Mitfahrende:r: Namensliste wird verweigert', !!(await gql(pax, `query($i: Int!) { shuttlePeople(itemId: $i) }`, { i: shuttle })).errors);
+	const names = (s: typeof drv) => gql(s, `query($i: Int!) { shuttlePeople(itemId: $i) }`, { i: shuttle });
+	check('Mitfahrende: Namensliste geht, Fremde nicht', !(await names(pax)).errors && !!(await names(nobody)).errors);
+	const missedBy = (s: typeof drv, on: boolean) => gql(s, `mutation($i: Int!, $p: Int!, $m: Boolean!) { setShuttleMissed(itemId: $i, personId: $p, missed: $m) }`, { i: shuttle, p: pC.id, m: on });
+	check('Mitfahrende: nicht mitgefahren setzen und zurücknehmen geht', !(await missedBy(pax, true)).errors && !(await missedBy(pax, false)).errors);
+	check('Mitfahrende: Person hinzufügen geht, entfernen nicht', !(await passengerSet(pax, pC.id, true)).errors && !!(await passengerSet(pax, pC.id, false)).errors);
+	check('Fremde: Mitfahrende ändern wird verweigert', !!(await missedBy(nobody, true)).errors && !!(await passengerSet(nobody, pC.id, true)).errors);
 	check('Fremde:r: losgefahren wird verweigert', !!(await departed(nobody, true)).errors);
 	const delayed = (s: typeof drv, m: number) => gql(s, `mutation($i: Int!, $m: Int!) { setShuttleDelay(itemId: $i, minutes: $m) }`, { i: shuttle, m });
 	check('Verspätung: Fremde:r verweigert, ungültig verweigert', !!(await delayed(nobody, 10)).errors && !!(await delayed(pax, -5)).errors);

@@ -44,10 +44,6 @@ export function dueKinds(trip: Trip, date: string, now: number, lead: number, la
 export const canTest = (trip: Pick<Trip, 'departedAt' | 'arrivedAt'>, kind: MessageKind) =>
 	kind === 'trip' || (kind === 'late_departure' ? !trip.departedAt : !!trip.departedAt && !trip.arrivedAt);
 
-// Wer „Mitfahrende ändern“ darf: Fahrer:innen, ohne eingetragene Fahrer:in alle Mitfahrenden.
-export const managesPassengers = (trip: Pick<Trip, 'driverIds' | 'personIds'>, personId: number) =>
-	trip.driverIds.includes(personId) || (trip.driverIds.length === 0 && trip.personIds.includes(personId));
-
 // Slack deutet &, < und > als Steuerzeichen (<!channel>, <@U…>, Links).
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const cut = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
@@ -120,8 +116,10 @@ export function renderTrip(
 			value: String(trip.id),
 			...(primary ? { style: 'primary' } : {})
 		});
-		const elements = [trip.departedAt ? button('Angekommen', ACTIONS.arrived, true) : button('Losgefahren', ACTIONS.departed, true)];
-		if (personId == null || managesPassengers(trip, personId)) elements.push(button('Mitfahrende ändern', ACTIONS.people));
+		const elements = [
+			trip.departedAt ? button('Angekommen', ACTIONS.arrived, true) : button('Losgefahren', ACTIONS.departed, true),
+			button('Mitfahrende ändern', ACTIONS.people)
+		];
 		const option = (minutes: number) => ({ text: { type: 'plain_text', text: minutes ? `${minutes} Min. später` : 'Pünktlich' }, value: `${trip.id}:${minutes}` });
 		const select = {
 			type: 'static_select',
