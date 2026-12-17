@@ -84,7 +84,8 @@
 					id="{listId}-{i}"
 					role="option"
 					aria-selected={i === active}
-					class="flex min-h-9 cursor-pointer items-center justify-between gap-3 px-3 py-1.5 text-sm {i === active ? 'bg-base-200' : 'hover:bg-base-200/60'}"
+					class="flex min-h-9 cursor-pointer items-center justify-between gap-3 px-3 py-1.5 text-sm {i === active ? 'bg-base-200' : ''}"
+					onmousemove={() => (active = i)}
 					onmousedown={(e) => {
 						e.preventDefault();
 						add(p.id);
