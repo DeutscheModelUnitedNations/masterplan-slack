@@ -30,7 +30,8 @@
 	<p class="text-base-content/75 max-w-prose text-sm">
 		Jeder Balken ist ein Tag von 0 bis 24 Uhr. Hell heißt: nichts eingetragen, gilt als da. Oben die Zahl der Anwesenden pro Stunde.
 	</p>
-	<div class="overflow-x-auto pb-2">
+	<!-- relative: sonst hängen die sr-only-Texte (absolut) am Seitenrand und verbreitern die Seite -->
+	<div class="relative overflow-x-auto pb-2">
 		<div class="grid min-w-max gap-x-3" style={cols} role="table" aria-label="Anwesenheit nach Tagen">
 			<div role="row" class="contents">
 				<span role="columnheader" class="bg-base-100 sticky left-0 z-10"></span>
