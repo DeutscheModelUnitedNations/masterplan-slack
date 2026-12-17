@@ -4,6 +4,7 @@ import { sequence } from '@sveltejs/kit/hooks';
 import { authHandle, sessionEmail } from '$api/services/auth';
 import { loadAccess } from '$api/services/access';
 import { alertTick } from '$api/services/shuttleAlerts';
+import { closeStreams } from '$api/services/live';
 import { startShuttleBot } from '$api/services/shuttleBot';
 import { startSlackSockets, stopSlackSockets } from '$api/services/slackSocket';
 
@@ -44,4 +45,6 @@ export const init: ServerInit = () => {
 	startShuttleBot(alertTick);
 	startSlackSockets();
 	process.once('sveltekit:shutdown', stopSlackSockets);
+	process.once('SIGTERM', closeStreams);
+	process.once('SIGINT', closeStreams);
 };

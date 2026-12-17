@@ -1,6 +1,7 @@
 <!--
 	Lagebild: wer gerade wo ist (aus Startorten und Shuttles, siehe $lib/positions), Warnungen, die
-	Shuttles des Tages zum Abhaken und die Startorte. Aktualisiert sich alle 20 Sekunden.
+	Shuttles des Tages zum Abhaken und die Startorte. Lädt bei jeder Änderung neu (Signal
+	vom Server) und einmal pro Minute, weil Verspätungen allein durch die Uhrzeit entstehen.
 -->
 <script lang="ts">
 	import { tick } from 'svelte';
@@ -131,8 +132,35 @@
 		scrub = null;
 		alertResult = '';
 		load();
-		const timer = setInterval(load, 20_000);
+		const timer = setInterval(load, 60_000);
 		return () => clearInterval(timer);
+	});
+
+	// EventSource verbindet sich nach einem Abbruch selbst neu; `open` holt nach, was dazwischen war.
+	let live = $state(false);
+	$effect(() => {
+		if (!eventId) return;
+		const url = new URL('/api/graphql', location.origin);
+		url.searchParams.set('query', 'subscription ($e: Int!) { lagebildChanged(eventId: $e) }');
+		url.searchParams.set('variables', JSON.stringify({ e: eventId }));
+		const source = new EventSource(url);
+		let pending: ReturnType<typeof setTimeout> | undefined;
+		// Mehrere Änderungen kurz nacheinander: einmal laden.
+		const soon = () => {
+			clearTimeout(pending);
+			pending = setTimeout(load, 250);
+		};
+		source.addEventListener('open', () => {
+			live = true;
+			soon();
+		});
+		source.addEventListener('next', soon);
+		source.addEventListener('error', () => (live = false));
+		return () => {
+			clearTimeout(pending);
+			source.close();
+			live = false;
+		};
 	});
 
 	const index = $derived(indexLocations(locations));
@@ -206,14 +234,19 @@
 	}
 	async function setSlack(next: ShuttleSlackMode, leadMinutes: number) {
 		if (!eventId) return;
-		if (next === 'live' && lage?.slack.mode !== 'live' && !confirm('Ab jetzt bekommen alle Mitfahrenden vor jeder Fahrt automatisch eine Slack-Nachricht. Einschalten?')) return load();
+		if (next === 'live' && lage?.slack.mode !== 'live' && !confirm('Ab jetzt bekommen alle Mitfahrenden vor jeder Fahrt automatisch eine Slack-Nachricht. Einschalten?')) return void slackReset++;
 		await act(() => client.mutate.setShuttleSlack({ __args: { eventId: eventId!, mode: next, leadMinutes } }));
 		// Auch nach einem Fehler: die Auswahl soll den echten Stand zeigen.
-		load();
+		await load();
+		slackReset++;
 	}
+	// Hochzählen setzt die Felder auf den gespeicherten Stand zurück (z.B. nach einer Ablehnung), ohne dass
+	// ein Live-Update eine laufende Eingabe löscht.
+	let slackReset = $state(0);
 	async function setAlertChannel(channel: string) {
 		if (eventId) await act(() => client.mutate.setShuttleAlertChannel({ __args: { eventId: eventId!, channel } }));
-		load();
+		await load();
+		slackReset++;
 	}
 	let alertResult = $state('');
 	async function testAlerts() {
@@ -267,14 +300,14 @@
 				<option value={null}>Alle Personen</option>
 				{#each groups as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
 			</select>
-			{#if loadedAt}<span class="text-base-content/60">Stand {clock(loadedAt)}</span>{/if}
+			{#if loadedAt}<span class="text-base-content/60" title={live ? 'Änderungen erscheinen sofort' : 'Keine Live-Verbindung, aktualisiert sich einmal pro Minute'}>{#if live}<i class="fa-solid fa-circle text-success mr-1 text-[0.5rem]" aria-hidden="true"></i>{/if}{live ? 'Live · ' : ''}Stand {clock(loadedAt)}</span>{/if}
 			<button class="btn btn-ghost btn-sm" onclick={load} aria-label="Aktualisieren"><i class="fa-solid fa-rotate"></i></button>
 			{#if canEdit && lage}
 				{@const slack = lage.slack}
 				<div class="ml-auto flex flex-wrap items-center gap-2">
 					<label class="flex items-center gap-2">
 						<span><i class="fa-brands fa-slack" aria-hidden="true"></i> Slack zu Fahrten</span>
-						{#key lage}
+						{#key slackReset}
 							<select
 								class="select select-bordered select-sm w-auto"
 								value={slack.mode}
@@ -304,7 +337,7 @@
 						{#if canSendLive}
 							<label class="flex items-center gap-2" title="Verspätet, fehlt oder am falschen Ort. Im Testmodus gehen die Meldungen immer in den Test-Channel.">
 								Orga-Channel
-								{#key lage}
+								{#key slackReset}
 									<input
 										class="input input-bordered input-sm w-36"
 										placeholder="ID, z. B. C0123…"

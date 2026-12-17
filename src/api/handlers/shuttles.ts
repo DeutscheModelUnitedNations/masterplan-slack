@@ -21,6 +21,7 @@ import {
 	shuttlePeople
 } from '$api/services/shuttles';
 import { sendTest, setShuttleSlack, tripChanged } from '$api/services/shuttleBot';
+import { changes } from '$api/services/live';
 import { sendAlertTest, setAlertChannel } from '$api/services/shuttleAlerts';
 import { DayStartRef } from './objects';
 
@@ -55,6 +56,19 @@ schemaBuilder.queryFields((t) => ({
 		type: 'JSON',
 		args: { itemId: t.arg.int({ required: true }) },
 		resolve: async (_root, { itemId }, ctx) => shuttlePeople((await requireDriverOrEditor(ctx, itemId)).item)
+	})
+}));
+
+schemaBuilder.subscriptionFields((t) => ({
+	// Nur das Signal, dass sich etwas geändert hat (services/live.ts).
+	lagebildChanged: t.field({
+		type: 'Boolean',
+		args: { eventId: t.arg.int({ required: true }) },
+		subscribe: (_root, { eventId }, ctx) => {
+			requirePermission(ctx.access, 'shuttles.read', eventId);
+			return changes();
+		},
+		resolve: () => true
 	})
 }));
 

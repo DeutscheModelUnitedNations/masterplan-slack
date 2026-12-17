@@ -192,7 +192,7 @@ Fahrer:innen ziehen mit um wie Mitfahrende (Leerfahrten als eigenes Shuttle).
 
 Das **Lagebild** (`shuttles.read`) zeigt pro Ort (mit Unterorten), wer dort ist,
 wer unterwegs ist und wer nicht erfasst ist, filterbar nach Gruppe, und
-aktualisiert sich alle 20 Sekunden. Der **Tagesverlauf** zeigt alle Fahrten des Tages
+aktualisiert sich bei jeder Änderung sofort (bei getrennter Verbindung einmal pro Minute). Der **Tagesverlauf** zeigt alle Fahrten des Tages
 in Zeitreihenfolge und den Weg jeder Person (Tagesbeginn → Ziele ihrer Shuttles).
 Dazu **Warnungen**:
 - Termin woanders, als die Shuttles die Person hinbringen (geplant, und live

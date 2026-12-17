@@ -1,6 +1,7 @@
-import { GraphQLError } from 'graphql';
+import { getOperationAST, GraphQLError } from 'graphql';
 import { dev } from '$app/environment';
 import { createYoga } from './rumble';
+import { announceChange } from './services/live';
 import './handlers/register';
 
 // SvelteKits HttpError ist kein Error; graphql-js macht daraus Error(JSON.stringify(body)).
@@ -32,4 +33,13 @@ const httpErrors = {
 	})
 };
 
-export const yoga = createYoga({ graphqlEndpoint: '/api/graphql', maskedErrors: !dev, plugins: [httpErrors] });
+// Jede Mutation könnte das Lagebild betreffen (Plan, Personen, Orte, Status, Import).
+const liveSignal = {
+	onExecute: ({ args }: { args: any }) => ({
+		onExecuteDone: () => {
+			if (getOperationAST(args.document, args.operationName)?.operation === 'mutation') announceChange();
+		}
+	})
+};
+
+export const yoga = createYoga({ graphqlEndpoint: '/api/graphql', maskedErrors: !dev, plugins: [httpErrors, liveSignal] });

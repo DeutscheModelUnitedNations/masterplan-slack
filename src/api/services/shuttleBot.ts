@@ -8,6 +8,7 @@ import { isShuttle } from '$lib/shuttles';
 import { absoluteMinutes, canTest, dueKinds, renderTrip, type MessageKind, type ShuttleSlackMode } from '$lib/shuttleSlack';
 import { workspaceOf, type Person, type ScheduleItem, type Workspace } from '$lib/types';
 import { db, schema } from '$api/db/db';
+import { announceChange } from './live';
 import { listPeople } from './people';
 import { listItems } from './schedule';
 import { isRejected, missingConfig, slackClient, slackIdsByEmail, testChannelOf } from './slack';
@@ -165,6 +166,7 @@ async function send(itemId: number, personId: number | null, kind: MessageKind, 
 
 // Nach jeder Änderung am Status oder an den Mitfahrenden; läuft im Hintergrund.
 export function tripChanged(itemId: number): void {
+	announceChange();
 	enqueue(() => syncTrip(itemId));
 }
 

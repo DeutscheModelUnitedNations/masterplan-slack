@@ -1209,7 +1209,10 @@ export type Subscription = {
     offset?: Int | null | undefined,
     orderBy?: EditionsOrderInputArgument | null | undefined,
     where?: EditionsWhereInputArgument | null | undefined
-  }) => Editions[]    
+  }) => Editions[],
+  lagebildChanged: (p: {
+    eventId: Int
+  }) => Boolean    
 };
 		
 export const defaultOptions: ConstructorParameters<Client>[0] = {
@@ -1233,7 +1236,7 @@ export const client = {
    */
   liveQuery: makeLiveQuery<Query, false>({
 	  urqlClient,
-	  availableSubscriptions: new Set(["edition", "editions"]),
+	  availableSubscriptions: new Set(["edition", "editions", "lagebildChanged"]),
 		schema,
   }),
   /**
