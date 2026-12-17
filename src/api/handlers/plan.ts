@@ -1,7 +1,9 @@
 // „Mein Plan“ und der Import eines Masterplans.
+import { error } from '@sveltejs/kit';
 import type { ImportPayload } from '$lib/import';
 import { schemaBuilder } from '$api/rumble';
 import { requirePermission } from '$api/services/guard';
+import { calendarStatus, createCalendarLink, deleteCalendarLink } from '$api/services/calendar';
 import { findPeopleForEmail } from '$api/services/people';
 import { getPersonalSchedule } from '$api/services/schedule';
 import { importIntoEvent } from '$api/services/spreadsheet';
@@ -23,13 +25,33 @@ schemaBuilder.queryFields((t) => ({
 			return {
 				match: { name: entry.person.name, personId: entry.person.id, eventId: entry.event.id, presences: entry.person.presences },
 				events: entries.map((e) => e.event),
-				days: await getPersonalSchedule(entry.person.id, entry.event.id)
+				days: await getPersonalSchedule(entry.person.id, entry.event.id),
+				// Kalender-Abo: seit wann, gültig bis (das Token selbst steht nirgends)
+				calendar: await calendarStatus(entry.person.id, entry.event.editionId)
 			};
 		}
 	})
 }));
 
+// Die eigene Person in der Veranstaltung (wie „Mein Plan“), sonst Fehler.
+async function myPerson(email: string | null, eventId: number) {
+	const entry = email ? (await findPeopleForEmail(email)).find((e) => e.event.id === eventId) : null;
+	if (!entry) error(403, 'Für dich gibt es in dieser Veranstaltung keinen Plan.');
+	return entry.person;
+}
+
 schemaBuilder.mutationFields((t) => ({
+	// Neuer geheimer Link fürs Kalender-Abo; der alte gilt dann nicht mehr. Liefert den Pfad (/kalender/…).
+	createCalendarLink: t.field({
+		type: 'String',
+		args: { eventId: t.arg.int({ required: true }) },
+		resolve: async (_root, { eventId }, ctx) => `/kalender/${await createCalendarLink(await myPerson(ctx.email, eventId))}.ics`
+	}),
+	deleteCalendarLink: t.field({
+		type: 'Boolean',
+		args: { eventId: t.arg.int({ required: true }) },
+		resolve: async (_root, { eventId }, ctx) => (await deleteCalendarLink((await myPerson(ctx.email, eventId)).id), true)
+	}),
 	// payload: das im Browser zugeordnete ImportPayload (src/lib/import.ts). Liefert die Zusammenfassung.
 	importMasterplan: t.field({
 		type: 'JSON',

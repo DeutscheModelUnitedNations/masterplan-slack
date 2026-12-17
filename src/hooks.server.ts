@@ -10,6 +10,8 @@ import { startSlackSockets, stopSlackSockets } from '$api/services/slackSocket';
 
 // Slack ruft diesen Pfad ohne Sitzung auf; dort prüft die Slack-Signatur, wer anfragt.
 const SLACK = '/api/slack/';
+// Kalender-Abo: Kalender-Apps haben keine Sitzung, der geheime Link selbst ist der Zugang.
+const CALENDAR = '/kalender/';
 
 // Ersetzt SvelteKits eingebauten Schutz gegen fremde Formulare (in vite.config.ts abgeschaltet), weil
 // der keine Ausnahme pro Pfad kennt und Slack formularcodiert ohne Origin sendet.
@@ -26,7 +28,7 @@ const sameOrigin: Handle = ({ event, resolve }) => {
 const app: Handle = async ({ event, resolve }) => {
 	const { pathname, search } = event.url;
 	const email = await sessionEmail(event);
-	const open = pathname.startsWith('/auth/') || pathname === '/login' || pathname === '/logout' || pathname.startsWith(SLACK);
+	const open = pathname.startsWith('/auth/') || pathname === '/login' || pathname === '/logout' || pathname.startsWith(SLACK) || pathname.startsWith(CALENDAR);
 
 	if (!email && !open) {
 		if (pathname.startsWith('/api/')) return json({ message: 'Nicht angemeldet.' }, { status: 401 });

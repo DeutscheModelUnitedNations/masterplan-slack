@@ -14,6 +14,7 @@
 	import ImportExport from '$lib/components/ImportExport.svelte';
 	import DayTabs from '$lib/components/DayTabs.svelte';
 	import MyPresence from '$lib/components/MyPresence.svelte';
+	import MyCalendar from '$lib/components/MyCalendar.svelte';
 	import type { Presence } from '$lib/presence';
 	import ItemDetails from '$lib/components/ItemDetails.svelte';
 	import Menu from '$lib/components/Menu.svelte';
@@ -315,6 +316,7 @@
 	}
 
 	// ---- Nicht-Admin: nur der eigene Zeitplan ---------------------------------
+	let myCalendar = $state<{ since: string; until: string | null } | null>(null);
 	let myMatch = $state<{ name: string; personId: number; eventId: number; presences: Presence[] } | null>(null);
 	// Alle Veranstaltungen, in deren Jahrgang die Login-E-Mail explizit hinterlegt ist - neueste zuerst.
 	let myEvents = $state<Event[]>([]);
@@ -348,9 +350,11 @@
 			match: { name: string; personId: number; eventId: number; presences: Presence[] } | null;
 			events: Event[];
 			days: { day: ScheduleDay; items: ScheduleItem[] }[];
+			calendar: { since: string; until: string | null } | null;
 		};
 		if (mine !== myRequest) return;
 		myMatch = data.match;
+		myCalendar = data.calendar;
 		myEvents = data.events;
 		// Der Date-Exchange macht aus Datumstexten im JSON Date-Objekte; die App rechnet mit "YYYY-MM-DD".
 		const at = (v: Date | string | null) => (v ? new Date(v) : null);
@@ -515,7 +519,10 @@
 						Für <strong>{data.email}</strong> gibt es keinen Zeitplan. Bitte das Orga-Team, genau diese Adresse bei dir einzutragen.
 					</p>
 				{:else}
-				<MyPresence personId={myMatch.personId} eventId={myMatch.eventId} presences={myMatch.presences} onChange={loadMySchedule} />
+				<div class="flex flex-col gap-1">
+					<MyPresence personId={myMatch.personId} eventId={myMatch.eventId} presences={myMatch.presences} onChange={loadMySchedule} />
+					<MyCalendar eventId={myMatch.eventId} status={myCalendar} onChange={loadMySchedule} />
+				</div>
 				{#if myDays.length === 0}
 					<p class="bg-base-200 p-6">Für dich ist noch nichts eingetragen.</p>
 				{:else}

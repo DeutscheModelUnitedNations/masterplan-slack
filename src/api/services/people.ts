@@ -1,11 +1,11 @@
 import { error } from '@sveltejs/kit';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { readPresences } from '$lib/presence';
 import type { Event, Person } from '$lib/types';
 import { db, schema, type Executor } from '$api/db/db';
 import { getEvent, listEvents } from './events';
 
-const { groupMembers, people, personDayStarts, scheduleAssignments } = schema;
+const { calendarLinks, groupMembers, people, personDayStarts, scheduleAssignments } = schema;
 
 // Leer = keine E-Mail; sonst klein geschrieben, damit der Login-Vergleich nicht an Groß-/
 // Kleinschreibung scheitert.
@@ -48,7 +48,12 @@ export async function createPerson(eventId: number, name: unknown, email: unknow
 // noDriving weggelassen: bleibt, wie es ist
 export async function updatePerson(id: number, name: unknown, email: unknown, noDriving?: boolean | null): Promise<void> {
 	try {
-		await db.update(people).set({ name: requireName(name), email: normalizeEmail(email), ...(noDriving == null ? {} : { noDriving }) }).where(eq(people.id, id));
+		const next = normalizeEmail(email);
+		await db.transaction(async (tx) => {
+			await tx.update(people).set({ name: requireName(name), email: next, ...(noDriving == null ? {} : { noDriving }) }).where(eq(people.id, id));
+			// Andere E-Mail = vielleicht eine andere Person: das Kalender-Abo endet, auch wenn die alte zurückkommt.
+			await tx.delete(calendarLinks).where(and(eq(calendarLinks.personId, id), ne(calendarLinks.email, next ?? '')));
+		});
 	} catch (e) {
 		rethrowDuplicate(e);
 	}

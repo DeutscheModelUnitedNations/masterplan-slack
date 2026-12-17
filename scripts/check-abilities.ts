@@ -143,6 +143,32 @@ try {
 		await must(admin, `mutation($p: [Int!]!, $e: Int!) { setPresences(personIds: $p, eventId: $e, presences: []) }`, { p: [pDmun.id, pOther.id], e: dmun.id });
 	}
 
+	// ---- Kalender-Abo: nur die eigene Person, Link ohne Login ----
+	{
+		const own = await login('check.a@example.invalid');
+		const { createDay: cDay } = await must(admin, `mutation($e: Int!) { createDay(eventId: $e, label: "Check-Kalendertag", date: "2091-03-13") { id } }`, { e: dmun.id });
+		await must(admin, `mutation($d: [Int!]!) { createItem(dayIds: $d, title: "Check-Kalenderpunkt", time: "10:00", teamInfo: true) }`, { d: [cDay.id] }).then(({ createItem: [i] }) => must(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`, { i, p: pDmun.id }));
+		const link = async (s: Session) => (await gql(s, `mutation($e: Int!) { createCalendarLink(eventId: $e) }`, { e: dmun.id })).data?.createCalendarLink as string | undefined;
+		const feed = (path: string) => fetch(`${BASE}${path}`, { redirect: 'manual' });
+		const first = await link(own);
+		const res = first ? await feed(first) : null;
+		const body = res ? await res.text() : '';
+		check('Kalender: eigener Link liefert den Plan ohne Login', res?.status === 200 && res.headers.get('content-type')?.startsWith('text/calendar') === true && body.includes('Check-Kalenderpunkt'), res?.status);
+		check('Kalender: keine E-Mails im Kalender', !body.includes('@example'));
+		check('Kalender: ohne eigene Person kein Link', !(await link(nobody)) && !(await link(r)));
+		const second = await link(own);
+		check('Kalender: neuer Link macht den alten ungültig', (await feed(first!)).status === 404 && (await feed(second!)).status === 200);
+		check('Kalender: erfundener Link gibt 404', (await feed('/kalender/' + 'A'.repeat(43) + '.ics')).status === 404 && (await feed('/kalender/x.ics')).status === 404);
+		await must(admin, `mutation($id: Int!) { updatePerson(id: $id, name: "Check Person A", email: "check.a2@example.invalid") }`, { id: pDmun.id });
+		check('Kalender: andere E-Mail macht den Link ungültig', (await feed(second!)).status === 404);
+		await must(admin, `mutation($id: Int!) { updatePerson(id: $id, name: "Check Person A", email: "check.a@example.invalid") }`, { id: pDmun.id });
+		check('Kalender: bleibt ungültig, auch mit der alten E-Mail zurück', (await feed(second!)).status === 404);
+		const third = await link(own);
+		await gql(own, `mutation($e: Int!) { deleteCalendarLink(eventId: $e) }`, { e: dmun.id });
+		check('Kalender: Abo beenden', (await feed(third!)).status === 404);
+		await must(admin, `mutation($id: Int!) { deleteDay(id: $id) }`, { id: cDay.id });
+	}
+
 	// ---- Rollenverwaltung nur für einen Jahrgang: Weitergabe gedeckelt ----
 	const m = await login('check.manager@example.invalid');
 	const grant = (roleId: number, editionId: number | null) =>

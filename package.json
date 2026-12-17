@@ -14,6 +14,7 @@
 		"check:positions": "bun scripts/check-positions.ts",
 		"check:shuttle-slack": "bun scripts/check-shuttle-slack.ts",
 		"check:presence": "bun scripts/check-presence.ts",
+		"check:calendar": "bun scripts/check-calendar.ts",
 		"check:plan-changes": "bun scripts/check-plan-changes.ts",
 		"check:item-state": "bun scripts/check-item-state.ts",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",

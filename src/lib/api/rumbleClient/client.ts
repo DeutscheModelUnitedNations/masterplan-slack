@@ -506,6 +506,9 @@ export type Mutation = {
     fromDayId: Int,
     toDayId: Int
   }) => Boolean,
+  createCalendarLink: (p: {
+    eventId: Int
+  }) => String,
   createDay: (p: {
     date?: String | null | undefined,
     eventId: Int,
@@ -563,6 +566,9 @@ export type Mutation = {
     plate?: String | null | undefined,
     seats: Int
   }) => Int,
+  deleteCalendarLink: (p: {
+    eventId: Int
+  }) => Boolean,
   deleteDay: (p: {
     id: Int
   }) => Boolean,

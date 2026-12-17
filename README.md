@@ -28,6 +28,16 @@ Nicht-Admins sehen beim Login stattdessen nur „Mein Plan“: eine
 schreibgeschützte Ansicht ihres eigenen Zeitplans, über alle Veranstaltungen,
 bei denen sie dabei waren.
 
+**Kalender-Abo:** In „Mein Plan“ erzeugt jede Person einen geheimen Link (`/kalender/<token>.ics`)
+für Google, Apple oder Outlook. Kalender-Apps rufen ihn ohne Login ab; deshalb ist er bewusst
+sparsam und abgesichert:
+
+- enthält nur Titel, Zeit und Ort des eigenen Plans (ohne Planungstage), keine Namen anderer
+- 256 Bit Zufall, gespeichert nur als SHA-256-Hash; der Link wird nur einmal angezeigt
+- ein Link je Person: neu erzeugen macht den alten sofort ungültig, „Abo beenden“ ebenso
+- ungültig, wenn die Person gelöscht wird oder sich ihre E-Mail ändert (auch wenn sie zurückkommt)
+- gilt bis 30 Tage nach dem letzten Tag des Jahrgangs; ungültige Links geben immer dasselbe 404
+
 ### Oberfläche & Corporate Design
 
 Aufbau wie der DMUN-Mitgliedshub: links eine dunkle Seitenleiste mit Logo des

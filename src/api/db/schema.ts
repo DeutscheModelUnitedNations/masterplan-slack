@@ -302,6 +302,19 @@ export const shuttleAlerts = snakeCase.table(
 	(t) => [unique('shuttle_alerts_event_key').on(t.eventId, t.key)]
 );
 
+// Kalender-Abo für „Mein Plan“: ein geheimer Link je Person. Gespeichert wird nur der Hash des Links;
+// er gilt nur, solange die Person dieselbe E-Mail hat (siehe services/calendar.ts).
+export const calendarLinks = snakeCase.table('calendar_links', {
+	id: id(),
+	personId: integer()
+		.notNull()
+		.unique()
+		.references(() => people.id, { onDelete: 'cascade' }),
+	tokenHash: text().notNull().unique(),
+	email: text().notNull(),
+	createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+});
+
 // Fahrzeuge einer Veranstaltung für Shuttles. Sitzplätze zählen alle Eingeteilten, auch Fahrer*innen.
 export const vehicles = snakeCase.table(
 	'vehicles',
