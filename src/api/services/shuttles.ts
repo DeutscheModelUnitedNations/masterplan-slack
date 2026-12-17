@@ -5,7 +5,7 @@ import { indexLocations, sameOrNested } from '$lib/locations';
 import { can, type Access } from '$lib/permissions';
 import { situation, type DayInput, type Now, type Position, type Warning } from '$lib/positions';
 import { availability } from '$lib/presence';
-import { isShuttle, overlaps } from '$lib/shuttles';
+import { isShuttle, overlaps, type VehicleTrip } from '$lib/shuttles';
 import type { ScheduleItem } from '$lib/types';
 import { db, schema } from '$api/db/db';
 import { listPeople } from './people';
@@ -231,6 +231,19 @@ function vehicleValues(input: { name: unknown; seats: unknown; plate?: unknown }
 	const plate = typeof input.plate === 'string' && input.plate.trim() ? input.plate.trim() : null;
 	return { name, seats, plate };
 }
+// Alle Fahrten mit Fahrzeug in einer Veranstaltung (Tage mit Datum), für „wo steht es, ist es frei“.
+export async function vehicleTrips(eventId: number): Promise<VehicleTrip[]> {
+	const i = schema.scheduleItems;
+	const d = schema.scheduleDays;
+	const rows = await db
+		.select({ id: i.id, vehicleId: i.vehicleId, date: d.date, time: i.time, endTime: i.endTime, fromLocationId: i.fromLocationId, locationId: i.locationId, title: i.title })
+		.from(i)
+		.innerJoin(d, eq(d.id, i.dayId))
+		.where(and(eq(d.eventId, eventId), eq(d.planning, false), sql`${i.vehicleId} is not null`, sql`${d.date} is not null`));
+	const hhmm = (t: string | null) => (t ? t.slice(0, 5) : null);
+	return rows.map((r) => ({ ...r, vehicleId: r.vehicleId!, date: r.date!, time: hhmm(r.time), endTime: hhmm(r.endTime) }));
+}
+
 export async function createVehicle(eventId: number, input: { name: unknown; seats: unknown; plate?: unknown }): Promise<number> {
 	const [row] = await db.insert(vehicles).values({ eventId, ...vehicleValues(input) }).returning({ id: vehicles.id });
 	return row.id;

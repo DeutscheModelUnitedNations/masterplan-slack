@@ -9,6 +9,7 @@ import {
 	addPassengerLive,
 	copyDayStarts,
 	createVehicle,
+	vehicleTrips,
 	deleteVehicle,
 	updateVehicle,
 	lagebild,
@@ -49,6 +50,15 @@ schemaBuilder.queryFields((t) => ({
 		args: { eventId: t.arg.int({ required: true }) },
 		resolve: async (query, _root, { eventId }, ctx) =>
 			db.query.vehicles.findMany(query({ ...(await ctx.abilities.vehicles.filter('read')).merge({ where: { eventId } }).query.many, orderBy: { name: 'asc', id: 'asc' } }))
+	}),
+	// Fahrten mit Fahrzeug der Veranstaltung (JSON, VehicleTrip[]): für den Programmpunkt-Dialog
+	vehicleTrips: t.field({
+		type: 'JSON',
+		args: { eventId: t.arg.int({ required: true }) },
+		resolve: async (_root, { eventId }, ctx) => {
+			if (!can(ctx.access, 'schedule.read', eventId)) requirePermission(ctx.access, 'shuttles.read', eventId);
+			return vehicleTrips(eventId);
+		}
 	}),
 	// Positionen, Warnungen (mit `muted`) und Shuttles eines Tages. today/minutes: Browser-Lokalzeit.
 	// JSON: Lagebild (services/shuttles.ts).

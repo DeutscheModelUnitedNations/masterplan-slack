@@ -67,3 +67,24 @@ export function shuttleDetailText(
 	if (detail === 'all') return `${drivers}; ${passengers}`;
 	return '';
 }
+
+// Fahrt eines Fahrzeugs, für „wo steht es“ und „ist es frei“ (Programmpunkt-Dialog)
+export interface VehicleTrip extends Timed {
+	id: number;
+	vehicleId: number;
+	date: string;
+	fromLocationId: number | null;
+	locationId: number | null;
+	title: string;
+}
+
+// Wo steht das Fahrzeug vor dieser Fahrt (Ziel seiner letzten Fahrt davor, auch an Vortagen), und
+// welche seiner Fahrten liegt zeitgleich? Fahrten ohne Uhrzeit zählen nicht mit.
+export function vehicleBefore(trips: VehicleTrip[], vehicleId: number, self: { id: number | null; date: string; time: string | null; endTime?: string | null }) {
+	const start = parseMinutes(self.time);
+	const own = trips.filter((t) => t.vehicleId === vehicleId && t.id !== self.id && parseMinutes(t.time) != null);
+	const busy = start == null ? null : (own.find((t) => t.date === self.date && overlaps(t, { time: self.time, endTime: self.endTime ?? null })) ?? null);
+	const key = (t: { date: string; time: string | null }) => `${t.date} ${t.time}`;
+	const last = start == null ? null : (own.filter((t) => key(t) < key({ date: self.date, time: self.time })).sort((a, b) => key(a).localeCompare(key(b))).at(-1) ?? null);
+	return { busy, last };
+}

@@ -1,6 +1,6 @@
 // Selbsttest für die Slack-Nachrichten zu Fahrten: bun scripts/check-shuttle-slack.ts
 import assert from 'node:assert/strict';
-import { delayText } from '../src/lib/shuttles';
+import { delayText, vehicleBefore } from '../src/lib/shuttles';
 import { absoluteMinutes, canTest, dueAlerts, dueKinds, peopleChanges, peopleModal, renderAlerts, renderTrip } from '../src/lib/shuttleSlack';
 
 type Trip = Parameters<typeof dueKinds>[0];
@@ -84,4 +84,13 @@ assert.deepEqual(keys([warn('live_mismatch', 2, { muted: true }), warn('overlap'
 assert.ok(keys([], 600, false, [{ ...ride, delayMinutes: 10 }]).includes('delay:1:10'));
 const many = renderAlerts(Array.from({ length: 80 }, (_, i) => ({ key: `${i}`, text: 'x'.repeat(500) })), 'T', 'http://x');
 assert.ok(JSON.stringify(many).includes('50 weitere') && many.blocks.every((b: any) => b.text.text.length <= 3000));
+// Fahrzeug: wo steht es vor einer Fahrt, ist es zeitgleich verplant
+const vt = (id: number, date: string, time: string | null, endTime: string | null, locationId: number, vehicleId = 1) => ({ id, vehicleId, date, time, endTime, fromLocationId: 9, locationId, title: `t${id}` });
+const vtrips = [vt(1, '2091-03-12', '22:00', '22:20', 5), vt(2, '2091-03-13', '08:00', '08:20', 6), vt(3, '2091-03-13', null, null, 7), vt(4, '2091-03-13', '08:00', '08:20', 8, 2)];
+const vb = (date: string, time: string, endTime: string | null = null, id: number | null = null) => vehicleBefore(vtrips, 1, { id, date, time, endTime });
+assert.equal(vb('2091-03-13', '07:00').last?.id, 1, 'Vortag zählt');
+assert.equal(vb('2091-03-13', '07:00').busy, null);
+assert.equal(vb('2091-03-13', '08:10', '08:30').busy?.id, 2, 'zeitgleich');
+assert.equal(vb('2091-03-13', '09:00').last?.id, 2, 'ohne Uhrzeit und anderes Fahrzeug zählen nicht');
+assert.equal(vb('2091-03-13', '08:00', '08:20', 2).busy, null, 'sich selbst nicht');
 console.log('shuttle-slack ok');

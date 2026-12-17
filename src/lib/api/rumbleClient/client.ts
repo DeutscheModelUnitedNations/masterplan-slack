@@ -952,6 +952,9 @@ export type Query = {
   slackUsers: (p?: {
     workspace?: String | null | undefined
   }) => SlackUser[],
+  vehicleTrips: (p: {
+    eventId: Int
+  }) => JSON,
   vehicles: (p: {
     eventId: Int
   }) => Vehicles[]    

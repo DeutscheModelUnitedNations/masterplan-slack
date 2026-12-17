@@ -14,7 +14,7 @@
 	import { availability } from '$lib/presence';
 	import { parseMinutes } from '$lib/utils/dates';
 	import { indexLocations, locationCoords, locationPath, sameOrNested } from '$lib/locations';
-	import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, overlaps, type ShuttleDetail } from '$lib/shuttles';
+	import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, overlaps, vehicleBefore, type ShuttleDetail, type VehicleTrip } from '$lib/shuttles';
 	import { doubleBooked, plannedFrom } from '$lib/positions';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
@@ -72,7 +72,23 @@
 		if (!itemShuttle || !eventId || vehiclesOf === eventId) return;
 		vehiclesOf = eventId;
 		client.query.vehicles({ __args: { eventId }, id: true, eventId: true, name: true, seats: true, plate: true }).then((v) => (vehicles = v));
+		(client.query.vehicleTrips({ __args: { eventId } } as never) as unknown as Promise<VehicleTrip[]>).then((t) => (vehicleTrips = t));
 	});
+	let vehicleTrips = $state<VehicleTrip[]>([]);
+	// Je Fahrzeug: zeitgleich anders verplant? Laut Plan woanders als am Start dieser Fahrt?
+	function vehicleNote(id: number): { busy: VehicleTrip | null; at: number | null } {
+		const date = day?.date;
+		if (!date) return { busy: null, at: null };
+		const { busy, last } = vehicleBefore(vehicleTrips, id, { id: item?.id ?? null, date, time: itemTime || null, endTime: itemEndTime || null });
+		const at = last?.locationId != null && itemFromLocationId != null && !sameOrNested(last.locationId, itemFromLocationId, locationIndex) ? last.locationId : null;
+		return { busy, at };
+	}
+	const span = (t: VehicleTrip) => (t.endTime ? `${t.time}–${t.endTime}` : `ab ${t.time}`);
+	const placeName = (id: number) => locationIndex.get(id)?.name ?? '?';
+	function vehicleHint(id: number): string {
+		const { busy, at } = vehicleNote(id);
+		return [busy && `belegt ${span(busy)}`, at != null && `steht in ${placeName(at)}`].filter(Boolean).join(', ');
+	}
 	const vehicle = $derived(vehicles.find((v) => v.id === itemVehicleId) ?? null);
 	// „+ Neues Fahrzeug“ in der Auswahl: kleines Formular, angelegt wird sofort (nicht erst beim Speichern)
 	let newVehicle = $state<{ name: string; seats: number; plate: string } | null>(null);
@@ -401,7 +417,7 @@
 				bind:value={() => (newVehicle ? -1 : itemVehicleId), (v) => (v === -1 ? (newVehicle = { name: '', seats: 8, plate: '' }) : ((newVehicle = null), (itemVehicleId = v)))}
 			>
 				<option value={null}>Kein Fahrzeug</option>
-				{#each vehicles as v (v.id)}<option value={v.id}>{vehicleLabel(v)}, {v.seats} Plätze</option>{/each}
+				{#each vehicles as v (v.id)}{@const hint = vehicleHint(v.id)}<option value={v.id}>{vehicleLabel(v)}, {v.seats} Plätze{hint ? ` (${hint})` : ''}</option>{/each}
 				<option value={-1}>+ Neues Fahrzeug …</option>
 			</select>
 			{#if newVehicle}
@@ -415,6 +431,11 @@
 						<button type="button" class="btn btn-ghost btn-sm" onclick={() => (newVehicle = null)}>Abbrechen</button>
 					</div>
 				</div>
+			{/if}
+			{#if vehicle}
+				{@const note = vehicleNote(vehicle.id)}
+				{#if note.busy}<span class="text-caution text-sm" role="status"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {vehicle.name} ist zur gleichen Zeit verplant: {span(note.busy)} „{note.busy.title}“.</span>{/if}
+				{#if note.at != null}<span class="text-caution text-sm" role="status"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {vehicle.name} steht laut Plan in {placeName(note.at)}, nicht am Start.</span>{/if}
 			{/if}
 			{#if vehicle && itemPersonIds.size > vehicle.seats}
 				<span class="text-caution text-sm" role="status"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Überbucht: {itemPersonIds.size} Personen, {vehicle.seats} Plätze.</span>
