@@ -123,6 +123,22 @@ try {
 	check('Leserolle: kann keine Person anlegen', !!(await gql(r, `mutation($e: Int!) { createPerson(eventId: $e, name: "x") { id } }`, { e: dmun.id })).errors);
 	check('Leserolle: sieht keine Rollen', ((await gql(r, `{ roles { id } }`)).data?.roles ?? []).length === 0);
 
+	// ---- Anwesenheit: Orga mit people.edit oder die Person selbst ----
+	{
+		const own = await login('check.a@example.invalid');
+		const { createPerson: pOther } = await must(admin, `mutation($e: Int!) { createPerson(eventId: $e, name: "Check Person Anwesend") { id } }`, { e: dmun.id });
+		const stay = [{ from: '2091-03-13 14:00', to: '2091-03-16 00:00' }];
+		const set = (s: Session, personIds: number[], presences: unknown = stay) => gql(s, `mutation($p: [Int!]!, $v: JSON!) { setPresences(personIds: $p, presences: $v) }`, { p: personIds, v: presences });
+		check('Anwesenheit: die eigene setzen geht', !(await set(own, [pDmun.id])).errors);
+		const mine = await gql(own, `{ mySchedule }`);
+		check('Anwesenheit: steht in „Mein Plan“', mine.data?.mySchedule?.match?.presences?.map((x: { from: string; to: string }) => x.from + x.to).join() === stay.map((x) => x.from + x.to).join(), mine);
+		check('Anwesenheit: fremde (auch zusammen mit der eigenen) wird verweigert', !!(await set(own, [pOther.id])).errors && !!(await set(own, [pDmun.id, pOther.id])).errors);
+		check('Anwesenheit: Leserolle und Fremde werden verweigert', !!(await set(r, [pDmun.id])).errors && !!(await set(nobody, [pDmun.id])).errors);
+		check('Anwesenheit: Orga setzt mehrere, aber nicht über Jahrgänge hinweg', !(await set(admin, [pDmun.id, pOther.id])).errors && !!(await set(admin, [pDmun.id, pMunsh.id])).errors);
+		check('Anwesenheit: Ende vor Beginn wird abgelehnt', !!(await set(admin, [pDmun.id], [{ from: '2091-03-16 00:00', to: '2091-03-13 14:00' }])).errors);
+		await must(admin, `mutation($p: [Int!]!) { setPresences(personIds: $p, presences: []) }`, { p: [pDmun.id, pOther.id] });
+	}
+
 	// ---- Rollenverwaltung nur für einen Jahrgang: Weitergabe gedeckelt ----
 	const m = await login('check.manager@example.invalid');
 	const grant = (roleId: number, editionId: number | null) =>

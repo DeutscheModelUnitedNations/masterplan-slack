@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
 	import { ancestry, indexLocations, locationPath, locationTree } from '$lib/locations';
+	import { presentAt, presentOn } from '$lib/presence';
 	import { plannedFrom } from '$lib/positions';
 	import type { Location, Person, ScheduleItem } from '$lib/types';
 	import { parseMinutes } from '$lib/utils/dates';
@@ -13,6 +14,7 @@
 
 	let {
 		view,
+		date,
 		shuttles,
 		starts,
 		late,
@@ -27,6 +29,8 @@
 		openTrip = $bindable(null)
 	}: {
 		view: 'fahrplan' | 'belegung' | 'wege';
+		// für die Anwesenheit
+		date: string | null;
 		shuttles: ScheduleItem[];
 		starts: { personId: number; locationId: number | null }[];
 		// heute überfällige Fahrten
@@ -61,7 +65,7 @@
 			.sort((a, b) => (mins(a) ?? 1e9) - (mins(b) ?? 1e9) || a.sortOrder - b.sortOrder || a.id - b.id)
 	);
 	const startOf = $derived(new Map(starts.map((s) => [s.personId, s.locationId])));
-	const travellers = $derived(people.filter((p) => filter(p.id) && (startOf.get(p.id) != null || trips.some((s) => s.personIds.includes(p.id)))));
+	const travellers = $derived(people.filter((p) => filter(p.id) && presentOn(p.presences, date) && (startOf.get(p.id) != null || trips.some((s) => s.personIds.includes(p.id)))));
 
 	// Was zusammen abfährt (gleiche Zeit, gleiche Strecke), steht unter einer Überschrift.
 	const departures = $derived.by(() => {
@@ -88,6 +92,7 @@
 		columns.map((c) => {
 			const at = new Map<number, number[]>();
 			for (const p of travellers) {
+				if (c.minutes != null && !presentAt(p.presences, date, c.minutes)) continue;
 				const start = startOf.get(p.id) ?? null;
 				const loc = c.minutes == null ? start : plannedFrom(start, trips, p.id, c.minutes);
 				if (loc == null) continue;

@@ -18,6 +18,8 @@
 		index,
 		counts,
 		liveIds,
+		present,
+		changes,
 		summary,
 		now = null
 	}: {
@@ -31,6 +33,9 @@
 		counts: Map<number, number>;
 		// Orte, an denen gerade wirklich jemand ist (abgehakter Stand)
 		liveIds: number[];
+		// Ist die Person zu dieser Minute anwesend? changes: Minuten, zu denen jemand kommt oder geht
+		present: (personId: number, minutes: number) => boolean;
+		changes: number[];
 		summary: string;
 		// Minuten seit Mitternacht, nur wenn der Tag heute ist
 		now?: number | null;
@@ -81,12 +86,13 @@
 		return out;
 	});
 
-	// Wie viele wo sind, ändert sich nur an Abfahrten und Ankünften.
+	// Wie viele wo sind, ändert sich nur an Abfahrten, Ankünften und wenn jemand kommt oder geht.
 	const spans = $derived.by(() => {
-		const cuts = [...new Set([min, ...trips.flatMap((t) => [t.from, t.to])])].filter((m) => m < max).sort((a, b) => a - b);
+		const cuts = [...new Set([min, ...trips.flatMap((t) => [t.from, t.to]), ...changes])].filter((m) => m >= min && m < max).sort((a, b) => a - b);
 		return cuts.map((from, i) => {
 			const at = new Map<number, number>();
 			for (const p of personIds) {
+				if (!present(p, from)) continue;
 				const where = plannedPosition(starts.get(p) ?? null, shuttles, p, from);
 				const root = where.kind === 'at' ? rootOf(where.locationId) : null;
 				if (root != null) at.set(root, (at.get(root) ?? 0) + 1);

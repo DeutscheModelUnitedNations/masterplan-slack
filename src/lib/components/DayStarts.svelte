@@ -6,6 +6,7 @@
 <script lang="ts">
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
+	import { presentOn } from '$lib/presence';
 	import { locationPath, indexLocations } from '$lib/locations';
 	import { confirmDialog } from '$lib/utils/dialogs.svelte';
 	import { leavePanel } from '$lib/utils/panel';
@@ -39,6 +40,7 @@
 
 	let starts = $state<Map<number, number>>(new Map());
 	const index = $derived(indexLocations(locations));
+	const here = (p: Person) => presentOn(p.presences, day.date);
 	const inherited = $derived(days[0]?.id === day.id ? 'Start der ersten Fahrt' : 'wie am Vortag');
 
 	async function load() {
@@ -53,7 +55,7 @@
 	// Nach Ort, die meisten zuerst; ohne bekannten Ort ganz oben, da fehlt etwas.
 	const places = $derived.by(() => {
 		const map = new Map<number | null, { own: Person[]; rest: Person[] }>();
-		for (const p of people.filter((p) => filter(p.id))) {
+		for (const p of people.filter((p) => filter(p.id) && here(p))) {
 			const own = starts.get(p.id);
 			const at = own ?? planned.get(p.id) ?? null;
 			const place = map.get(at) ?? { own: [], rest: [] };
@@ -167,7 +169,7 @@
 			<span class="text-sm font-bold">Startort</span>
 			<LocationPicker {locations} bind:value={form.locationId} noneLabel="Kein eigener ({inherited})" label="Startort" />
 		</div>
-		<PeoplePicker {people} {groups} selected={form.ids} onToggle={toggle} onSet={setPeople} />
+		<PeoplePicker {people} {groups} selected={form.ids} onToggle={toggle} onSet={setPeople} availabilityOf={(p) => (here(p) ? 'here' : 'away')} />
 		{#snippet footer()}
 			<button class="btn btn-primary" onclick={save} disabled={!form?.ids.size || saving}>
 				{form?.ids.size ? `Für ${form.ids.size} ${form.ids.size === 1 ? 'Person' : 'Personen'} speichern` : 'Speichern'}

@@ -4,10 +4,13 @@
 	import { act } from '$lib/api/call';
 	import type { Group, Person } from '$lib/types';
 	import { expectedLocalPart, nameSimilarity } from '$lib/matching';
+	import { fromRow, presencesLabel, rowError, toRow, type PresenceRow } from '$lib/presence';
 	import { confirmDialog } from '$lib/utils/dialogs.svelte';
 	import { leavePanel } from '$lib/utils/panel';
 	import { navigate, useOpen } from '$lib/utils/url.svelte';
 	import PageHead from './PageHead.svelte';
+	import PeoplePicker from './PeoplePicker.svelte';
+	import PresenceEditor from './PresenceEditor.svelte';
 	import Segmented from './Segmented.svelte';
 	import SidePanel from './SidePanel.svelte';
 
@@ -35,14 +38,15 @@
 			.join(', ');
 
 	// ---- Seitenpanel: person null = neu ----------------------------------------
-	let form = $state<{ person: Person | null; name: string; email: string } | null>(null);
+	let form = $state<{ person: Person | null; name: string; email: string; presences: PresenceRow[] } | null>(null);
 	let saving = $state(false);
 	// Nur ein Vorschlag auf Knopfdruck - die Adresse entscheidet, wer den Plan sieht.
 	const suggestion = $derived.by(() => {
 		const local = form ? expectedLocalPart(form.name) : '';
 		return local && !form?.email.trim() ? `${local}@dmun.de` : '';
 	});
-	const dirty = $derived(form != null && !saving && (form.name !== (form.person?.name ?? '') || form.email !== (form.person?.email ?? '')));
+	const presencesChanged = () => form != null && JSON.stringify(form.presences) !== JSON.stringify((form.person?.presences ?? []).map(toRow));
+	const dirty = $derived(form != null && !saving && (form.name !== (form.person?.name ?? '') || form.email !== (form.person?.email ?? '') || presencesChanged()));
 
 	// Einfache Formatprüfung gegen Tippfehler; ein leeres Feld ist gültig.
 	const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -51,7 +55,7 @@
 	async function open(person: Person | null) {
 		if (!(await leavePanel())) return;
 		mergeIntoId = null;
-		form = { person, name: person?.name ?? '', email: person?.email ?? '' };
+		form = { person, name: person?.name ?? '', email: person?.email ?? '', presences: (person?.presences ?? []).map(toRow) };
 		navigate({ offen: person?.id ?? null });
 	}
 
@@ -62,16 +66,43 @@
 	useOpen(() => (canEdit ? people : []), () => form?.person?.id, open);
 
 	async function save() {
-		if (!form?.name.trim() || !eventId || !emailValid || saving) return;
+		if (!form?.name.trim() || !eventId || !emailValid || form.presences.some((r) => rowError(r)) || saving) return;
 		const { person, name, email } = form;
+		const presences = presencesChanged() ? form.presences.map(fromRow) : null;
 		const id = eventId;
 		const input = { name: name.trim(), email: email.trim() || null };
 		saving = true;
 		const ok = await act(async () => {
+			let personId = person?.id;
 			if (person) await client.mutate.updatePerson({ __args: { id: person.id, ...input } });
-			else await client.mutate.createPerson({ __args: { eventId: id, ...input }, id: true });
+			else personId = (await client.mutate.createPerson({ __args: { eventId: id, ...input }, id: true }))!.id;
+			if (presences) await setPresences([personId!], presences);
 		});
 		if (ok) close();
+		saving = false;
+		if (ok) reload();
+	}
+
+	const setPresences = (personIds: number[], presences: ReturnType<typeof fromRow>[]) => client.mutate.setPresences({ __args: { personIds, presences } } as never);
+
+	// ---- Anwesenheit für mehrere auf einmal ------------------------------------
+	let bulk = $state<{ ids: Set<number>; rows: PresenceRow[] } | null>(null);
+	async function openBulk() {
+		if (await leavePanel()) bulk = { ids: new Set(), rows: [] };
+	}
+	function setBulk(ids: number[], on: boolean) {
+		const next = new Set(bulk!.ids);
+		for (const id of ids) on ? next.add(id) : next.delete(id);
+		bulk!.ids = next;
+	}
+	// Schon Eingetragenes würde ersetzt
+	const overwritten = $derived(bulk ? people.filter((p) => bulk!.ids.has(p.id) && p.presences.length).length : 0);
+	async function saveBulk() {
+		if (!bulk) return;
+		const { ids, rows } = bulk;
+		saving = true;
+		const ok = await act(() => setPresences([...ids], rows.map(fromRow)));
+		if (ok) bulk = null;
 		saving = false;
 		if (ok) reload();
 	}
@@ -107,6 +138,7 @@
 
 <PageHead title="Personen" text="Das Team dieses Jahrgangs. Nur mit hinterlegter E-Mail sieht jemand nach dem Login den eigenen Plan.">
 	{#if canEdit}
+		<button class="btn btn-outline btn-sm" onclick={openBulk} disabled={!people.length}>Anwesenheit festlegen</button>
 		<button class="btn btn-primary btn-sm" onclick={() => open(null)} disabled={!eventId}><i class="fa-solid fa-plus" aria-hidden="true"></i> Person</button>
 	{/if}
 </PageHead>
@@ -151,7 +183,7 @@
 						onclick={canEdit ? () => open(p) : undefined}
 					>
 						{#if on}<span aria-hidden="true" class="bg-accent absolute inset-y-1 left-0.5 w-1.5 rounded-full"></span>{/if}
-						<span class="truncate font-medium">{p.name}</span>
+						<span class="truncate font-medium">{p.name}{#if p.presences.length}<i class="fa-solid fa-clock text-base-content/50 ml-1.5 text-xs" title="Da: {presencesLabel(p.presences)}" aria-label="Da: {presencesLabel(p.presences)}"></i>{/if}</span>
 						{#if p.email}
 							<span class="text-base-content/75 truncate">{p.email}</span>
 						{:else}
@@ -190,6 +222,11 @@
 				<p class="text-base-content/70 text-sm">Wer sich mit genau dieser Adresse anmeldet, sieht den Plan dieser Person. Auch Slack-Nachrichten gehen zuerst an sie.</p>
 			</div>
 
+			<div class="flex flex-col gap-2">
+				<h3 class="text-sm font-bold">Anwesenheit</h3>
+				<PresenceEditor bind:rows={form.presences} />
+			</div>
+
 			{#if form.person}
 				{@const person = form.person}
 				{#if groupsOf(person.id)}
@@ -214,8 +251,24 @@
 
 			{#snippet footer()}
 				{#if form?.person}<button class="btn btn-ghost btn-sm text-danger" onclick={() => remove(form!.person!)}>Löschen</button>{/if}
-				<button class="btn btn-primary ml-auto" onclick={save} disabled={saving || !form?.name.trim() || !emailValid}>{form?.person ? 'Speichern' : 'Anlegen'}</button>
+				<button class="btn btn-primary ml-auto" onclick={save} disabled={saving || !form?.name.trim() || !emailValid || form.presences.some((r) => rowError(r))}>{form?.person ? 'Speichern' : 'Anlegen'}</button>
 			{/snippet}
 		</SidePanel>
 	{/key}
+{/if}
+
+{#if bulk}
+	<SidePanel title="Anwesenheit festlegen" dirty={!saving && (bulk.ids.size > 0 || bulk.rows.length > 0)} onClose={() => (bulk = null)}>
+		<PresenceEditor bind:rows={bulk.rows} />
+		{#if overwritten}
+			<p role="status" class="bg-warning/15 px-3 py-2 text-sm">Bei {overwritten} {overwritten === 1 ? 'Person' : 'Personen'} wird die bisherige Anwesenheit ersetzt.</p>
+		{/if}
+		<PeoplePicker {people} {groups} selected={bulk.ids} onToggle={(id) => setBulk([id], !bulk!.ids.has(id))} onSet={setBulk} />
+		{#snippet footer()}
+			<button class="btn btn-ghost" onclick={leavePanel}>Abbrechen</button>
+			<button class="btn btn-primary ml-auto" onclick={saveBulk} disabled={saving || !bulk?.ids.size || bulk.rows.some((r) => rowError(r))}>
+				{bulk?.ids.size ? `Für ${bulk.ids.size} ${bulk.ids.size === 1 ? 'Person' : 'Personen'} speichern` : 'Speichern'}
+			</button>
+		{/snippet}
+	</SidePanel>
 {/if}

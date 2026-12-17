@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { availability } from '$lib/presence';
 	import { isShuttle } from '$lib/shuttles';
 	import type { Group, Person, ScheduleItem } from '$lib/types';
 	import { parseMinutes } from '$lib/utils/dates';
@@ -48,21 +49,34 @@
 	});
 
 	const nameOf = $derived(new Map(people.map((p) => [p.id, p.name])));
-	const groupByMembers = $derived(new Map(groups.filter((g) => g.personIds.length).map((g) => [[...g.personIds].sort((a, b) => a - b).join(), g.name])));
-	// Genau eine Gruppe -> ihr Name, sonst die Personen selbst. Wer fährt, steht fett davor.
-	function who(item: ScheduleItem): string {
-		if (!item.personIds.length) return 'Niemand eingeteilt';
-		if (item.personIds.length === people.length) return 'Alle';
-		const group = groupByMembers.get([...item.personIds].sort((a, b) => a - b).join());
-		if (group) return group;
-		return names(item.personIds.filter((id) => !item.driverIds.includes(id)));
+	const same = (a: number[], b: Set<number>) => a.length === b.size && a.every((id) => b.has(id));
+	// Personenspalte: genau alle oder genau eine Gruppe -> ihr Name, sonst die Personen selbst. Wer die ganze
+	// Zeit fehlt, muss dafür nicht eingeteilt sein, und steht sonst ausgegraut da. Wer fährt, steht davor.
+	function crew(item: ScheduleItem) {
+		const presence = new Map(people.map((p) => [p.id, availability(p.presences, date, item.time, item.endTime)]));
+		const there = (ids: number[]) => ids.filter((id) => presence.get(id) !== 'away');
+		const assigned = new Set(item.personIds);
+		const list = (ids: number[]) => ids.map((id) => ({ id, name: nameOf.get(id) ?? '?', presence: presence.get(id) })).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+		const all = people.map((p) => p.id);
+		const label = !assigned.size
+			? 'Niemand eingeteilt'
+			: same(all, assigned)
+				? 'Alle'
+				: same(there(all), assigned)
+					? 'Alle Anwesenden'
+					: (groups.find((g) => same(g.personIds, assigned)) ?? groups.find((g) => same(there(g.personIds), assigned)))?.name;
+		const missing = item.personIds.length - there(item.personIds).length;
+		return { drivers: list(item.driverIds), label: label && missing ? `${label}, ${missing} abwesend` : label, rest: label ? [] : list(item.personIds.filter((id) => !item.driverIds.includes(id))) };
 	}
-	const names = (ids: number[]) =>
-		ids
-			.map((id) => nameOf.get(id) ?? '?')
-			.sort((a, b) => a.localeCompare(b, 'de'))
-			.join(', ');
 </script>
+
+{#snippet names(list: ReturnType<typeof crew>['rest'])}
+	{#each list as p, i (p.id)}{#if i}{', '}{/if}<span
+			class={p.presence === 'away' ? 'opacity-50' : ''}
+			title={p.presence === 'away' ? `${p.name} ist abwesend` : undefined}
+			>{p.name}{#if p.presence === 'away'}<span class="sr-only"> (abwesend)</span>{:else if p.presence === 'partly'}<i class="fa-solid fa-clock text-caution ml-0.5 text-xs" title="{p.name} ist nur teilweise anwesend" aria-label="nur teilweise anwesend"></i>{/if}</span
+		>{/each}
+{/snippet}
 
 {#snippet nowLine()}
 	<li id="jetzt" class="flex scroll-mt-40 items-center gap-3 py-0.5" aria-label="Jetzt, {now.label}">
@@ -123,10 +137,11 @@
 					{/if}
 				</span>
 				{#if people.length}
+					{@const c = crew(item)}
 					<span class="text-base-content/75 col-start-2 flex min-w-0 items-baseline gap-2 pl-4 text-sm leading-6 md:col-start-3 md:pl-0">
 						<span class="text-base-content w-6 shrink-0 text-right font-bold tabular-nums">{item.personIds.length}</span>
 						<span class="min-w-0 truncate">
-							{#if item.driverIds.length}<i class="fa-solid fa-steering-wheel mr-1" title="{item.driverIds.length} am Steuer" aria-label="{item.driverIds.length} am Steuer"></i><strong class="text-base-content">{names(item.driverIds)}</strong>{who(item) && ', '}{/if}{who(item)}
+							{#if item.driverIds.length}<i class="fa-solid fa-steering-wheel mr-1" title="{item.driverIds.length} am Steuer" aria-label="{item.driverIds.length} am Steuer"></i><strong class="text-base-content">{@render names(c.drivers)}</strong>{c.label || c.rest.length ? ', ' : ''}{/if}{c.label ?? ''}{@render names(c.rest)}
 						</span>
 					</span>
 				{/if}

@@ -370,7 +370,7 @@
 				onDelete={removeItem}
 			/>
 		{:else if panel.item}
-			<ItemDetails item={panel.item} {people} {locations} onClose={closeItem} />
+			<ItemDetails item={panel.item} date={selectedDay?.date ?? null} {people} {locations} onClose={closeItem} />
 		{/if}
 	{/key}
 {/if}

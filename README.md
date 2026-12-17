@@ -288,6 +288,22 @@ dorthin). Die Buttons ändern auch im Testbetrieb den echten Masterplan.
   nichts und steht im Lagebild unter „Nicht per Slack erreichbar“.
 - Fahrten ohne Uhrzeit und Tage ohne Datum lösen nichts aus.
 
+### Anwesenheit
+Jede Person kann beliebig viele Zeiträume haben, in denen sie da ist (von Datum/Uhrzeit bis
+Datum/Uhrzeit, ohne Uhrzeit zählt der ganze Tag). Ohne Eintrag gilt sie als immer da. Pflegen kann
+das, wer `people.edit` hat (im Seitenpanel der Person oder unter „Anwesenheit festlegen“ für mehrere
+auf einmal), und jede Person selbst in „Mein Plan“. Die Anwesenheit gilt für alle Veranstaltungen
+des Jahrgangs. Punkte an Tagen ohne Datum werden nicht geprüft.
+
+- **Ablaufplan:** Beim Einteilen sind Abwesende ausgegraut (lassen sich aber trotzdem anhaken), wer
+  nur einen Teil der Zeit da ist, bekommt ein Uhr-Symbol. „Alle“ und Gruppen haken nur an, wer
+  nicht die ganze Zeit fehlt. In der Liste heißt das „Alle Anwesenden“ bzw. der Gruppenname.
+- **Warnung** (Planung), wenn jemand eingeteilt ist, aber ganz oder teilweise fehlt.
+- **Lagebild:** Abwesende zählen nicht mit, weder live noch beim Ziehen durch den Tag.
+- **Slack** „Mitfahrende ändern“: Abwesende stehen in einer eigenen Gruppe „Abwesend“ ganz unten.
+- **Excel:** Spalte „Anwesenheit“ im Blatt „Personen“, z.B. `2026-03-13 14:00 bis 2026-03-15; 2026-03-17`.
+  Beim Import bleibt schon Eingetragenes stehen.
+
 ### Gruppen
 Gruppen sind nur ein Zuordnungs-Werkzeug: eine benannte Menge von Personen,
 die sich beim Bearbeiten eines Programmpunkts mit einem Klick komplett
@@ -321,7 +337,7 @@ gleichen Format wie die bisherigen Google Sheets:
   eingetragene Gruppen (`Vorstand;Presse`) oder `Alle` werden der Zeile
   zugeordnet.
 - optional ein Blatt **Gruppen/Mapping** (Spalte A Gruppe, B Personen mit
-  `;` getrennt), **Personen** (Name, E-Mail) und **Orte** (Name, Lat, Lng).
+  `;` getrennt), **Personen** (Name, E-Mail, optional Anwesenheit) und **Orte** (Name, Lat, Lng).
 
 Quelle ist entweder eine hochgeladene `.xlsx` (in Google Sheets: Datei →
 Herunterladen → Microsoft Excel) oder direkt der Link zu einem Sheet, das

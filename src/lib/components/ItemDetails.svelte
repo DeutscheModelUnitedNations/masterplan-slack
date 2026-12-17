@@ -2,6 +2,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { fetchRoute, type Route } from '$lib/api/places';
+	import { availability, type Availability } from '$lib/presence';
 	import { indexLocations, locationCoords, routeUrls } from '$lib/locations';
 	import { isShuttle } from '$lib/shuttles';
 	import { timeLabel, type Location, type Person, type ScheduleItem } from '$lib/types';
@@ -10,12 +11,15 @@
 
 	let {
 		item,
+		date = null,
 		people = [],
 		locations = [],
 		onClose,
 		shuttle
 	}: {
 		item: ScheduleItem;
+		// Datum des Tags, für die Anwesenheit
+		date?: string | null;
 		people?: Person[];
 		locations?: Location[];
 		onClose: () => void;
@@ -39,9 +43,12 @@
 		};
 	});
 	const names = $derived(
-		item.team?.map((name, id) => ({ id, name, driver: false })) ??
+		item.team?.map((name, id) => ({ id, name, driver: false, presence: 'here' as Availability })) ??
 			item.personIds
-				.map((id) => ({ id, name: people.find((p) => p.id === id)?.name ?? '', driver: item.driverIds.includes(id) }))
+				.map((id) => {
+					const p = people.find((p) => p.id === id);
+					return { id, name: p?.name ?? '', driver: item.driverIds.includes(id), presence: availability(p?.presences, date, item.time, item.endTime) };
+				})
 				.filter((p) => p.name)
 				.sort((a, b) => Number(b.driver) - Number(a.driver) || a.name.localeCompare(b.name, 'de'))
 	);
@@ -85,7 +92,7 @@
 			<h3 class="text-sm font-bold">{item.team ? 'Mit dir eingeteilt' : 'Personen'} <span class="text-base-content/70 font-normal">{names.length}</span></h3>
 			<ul class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
 				{#each names as p (p.id)}
-					<li class="truncate">{#if p.driver}<i class="fa-solid fa-steering-wheel mr-1" title="Fährt" aria-label="Fährt"></i>{/if}{p.name}</li>
+					<li class="truncate {p.presence === 'away' ? 'text-base-content/60' : ''}">{#if p.driver}<i class="fa-solid fa-steering-wheel mr-1" title="Fährt" aria-label="Fährt"></i>{/if}{p.name}{#if p.presence === 'away'}{' '}(abwesend){:else if p.presence === 'partly'}<i class="fa-solid fa-clock text-caution ml-1" title="Nur teilweise anwesend" aria-label="Nur teilweise anwesend"></i>{/if}</li>
 				{/each}
 			</ul>
 		</section>

@@ -13,6 +13,8 @@
 	import ScheduleCalendar from '$lib/components/ScheduleCalendar.svelte';
 	import ImportExport from '$lib/components/ImportExport.svelte';
 	import DayTabs from '$lib/components/DayTabs.svelte';
+	import MyPresence from '$lib/components/MyPresence.svelte';
+	import type { Presence } from '$lib/presence';
 	import ItemDetails from '$lib/components/ItemDetails.svelte';
 	import Menu from '$lib/components/Menu.svelte';
 	import NowPanel from '$lib/components/NowPanel.svelte';
@@ -313,7 +315,7 @@
 	}
 
 	// ---- Nicht-Admin: nur der eigene Zeitplan ---------------------------------
-	let myMatch = $state<{ name: string; personId: number; eventId: number } | null>(null);
+	let myMatch = $state<{ name: string; personId: number; eventId: number; presences: Presence[] } | null>(null);
 	// Alle Veranstaltungen, in deren Jahrgang die Login-E-Mail explizit hinterlegt ist - neueste zuerst.
 	let myEvents = $state<Event[]>([]);
 	let myDays = $state<{ day: ScheduleDay; items: ScheduleItem[] }[]>([]);
@@ -343,7 +345,7 @@
 		const eventId = urlEvent;
 		const mine = ++myRequest;
 		const data = (await client.query.mySchedule({ __args: { eventId: eventId ?? null } } as never)) as unknown as {
-			match: { name: string; personId: number; eventId: number } | null;
+			match: { name: string; personId: number; eventId: number; presences: Presence[] } | null;
 			events: Event[];
 			days: { day: ScheduleDay; items: ScheduleItem[] }[];
 		};
@@ -512,7 +514,9 @@
 					<p class="bg-base-200 max-w-prose p-6">
 						Für <strong>{data.email}</strong> gibt es keinen Zeitplan. Bitte das Orga-Team, genau diese Adresse bei dir einzutragen.
 					</p>
-				{:else if myDays.length === 0}
+				{:else}
+				<MyPresence personId={myMatch.personId} presences={myMatch.presences} onChange={loadMySchedule} />
+				{#if myDays.length === 0}
 					<p class="bg-base-200 p-6">Für dich ist noch nichts eingetragen.</p>
 				{:else}
 					<NowPanel days={myDays} />
@@ -526,6 +530,7 @@
 							{/if}
 						{/key}
 					{/if}
+				{/if}
 				{/if}
 				{#if myOpen}
 					{#key myOpen.id}<ItemDetails item={myOpen} onClose={() => openMine(null)} shuttle={isShuttle(myOpen) ? myShuttle : undefined} />{/key}

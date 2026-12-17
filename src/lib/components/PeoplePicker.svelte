@@ -1,10 +1,12 @@
 <!--
-	Personen auswählen: suchen und anhaken, oder eine ganze Gruppe auf einmal (an und wieder ab). Enter im Suchfeld hakt den
+	Personen auswählen: suchen und anhaken, oder alle bzw. eine ganze Gruppe auf einmal (an und wieder ab).
+	Mit `availabilityOf` sind Abwesende ausgegraut und werden von „Alle“ und Gruppen ausgelassen. Enter im Suchfeld hakt den
 	ersten Treffer an, so lassen sich mehrere Namen hintereinander tippen. `extra` hängt Hinweise oder
 	Knöpfe an eine Zeile.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { presencesLabel, type Availability } from '$lib/presence';
 	import type { Group, Person } from '$lib/types';
 
 	let {
@@ -15,6 +17,7 @@
 		onSet,
 		summary,
 		disabled = false,
+		availabilityOf = () => 'here',
 		extra
 	}: {
 		people: Person[];
@@ -24,6 +27,7 @@
 		onSet?: (ids: number[], on: boolean) => void;
 		summary?: string;
 		disabled?: boolean;
+		availabilityOf?: (p: Person) => Availability;
 		extra?: Snippet<[Person]>;
 	} = $props();
 
@@ -32,7 +36,28 @@
 	const shown = $derived(
 		people.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()) && (!onlySelected || selected.has(p.id)))
 	);
-	const missing = (g: Group) => g.personIds.filter((id) => !selected.has(id));
+	const availability = $derived(new Map(people.map((p) => [p.id, availabilityOf(p)])));
+	// Was „Alle“ und die Gruppen anhaken: alle, die nicht die ganze Zeit fehlen.
+	const sets = $derived(
+		[{ id: 0, name: 'Alle', personIds: people.map((p) => p.id) }, ...groups]
+			.filter((g) => g.personIds.length)
+			.map((g) => {
+				const there = g.personIds.filter((id) => availability.get(id) !== 'away');
+				return { ...g, there, away: g.personIds.length - there.length, missing: there.filter((id) => !selected.has(id)).length };
+			})
+	);
+	const setTitle = (s: (typeof sets)[number]) => {
+		if (!s.there.length) return 'Zu dieser Zeit ist niemand davon da';
+		if (!s.missing) return 'Alle davon abwählen';
+		return `${s.missing} ${s.missing === 1 ? 'Person' : 'Personen'} hinzufügen${s.away ? `, ${s.away} abwesend` : ''}`;
+	};
+	const chosen = (a: Availability) =>
+		people
+			.filter((p) => selected.has(p.id) && availability.get(p.id) === a)
+			.map((p) => p.name)
+			.join(', ');
+	const partly = $derived(chosen('partly'));
+	const away = $derived(chosen('away'));
 </script>
 
 <div class="flex flex-col gap-3">
@@ -45,20 +70,28 @@
 		{/if}
 	</div>
 
-	{#if onSet && !disabled && groups.length}
-		<div class="flex flex-wrap gap-1.5" role="group" aria-label="Ganze Gruppe an- oder abwählen">
-			{#each groups.filter((g) => g.personIds.length) as g (g.id)}
-				{@const n = missing(g).length}
+	{#if onSet && !disabled && people.length}
+		<div class="flex flex-wrap gap-1.5" role="group" aria-label="Alle oder eine ganze Gruppe an- oder abwählen">
+			{#each sets as s (s.id)}
+				{@const full = s.there.length > 0 && !s.missing}
 				<button
 					type="button"
-					class="btn btn-xs {n ? 'btn-outline' : 'btn-primary'}"
-					aria-pressed={!n}
-					onclick={() => onSet(g.personIds, n > 0)}
-					title={n ? `${n} ${n === 1 ? 'Person' : 'Personen'} hinzufügen` : 'Ganze Gruppe abwählen'}
+					class="btn btn-xs {full ? 'btn-primary' : 'btn-outline'}"
+					aria-pressed={full}
+					disabled={!s.there.length}
+					onclick={() => onSet(full ? s.personIds : s.there, !full)}
+					title={setTitle(s)}
 				>
-					<i class="fa-solid {n ? 'fa-plus' : 'fa-check'}" aria-hidden="true"></i>{g.name}
+					<i class="fa-solid {full ? 'fa-check' : 'fa-plus'}" aria-hidden="true"></i>{s.name}
 				</button>
 			{/each}
+		</div>
+	{/if}
+
+	{#if partly || away}
+		<div role="status" class="bg-warning/15 flex flex-col gap-1 px-3 py-2 text-sm">
+			{#if partly}<p><strong>Nur teilweise anwesend:</strong> {partly}</p>{/if}
+			{#if away}<p><strong>Abwesend:</strong> {away}</p>{/if}
 		</div>
 	{/if}
 
@@ -81,10 +114,15 @@
 
 	<ul class="grid grid-cols-1 gap-x-4 min-[26rem]:grid-cols-2">
 		{#each shown as p (p.id)}
+			{@const a = availability.get(p.id)}
 			<li class="flex min-w-0 items-center gap-1">
 				<label class="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 text-sm">
 					<input type="checkbox" class="checkbox checkbox-sm checkbox-primary" checked={selected.has(p.id)} {disabled} onchange={() => onToggle(p.id)} />
-					<span class="truncate" title={p.name}>{p.name}</span>
+					<span class="truncate {a === 'away' ? 'text-base-content/60' : ''}" title={a === 'here' ? p.name : `${p.name}, da: ${presencesLabel(p.presences)}`}>{p.name}</span>
+					{#if a === 'away'}<span class="text-base-content/60 text-xs">abwesend</span>{/if}
+					{#if a === 'partly'}
+						<i class="fa-solid fa-clock text-caution text-sm" title="Nur teilweise anwesend: {presencesLabel(p.presences)}" aria-label="Nur teilweise anwesend: {presencesLabel(p.presences)}"></i>
+					{/if}
 				</label>
 				{@render extra?.(p)}
 			</li>

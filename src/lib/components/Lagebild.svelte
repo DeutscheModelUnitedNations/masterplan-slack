@@ -9,6 +9,7 @@
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
 	import { ancestry, indexLocations, locationTree } from '$lib/locations';
+	import { presenceChanges, presentAt, presentOn } from '$lib/presence';
 	import { groupWarnings, plannedPosition, type Position, type Warning, type WarningKind, type WarningPart } from '$lib/positions';
 	import type { ShuttleSlackMode } from '$lib/shuttleSlack';
 	import { parseMinutes, toISODate } from '$lib/utils/dates';
@@ -181,22 +182,31 @@
 		const ids = new Set([...(g?.personIds ?? []), ...picked]);
 		return (personId: number | null) => personId == null || (!g && !picked.length) || ids.has(personId);
 	});
-	const positions = $derived((lage?.positions ?? []).filter((p) => inFilter(p.personId)));
 	const nowMinutes = $derived(loadedAt && day?.date === toISODate(loadedAt) ? loadedAt.getHours() * 60 + loadedAt.getMinutes() : null);
 	const startOf = $derived(new Map((lage?.starts ?? []).map((x) => [x.personId, x.locationId])));
+	// Wer nicht anwesend ist, taucht nicht auf. Ohne Uhrzeit: wer an dem Tag überhaupt da ist.
+	const presencesOf = $derived(new Map(people.map((p) => [p.id, p.presences])));
+	const present = (id: number, at: number | null) => {
+		const mine = presencesOf.get(id);
+		return at == null ? presentOn(mine, day?.date ?? null) : presentAt(mine, day?.date ?? null, at);
+	};
+	const liveNow = $derived((lage?.positions ?? []).filter((p) => present(p.personId, nowMinutes)));
+	const positions = $derived(liveNow.filter((p) => inFilter(p.personId)));
+	// Alle, die im Lauf des Tages da sind
+	const dayIds = $derived((lage?.positions ?? []).map((p) => p.personId).filter((id) => inFilter(id) && present(id, null)));
 	// Wo alle sind: live oder laut Plan zur gewählten Uhrzeit.
 	const everyone = $derived.by(() => {
 		const at = scrub;
-		if (at == null || !lage) return lage?.positions ?? [];
+		if (at == null || !lage) return liveNow;
 		const { shuttles } = lage;
-		return lage.positions.map(({ personId }) => ({ personId, ...plannedPosition(startOf.get(personId) ?? null, shuttles, personId, at) }));
+		return lage.positions.filter((p) => present(p.personId, at)).map(({ personId }) => ({ personId, ...plannedPosition(startOf.get(personId) ?? null, shuttles, personId, at) }));
 	});
 	const shown = $derived(everyone.filter((p) => inFilter(p.personId)));
 	const whereIs = $derived.by(() => {
 		const map = new Map(everyone.map((p) => [p.personId, p]));
 		return (id: number) => {
 			const p = map.get(id);
-			return p?.kind === 'at' ? (index.get(p.locationId)?.name ?? '') : p?.kind === 'transit' ? 'unterwegs' : 'Ort nicht bekannt';
+			return p?.kind === 'at' ? (index.get(p.locationId)?.name ?? '') : p?.kind === 'transit' ? 'unterwegs' : p ? 'Ort nicht bekannt' : 'abwesend';
 		};
 	});
 	// Personen je Ort, und Zählung inklusive aller Unterorte.
@@ -370,6 +380,7 @@
 		{:else if mode !== 'now'}
 			<DayMovements
 				view={mode}
+				date={day?.date ?? null}
 				shuttles={lage.shuttles}
 				starts={lage.starts}
 				late={nowMinutes == null ? new Set() : late}
@@ -388,7 +399,9 @@
 				bind:value={scrub}
 				shuttles={trips}
 				starts={startOf}
-				personIds={positions.map((p) => p.personId)}
+				personIds={dayIds}
+				{present}
+				changes={dayIds.flatMap((id) => presenceChanges(presencesOf.get(id) ?? [], day?.date ?? null))}
 				{index}
 				counts={total}
 				liveIds={positions.flatMap((p) => (p.kind === 'at' ? [p.locationId] : []))}

@@ -10,6 +10,7 @@
 	import PeoplePicker from './PeoplePicker.svelte';
 	import Segmented from './Segmented.svelte';
 	import SidePanel from './SidePanel.svelte';
+	import { availability } from '$lib/presence';
 	import { parseMinutes } from '$lib/utils/dates';
 	import { indexLocations, locationCoords, locationPath, sameOrNested } from '$lib/locations';
 	import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, overlaps, type ShuttleDetail } from '$lib/shuttles';
@@ -261,7 +262,9 @@
 				? 'Ein Shuttle braucht Start und Ziel.'
 				: ''
 	);
-	const dayLabel = $derived(days.find((d) => d.id === (base?.dayId ?? dayId))?.label ?? '');
+	const day = $derived(days.find((d) => d.id === (base?.dayId ?? dayId)));
+	const dayLabel = $derived(day?.label ?? '');
+	const availabilityOf = (p: Person) => availability(p.presences, day?.date ?? null, itemTime || null, itemEndTime || null);
 	// Selten Gebrauchtes ist zugeklappt, außer es ist schon etwas eingetragen.
 	const moreOpen = untrack(() => !!itemTimeNote || (itemShuttle && itemShuttleDetail !== DEFAULT_SHUTTLE_DETAIL));
 	let mapOpen = $state(false);
@@ -402,6 +405,7 @@
 			selected={itemPersonIds}
 			onToggle={togglePerson}
 			onSet={setPeople}
+			{availabilityOf}
 			summary={itemShuttle ? `${driverCount} am Steuer, ${itemPersonIds.size - driverCount} Mitfahrende` : undefined}
 		>
 			{#snippet extra(p)}
@@ -415,7 +419,7 @@
 						aria-label="Zur gleichen Zeit schon eingeteilt: {clash.title}"
 					></i>
 				{/if}
-				{#if away != null}
+				{#if away != null && availabilityOf(p) !== 'away'}
 					<i
 						class="fa-solid fa-location-dot text-caution text-sm"
 						title="Ist laut Lagebild dann in {locationPath(away, locationIndex)}"

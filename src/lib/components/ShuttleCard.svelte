@@ -36,11 +36,13 @@
 	const member = $derived(editor || (myPersonId != null && item.personIds.includes(myPersonId)));
 	const clock = (d: Date | string) => new Date(d).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 
-	let roster = $state<{ id: number; name: string; busy: string | null }[] | null>(null);
+	let roster = $state<{ id: number; name: string; busy: string | null; absent: boolean }[] | null>(null);
 	let open = $state(false);
 	let addName = $state('');
 	const nameOf = $derived(new Map((roster ?? []).map((p) => [p.id, p.name])));
-	const candidates = $derived((roster ?? []).filter((p) => !item.personIds.includes(p.id)));
+	const absent = $derived(new Set((roster ?? []).filter((p) => p.absent).map((p) => p.id)));
+	// Abwesende ganz unten
+	const candidates = $derived((roster ?? []).filter((p) => !item.personIds.includes(p.id)).sort((a, b) => Number(a.absent) - Number(b.absent)));
 
 	async function loadRoster() {
 		roster = (await client.query.shuttlePeople({ __args: { itemId: item.id } } as never)) as unknown as typeof roster;
@@ -79,6 +81,7 @@
 		const person = candidates.find((p) => p.name.toLowerCase() === addName.trim().toLowerCase());
 		if (!person) return void toast.error('Diese Person gibt es im Jahrgang nicht.');
 		addName = '';
+		if (person.absent) toast.warning(`${person.name} ist laut Anwesenheit während dieser Fahrt nicht da.`);
 		passengerSet(person.id, true);
 	}
 
@@ -162,6 +165,7 @@
 						<li class="flex items-center gap-2 text-sm">
 							<span class="flex-1 truncate" class:line-through={isMissed} class:opacity-50={isMissed}>
 								{#if item.driverIds.includes(id)}<i class="fa-solid fa-steering-wheel mr-1" title="Fährt" aria-label="Fährt"></i>{/if}{nameOf.get(id) ?? `#${id}`}
+								{#if absent.has(id)}<span class="text-caution ml-1" title="Laut Anwesenheit während dieser Fahrt nicht da">abwesend</span>{/if}
 								{#if item.addedIds.includes(id)}<span class="badge badge-info badge-soft badge-xs ml-1" title="nachträglich über „Person hinzufügen“ dazugekommen">+ nachträglich</span>{/if}
 							</span>
 							<button class="btn btn-xs {isMissed ? 'btn-warning' : 'btn-ghost'}" onclick={() => missed(id, !isMissed)} aria-pressed={isMissed}>
@@ -184,7 +188,7 @@
 						onkeydown={(e) => e.key === 'Enter' && add()}
 					/>
 					<datalist id="shuttle-people-{item.id}">
-						{#each candidates as p (p.id)}<option value={p.name}>{p.busy ? `⚠ schon im Shuttle ${p.busy}` : ''}</option>{/each}
+						{#each candidates as p (p.id)}<option value={p.name}>{p.absent ? 'abwesend' : p.busy ? `⚠ schon im Shuttle ${p.busy}` : ''}</option>{/each}
 					</datalist>
 					<button class="btn btn-outline btn-sm" onclick={add} disabled={!addName.trim()} aria-label="Hinzufügen"><i class="fa-solid fa-plus"></i></button>
 				</div>
