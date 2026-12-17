@@ -8,7 +8,7 @@
 	import { ancestry, indexLocations, locationPath, locationTree } from '$lib/locations';
 	import { presentAt, presentOn } from '$lib/presence';
 	import { plannedFrom } from '$lib/positions';
-	import type { Location, Person, ScheduleItem } from '$lib/types';
+	import { vehicleLabel, type Location, type Person, type ScheduleItem } from '$lib/types';
 	import { parseMinutes } from '$lib/utils/dates';
 	import ShuttleCard from './ShuttleCard.svelte';
 
@@ -174,6 +174,7 @@
 								<span class="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
 									<span class="flex flex-wrap gap-x-3">
 										<span class="font-semibold">{s.title || 'Shuttle'}</span>
+										{#if s.vehicle}<span class="text-base-content/75"><i class="fa-solid fa-van-shuttle mr-1" aria-hidden="true"></i>{vehicleLabel(s.vehicle)}</span>{/if}
 										{#if s.arrivedAt}<span class="text-success-content/80 dark:text-success">angekommen {clock(s.arrivedAt)}</span>
 										{:else if s.departedAt}<span class="text-caution">unterwegs seit {clock(s.departedAt)}</span>{/if}
 										{#if late.has(s.id)}<span class="text-caution font-semibold"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> nicht abgehakt</span>{/if}
