@@ -3668,6 +3668,18 @@ export const schema = {
             "args": []
           },
           {
+            "name": "kind",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "String",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "matchQuality",
             "type": {
               "kind": "NON_NULL",
@@ -3737,7 +3749,31 @@ export const schema = {
             "args": []
           },
           {
+            "name": "personId",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "personName",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "String",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
+            "name": "plan",
             "type": {
               "kind": "NON_NULL",
               "ofType": {
@@ -4586,6 +4622,14 @@ export const schema = {
               }
             },
             "args": [
+              {
+                "name": "dayId",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
               {
                 "name": "entries",
                 "type": {
@@ -6543,6 +6587,14 @@ export const schema = {
               }
             },
             "args": [
+              {
+                "name": "changesSince",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
               {
                 "name": "dayId",
                 "type": {
@@ -8924,6 +8976,22 @@ export const schema = {
         "kind": "INPUT_OBJECT",
         "name": "SendEntry",
         "inputFields": [
+          {
+            "name": "personId",
+            "type": {
+              "kind": "SCALAR",
+              "name": "Int",
+              "ofType": null
+            }
+          },
+          {
+            "name": "plan",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            }
+          },
           {
             "name": "recipient",
             "type": {

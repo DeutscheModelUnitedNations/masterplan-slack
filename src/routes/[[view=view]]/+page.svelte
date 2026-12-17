@@ -151,13 +151,20 @@
 	let picks = $state<Record<number, string>>({});
 	let includes = $state<Record<number, boolean>>({});
 	let building = $state(false);
+	// Nur, was sich seit dem letzten Versand geändert hat. Test- und echter Versand haben je einen eigenen Stand.
+	let changesOnly = $state(false);
+	let builtDayId = $state<number | null>(null);
 
 	async function build() {
 		if (!selectedDayId) return;
 		building = true;
+		const dayId = selectedDayId;
 		try {
 			const rows = await client.query.buildMessages({
-				__args: { dayId: selectedDayId, workspace },
+				__args: { dayId, workspace, ...(changesOnly ? { changesSince: testMode ? 'test' : 'live' } : {}) },
+				personId: true,
+				kind: true,
+				plan: true,
 				personName: true,
 				nameSlack: true,
 				matchScore: true,
@@ -168,6 +175,7 @@
 				messageBody: true
 			});
 			messages = rows.map((m) => ({ ...m })) as MessageEntry[];
+			builtDayId = dayId;
 			picks = {};
 			includes = {};
 		} finally {
@@ -183,11 +191,13 @@
 		return includes[i] ?? entry.include;
 	}
 
-	let hasEmpty = $derived((messages ?? []).some((e) => e.nItems === 0));
+	// „Alles entfällt“ ist auch eine Änderung und kein leerer Zeitplan.
+	const isEmpty = (e: MessageEntry) => e.nItems === 0 && e.kind !== 'changes';
+	let hasEmpty = $derived((messages ?? []).some(isEmpty));
 
 	function excludeEmpty() {
 		(messages ?? []).forEach((e, i) => {
-			if (e.nItems === 0) includes[i] = false;
+			if (isEmpty(e)) includes[i] = false;
 		});
 	}
 
@@ -212,22 +222,26 @@
 			good: included.filter((x) => x.entry.matchQuality === 'good').length,
 			weak: included.filter((x) => x.entry.matchQuality === 'weak').length,
 			poor: included.filter((x) => x.entry.matchQuality === 'poor').length,
-			empty: included.filter((x) => x.entry.nItems === 0).length
+			empty: included.filter((x) => isEmpty(x.entry)).length
 		};
 	});
 
 	async function doSend() {
 		const entries = includedEntries().map(({ entry, i }) => ({
 			recipient: recipientOf(i, entry),
-			text: messageText(entry)
+			text: messageText(entry),
+			personId: entry.personId,
+			plan: entry.plan
 		}));
 		sending = true;
 		try {
 			const eventId = selectedEventId;
 			if (eventId == null) return;
 			sendStatus = (await client.mutate.sendMessages({
-				__args: { entries, test: testMode || !allowed('slack.send_live'), eventId, workspace }
+				__args: { entries, test: testMode || !allowed('slack.send_live'), eventId, workspace, dayId: builtDayId }
 			} as never)) as unknown as string;
+			// Was geklappt hat, fällt aus der Liste; Fehlgeschlagenes bleibt stehen.
+			if (changesOnly) await build();
 		} catch (e) {
 			sendStatus = errorMessage(e, 'Versand fehlgeschlagen.');
 		} finally {
@@ -510,6 +524,20 @@
 						Treffer prüfen, Empfänger ggf. korrigieren, dann versenden.
 					</p>
 
+					<div>
+						<label class="label cursor-pointer justify-start gap-2">
+							<input type="checkbox" class="toggle" bind:checked={changesOnly} onchange={() => (messages = null)} />
+							<span class="label-text">Nur Änderungen seit dem letzten Versand</span>
+						</label>
+						<p class="text-xs text-base-content/60">
+							{#if changesOnly}
+								Verglichen mit dem letzten {testMode ? 'Versand an den Test-Channel' : 'echten Versand'} dieses Tages. Wer noch nie etwas bekommen hat, bekommt den ganzen Plan.
+							{:else}
+								Alle Personen bekommen den ganzen Plan des Tages.
+							{/if}
+						</p>
+					</div>
+
 					<div class="flex justify-between items-center flex-wrap gap-2 mb-2">
 						<button class="btn btn-outline btn-sm" onclick={excludeEmpty} disabled={!hasEmpty}>
 							<i class="fa-solid fa-eraser"></i> Leere Zeitpläne ausschließen
@@ -528,7 +556,14 @@
 						<p class="text-base-content/60">
 							Noch keine Nachrichten erstellt. Tag wählen und auf „Nachrichten erstellen" klicken.
 						</p>
+					{:else if changesOnly && !messages.length}
+						<p class="text-base-content/60">Keine Änderungen seit dem letzten Versand.</p>
 					{:else}
+						{#if changesOnly}
+							<p class="text-sm">
+								<strong>{messages.filter((m) => m.kind === 'changes').length}</strong> Personen mit Änderungen, <strong>{messages.filter((m) => m.kind === 'new').length}</strong> noch ohne Versand.
+							</p>
+						{/if}
 						<datalist id="slack-users">
 							{#each users as u (u.id)}
 								<option value={u.realName}></option>
@@ -553,7 +588,12 @@
 												{:else}
 													<span class="badge badge-error">Kein guter Treffer</span>
 												{/if}
-												{#if entry.nItems === 0}
+												{#if entry.kind === 'changes'}
+													<span class="badge badge-info">Änderung</span>
+												{:else if entry.kind === 'new'}
+													<span class="badge badge-ghost">Noch nie gesendet</span>
+												{/if}
+												{#if isEmpty(entry)}
 													<span class="badge badge-ghost">Leerer Zeitplan</span>
 												{/if}
 											</div>
@@ -600,7 +640,7 @@
 					<div class="flex flex-col sm:flex-row items-center gap-4">
 						<div class="flex-1">
 							<label class="label cursor-pointer justify-start gap-2">
-								<input type="checkbox" class="toggle" bind:checked={testMode} disabled={!allowed('slack.send_live')} />
+								<input type="checkbox" class="toggle" bind:checked={testMode} disabled={!allowed('slack.send_live')} onchange={() => changesOnly && (messages = null)} />
 								<span class="label-text">An Test-Channel senden (kein Versand an echte User)</span>
 							</label>
 							<p class="text-xs text-base-content/60">
@@ -610,7 +650,7 @@
 						<button
 							class="btn btn-primary btn-lg"
 							onclick={clickSend}
-							disabled={!messages || messages.length === 0 || sending}
+							disabled={!messages || messages.length === 0 || sending || building}
 						>
 							{#if sending}
 								<span class="loading loading-spinner"></span>

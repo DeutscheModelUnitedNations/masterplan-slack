@@ -18,6 +18,11 @@ export interface SlackUser {
 export type MatchQuality = 'good' | 'weak' | 'poor';
 
 export interface MessageEntry {
+	personId: number;
+	// Nur bei „Nur Änderungen“: 'changes', oder 'new' = noch nie gesendet, deshalb der ganze Plan
+	kind: 'plan' | 'changes' | 'new';
+	// Stand des Plans in dieser Nachricht (PlanRow[] als JSON), geht beim Senden zurück
+	plan: string;
 	personName: string;
 	nameSlack: string | null;
 	matchScore: number;

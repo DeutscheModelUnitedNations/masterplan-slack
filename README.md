@@ -142,6 +142,14 @@ Personen ohne einen einzigen Programmpunkt werden mit dem Hinweis
 Button **„Leere Zeitpläne ausschließen"** lassen sich alle leeren mit einem
 Klick vom Versand ausnehmen.
 
+### Nur Änderungen versenden
+Die App merkt sich pro Person und Tag, welcher Plan zuletzt verschickt wurde. Mit
+**„Nur Änderungen seit dem letzten Versand“** entstehen nur Nachrichten für Personen,
+deren Plan sich seitdem geändert hat (Uhrzeit, Programmpunkt, Ort, Fahrer:innen, neu,
+entfällt), z.B. „Uhrzeit: 08:30 statt 08:00“. Andere Mitfahrende zählen nicht als Änderung.
+Wer noch nie etwas bekommen hat, bekommt den ganzen Plan. Test-Channel und echter Versand
+haben getrennte Stände: Ein Test ändert nichts daran, was echte Empfänger noch bekommen.
+
 ### Sicherheitsabfrage vor echtem Versand
 Solange **„An Test-Channel senden"** aktiv ist, gehen alle Nachrichten an den
 hinterlegten Test-Channel. Wird der Schalter deaktiviert, erscheint vor dem
@@ -368,6 +376,7 @@ bun run dev:oidc        # Postgres + Mock-Login + Migrationen + Dev-Server (Port
 bun run check           # svelte-check (TypeScript)
 bun run check:abilities # Zugriffsregeln gegen den laufenden Dev-Server prüfen
 bun run check:shuttle-slack # Selbsttest Slack-Nachrichten zu Fahrten
+bun run check:plan-changes # Selbsttest „Nur Änderungen“
 bun run check:positions # Selbsttest Lagebild (Positionen und Warnungen)
 ```
 

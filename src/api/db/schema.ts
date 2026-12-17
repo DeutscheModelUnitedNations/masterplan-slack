@@ -7,6 +7,7 @@ import {
 	foreignKey,
 	index,
 	integer,
+	jsonb,
 	pgEnum,
 	smallint,
 	snakeCase,
@@ -16,6 +17,7 @@ import {
 	unique,
 	type AnyPgColumn
 } from 'drizzle-orm/pg-core';
+import type { PlanRow } from '../../lib/planChanges';
 
 // Projekt: bestimmt Akzentfarbe, Logo und Slack-Workspace (siehe PROJECTS in $lib/types).
 export const project = pgEnum('project', ['dmun', 'munsh', 'munbw']);
@@ -251,6 +253,25 @@ export const shuttleMessages = snakeCase.table(
 		createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [unique('shuttle_messages_item_person_kind').on(t.itemId, t.personId, t.kind).nullsNotDistinct(), index('shuttle_messages_created').on(t.createdAt)]
+);
+
+// Zuletzt per Slack verschickter Tagesplan je Person - Grundlage für „Nur Änderungen“. Test-Versand
+// zählt getrennt, damit er den Stand der echten Empfänger nicht verfälscht.
+export const sentPlans = snakeCase.table(
+	'sent_plans',
+	{
+		id: id(),
+		personId: integer()
+			.notNull()
+			.references(() => people.id, { onDelete: 'cascade' }),
+		dayId: integer()
+			.notNull()
+			.references(() => scheduleDays.id, { onDelete: 'cascade' }),
+		test: boolean().notNull(),
+		rows: jsonb().$type<PlanRow[]>().notNull(),
+		sentAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [unique('sent_plans_person_day_test').on(t.personId, t.dayId, t.test), index('sent_plans_day').on(t.dayId)]
 );
 
 // Schon ans Orga-Team gemeldet, damit jede Meldung nur einmal kommt.

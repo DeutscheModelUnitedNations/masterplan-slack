@@ -475,13 +475,16 @@ export type LocationsWhereInputArgument = {
 		
 export type MessageEntry = {
   include: Boolean,
+  kind: String,
   matchQuality: String,
   matchScore: Float,
   messageBody: String,
   messageHead: String,
   nItems: Int,
   nameSlack: String | null,
-  personName: String    
+  personId: Int,
+  personName: String,
+  plan: String    
 };
 		
 export type Mutation = {
@@ -581,6 +584,7 @@ export type Mutation = {
     name: String
   }) => Boolean,
   sendMessages: (p: {
+    dayId?: Int | null | undefined,
     entries: SendEntry[],
     eventId: Int,
     test?: Boolean | null | undefined,
@@ -827,6 +831,7 @@ export type ProjectEnum = "dmun" | "munbw" | "munsh";
 		
 export type Query = {
   buildMessages: (p: {
+    changesSince?: String | null | undefined,
     dayId: Int,
     workspace?: String | null | undefined
   }) => MessageEntry[],
@@ -1130,6 +1135,8 @@ export type ScheduleitemsWhereInputArgument = {
 export type ScopeEnum = "event" | "project" | "year";
 		
 export type SendEntry = {
+  personId?: Int | null | undefined,
+  plan?: String | null | undefined,
   recipient: String,
   text: String    
 };

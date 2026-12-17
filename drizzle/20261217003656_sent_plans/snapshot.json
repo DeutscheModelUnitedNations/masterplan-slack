@@ -1,0 +1,306 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "6d2f6ab9-8e01-4e42-afa8-7f5d321325c7",
+  "prevIds": [
+    "c5c2c096-51cb-4895-b6a3-3ded481c91c5"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "sent_plans"
+      ],
+      "writes": [
+        "s|tbl|public.sent_plans",
+        "n|tbl|public.sent_plans",
+        "e|tbl|public.sent_plans",
+        "n|rel|public.sent_plans",
+        "n|type|public.sent_plans",
+        "n|rel|public.sent_plans_pkey",
+        "n|rel|public.sent_plans_person_day_test"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "sent_plans",
+        "sent_plans_day"
+      ],
+      "writes": [
+        "s|idx|public.sent_plans_day",
+        "n|idx|public.sent_plans_day",
+        "e|idx|public.sent_plans_day",
+        "n|rel|public.sent_plans_day"
+      ],
+      "reads": [
+        "n|tbl|public.sent_plans",
+        "n|sch|public",
+        "n|col|public.sent_plans.day_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "sent_plans"
+      ],
+      "writes": [
+        "s|fk|public.sent_plans.sent_plans_person_id_people_id_fkey",
+        "n|fk|public.sent_plans.sent_plans_person_id_people_id_fkey",
+        "e|fk|public.sent_plans.sent_plans_person_id_people_id_fkey",
+        "n|con|public.sent_plans.sent_plans_person_id_people_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.sent_plans",
+        "n|sch|public",
+        "n|tbl|public.people",
+        "n|sch|public",
+        "n|col|public.sent_plans.person_id",
+        "n|col|public.people.id",
+        "e|uniqueness|public.people.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "sent_plans"
+      ],
+      "writes": [
+        "s|fk|public.sent_plans.sent_plans_day_id_schedule_days_id_fkey",
+        "n|fk|public.sent_plans.sent_plans_day_id_schedule_days_id_fkey",
+        "e|fk|public.sent_plans.sent_plans_day_id_schedule_days_id_fkey",
+        "n|con|public.sent_plans.sent_plans_day_id_schedule_days_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.sent_plans",
+        "n|sch|public",
+        "n|tbl|public.schedule_days",
+        "n|sch|public",
+        "n|col|public.sent_plans.day_id",
+        "n|col|public.schedule_days.id",
+        "e|uniqueness|public.schedule_days.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "sent_plans",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sent_plans",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": {
+          "type": "always",
+          "name": "sent_plans_id_seq",
+          "increment": "1",
+          "startWith": "1",
+          "minValue": "1",
+          "maxValue": "2147483647",
+          "cache": 1,
+          "cycle": false
+        },
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sent_plans",
+        "name": "person_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sent_plans",
+        "name": "day_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sent_plans",
+        "name": "test",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sent_plans",
+        "name": "rows",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sent_plans",
+        "name": "sent_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sent_plans",
+        "name": "sent_plans_day",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "day_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sent_plans",
+        "name": "sent_plans_person_id_people_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "person_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "people",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sent_plans",
+        "name": "sent_plans_day_id_schedule_days_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "day_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "schedule_days",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sent_plans",
+        "name": "sent_plans_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sent_plans",
+        "name": "sent_plans_person_day_test",
+        "nameExplicit": true,
+        "columns": [
+          "person_id",
+          "day_id",
+          "test"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

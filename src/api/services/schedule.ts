@@ -4,10 +4,11 @@ import { bestSlackMatch, matchQuality } from '$lib/matching';
 import { timeLabel, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackUser } from '$lib/types';
 import { indexLocations, locationAddress, locationCoords } from '$lib/locations';
 import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, itemLocationLabel, shuttleDetailText, type ShuttleDetail } from '$lib/shuttles';
+import { parsePlan, planChanges, type PlanRow } from '$lib/planChanges';
 import { db, schema, type Executor } from '$api/db/db';
 import { listPeople } from './people';
 
-const { locations, scheduleAssignments, scheduleDays, scheduleItems } = schema;
+const { locations, sentPlans, scheduleAssignments, scheduleDays, scheduleItems } = schema;
 
 // ---- Tage -------------------------------------------------------------------
 
@@ -219,23 +220,63 @@ function formatDateDE(iso: string): string {
 	return `${d}.${m}.${y}`;
 }
 
-export async function buildMessagesForDay(dayId: number, slackUsers: SlackUser[]): Promise<MessageEntry[]> {
+const planRows = (items: ScheduleItem[], personId: number, nameOf: Map<number, string>): PlanRow[] =>
+	items.map((i) => ({
+		id: i.id,
+		time: timeLabel(i),
+		title: i.title,
+		location: i.locationLabel ?? '',
+		// Nur, wenn die Nachricht die Fahrer:innen nennt
+		drivers: isShuttle(i) && shuttleDetailText(i, personId, i.shuttleDetail, () => 'x').startsWith('Fahrer:') ? i.driverIds.map((id) => nameOf.get(id)).filter(Boolean).join(', ') : ''
+	}));
+
+// Nach erfolgreichem Versand: was die Person jetzt kennt.
+export async function rememberSentPlan(personId: number, dayId: number, test: boolean, plan: string): Promise<void> {
+	const rows = parsePlan(plan);
+	if (!rows) return;
+	await db
+		.insert(sentPlans)
+		.values({ personId, dayId, test, rows })
+		.onConflictDoUpdate({ target: [sentPlans.personId, sentPlans.dayId, sentPlans.test], set: { rows, sentAt: sql`now()` } });
+}
+
+// changesSince: nur Personen, deren Plan sich seit dem letzten (Test- bzw. echten) Versand geändert hat.
+export async function buildMessagesForDay(dayId: number, slackUsers: SlackUser[], changesSince?: 'test' | 'live'): Promise<MessageEntry[]> {
 	const day = await getDay(dayId);
 	const [items, people] = await Promise.all([listItems([dayId]), listPeople(day.eventId)]);
 	const showTeamColumn = items.some((i) => i.teamInfo);
 
-	return people.map((person) => {
+	const nameOf = new Map(people.map((p) => [p.id, p.name]));
+	const sent = changesSince
+		? new Map(
+				(
+					await db
+						.select()
+						.from(sentPlans)
+						.where(and(eq(sentPlans.dayId, dayId), eq(sentPlans.test, changesSince === 'test')))
+				).map((s) => [s.personId, s.rows])
+			)
+		: null;
+
+	return people.flatMap((person) => {
 		const relevantItems = items.filter((i) => i.personIds.includes(person.id));
+		const plan = planRows(relevantItems, person.id, nameOf);
+		const before = sent?.get(person.id);
+		const changes = before ? planChanges(before, plan) : '';
+		if (sent && (before ? !changes : plan.length === 0)) return [];
 		const bm = bestSlackMatch(person.name, slackUsers);
 		return {
+			personId: person.id,
+			kind: !sent ? 'plan' : before ? 'changes' : 'new',
+			plan: JSON.stringify(plan),
 			personName: person.name,
 			nameSlack: bm.name,
 			matchScore: bm.score,
 			matchQuality: matchQuality(bm.score),
 			nItems: relevantItems.length,
 			include: true,
-			messageHead: `Zeitplan für ${person.name}\nTag: ${day.label}${day.date ? ` (${formatDateDE(day.date)})` : ''}`,
-			messageBody: formatMessageBody(relevantItems, people, showTeamColumn, person.id)
+			messageHead: `${before ? 'Änderungen im Zeitplan' : 'Zeitplan'} für ${person.name}\nTag: ${day.label}${day.date ? ` (${formatDateDE(day.date)})` : ''}`,
+			messageBody: before ? changes : formatMessageBody(relevantItems, people, showTeamColumn, person.id)
 		} satisfies MessageEntry;
 	});
 }

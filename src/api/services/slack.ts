@@ -147,7 +147,8 @@ interface SendResult {
 	ok: boolean;
 }
 
-export async function sendMessages(ws: Workspace, entries: { recipient: string; text: string }[], test: boolean): Promise<SendResult[]> {
+// onSent läuft nach jeder angenommenen Nachricht, damit ein Abbruch mittendrin nichts Falsches vermerkt.
+export async function sendMessages<E extends { recipient: string; text: string }>(ws: Workspace, entries: E[], test: boolean, onSent: (entry: E) => Promise<void> = async () => {}): Promise<SendResult[]> {
 	const state = stateOf(ws);
 	await ensureLoaded(state);
 	const results: SendResult[] = [];
@@ -160,6 +161,7 @@ export async function sendMessages(ws: Workspace, entries: { recipient: string; 
 		try {
 			const res = await state.client.chat.postMessage({ channel, text: entry.text });
 			results.push({ recipient: entry.recipient, ok: Boolean(res.ok) });
+			if (res.ok) await onSent(entry).catch((e) => console.error('[slack] Stand nicht vermerkt:', e instanceof Error ? e.message : e));
 		} catch {
 			results.push({ recipient: entry.recipient, ok: false });
 		}
