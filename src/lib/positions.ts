@@ -94,6 +94,9 @@ export function plannedEnd(i: Pick<Item, 'time' | 'endTime'>): number | null {
 export function createSituation(days: DayInput[], index: LocationIndex) {
 	const shuttlesOf = (d: DayInput, p: number) => d.items.filter((i) => isShuttle(i) && i.personIds.includes(p)).sort(byTime);
 
+	// Abgehakt und mitgefahren. Frühere Fahrten, die niemand abgehakt hat, zählen nicht.
+	const confirmed = (s: Item, p: number) => Boolean(s.departedAt || s.arrivedAt) && !s.missedIds.includes(p);
+
 	function dayStart(idx: number, p: number, live: boolean): number | null {
 		const day = days[idx];
 		const own = day.starts.get(p);
@@ -103,27 +106,16 @@ export function createSituation(days: DayInput[], index: LocationIndex) {
 	}
 
 	function dayEnd(idx: number, p: number, live: boolean): number | null {
-		let pos = dayStart(idx, p, live);
-		for (const s of shuttlesOf(days[idx], p)) {
-			if (live && s.missedIds.includes(p)) continue;
-			if (live && !s.arrivedAt) break;
-			pos = s.locationId;
-		}
-		return pos;
+		// Live zählt die letzte Fahrt mit bestätigter Ankunft.
+		const last = shuttlesOf(days[idx], p).filter((s) => !live || (s.arrivedAt && confirmed(s, p))).at(-1);
+		return last ? last.locationId : dayStart(idx, p, live);
 	}
 
 	// Jetzt, nach abgehaktem Status.
 	function livePosition(idx: number, p: number): Position {
-		let pos = dayStart(idx, p, true);
-		for (const s of shuttlesOf(days[idx], p)) {
-			if (s.missedIds.includes(p)) continue;
-			if (s.arrivedAt) {
-				pos = s.locationId;
-				continue;
-			}
-			if (s.departedAt) return { kind: 'transit', itemId: s.id };
-			break;
-		}
+		const last = shuttlesOf(days[idx], p).filter((s) => confirmed(s, p)).at(-1);
+		if (last && !last.arrivedAt) return { kind: 'transit', itemId: last.id };
+		const pos = last ? last.locationId : dayStart(idx, p, true);
 		return pos == null ? { kind: 'unknown' } : { kind: 'at', locationId: pos };
 	}
 
@@ -232,7 +224,7 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 		// laufenden oder nächsten Termin?
 		const live = positions.get(p)!;
 		if (isToday && live.kind === 'at' && s.plannedAt(idx, p, now.minutes) !== live.locationId) {
-			const next = events.find((e) => e.personIds.includes(p) && (start(e)! >= now.minutes || (parseMinutes(e.endTime) ?? start(e)!) > now.minutes));
+			const next = events.find((e) => e.personIds.includes(p) && (start(e)! >= now.minutes || (plannedEnd(e) ?? start(e)!) > now.minutes));
 			if (next && !sameOrNested(live.locationId, next.locationId!, index))
 				warnings.push({
 					key: `live:${p}:${next.id}:${live.locationId}`,
@@ -248,15 +240,16 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 
 	// Verspätet: nicht losgefahren X Minuten nach Beginn bzw. nicht angekommen X Minuten nach Ende.
 	if (day.date && day.date <= now.date) {
-		const past = day.date < now.date;
+		// Minuten seit Mitternacht dieses Tages - am Folgetag über 24 Uhr hinaus
+		const minutes = now.minutes + ((Date.parse(now.date) - Date.parse(day.date)) / 86_400_000) * 1440;
 		for (const sh of day.items.filter(isShuttle)) {
 			const st = start(sh);
-			const end = parseMinutes(sh.endTime);
+			const end = plannedEnd(sh);
 			const allowed = lateMinutes + (sh.delayMinutes ?? 0);
 			const suffix = sh.delayMinutes ? `:+${sh.delayMinutes}` : '';
-			if (st != null && !sh.departedAt && (past || now.minutes > st + allowed))
+			if (st != null && !sh.departedAt && minutes > st + allowed)
 				warnings.push({ key: `late_dep:${sh.id}:${sh.time}${suffix}`, kind: 'late_departure', personId: null, itemId: sh.id, ...say('Shuttle ', { itemId: sh.id, text: shuttleName(sh) }, ' ist noch nicht losgefahren.') });
-			if (end != null && sh.departedAt && !sh.arrivedAt && (past || now.minutes > end + allowed))
+			if (end != null && sh.departedAt && !sh.arrivedAt && minutes > end + allowed)
 				warnings.push({ key: `late_arr:${sh.id}:${sh.endTime}${suffix}`, kind: 'late_arrival', personId: null, itemId: sh.id, ...say('Shuttle ', { itemId: sh.id, text: shuttleName(sh) }, ' ist noch nicht angekommen.') });
 		}
 	}

@@ -75,6 +75,19 @@ assert.equal(ov.parts.map((x) => (typeof x === 'string' ? x : x.text)).join(''),
 	assert.deepEqual(hint.warnings, [], 'Hinweis woanders: keine Warnung');
 }
 
+// Vergessene Bestätigung: die letzte abgehakte Fahrt zählt. Über Mitternacht erst nach der geplanten Ankunft verspätet.
+{
+	const forgotten = item({ id: 40, time: '08:00', fromLocationId: 4, locationId: 2, personIds: [10] });
+	const later = item({ id: 41, time: '12:00', fromLocationId: 2, locationId: 3, personIds: [10], departedAt: new Date(), arrivedAt: new Date() });
+	const day = (items: DayInput['items']) => [{ id: 1, date: now.date, items, starts: new Map([[10, 4]]) }];
+	assert.deepEqual(situation(day([forgotten, later]), 1, people, index, now, 10).positions.get(10), { kind: 'at', locationId: 3 });
+	assert.deepEqual(situation(day([forgotten]), 1, people, index, now, 10).positions.get(10), { kind: 'at', locationId: 4 });
+	const night = item({ id: 42, time: '23:45', endTime: '00:10', fromLocationId: 2, locationId: 4, personIds: [10], departedAt: new Date() });
+	const late = (date: string, minutes: number) => situation(day([night]), 1, people, index, { date, minutes }, 10).warnings.some((w) => w.kind === 'late_arrival');
+	const next = new Date(Date.parse(now.date) + 86_400_000).toISOString().slice(0, 10);
+	assert.deepEqual([late(now.date, 1426), late(next, 15), late(next, 21)], [false, false, true]);
+}
+
 // Vortag: geplant im Landtag, live noch im Hotel (A nie angekommen).
 const s = createSituation(days, index);
 assert.equal(s.dayStart(1, 10, false), 2);

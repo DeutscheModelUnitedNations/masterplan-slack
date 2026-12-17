@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
 	import type { ScheduleDay, ScheduleItem } from '$lib/types';
+	import { plannedEnd } from '$lib/positions';
 	import { parseMinutes, toISODate } from '$lib/utils/dates';
 
 	let { days }: { days: { day: ScheduleDay; items: ScheduleItem[] }[] } = $props();
@@ -15,12 +16,18 @@
 	});
 
 	const info = $derived.by(() => {
-		const today = days.find((d) => d.day.date === toISODate(now));
-		if (!today) return null;
+		// Auch der Vortag: was dort über Mitternacht läuft, ist jetzt noch dran.
+		const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+		const itemsOf = (d: Date, offset: number) =>
+			(days.find((x) => x.day.date === toISODate(d))?.items ?? [])
+				.filter((item) => !item.info)
+				.map((item) => {
+					const start = parseMinutes(item.time);
+					const end = plannedEnd(item);
+					return { item, start: start == null ? null : start + offset, end: end == null ? null : end + offset };
+				});
 		const nowMin = now.getHours() * 60 + now.getMinutes();
-		const timed = today.items
-			.filter((item) => !item.info)
-			.map((item) => ({ item, start: parseMinutes(item.time), end: parseMinutes(item.endTime) }))
+		const timed = [...itemsOf(yesterday, -1440).filter((x) => (x.end ?? 0) > 0), ...itemsOf(now, 0)]
 			.filter((x): x is { item: ScheduleItem; start: number; end: number | null } => x.start != null)
 			.sort((a, b) => a.start - b.start);
 		const withEnd = timed.map((x, i) => ({ ...x, end: x.end ?? timed[i + 1]?.start ?? x.start + 60 }));

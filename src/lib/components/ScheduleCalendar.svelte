@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { timeLabel, type Location, type Person, type ScheduleItem } from '$lib/types';
 	import { indexLocations, locationCoords } from '$lib/locations';
+	import { plannedEnd } from '$lib/positions';
 	import { isShuttle } from '$lib/shuttles';
 	import { fetchRoute, type Route } from '$lib/api/places';
 	import LocationMap from './LocationMap.svelte';
@@ -98,7 +99,7 @@
 	let parsed = $derived(
 		items.map((item) => {
 			const start = parseMinutes(item.time);
-			const end = item.endTime ? parseMinutes(item.endTime) : null;
+			const end = plannedEnd(item);
 			return { item, start, end };
 		})
 	);
@@ -127,7 +128,8 @@
 			withTime.map((t) => ({
 				id: t.item.id,
 				start: t.start,
-				end: Math.max(t.end ?? t.start + 30, t.start + MIN_MINUTES),
+				// Über Mitternacht: der Kasten endet mit dem Raster um 24 Uhr
+				end: Math.max(Math.min(t.end ?? t.start + 30, 1440), t.start + MIN_MINUTES),
 				realEnd: t.end ?? t.start + 30,
 				hasEnd: t.end != null,
 				item: t.item
