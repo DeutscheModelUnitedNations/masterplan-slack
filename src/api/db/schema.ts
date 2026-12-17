@@ -156,6 +156,9 @@ export const scheduleItems = snakeCase.table(
 		arrivedBy: text(),
 		// Gemeldete Verspätung; verschiebt erwartete Abfahrt (bzw. unterwegs nur die Ankunft), nicht den Plan.
 		delayMinutes: smallint().notNull().default(0),
+		// Letzte Änderung (Login-E-Mail) für den Hinweis, wenn zwei gleichzeitig bearbeiten. Kein Verlauf.
+		updatedAt: timestamp({ withTimezone: true }),
+		updatedBy: text(),
 		teamInfo: boolean().notNull().default(false),
 		sortOrder: integer().notNull().default(0)
 	},

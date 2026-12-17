@@ -12,7 +12,9 @@
 	import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, overlaps, type ShuttleDetail } from '$lib/shuttles';
 	import { plannedFrom } from '$lib/positions';
 	import { client } from '$lib/api/rumbleClient/client';
+	import { act } from '$lib/api/call';
 	import { fetchRoute, type Route } from '$lib/api/places';
+	import { describeChanges, mergeStates, stateOf, type ItemConflict, type ItemState, type Names } from '$lib/itemState';
 
 	let {
 		item,
@@ -153,48 +155,77 @@
 		itemEndTime = `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
 	}
 
+	// ---- Speichern mit Überschreibschutz ($lib/itemState) ----------------------
+	// Der Stand, auf dem diese Bearbeitung aufsetzt.
+	let base = $state.raw<ItemState | null>(start && stateOf(start));
+	let conflict = $state.raw<ItemConflict | null>(null);
+	let saving = $state(false);
+
+	const names: Names = {
+		person: (id) => people.find((p) => p.id === id)?.name ?? '?',
+		location: (id) => locationPath(id, locationIndex) ?? '?',
+		day: (id) => days.find((d) => d.id === id)?.label ?? '?'
+	};
+
+	const mine = (): ItemState => ({
+		dayId: base?.dayId ?? dayId,
+		time: itemTime || null,
+		endTime: itemEndTime || null,
+		timeNote: itemTimeNote.trim() || null,
+		title: itemTitle.trim(),
+		locationId: itemLocationId,
+		fromLocationId: itemShuttle ? itemFromLocationId : null,
+		shuttleDetail: itemShuttleDetail,
+		teamInfo: itemTeamInfo,
+		people: [...itemPersonIds].map((id) => ({ id, driver: itemShuttle && itemDriverIds.has(id) }))
+	});
+
+	function fill(s: ItemState) {
+		itemTime = s.time ?? '';
+		itemEndTime = s.endTime ?? '';
+		itemTimeNote = s.timeNote ?? '';
+		itemTitle = s.title;
+		itemLocationId = s.locationId;
+		itemShuttle = s.fromLocationId != null;
+		itemFromLocationId = s.fromLocationId;
+		itemShuttleDetail = s.shuttleDetail;
+		itemTeamInfo = s.teamInfo;
+		itemPersonIds = new Set(s.people.map((p) => p.id));
+		itemDriverIds = new Set(s.people.filter((p) => p.driver).map((p) => p.id));
+	}
+
 	async function saveItem() {
-		const input = {
-			time: itemTime || null,
-			endTime: itemEndTime || null,
-			timeNote: itemTimeNote.trim() || null,
-			title: itemTitle.trim(),
-			locationId: itemLocationId,
-			fromLocationId: itemShuttle ? itemFromLocationId : null,
-			shuttleDetail: itemShuttleDetail,
-			teamInfo: itemTeamInfo
-		};
-
-		let itemId = item?.id;
-		let repeatedIds: number[] = [];
-		if (item) {
-			await client.mutate.updateItem({ __args: { id: item.id, dayId, ...input } });
-		} else {
-			const dayIds = [dayId, ...[...repeatOnDayIds].filter((d) => d !== dayId)];
-			// (die Client-Typen kennen Listen von Skalaren als Rückgabe nicht, daher der Cast)
-			[itemId, ...repeatedIds] = (await client.mutate.createItem({ __args: { dayIds, ...input } } as never)) as unknown as number[];
-		}
-
-		const before = new Set(item?.personIds ?? []);
-		const driversBefore = new Set(item?.driverIds ?? []);
-		const isDriver = (id: number) => itemShuttle && itemDriverIds.has(id);
-		const toAdd = [...itemPersonIds].filter((id) => !before.has(id));
-		const toRemove = [...before].filter((id) => !itemPersonIds.has(id));
-		const driverChanged = [...itemPersonIds].filter((id) => before.has(id) && isDriver(id) !== driversBefore.has(id));
-		const affectedIds = [itemId!, ...repeatedIds];
-		await Promise.all(
-			affectedIds.flatMap((id) => [
-				...[...toAdd, ...driverChanged].map((personId) => setAssignment(id, personId, true, isDriver(personId))),
-				...toRemove.map((personId) => setAssignment(id, personId, false))
-			])
-		);
-
+		if (saving) return;
+		saving = true;
+		const state = mine();
+		const { dayId: onDay, ...input } = state;
+		let result: ItemConflict | null = null;
+		const ok = await act(async () => {
+			if (item) result = (await client.mutate.updateItem({ __args: { id: item.id, dayId: onDay, base, ...input } } as never)) as unknown as ItemConflict | null;
+			else await client.mutate.createItem({ __args: { dayIds: [onDay, ...[...repeatOnDayIds].filter((d) => d !== onDay)], ...input } } as never);
+		});
+		saving = false;
+		if (!ok) return;
+		conflict = result;
+		if (conflict) return;
 		onSaved();
 		onClose();
 	}
 
-	function setAssignment(itemId: number, personId: number, assigned: boolean, driver?: boolean) {
-		return client.mutate.setAssignment({ __args: { itemId, personId, assigned, driver } });
+	const merge = $derived(conflict && base ? mergeStates(base, mine(), conflict.current, names) : null);
+	function keepMine() {
+		if (!merge || !conflict) return;
+		const { merged } = merge;
+		base = conflict.current;
+		fill(merged);
+		saveItem();
+	}
+	function takeTheirs() {
+		if (!conflict) return;
+		base = conflict.current;
+		fill(conflict.current);
+		conflict = null;
+		onSaved();
 	}
 
 	let filteredPeople = $derived(people.filter((p) => p.name.toLowerCase().includes(personFilter.toLowerCase())));
@@ -360,12 +391,35 @@
 			</div>
 		</div>
 
+		{#if conflict && base && merge}
+			<div role="alert" class="bg-warning/15 mt-4 flex flex-col gap-2 px-4 py-3 text-sm">
+				<p class="font-semibold">
+					<i class="fa-solid fa-triangle-exclamation text-warning" aria-hidden="true"></i>
+					Noch nicht gespeichert: {conflict.by ?? 'Jemand anderes'} hat diesen Punkt inzwischen geändert{conflict.at
+						? ` (${new Date(conflict.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr)`
+						: ''}.
+				</p>
+				<ul class="list-disc pl-5">
+					{#each describeChanges(base, conflict.current, names) as line (line)}<li>{line}</li>{/each}
+				</ul>
+				{#if merge.clashes.length}
+					<p><strong>Auch von dir geändert: {merge.clashes.join(', ')}.</strong> Wenn du speicherst, gilt dort deine Version.</p>
+				{:else}
+					<p>Das betrifft andere Angaben als deine. Wenn du speicherst, bleibt beides erhalten.</p>
+				{/if}
+				<div class="flex flex-wrap gap-2">
+					<button class="btn btn-primary btn-sm" onclick={keepMine} disabled={saving}>Meine Änderungen trotzdem speichern</button>
+					<button class="btn btn-sm" onclick={takeTheirs} disabled={saving}>Deren Stand laden</button>
+				</div>
+			</div>
+		{/if}
+
 		<div class="modal-action">
 			<button class="btn" onclick={onClose}>Abbrechen</button>
 			<button
 				class="btn btn-primary"
 				onclick={saveItem}
-				disabled={!itemTitle.trim() || (itemShuttle && (itemFromLocationId == null || itemLocationId == null))}
+				disabled={saving || conflict != null || !itemTitle.trim() || (itemShuttle && (itemFromLocationId == null || itemLocationId == null))}
 			>
 				Speichern
 			</button>

@@ -1,9 +1,10 @@
 import { error } from '@sveltejs/kit';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { bestSlackMatch, matchQuality } from '$lib/matching';
 import { timeLabel, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackUser } from '$lib/types';
 import { indexLocations, locationAddress, locationCoords } from '$lib/locations';
 import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, itemLocationLabel, shuttleDetailText, type ShuttleDetail } from '$lib/shuttles';
+import { sameState, type ItemConflict, type ItemState } from '$lib/itemState';
 import { parsePlan, planChanges, type PlanRow } from '$lib/planChanges';
 import { db, schema, type Executor } from '$api/db/db';
 import { listPeople } from './people';
@@ -167,25 +168,60 @@ export async function createItem(day: Pick<ScheduleDay, 'id' | 'eventId'>, input
 	return row.id;
 }
 
+export type ItemPeople = { id: number; driver?: boolean | null }[];
+
+// Genau diese Personen einteilen. Wer schon dabei ist, behält den Status („nicht mitgefahren“ usw.).
+async function setItemPeople(itemId: number, persons: ItemPeople, tx: Executor): Promise<void> {
+	await tx.delete(scheduleAssignments).where(and(eq(scheduleAssignments.itemId, itemId), notInArray(scheduleAssignments.personId, persons.map((p) => p.id))));
+	for (const p of persons) await setAssignment(itemId, p.id, true, Boolean(p.driver), tx);
+}
+
+export async function touchItem(id: number, by: string | null, q: Executor = db): Promise<void> {
+	await q.update(scheduleItems).set({ updatedAt: sql`now()`, updatedBy: by }).where(eq(scheduleItems.id, id));
+}
+
 // Wiederkehrende Programmpunkte: derselbe Punkt wird 1:1 auf mehreren Tagen angelegt, statt ein
 // eigenes Wiederholungsregel-Modell einzuführen.
-export async function createItemOnDays(days: Pick<ScheduleDay, 'id' | 'eventId'>[], input: ItemInput): Promise<number[]> {
+export async function createItemOnDays(days: Pick<ScheduleDay, 'id' | 'eventId'>[], input: ItemInput, persons: ItemPeople, by: string | null): Promise<number[]> {
 	return db.transaction(async (tx) => {
 		const ids: number[] = [];
-		for (const day of days) ids.push(await createItem(day, input, tx));
+		for (const day of days) {
+			const id = await createItem(day, input, tx);
+			await setItemPeople(id, persons, tx);
+			await touchItem(id, by, tx);
+			ids.push(id);
+		}
 		return ids;
 	});
 }
 
 // dayId: Punkt auf einen anderen Tag derselben Veranstaltung verschieben.
-export async function updateItem(id: number, dayId: number, input: ItemInput): Promise<void> {
+// base: der Stand, den die bearbeitende Person vor sich hatte. Passt er nicht mehr, wird nichts
+// gespeichert und der aktuelle Stand zurückgegeben. persons weggelassen: Einteilung bleibt.
+export async function updateItem(id: number, dayId: number, input: ItemInput, opts: { by: string | null; persons?: ItemPeople | null; base?: ItemState | null }): Promise<ItemConflict | null> {
 	const values = itemValues(input);
-	// Die gemeldete Verspätung galt der alten Uhrzeit.
-	const sameTime = sql`${scheduleItems.time} is not distinct from ${values.time}::time and ${scheduleItems.endTime} is not distinct from ${values.endTime}::time and ${scheduleItems.dayId} = ${dayId}`;
-	await db
-		.update(scheduleItems)
-		.set({ ...values, dayId, delayMinutes: sql`case when ${sameTime} then ${scheduleItems.delayMinutes} else 0 end` })
-		.where(eq(scheduleItems.id, id));
+	return db.transaction(async (tx) => {
+		const [row] = await tx.select().from(scheduleItems).where(eq(scheduleItems.id, id)).for('update');
+		if (!row) error(404, 'Programmpunkt nicht gefunden.');
+		if (opts.base) {
+			const assigned = await tx.select({ id: scheduleAssignments.personId, driver: scheduleAssignments.driver }).from(scheduleAssignments).where(eq(scheduleAssignments.itemId, id));
+			const { dayId, timeNote, title, locationId, fromLocationId, shuttleDetail, teamInfo } = row;
+			const current: ItemState = { dayId, time: hhmm(row.time), endTime: hhmm(row.endTime), timeNote, title, locationId, fromLocationId, shuttleDetail, teamInfo, people: assigned };
+			if (!sameState(opts.base, current)) {
+				const name = row.updatedBy ? (await listPeople(row.eventId)).find((p) => p.email === row.updatedBy)?.name : null;
+				return { current, by: name ?? row.updatedBy, at: row.updatedAt };
+			}
+		}
+		// Die gemeldete Verspätung galt der alten Uhrzeit.
+		const sameTime = hhmm(row.time) === values.time && hhmm(row.endTime) === values.endTime && row.dayId === dayId;
+		await tx
+			.update(scheduleItems)
+			.set({ ...values, dayId, ...(sameTime ? {} : { delayMinutes: 0 }) })
+			.where(eq(scheduleItems.id, id));
+		if (opts.persons) await setItemPeople(id, opts.persons, tx);
+		await touchItem(id, opts.by, tx);
+		return null;
+	});
 }
 
 export async function deleteItem(id: number): Promise<void> {
@@ -193,14 +229,14 @@ export async function deleteItem(id: number): Promise<void> {
 }
 
 // driver weggelassen: bestehende Markierung bleibt (bzw. neu: keine Fahrer:in).
-export async function setAssignment(itemId: number, personId: number, assigned: boolean, driver?: boolean | null): Promise<void> {
+export async function setAssignment(itemId: number, personId: number, assigned: boolean, driver?: boolean | null, q: Executor = db): Promise<void> {
 	if (assigned && driver != null)
-		await db
+		await q
 			.insert(scheduleAssignments)
 			.values({ itemId, personId, driver })
 			.onConflictDoUpdate({ target: [scheduleAssignments.itemId, scheduleAssignments.personId], set: { driver } });
-	else if (assigned) await db.insert(scheduleAssignments).values({ itemId, personId }).onConflictDoNothing();
-	else await db.delete(scheduleAssignments).where(and(eq(scheduleAssignments.itemId, itemId), eq(scheduleAssignments.personId, personId)));
+	else if (assigned) await q.insert(scheduleAssignments).values({ itemId, personId }).onConflictDoNothing();
+	else await q.delete(scheduleAssignments).where(and(eq(scheduleAssignments.itemId, itemId), eq(scheduleAssignments.personId, personId)));
 }
 
 // ---- Nachrichten aus dem Zeitplan bauen -------------------------------------

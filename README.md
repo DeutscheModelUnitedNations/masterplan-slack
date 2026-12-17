@@ -148,6 +148,12 @@ ihn nur das Orga-Team (alle mit Rolle für den Ablaufplan), in **„Mein Plan“
 Außerdem gibt es für ihn keinen echten Slack-Versand, keine automatischen Fahrt-Nachrichten und
 keine Meldungen an den Orga-Channel; der Test-Channel geht weiter. Ein Import, der den Tag ersetzt, behält den Modus.
 
+### Gleichzeitig bearbeiten
+Hat jemand einen Programmpunkt gespeichert, während er bei dir offen war, wird deine Version nicht
+einfach darübergeschrieben: Der Dialog zeigt, wer wann was geändert hat. **„Meine Änderungen
+trotzdem speichern“** übernimmt nur, was du geändert hast; **„Deren Stand laden“** verwirft deine
+Eingaben. Gespeichert wird nur die letzte Änderung je Punkt, es gibt keinen Verlauf.
+
 ### Nur Änderungen versenden
 Die App merkt sich pro Person und Tag, welcher Plan zuletzt verschickt wurde. Mit
 **„Nur Änderungen seit dem letzten Versand“** entstehen nur Nachrichten für Personen,
@@ -383,6 +389,7 @@ bun run dev:oidc        # Postgres + Mock-Login + Migrationen + Dev-Server (Port
 bun run check           # svelte-check (TypeScript)
 bun run check:abilities # Zugriffsregeln gegen den laufenden Dev-Server prüfen
 bun run check:shuttle-slack # Selbsttest Slack-Nachrichten zu Fahrten
+bun run check:item-state # Selbsttest Überschreibschutz
 bun run check:plan-changes # Selbsttest „Nur Änderungen“
 bun run check:positions # Selbsttest Lagebild (Positionen und Warnungen)
 ```

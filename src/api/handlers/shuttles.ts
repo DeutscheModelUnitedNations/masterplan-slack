@@ -3,7 +3,7 @@ import { error } from '@sveltejs/kit';
 import { db } from '$api/db/db';
 import { schemaBuilder, type ApiContext } from '$api/rumble';
 import { requireOn, requirePermission, requireSameEvent } from '$api/services/guard';
-import { setAssignment } from '$api/services/schedule';
+import { setAssignment, touchItem } from '$api/services/schedule';
 import {
 	addPassengerLive,
 	copyDayStarts,
@@ -208,6 +208,7 @@ schemaBuilder.mutationFields((t) => {
 				await requirePeopleOfEvent([personId], a.item.eventId);
 				if (assigned) await addPassengerLive(itemId, personId);
 				else await setAssignment(itemId, personId, false);
+				await touchItem(itemId, ctx.email);
 				tripChanged(itemId);
 				return true;
 			}

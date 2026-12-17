@@ -1,9 +1,22 @@
+import { error } from '@sveltejs/kit';
 import { assertFindFirstExists } from '@m1212e/rumble';
 import { db } from '$api/db/db';
 import { schemaBuilder } from '$api/rumble';
 import { requireOn, requirePermission, requireSameEvent } from '$api/services/guard';
-import { createDay, createItemOnDays, deleteDay, deleteItem, getDay, setAssignment, setDayPlanning, updateDay, updateItem } from '$api/services/schedule';
+import { createDay, createItemOnDays, deleteDay, deleteItem, getDay, setAssignment, setDayPlanning, touchItem, updateDay, updateItem } from '$api/services/schedule';
+import { requirePeopleOfEvent } from '$api/services/shuttles';
+import type { ItemState } from '$lib/itemState';
 import { DayRef, ItemRef } from './objects';
+
+const ItemPerson = schemaBuilder.inputType('ItemPerson', { fields: (t) => ({ id: t.int({ required: true }), driver: t.boolean() }) });
+
+// Nur grob: verglichen wird Feld für Feld, Unbekanntes gilt als anderer Stand.
+function parseBase(value: unknown): ItemState | null {
+	if (value == null) return null;
+	const people = (value as ItemState).people;
+	if (!Array.isArray(people) || people.some((p) => !Number.isInteger(p?.id))) error(400, 'Ungültiger Ausgangsstand.');
+	return value as ItemState;
+}
 
 schemaBuilder.queryFields((t) => ({
 	// Datierte Tage chronologisch (asc stellt null ans Ende), undatierte in Anlage-Reihenfolge.
@@ -37,7 +50,9 @@ schemaBuilder.mutationFields((t) => {
 		fromLocationId: t.arg.int(),
 		// nur bei Shuttles: line | driver | roles | all (Standard), siehe SHUTTLE_DETAILS
 		shuttleDetail: t.arg.string(),
-		teamInfo: t.arg.boolean()
+		teamInfo: t.arg.boolean(),
+		// Genau diese Einteilung; weggelassen bleibt sie (bzw. neu: niemand)
+		people: t.arg({ type: [ItemPerson] })
 	};
 	const sameEventLocations = async (input: { locationId?: number | null; fromLocationId?: number | null }, eventId: number) => {
 		if (input.locationId) await requireSameEvent('location', input.locationId, eventId);
@@ -85,25 +100,28 @@ schemaBuilder.mutationFields((t) => {
 		createItem: t.field({
 			type: ['Int'],
 			args: { dayIds: t.arg.intList({ required: true }), ...itemFields },
-			resolve: async (_root, { dayIds, ...input }, ctx) => {
+			resolve: async (_root, { dayIds, people, ...input }, ctx) => {
 				const days = [...new Set(dayIds)];
 				if (days.length === 0) return [];
 				const eventId = await requireOn(ctx.access, 'schedule.edit', 'day', days[0]);
 				for (const d of days.slice(1)) await requireSameEvent('day', d, eventId);
 				await sameEventLocations(input, eventId);
-				return createItemOnDays(await Promise.all(days.map(getDay)), input);
+				await requirePeopleOfEvent((people ?? []).map((p) => p.id), eventId);
+				return createItemOnDays(await Promise.all(days.map(getDay)), input, people ?? [], ctx.email);
 			}
 		}),
 		// dayId: Punkt auf einen anderen Tag derselben Veranstaltung verschieben.
+		// Liefert null (gespeichert) oder, wenn base nicht mehr stimmt, einen ItemConflict ($lib/itemState).
 		updateItem: t.field({
-			type: 'Boolean',
-			args: { id: t.arg.int({ required: true }), dayId: t.arg.int({ required: true }), ...itemFields },
-			resolve: async (_root, { id, dayId, ...input }, ctx) => {
+			type: 'JSON',
+			nullable: true,
+			args: { id: t.arg.int({ required: true }), dayId: t.arg.int({ required: true }), base: t.arg({ type: 'JSON' }), ...itemFields },
+			resolve: async (_root, { id, dayId, base, people, ...input }, ctx) => {
 				const eventId = await requireOn(ctx.access, 'schedule.edit', 'item', id);
 				await requireSameEvent('day', dayId, eventId);
 				await sameEventLocations(input, eventId);
-				await updateItem(id, dayId, input);
-				return true;
+				await requirePeopleOfEvent((people ?? []).map((p) => p.id), eventId);
+				return updateItem(id, dayId, input, { by: ctx.email, persons: people, base: parseBase(base) });
 			}
 		}),
 		deleteItem: t.field({
@@ -123,6 +141,7 @@ schemaBuilder.mutationFields((t) => {
 				const eventId = await requireOn(ctx.access, 'schedule.edit', 'item', itemId);
 				await requireSameEvent('person', personId, eventId);
 				await setAssignment(itemId, personId, assigned, driver);
+				await touchItem(itemId, ctx.email);
 				return true;
 			}
 		})

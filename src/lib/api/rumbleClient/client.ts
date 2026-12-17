@@ -380,6 +380,11 @@ export type IntWhereInputArgument = {
   notLike?: String | null | undefined    
 };
 		
+export type ItemPerson = {
+  driver?: Boolean | null | undefined,
+  id: Int    
+};
+		
 export type JSON = any;
 		
 export type JSONWhereInputArgument = {
@@ -512,6 +517,7 @@ export type Mutation = {
     endTime?: String | null | undefined,
     fromLocationId?: Int | null | undefined,
     locationId?: Int | null | undefined,
+    people?: ItemPerson[] | null | undefined,
     shuttleDetail?: String | null | undefined,
     teamInfo?: Boolean | null | undefined,
     time?: String | null | undefined,
@@ -677,17 +683,19 @@ export type Mutation = {
     year: Int
   }) => Boolean,
   updateItem: (p: {
+    base?: JSON | null | undefined,
     dayId: Int,
     endTime?: String | null | undefined,
     fromLocationId?: Int | null | undefined,
     id: Int,
     locationId?: Int | null | undefined,
+    people?: ItemPerson[] | null | undefined,
     shuttleDetail?: String | null | undefined,
     teamInfo?: Boolean | null | undefined,
     time?: String | null | undefined,
     timeNote?: String | null | undefined,
     title: String
-  }) => Boolean,
+  }) => JSON | null,
   updateLocation: (p: {
     id: Int,
     lat?: Float | null | undefined,
@@ -1088,7 +1096,9 @@ export type Scheduleitems = {
   teamInfo: Boolean,
   time: String | null,
   timeNote: String | null,
-  title: String    
+  title: String,
+  updatedAt: DateTime | null,
+  updatedBy: String | null    
 };
 		
 export type ScheduleitemsOrderInputArgument = {
@@ -1108,7 +1118,9 @@ export type ScheduleitemsOrderInputArgument = {
   teamInfo?: SortingParameter | null | undefined,
   time?: SortingParameter | null | undefined,
   timeNote?: SortingParameter | null | undefined,
-  title?: SortingParameter | null | undefined    
+  title?: SortingParameter | null | undefined,
+  updatedAt?: SortingParameter | null | undefined,
+  updatedBy?: SortingParameter | null | undefined    
 };
 		
 export type ScheduleitemsWhereInputArgument = {
@@ -1136,7 +1148,9 @@ export type ScheduleitemsWhereInputArgument = {
   teamInfo?: BooleanWhereInputArgument | null | undefined,
   time?: StringWhereInputArgument | null | undefined,
   timeNote?: StringWhereInputArgument | null | undefined,
-  title?: StringWhereInputArgument | null | undefined    
+  title?: StringWhereInputArgument | null | undefined,
+  updatedAt?: DateTimeWhereInputArgument | null | undefined,
+  updatedBy?: StringWhereInputArgument | null | undefined    
 };
 		
 export type ScopeEnum = "event" | "project" | "year";

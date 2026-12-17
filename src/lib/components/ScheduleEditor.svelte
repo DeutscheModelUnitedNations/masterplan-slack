@@ -172,7 +172,7 @@
 
 	async function removeItem(id: number) {
 		if (!confirm('Programmpunkt wirklich löschen?')) return;
-		await client.mutate.deleteItem({ __args: { id } });
+		await act(() => client.mutate.deleteItem({ __args: { id } }));
 		await loadItems();
 	}
 </script>

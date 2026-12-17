@@ -2926,6 +2926,31 @@ export const schema = {
         ]
       },
       {
+        "kind": "INPUT_OBJECT",
+        "name": "ItemPerson",
+        "inputFields": [
+          {
+            "name": "driver",
+            "type": {
+              "kind": "SCALAR",
+              "name": "Boolean",
+              "ofType": null
+            }
+          },
+          {
+            "name": "id",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            }
+          }
+        ]
+      },
+      {
         "kind": "SCALAR",
         "name": "JSON"
       },
@@ -4014,6 +4039,20 @@ export const schema = {
                   "kind": "SCALAR",
                   "name": "Int",
                   "ofType": null
+                }
+              },
+              {
+                "name": "people",
+                "type": {
+                  "kind": "LIST",
+                  "ofType": {
+                    "kind": "NON_NULL",
+                    "ofType": {
+                      "name": "ItemPerson",
+                      "kind": "INPUT_OBJECT",
+                      "ofType": null
+                    }
+                  }
                 }
               },
               {
@@ -5448,14 +5487,19 @@ export const schema = {
           {
             "name": "updateItem",
             "type": {
-              "kind": "NON_NULL",
-              "ofType": {
-                "name": "Boolean",
-                "kind": "SCALAR",
-                "ofType": null
-              }
+              "kind": "SCALAR",
+              "name": "JSON",
+              "ofType": null
             },
             "args": [
+              {
+                "name": "base",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "JSON",
+                  "ofType": null
+                }
+              },
               {
                 "name": "dayId",
                 "type": {
@@ -5500,6 +5544,20 @@ export const schema = {
                   "kind": "SCALAR",
                   "name": "Int",
                   "ofType": null
+                }
+              },
+              {
+                "name": "people",
+                "type": {
+                  "kind": "LIST",
+                  "ofType": {
+                    "kind": "NON_NULL",
+                    "ofType": {
+                      "name": "ItemPerson",
+                      "kind": "INPUT_OBJECT",
+                      "ofType": null
+                    }
+                  }
                 }
               },
               {
@@ -8659,6 +8717,24 @@ export const schema = {
               }
             },
             "args": []
+          },
+          {
+            "name": "updatedAt",
+            "type": {
+              "kind": "SCALAR",
+              "name": "DateTime",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
+            "name": "updatedBy",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "args": []
           }
         ],
         "interfaces": []
@@ -8797,6 +8873,22 @@ export const schema = {
           },
           {
             "name": "title",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "updatedAt",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "updatedBy",
             "type": {
               "kind": "ENUM",
               "name": "SortingParameter",
@@ -9015,6 +9107,22 @@ export const schema = {
           },
           {
             "name": "title",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "StringWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "updatedAt",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "DateTimeWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "updatedBy",
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "StringWhereInputArgument",

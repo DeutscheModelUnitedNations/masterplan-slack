@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "ecded71e-59fa-434d-b5ce-14f5af91c175",
+  "prevIds": [
+    "ac05993f-fd86-485c-8426-93a7f09b4f7d"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "schedule_items",
+        "updated_at"
+      ],
+      "writes": [
+        "s|col|public.schedule_items.updated_at",
+        "n|col|public.schedule_items.updated_at",
+        "e|col|public.schedule_items.updated_at"
+      ],
+      "reads": [
+        "n|tbl|public.schedule_items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "schedule_items",
+        "updated_by"
+      ],
+      "writes": [
+        "s|col|public.schedule_items.updated_by",
+        "n|col|public.schedule_items.updated_by",
+        "e|col|public.schedule_items.updated_by"
+      ],
+      "reads": [
+        "n|tbl|public.schedule_items",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "schedule_items",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "schedule_items",
+        "name": "updated_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

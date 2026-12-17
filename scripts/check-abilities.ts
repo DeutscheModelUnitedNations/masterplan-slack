@@ -282,6 +282,17 @@ try {
 		'Slack: unbekannte Shuttle-Auswahl wird verweigert',
 		!!(await gql(admin, `mutation($i: Int!, $d: Int!, $f: Int!, $l: Int!) { updateItem(id: $i, dayId: $d, title: "x", fromLocationId: $f, locationId: $l, shuttleDetail: "x") }`, { i: shuttle, d: day.id, f: locYear.id, l: locEvent.id })).errors
 	);
+	// ---- Überschreibschutz: gespeichert wird nur auf dem Stand, den man vor sich hatte ----
+	const [shared] = (await must(admin, `mutation($d: [Int!]!, $p: Int!) { createItem(dayIds: $d, title: "Check-Konflikt", people: [{ id: $p }]) }`, { d: [day.id], p: pDmun.id })).createItem;
+	const opened = { dayId: day.id, time: null, endTime: null, timeNote: null, title: 'Check-Konflikt', locationId: null, fromLocationId: null, shuttleDetail: 'all', teamInfo: false, people: [{ id: pDmun.id, driver: false }] };
+	const save = (title: string, base: unknown, p = pDmun.id) => gql(admin, `mutation($i: Int!, $d: Int!, $t: String!, $b: JSON, $p: Int!) { updateItem(id: $i, dayId: $d, title: $t, base: $b, people: [{ id: $p }]) }`, { i: shared, d: day.id, t: title, b: base, p });
+	const first = await save('Check-Erste', opened);
+	check('Überschreibschutz: passender Stand wird gespeichert', !first.errors && first.data.updateItem === null, first);
+	const second = (await save('Check-Zweite', opened)).data?.updateItem;
+	check('Überschreibschutz: veralteter Stand wird gemeldet, nicht gespeichert', second?.current?.title === 'Check-Erste' && !!second.by && !!second.at, second);
+	check('Überschreibschutz: auf dem gemeldeten Stand geht es', (await save('Check-Zweite', second?.current)).data?.updateItem === null);
+	check('Punkt mit fremder Person speichern wird verweigert', !!(await save('x', null, pMunsh.id)).errors);
+
 	// ---- Planungsmodus: Tag fehlt in „Mein Plan“, Fahrten sind für Beteiligte gesperrt ----
 	const planning = (s: typeof sh, on: boolean) => gql(s, `mutation($d: Int!, $p: Boolean!) { setDayPlanning(id: $d, planning: $p) }`, { d: day.id, p: on });
 	const myDay = async () => (await must(drv, `query($e: Int) { mySchedule(eventId: $e) }`, { e: dmun.id })).mySchedule.days.some((x: { day: { id: number } }) => x.day.id === day.id);

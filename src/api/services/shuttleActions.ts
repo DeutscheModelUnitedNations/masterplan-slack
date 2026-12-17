@@ -7,7 +7,7 @@ import { ACTIONS, peopleChanges, peopleModal, type PeopleState } from '$lib/shut
 import type { Workspace } from '$lib/types';
 import { db, schema } from '$api/db/db';
 import { loadAccess } from './access';
-import { setAssignment } from './schedule';
+import { setAssignment, touchItem } from './schedule';
 import { berlinNow, tripChanged, workspaceOfEvent } from './shuttleBot';
 import { addPassengerLive, listShuttles, requirePeopleOfEvent, setArrived, setDelay, setDeparted, setMissed, shuttleAccess, shuttlePeople, whoIsHere, type ShuttleAccess } from './shuttles';
 import { emailOfSlackUser, slackClient } from './slack';
@@ -46,7 +46,7 @@ async function authorize(ws: Workspace, userId: string, itemId: number): Promise
 }
 
 // „Mitfahrende ändern“: wie in der App, dazu bei Fahrten ohne eingetragene Fahrer:in alle Mitfahrenden.
-async function authorizePeople(ws: Workspace, userId: string, itemId: number): Promise<ShuttleAccess> {
+async function authorizePeople(ws: Workspace, userId: string, itemId: number): Promise<ShuttleAccess & { email: string }> {
 	const a = await authorize(ws, userId, itemId);
 	if (a.editor || a.driver) return a;
 	const [driver] = await db
@@ -58,7 +58,7 @@ async function authorizePeople(ws: Workspace, userId: string, itemId: number): P
 	return a;
 }
 
-async function savePeople(item: ShuttleAccess['item'], before: PeopleState, after: { missed: number[]; added: number[] }): Promise<void> {
+async function savePeople(item: ShuttleAccess['item'], before: PeopleState, after: { missed: number[]; added: number[] }, by: string): Promise<void> {
 	const { missed, present, added, removed } = peopleChanges(before, after);
 	await requirePeopleOfEvent(added, item.eventId);
 	for (const id of added) await addPassengerLive(item.id, id);
@@ -70,6 +70,7 @@ async function savePeople(item: ShuttleAccess['item'], before: PeopleState, afte
 			.where(and(eq(scheduleAssignments.itemId, item.id), eq(scheduleAssignments.addedLive, true), inArray(scheduleAssignments.personId, removed)));
 		for (const { personId } of live) await setAssignment(item.id, personId, false);
 	}
+	if (added.length || removed.length) await touchItem(item.id, by);
 	// Inzwischen ausgetragene Personen überspringen, statt alles abzubrechen.
 	const rows = await db.select({ personId: scheduleAssignments.personId }).from(scheduleAssignments).where(eq(scheduleAssignments.itemId, item.id));
 	const here = new Set(rows.map((r) => r.personId));
@@ -127,8 +128,8 @@ export async function handleInteraction(ws: Workspace, payload: Payload): Promis
 		const ids = (block: string) => (values[block]?.people?.selected_options ?? []).map((o) => Number(o.value)).filter(Number.isInteger);
 		try {
 			const before = JSON.parse(payload.view.private_metadata) as PeopleState;
-			const { item } = await authorizePeople(ws, user, before.item);
-			await savePeople(item, before, { missed: ids('missed'), added: ids('added') });
+			const { item, email } = await authorizePeople(ws, user, before.item);
+			await savePeople(item, before, { missed: ids('missed'), added: ids('added') }, email);
 			tripChanged(item.id);
 			return null;
 		} catch (e) {
