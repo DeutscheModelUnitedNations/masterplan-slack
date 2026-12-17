@@ -548,7 +548,7 @@
 					canSendTest={allowed('slack.send_test')}
 				/>
 			{:else if view === 'personen'}
-				<PeopleManager {people} {groups} eventId={selectedEventId} canEdit={allowed('people.edit')} reload={loadPeople} />
+				<PeopleManager {people} {groups} eventId={selectedEventId} canEdit={allowed('people.edit')} reload={() => (loadPeople(), loadGroups())} />
 			{:else if view === 'gruppen'}
 				<GroupsManager {groups} {people} eventId={selectedEventId} canEdit={allowed('groups.edit')} reload={loadGroups} />
 			{:else if view === 'orte'}
