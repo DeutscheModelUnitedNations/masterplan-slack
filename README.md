@@ -31,9 +31,9 @@ bei denen sie dabei waren.
 ### Oberfläche & Corporate Design
 
 Aufbau wie der DMUN-Mitgliedshub: links eine dunkle Seitenleiste mit Logo des
-Projekts, Veranstaltungsauswahl und Navigation (Mein Plan · Planung: Ablaufplan,
-Personen, Gruppen, Orte · Versand: Slack-Versand, Veranstaltungen & Daten), rechts
-die jeweilige Seite. Farben, Schrift (Outfit) und daisyUI-Themes kommen aus
+Projekts, Veranstaltungsauswahl (aufklappbar) und Navigation (Mein Plan; Planung: Ablaufplan,
+Lagebild, Personen, Gruppen, Orte; Versand: Slack-Versand, Veranstaltungen & Daten;
+Verwaltung: Rollen), rechts die jeweilige Seite. Farben, Schrift (Outfit) und daisyUI-Themes kommen aus
 dem Paket `@deutschemodelunitednations/corporate-identity`.
 
 Jede Veranstaltung hat ein **Projekt** (DMUN, MUN-SH, MUNBW), eine **Art**
@@ -55,6 +55,10 @@ geschrieben gespeichert und verglichen.
 der ganze Jahrgang oder – nur Orte – alle Jahrgänge des Projekts (z.B. alle MUN-SH). Wird die
 Veranstaltung gelöscht, der sie gehören, wandern sie an eine andere, in der sie
 sichtbar sind.
+
+**Bearbeitet wird überall gleich:** Ein Klick auf eine Zeile öffnet rechts eine Leiste, die Liste
+bleibt daneben sichtbar (auf dem Handy füllt die Leiste den Bildschirm). Esc schließt sie; bei
+ungespeicherten Änderungen fragt die App nach, auch beim Wechsel der Seite oder Veranstaltung.
 
 ---
 
@@ -108,7 +112,8 @@ neueste zuerst. Geraten wird nicht mehr: ein falscher Treffer würde fremde
 Zeitpläne aller Jahrgänge offenlegen. Ohne hinterlegte E-Mail sieht die
 Person "kein Zeitplan gefunden", bis jemand mit `people.edit` die Adresse in der
 Personenverwaltung einträgt. Das Schema `v.nachname@dmun.de` (erster
-Buchstabe des Vornamens + Nachname) dient dort nur noch als Vorschlag.
+Buchstabe des Vornamens + Nachname) dient dort nur noch als Vorschlag, den man
+per Klick übernimmt. Der Filter „Ohne E-Mail“ zeigt, wem noch eine Adresse fehlt.
 
 ---
 
@@ -138,15 +143,17 @@ farbige Bewertung:
 Der Slack-Empfänger lässt sich pro Person über ein durchsuchbares Feld
 manuell korrigieren.
 
-### Lesbare Nachrichten-Vorschau
-Jede Nachricht wird pro Empfänger als Karte mit Klartext-Vorschau angezeigt.
-Über das Empfänger-Feld und den **„Senden"-Schalter** lässt sich jede Karte
-einzeln anpassen oder ausschließen.
+### Nachrichten prüfen
+Jede Person ist eine Zeile mit Empfänger und Treffergüte; aufgeklappt zeigt sie die
+Nachricht als Klartext und das Empfänger-Feld. Das Häkchen schließt sie vom Versand aus.
+Filter zeigen nur, was Aufmerksamkeit braucht: **Empfänger prüfen**, **Leerer Tag**,
+**Ausgeschlossen**. Die Liste gilt für den gewählten Tag und Workspace und wird bei
+einem Wechsel verworfen.
 
 ### Umgang mit leeren Zeitplänen
 Personen ohne einen einzigen Programmpunkt werden mit dem Hinweis
-**„Leerer Zeitplan"** markiert, aber nicht automatisch entfernt. Über den
-Button **„Leere Zeitpläne ausschließen"** lassen sich alle leeren mit einem
+**„Leerer Tag“** markiert, aber nicht automatisch entfernt. Über den
+Button **„Leere Tage ausschließen“** lassen sich alle leeren mit einem
 Klick vom Versand ausnehmen.
 
 ### Planungsmodus pro Tag
@@ -166,35 +173,34 @@ Sind Personen zur gleichen Zeit für zwei Termine eingeteilt, melden Lagebild un
 
 ### Gleichzeitig bearbeiten
 Hat jemand einen Programmpunkt gespeichert, während er bei dir offen war, wird deine Version nicht
-einfach darübergeschrieben: Der Dialog zeigt, wer wann was geändert hat. **„Meine Änderungen
+einfach darübergeschrieben: Die Leiste zeigt, wer wann was geändert hat. **„Meine Änderungen
 trotzdem speichern“** übernimmt nur, was du geändert hast; **„Deren Stand laden“** verwirft deine
 Eingaben. Gespeichert wird nur die letzte Änderung je Punkt, es gibt keinen Verlauf.
 
 ### Nur Änderungen versenden
 Die App merkt sich pro Person und Tag, welcher Plan zuletzt verschickt wurde. Mit
-**„Nur Änderungen seit dem letzten Versand“** entstehen nur Nachrichten für Personen,
+**„Nur Änderungen“** entstehen nur Nachrichten für Personen,
 deren Plan sich seitdem geändert hat (Uhrzeit, Programmpunkt, Ort, Fahrer:innen, neu,
 entfällt), z.B. „Uhrzeit: 08:30 statt 08:00“. Andere Mitfahrende zählen nicht als Änderung.
 Wer noch nie etwas bekommen hat, bekommt den ganzen Plan. Test-Channel und echter Versand
 haben getrennte Stände: Ein Test ändert nichts daran, was echte Empfänger noch bekommen.
 
 ### Sicherheitsabfrage vor echtem Versand
-Solange **„An Test-Channel senden"** aktiv ist, gehen alle Nachrichten an den
-hinterlegten Test-Channel. Wird der Schalter deaktiviert, erscheint vor dem
-echten Versand eine **Bestätigungsabfrage** mit Übersicht (Anzahl sicherer,
+Das Ziel steht unten neben dem Senden-Knopf. Voreingestellt ist **„Test-Channel“**; bei
+**„Echte Empfänger“** erscheint vor dem Versand eine **Bestätigungsabfrage** mit Übersicht (Anzahl sicherer,
 unsicherer, schlechter Treffer und leerer Zeitpläne).
 
 ### Mehrere Workspaces
 Die App kennt drei Slack-Workspaces: **MUNBW**, **MUN-SH** und **DMUN**, jeweils
 mit eigenem Token und Test-Channel. Welcher gilt, folgt dem Projekt der
 gewählten Veranstaltung – pro Anfrage, es gibt keinen serverweiten „aktuellen“
-Workspace. Unter „Slack-Versand“ lässt er sich von Hand umstellen; das gilt bis
+Workspace. Unter „Slack-Versand“ lässt er sich oben rechts von Hand umstellen; das gilt bis
 zum nächsten Wechsel der Veranstaltung. Die Slack-Funktionen brauchen
 `slack.send_test`, echter Versand `slack.send_live` für die Veranstaltung.
 
 ### Locations mit Karte
-Locations haben einen Namen und optional eine Koordinate (Klick auf die
-Karte beim Anlegen). Ist ein Programmpunkt mit einer Location verknüpft,
+Locations haben einen Namen und optional eine Koordinate (Adresse suchen oder Klick
+auf die Karte, auch nachträglich). Ist ein Programmpunkt mit einer Location verknüpft,
 sehen sowohl Admins (im Editor) als auch die betroffenen Personen (im
 eigenen Zeitplan) eine kleine OpenStreetMap-Karte mit Marker dazu – keine
 API-Keys nötig, die Kartenkacheln kommen direkt von OSM.
@@ -206,8 +212,8 @@ sichtbar (Reichweite) als der Ort, in dem er liegt. Im Excel-Blatt „Orte“ st
 der übergeordnete Ort in der Spalte „Übergeordnet“.
 
 ### Shuttles & Lagebild
-Ein **Shuttle** ist ein Programmpunkt mit Startort („Shuttle“-Schalter im
-Editor: Von → Nach). Eingeteilt werden Mitfahrende und ein oder mehrere
+Ein **Shuttle** ist ein Programmpunkt mit Startort (Art „Shuttle“ beim
+Bearbeiten: Start und Ziel). Eingeteilt werden Mitfahrende und ein oder mehrere
 **Fahrer:innen** (Lenkrad-Symbol); der Editor zählt live mit und markiert
 Personen, die zur gleichen Zeit schon in einem anderen Shuttle sitzen.
 
@@ -221,7 +227,8 @@ Fahrer:innen ziehen mit um wie Mitfahrende (Leerfahrten als eigenes Shuttle).
 Das **Lagebild** (`shuttles.read`) zeigt pro Ort (mit Unterorten), wer dort ist,
 wer unterwegs ist und wer nicht erfasst ist, filterbar nach Gruppe, und
 aktualisiert sich bei jeder Änderung sofort (bei getrennter Verbindung einmal pro Minute).
-Auch **Ablaufplan** und **„Mein Plan“** laden Änderungen von selbst nach, solange „Live“ angezeigt wird. Der **Tagesverlauf** zeigt alle Fahrten des Tages
+Auch **Ablaufplan** und **„Mein Plan“** laden Änderungen von selbst nach, solange „Live“ angezeigt wird. Verspätungsschwelle,
+Slack-Nachrichten und Orga-Channel stehen unter „Einstellungen“, die Startorte in einer eigenen Ansicht. Der **Tagesverlauf** zeigt alle Fahrten des Tages
 in Zeitreihenfolge und den Weg jeder Person (Tagesbeginn → Ziele ihrer Shuttles).
 Dazu **Warnungen**:
 - Termin woanders, als die Shuttles die Person hinbringen (geplant, und live
@@ -273,10 +280,13 @@ lassen sich danach trotzdem noch abwählen.
 
 ### Tage mit Datum
 Tage werden als Tabs angezeigt und können optional ein Datum haben. Ist
-ein Tag heute, wird er markiert und beim Öffnen vorausgewählt. Der Kalender
-zeigt dann eine Linie mit der aktuellen Uhrzeit, hebt laufende
-Programmpunkte hervor, graut vergangene aus und nennt oben, was gerade
-läuft und was als Nächstes kommt.
+ein Tag heute, wird er markiert und beim Öffnen vorausgewählt.
+
+Der Ablaufplan hat zwei Ansichten: die **Liste** (Standard, mit Suche nach Punkt, Ort oder
+Person) und den **Kalender** (zeigt Überschneidungen; Klick auf eine freie Zeit legt dort einen
+Punkt an). Beide zeigen heute eine Linie mit der aktuellen Uhrzeit, heben laufende Punkte
+hervor und grauen vergangene aus. „Mein Plan“ nennt oben, was gerade läuft und was als
+Nächstes kommt.
 
 ### Import & Export (Excel / Google Sheets)
 Bestehende Masterpläne lassen sich übernehmen, statt sie abzutippen – im
