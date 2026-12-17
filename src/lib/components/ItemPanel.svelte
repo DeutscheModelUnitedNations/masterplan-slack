@@ -458,7 +458,7 @@
 				{#if itemShuttle}
 					<button
 						type="button"
-						class="btn btn-sm btn-square {itemDriverIds.has(p.id) ? (p.noDriving ? 'btn-warning' : 'btn-primary') : 'btn-ghost opacity-50'}"
+						class="btn btn-sm btn-square {itemDriverIds.has(p.id) ? (p.noDriving ? 'btn-error' : 'btn-primary') : p.noDriving ? 'btn-ghost text-error' : 'btn-ghost opacity-50'}"
 						title={p.noDriving ? 'Kann/Will nicht fahren' : 'Fährt dieses Shuttle'}
 						aria-label="{p.name} fährt{p.noDriving ? ' (kann/will nicht fahren)' : ''}"
 						aria-pressed={itemDriverIds.has(p.id)}

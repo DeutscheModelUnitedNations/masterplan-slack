@@ -36,10 +36,11 @@
 	const member = $derived(editor || (myPersonId != null && item.personIds.includes(myPersonId)));
 	const clock = (d: Date | string) => new Date(d).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 
-	let roster = $state<{ id: number; name: string; busy: string | null; absent: boolean }[] | null>(null);
+	let roster = $state<{ id: number; name: string; busy: string | null; absent: boolean; noDriving: boolean }[] | null>(null);
 	let open = $state(false);
 	let addName = $state('');
 	const nameOf = $derived(new Map((roster ?? []).map((p) => [p.id, p.name])));
+	const noDriving = $derived(new Set((roster ?? []).filter((p) => p.noDriving).map((p) => p.id)));
 	const absent = $derived(new Set((roster ?? []).filter((p) => p.absent).map((p) => p.id)));
 	// Abwesende ganz unten
 	const candidates = $derived((roster ?? []).filter((p) => !item.personIds.includes(p.id)).sort((a, b) => Number(a.absent) - Number(b.absent)));
@@ -165,7 +166,7 @@
 						{@const isMissed = item.missedIds.includes(id)}
 						<li class="flex items-center gap-2 text-sm">
 							<span class="flex-1 truncate" class:line-through={isMissed} class:opacity-50={isMissed}>
-								{#if item.driverIds.includes(id)}<i class="fa-solid fa-steering-wheel mr-1" title="Fährt" aria-label="Fährt"></i>{/if}{nameOf.get(id) ?? `#${id}`}
+								{#if item.driverIds.includes(id)}{@const no = noDriving.has(id)}<i class="fa-solid fa-steering-wheel mr-1 {no ? 'text-error' : ''}" title={no ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'} aria-label={no ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'}></i>{/if}{nameOf.get(id) ?? `#${id}`}
 								{#if absent.has(id)}<span class="text-caution ml-1" title="Laut Anwesenheit während dieser Fahrt nicht da">abwesend</span>{/if}
 								{#if item.addedIds.includes(id)}<span class="badge badge-info badge-soft badge-xs ml-1" title="nachträglich über „Person hinzufügen“ dazugekommen">+ nachträglich</span>{/if}
 							</span>

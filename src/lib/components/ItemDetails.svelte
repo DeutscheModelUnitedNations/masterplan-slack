@@ -43,11 +43,11 @@
 		};
 	});
 	const names = $derived(
-		item.team?.map((name, id) => ({ id, name, driver: false, presence: 'here' as Availability })) ??
+		item.team?.map((name, id) => ({ id, name, driver: false, noDriving: false, presence: 'here' as Availability })) ??
 			item.personIds
 				.map((id) => {
 					const p = people.find((p) => p.id === id);
-					return { id, name: p?.name ?? '', driver: item.driverIds.includes(id), presence: availability(p?.presences, date, item.time, item.endTime) };
+					return { id, name: p?.name ?? '', driver: item.driverIds.includes(id), noDriving: !!p?.noDriving, presence: availability(p?.presences, date, item.time, item.endTime) };
 				})
 				.filter((p) => p.name)
 				.sort((a, b) => Number(b.driver) - Number(a.driver) || a.name.localeCompare(b.name, 'de'))
@@ -92,7 +92,7 @@
 			<h3 class="text-sm font-bold">{item.team ? 'Mit dir eingeteilt' : 'Personen'} <span class="text-base-content/70 font-normal">{names.length}</span></h3>
 			<ul class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
 				{#each names as p (p.id)}
-					<li class="truncate {p.presence === 'away' ? 'text-base-content/60' : ''}">{#if p.driver}<i class="fa-solid fa-steering-wheel mr-1" title="Fährt" aria-label="Fährt"></i>{/if}{p.name}{#if p.presence === 'away'}{' '}(abwesend){:else if p.presence === 'partly'}<i class="fa-solid fa-clock text-caution ml-1" title="Nur teilweise anwesend" aria-label="Nur teilweise anwesend"></i>{/if}</li>
+					<li class="truncate {p.presence === 'away' ? 'text-base-content/60' : ''}">{#if p.driver}<i class="fa-solid fa-steering-wheel mr-1 {p.noDriving ? 'text-error' : ''}" title={p.noDriving ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'} aria-label={p.noDriving ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'}></i>{/if}{p.name}{#if p.presence === 'away'}{' '}(abwesend){:else if p.presence === 'partly'}<i class="fa-solid fa-clock text-caution ml-1" title="Nur teilweise anwesend" aria-label="Nur teilweise anwesend"></i>{/if}</li>
 				{/each}
 			</ul>
 		</section>
