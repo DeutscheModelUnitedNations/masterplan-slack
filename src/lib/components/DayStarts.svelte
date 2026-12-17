@@ -41,7 +41,7 @@
 	let starts = $state<Map<number, number>>(new Map());
 	const index = $derived(indexLocations(locations));
 	const here = (p: Person) => presentOn(p.presences, day.date);
-	const inherited = $derived(days[0]?.id === day.id ? 'Start der ersten Fahrt' : 'wie am Vortag');
+	const inherited = $derived(days[0]?.id === day.id || !day.date ? 'Start der ersten Fahrt' : 'wie am Vortag');
 
 	async function load() {
 		const rows = await client.query.dayStarts({ __args: { dayId: day.id }, personId: true, locationId: true });

@@ -3,6 +3,7 @@
 //
 // Wo eine Person ist, bestimmen ihre Shuttles, nicht ihre Termine:
 //   Tagesbeginn = Startort des Tages, sonst Ende des Vortags, sonst Start des ersten Shuttles.
+//   Ein Tag ohne Datum hat keinen Vortag (er steht nur hinten, weil er sich nicht einordnen lässt).
 //   Danach die Shuttles des Tages in Zeitreihenfolge: angekommen = am Ziel, losgefahren = unterwegs,
 //   „nicht mitgefahren“ = bleibt, wo sie war. Fahrer*innen zählen wie Mitfahrende.
 // „Geplant“ nimmt an, dass jedes Shuttle wie geplant fährt; „live“ folgt dem abgehakten Status.
@@ -118,7 +119,7 @@ export function createSituation(days: DayInput[], index: LocationIndex) {
 		const day = days[idx];
 		const own = day.starts.get(p);
 		if (own != null) return own;
-		const prev = idx > 0 ? dayEnd(idx - 1, p, live) : null;
+		const prev = idx > 0 && day.date ? dayEnd(idx - 1, p, live) : null;
 		return prev ?? shuttlesOf(day, p)[0]?.fromLocationId ?? null;
 	}
 

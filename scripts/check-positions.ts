@@ -136,6 +136,12 @@ const same = (p: number, text: string, kind: WarningKind = 'chain') => ({ key: `
 const grouped = groupWarnings([same(1, ': a'), same(2, ': a'), same(3, ': b'), { ...same(4, 'spät', 'late_departure'), personId: null, parts: ['spät'] }]);
 assert.deepEqual(grouped.map((g) => [g.keys.length, g.parts.map((x) => (typeof x === 'string' ? x : x.text)).join('')]), [[2, 'P1, P2: a'], [1, 'P3: b'], [1, 'spät']]);
 
+// Ein Tag ohne Datum erbt nichts vom Tag davor.
+{
+	const loose: DayInput = { id: 102, date: null, items: [item({ id: 40, time: '10:00', title: 'Ciao', locationId: 4, personIds: [10] })], starts: new Map() };
+	assert.equal(situation([...days, loose], 102, people, index, now, 10).starts.get(10), null);
+}
+
 // Anwesenheit: Person 10 ist ab 11:30 da, 11 erst am Folgetag.
 {
 	const away = [{ ...people[0], presences: [{ from: '2091-01-01 11:30', to: '2091-01-02 00:00' }] }, { ...people[1], presences: [{ from: '2091-01-02 00:00', to: '2091-01-03 00:00' }] }];
