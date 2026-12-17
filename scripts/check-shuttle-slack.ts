@@ -4,7 +4,7 @@ import { absoluteMinutes, canTest, dueKinds, peopleChanges, peopleModal, renderT
 
 type Trip = Parameters<typeof dueKinds>[0];
 const trip = (o: Partial<Trip> = {}): Trip => ({
-	id: 1, time: '23:50', endTime: '00:20', timeNote: null, title: 'Shuttle', locationLabel: 'Hotel → <Landtag>', shuttleDetail: 'all',
+	id: 1, time: '23:50', endTime: '00:20', timeNote: null, title: 'Shuttle', locationLabel: 'Hotel → <Landtag>', shuttleDetail: 'all', location: null,
 	personIds: [1, 2], driverIds: [1], missedIds: [], addedIds: [], departedAt: null, arrivedAt: null, ...o
 });
 const D = '2026-03-08';
@@ -34,6 +34,11 @@ assert.ok(show(gone, 2).includes('Angekommen') && !show(gone, 2).includes('Losge
 assert.ok(!show(gone, 2).includes('<!channel>') && !show({}, 2).includes('<Landtag>'), 'Steuerzeichen maskiert');
 assert.ok(!show({ ...gone, arrivedAt: new Date() }, 1).includes('"actions"'));
 assert.ok(show({}, 9).includes('nicht mehr eingeteilt') && !show({}, 9).includes('"actions"'));
+
+const place = { id: 1, eventId: 1, name: 'Landtag', scope: 'event' as const, lat: 54.33, lng: 10.15, address: 'Düsternbrooker Weg 70', parentId: null };
+assert.ok(show({ location: place }, 2).includes('destination=54.33,10.15') && show({ location: place }, 2).includes('Düsternbrooker Weg 70'));
+assert.ok(show({ location: { ...place, lat: null, lng: null } }, 2).includes('destination=D%C3%BCsternbrooker%20Weg%2070'), 'ohne Koordinate über die Adresse');
+assert.ok(!show({}, 2).includes('Route starten') && !show({ location: place, ...gone, arrivedAt: new Date() }, 2).includes('Route starten'));
 
 // Slack lehnt mehr als 100 Optionen je Gruppe und unbekannte Vorauswahl ab.
 const roster = Array.from({ length: 250 }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, busy: i % 50 === 2 ? '08:00 Hotel → Landtag' : null }));

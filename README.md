@@ -210,6 +210,8 @@ dorthin). Die Buttons ändern auch im Testbetrieb den echten Masterplan.
 - **Mitfahrende ändern** meldet, wer fehlt oder zusätzlich dabei ist (nur Personen
   aus dem Masterplan). Dürfen Fahrer:innen und `shuttles.edit`; ist niemand als
   Fahrer:in eingetragen, alle Mitfahrenden.
+- Die Nachricht nennt die Zieladresse; **Route starten** öffnet die Navigation (Google
+  Maps, daneben ein Link für Apple Karten).
 - Je eine Erinnerung an alle, wenn Abfahrt oder Ankunft nach der
   Verspätungsschwelle nicht bestätigt ist (Ankunft nur bei Fahrten mit Endzeit).
 - Im Modus „nur Test-Channel“ lassen sich die Nachrichten an jeder Fahrt auch **von

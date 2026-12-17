@@ -1,5 +1,6 @@
 // Slack-Nachrichten zu Shuttles: was ist wann fällig, und wie sieht die Nachricht aus? Reine
 // Funktionen - gesendet wird in src/api/services/shuttleBot.ts, scripts/check-shuttle-slack.ts prüft sie.
+import { routeUrls } from './locations';
 import { plannedEnd } from './positions';
 import { shuttleDetailText } from './shuttles';
 import { timeLabel, type ScheduleItem } from './types';
@@ -9,10 +10,12 @@ export type ShuttleSlackMode = 'off' | 'test' | 'live';
 export type MessageKind = 'trip' | 'late_departure' | 'late_arrival';
 
 export const ACTIONS = { departed: 'shuttle_departed', arrived: 'shuttle_arrived', people: 'shuttle_people' } as const;
+// Reiner Link; Slack meldet den Klick trotzdem, der Server ignoriert ihn.
+const ROUTE = 'shuttle_route';
 
 type Trip = Pick<
 	ScheduleItem,
-	'id' | 'time' | 'endTime' | 'timeNote' | 'title' | 'locationLabel' | 'shuttleDetail' | 'personIds' | 'driverIds' | 'missedIds' | 'addedIds' | 'departedAt' | 'arrivedAt'
+	'id' | 'time' | 'endTime' | 'timeNote' | 'title' | 'locationLabel' | 'location' | 'shuttleDetail' | 'personIds' | 'driverIds' | 'missedIds' | 'addedIds' | 'departedAt' | 'arrivedAt'
 >;
 
 // Danach wird nicht mehr erinnert: sonst löste das Einschalten alte Fahrten des Tages aus.
@@ -103,6 +106,8 @@ export function renderTrip(
 	if (opts.note) blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: cut(`:test_tube: ${esc(opts.note)}`, 2900) }] });
 	if (reminder) blocks.push(section(reminder));
 	blocks.push(section([`:minibus: *${esc(route)}*`, esc(trip.title), detail ? esc(detail) : ''].filter(Boolean).join('\n')));
+	const links = trip.arrivedAt ? null : routeUrls(trip.location);
+	if (links) blocks.push(section(`:round_pushpin: Ziel: ${esc(trip.location!.address ?? trip.location!.name)} · <${esc(links.apple)}|Apple Karten>`));
 	if (changes.length) blocks.push(section(`${trip.personIds.length - trip.missedIds.length} von ${trip.personIds.length} dabei · ${esc(changes.join(' · '))}`));
 	blocks.push(section(status));
 
@@ -116,6 +121,7 @@ export function renderTrip(
 		});
 		const elements = [trip.departedAt ? button('Angekommen', ACTIONS.arrived, true) : button('Losgefahren', ACTIONS.departed, true)];
 		if (personId == null || managesPassengers(trip, personId)) elements.push(button('Mitfahrende ändern', ACTIONS.people));
+		if (links) elements.push({ type: 'button', text: { type: 'plain_text', text: 'Route starten' }, action_id: ROUTE, url: links.google } as never);
 		blocks.push({ type: 'actions', elements });
 	}
 	// text = Vorschau in der Benachrichtigung

@@ -7,6 +7,7 @@
 <script lang="ts">
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
+	import { routeUrls } from '$lib/locations';
 	import { canTest, type MessageKind } from '$lib/shuttleSlack';
 	import { timeLabel, type ScheduleItem } from '$lib/types';
 
@@ -80,13 +81,12 @@
 	const drivers = $derived(item.driverIds.length);
 
 	// Ziel für „Route starten“. Apple Maps nur auf Apple-Geräten anbieten (iPadOS meldet sich als Macintosh).
-	const dest = $derived(item.location?.lat != null && item.location.lng != null ? item.location : null);
+	const dest = $derived(routeUrls(item.location) ? item.location : null);
 	let apple = $state(false);
 	$effect(() => {
 		apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
 	});
-	const googleUrl = $derived(dest ? `https://www.google.com/maps/dir/?api=1&destination=${dest.lat},${dest.lng}` : '');
-	const appleUrl = $derived(dest ? `https://maps.apple.com/?daddr=${dest.lat},${dest.lng}&dirflg=d` : '');
+	const route = $derived(routeUrls(dest));
 </script>
 
 <article class="flex flex-col gap-3 {compact ? '' : 'bg-base-200 p-4'}">
@@ -118,12 +118,12 @@
 				<details class="dropdown">
 					<summary class="btn btn-outline btn-xs"><i class="fa-solid fa-diamond-turn-right"></i> Route starten</summary>
 					<ul class="menu dropdown-content bg-base-100 rounded-box z-10 w-48 p-2 shadow">
-						<li><a href={appleUrl} target="_blank" rel="noopener"><i class="fa-brands fa-apple"></i> Apple Karten</a></li>
-						<li><a href={googleUrl} target="_blank" rel="noopener"><i class="fa-brands fa-google"></i> Google Maps</a></li>
+						<li><a href={route?.apple} target="_blank" rel="noopener"><i class="fa-brands fa-apple"></i> Apple Karten</a></li>
+						<li><a href={route?.google} target="_blank" rel="noopener"><i class="fa-brands fa-google"></i> Google Maps</a></li>
 					</ul>
 				</details>
 			{:else}
-				<a class="btn btn-outline btn-xs" href={googleUrl} target="_blank" rel="noopener"><i class="fa-solid fa-diamond-turn-right"></i> Route starten (Google Maps)</a>
+				<a class="btn btn-outline btn-xs" href={route?.google} target="_blank" rel="noopener"><i class="fa-solid fa-diamond-turn-right"></i> Route starten (Google Maps)</a>
 			{/if}
 		</div>
 	{/if}

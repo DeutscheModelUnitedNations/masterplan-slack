@@ -39,6 +39,12 @@ export function locationAddress(id: number, index: LocationIndex): string | null
 	return ancestry(id, index).reverse().find((l) => l.address)?.address ?? null;
 }
 
+// Links, die die Navigation zum Ort öffnen; ohne Koordinate über die Adresse, ohne beides null.
+export function routeUrls(loc: { lat: number | null; lng: number | null; address: string | null } | null): { google: string; apple: string } | null {
+	const dest = loc?.lat != null && loc.lng != null ? `${loc.lat},${loc.lng}` : loc?.address ? encodeURIComponent(loc.address) : null;
+	return dest ? { google: `https://www.google.com/maps/dir/?api=1&destination=${dest}`, apple: `https://maps.apple.com/?daddr=${dest}&dirflg=d` } : null;
+}
+
 // Liegt `a` in `b`, `b` in `a`, oder sind beide gleich? Dann gilt der Ort als derselbe (keine Warnung).
 export function sameOrNested(a: number, b: number, index: LocationIndex): boolean {
 	if (a === b) return true;
