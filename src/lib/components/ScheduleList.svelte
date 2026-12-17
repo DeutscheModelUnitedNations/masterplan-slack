@@ -115,8 +115,9 @@
 						<span class="text-base-content/70 flex flex-wrap gap-x-3 text-sm leading-5">
 							{#if item.timeNote}<span>{item.timeNote}</span>{/if}
 							{#if item.locationLabel}<span>{item.locationLabel}</span>{/if}
-							{#if item.teamInfo}<span>Team-Info</span>{/if}
+							{#if item.teamInfo && !item.team}<span>Team-Info</span>{/if}
 						</span>
+						{#if item.team?.length}<span class="text-base-content/70 line-clamp-2 text-sm leading-5">Mit {item.team.join(', ')}</span>{/if}
 					{/if}
 				</span>
 				{#if people.length}

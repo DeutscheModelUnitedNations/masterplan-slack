@@ -171,6 +171,10 @@ kennzeichnet ein **Sternchen vor dem Titel** einen Hinweis, beim Import wie beim
 Sind Personen zur gleichen Zeit für zwei Termine eingeteilt, melden Lagebild und Ablaufplan eine
 **Doppelbelegung**, eine Meldung pro Paar von Terminen. Gewollte Überschneidungen lassen sich stummschalten.
 
+### Team-Info
+Ist bei einem Programmpunkt **Team-Info** eingeschaltet, sehen alle Eingeteilten, wer noch dabei
+ist: in der Slack-Nachricht und in „Mein Plan“. Ohne Team-Info liefert der Server dort keine Namen.
+
 ### Gleichzeitig bearbeiten
 Hat jemand einen Programmpunkt gespeichert, während er bei dir offen war, wird deine Version nicht
 einfach darübergeschrieben: Die Leiste zeigt, wer wann was geändert hat. **„Meine Änderungen

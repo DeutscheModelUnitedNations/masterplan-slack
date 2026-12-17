@@ -338,6 +338,10 @@ export interface PersonalScheduleDay {
 
 export async function getPersonalSchedule(personId: number, eventId: number): Promise<PersonalScheduleDay[]> {
 	const days = (await listDays(eventId)).filter((d) => !d.planning);
-	const items = (await listItems(days.map((d) => d.id))).filter((i) => i.personIds.includes(personId));
+	const [all, people] = await Promise.all([listItems(days.map((d) => d.id)), listPeople(eventId)]);
+	// Namen nur bei Team-Info, wie in der Slack-Nachricht - sonst bleibt es bei den IDs.
+	const items = all
+		.filter((i) => i.personIds.includes(personId))
+		.map((i) => (i.teamInfo ? { ...i, team: people.filter((p) => p.id !== personId && i.personIds.includes(p.id)).map((p) => p.name) } : i));
 	return days.map((day) => ({ day, items: items.filter((i) => i.dayId === day.id) })).filter((d) => d.items.length > 0);
 }

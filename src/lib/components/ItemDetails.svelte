@@ -25,18 +25,19 @@
 		};
 	});
 	const names = $derived(
-		item.personIds
-			.map((id) => ({ id, name: people.find((p) => p.id === id)?.name ?? '', driver: item.driverIds.includes(id) }))
-			.filter((p) => p.name)
-			.sort((a, b) => Number(b.driver) - Number(a.driver) || a.name.localeCompare(b.name, 'de'))
+		item.team?.map((name, id) => ({ id, name, driver: false })) ??
+			item.personIds
+				.map((id) => ({ id, name: people.find((p) => p.id === id)?.name ?? '', driver: item.driverIds.includes(id) }))
+				.filter((p) => p.name)
+				.sort((a, b) => Number(b.driver) - Number(a.driver) || a.name.localeCompare(b.name, 'de'))
 	);
 </script>
 
 <SidePanel title={item.title} subtitle={timeLabel(item) || 'ohne Uhrzeit'} {onClose}>
-	{#if item.info || item.teamInfo}
+	{#if item.info || (item.teamInfo && !item.team)}
 		<p class="flex gap-2">
 			{#if item.info}<span class="badge badge-ghost">Hinweis</span>{/if}
-			{#if item.teamInfo}<span class="badge badge-ghost">Team-Info</span>{/if}
+			{#if item.teamInfo && !item.team}<span class="badge badge-ghost">Team-Info</span>{/if}
 		</p>
 	{/if}
 
@@ -63,7 +64,7 @@
 
 	{#if names.length}
 		<section class="flex flex-col gap-2">
-			<h3 class="text-sm font-bold">Personen <span class="text-base-content/70 font-normal">{names.length}</span></h3>
+			<h3 class="text-sm font-bold">{item.team ? 'Mit dir eingeteilt' : 'Personen'} <span class="text-base-content/70 font-normal">{names.length}</span></h3>
 			<ul class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
 				{#each names as p (p.id)}
 					<li class="truncate">{#if p.driver}<i class="fa-solid fa-steering-wheel mr-1" title="Fährt" aria-label="Fährt"></i>{/if}{p.name}</li>

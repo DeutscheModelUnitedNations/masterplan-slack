@@ -186,7 +186,7 @@
 						<span class="badge badge-ghost badge-sm shrink-0">{item.timeNote ?? 'ohne Zeit'}</span>
 						{#if item.info}<i class="fa-solid fa-circle-info shrink-0 opacity-60" title="Hinweis" aria-label="Hinweis"></i>{/if}
 						<span class="{item.info ? 'text-base-content/75' : 'font-medium'} truncate">{item.title}</span>
-						{#if item.teamInfo}<span class="badge badge-ghost badge-xs shrink-0">Team-Info</span>{/if}
+						{#if item.teamInfo && !item.team}<span class="badge badge-ghost badge-xs shrink-0">Team-Info</span>{/if}
 					</button>
 				{/each}
 			</div>

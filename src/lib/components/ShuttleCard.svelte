@@ -137,6 +137,8 @@
 		</div>
 	{/if}
 
+	{#if item.team?.length}<p class="text-sm"><span class="opacity-70">Mit</span> {item.team.join(', ')}</p>{/if}
+
 	{#if driver}
 		<div class="flex flex-wrap gap-2">
 			{#if !item.departedAt}

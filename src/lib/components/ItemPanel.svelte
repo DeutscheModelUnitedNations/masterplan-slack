@@ -352,7 +352,7 @@
 	</div>
 
 	<label class="flex cursor-pointer items-center gap-2 text-sm">
-		<input type="checkbox" class="checkbox checkbox-sm checkbox-primary" bind:checked={itemTeamInfo} /> Team-Info anzeigen
+		<input type="checkbox" class="checkbox checkbox-sm checkbox-primary" bind:checked={itemTeamInfo} /> Team-Info: Eingeteilte sehen, wer noch dabei ist
 	</label>
 
 	{#if !item && days.length > 1}

@@ -157,6 +157,21 @@ try {
 	const notMine = (await gql(await login('check.a.other@example.invalid'), `{ mySchedule }`)).data?.mySchedule;
 	check('Mein Plan: ähnliche E-Mail sieht nichts', notMine?.match === null && notMine.days.length === 0, notMine);
 
+	// ---- „Mein Plan“: Namen der anderen nur bei Team-Info ----
+	const { createPerson: pTeam } = await must(admin, `mutation($e: Int!) { createPerson(eventId: $e, name: "Check Team-Person") { id } }`, { e: dmun.id });
+	const teamItem = async (teamInfo: boolean) => {
+		const [id] = (await must(admin, `mutation($d: [Int!]!, $t: Boolean) { createItem(dayIds: $d, title: "Check-Team", time: "07:00", teamInfo: $t) }`, { d: [day.id], t: teamInfo })).createItem;
+		for (const p of [pDmun.id, pTeam.id]) await must(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`, { i: id, p });
+		const plan = (await gql(await login('check.a@example.invalid'), `{ mySchedule }`)).data?.mySchedule;
+		await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: id });
+		return { item: plan?.days?.[0]?.items?.find((i: { id: number }) => i.id === id), leaks: JSON.stringify(plan).includes('Check Team-Person') };
+	};
+	const withTeam = await teamItem(true);
+	check('Mein Plan: Team-Info nennt die anderen, nicht einen selbst', JSON.stringify(withTeam.item?.team) === '["Check Team-Person"]', withTeam);
+	const noTeam = await teamItem(false);
+	check('Mein Plan: ohne Team-Info keine Namen', !!noTeam.item && !noTeam.leaks, noTeam);
+	await must(admin, `mutation($p: Int!) { deletePerson(id: $p) }`, { p: pTeam.id });
+
 	// ---- Shuttles ----
 	check('Shuttle ohne Ziel wird verweigert', !!(await gql(admin, `mutation($d: [Int!]!, $f: Int!) { createItem(dayIds: $d, title: "x", fromLocationId: $f) }`, { d: [day.id], f: locYear.id })).errors);
 	const { createLocation: locMunsh } = await must(admin, `mutation($e: Int!) { createLocation(eventId: $e, name: "Check-Ort MUN-SH") { id } }`, { e: munsh.id });

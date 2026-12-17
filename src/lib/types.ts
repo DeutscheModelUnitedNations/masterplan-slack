@@ -141,6 +141,8 @@ export interface ScheduleItem {
 	// Voller Pfad "Landtag › Plenarsaal" bzw. bei Shuttles "Hotel → Landtag", für Anzeige und Slack
 	locationLabel: string | null;
 	teamInfo: boolean;
+	// Nur in „Mein Plan“ und nur bei Team-Info: wer außer einem selbst eingeteilt ist
+	team?: string[];
 	// Hinweis (nur zur Info) statt Termin; Shuttles sind immer Termine
 	info: boolean;
 	sortOrder: number;
