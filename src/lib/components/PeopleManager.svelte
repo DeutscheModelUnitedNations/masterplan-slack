@@ -83,7 +83,7 @@
 		if (ok) reload();
 	}
 
-	const setPresences = (personIds: number[], presences: ReturnType<typeof fromRow>[]) => client.mutate.setPresences({ __args: { personIds, presences } } as never);
+	const setPresences = (personIds: number[], presences: ReturnType<typeof fromRow>[]) => client.mutate.setPresences({ __args: { personIds, eventId: eventId!, presences } } as never);
 
 	// ---- Anwesenheit für mehrere auf einmal ------------------------------------
 	let bulk = $state<{ ids: Set<number>; rows: PresenceRow[] } | null>(null);
@@ -223,7 +223,7 @@
 			</div>
 
 			<div class="flex flex-col gap-2">
-				<h3 class="text-sm font-bold">Anwesenheit</h3>
+				<h3 class="text-sm font-bold">Anwesenheit <span class="text-base-content/70 font-normal">in dieser Veranstaltung</span></h3>
 				<PresenceEditor bind:rows={form.presences} />
 			</div>
 
@@ -258,7 +258,7 @@
 {/if}
 
 {#if bulk}
-	<SidePanel title="Anwesenheit festlegen" dirty={!saving && (bulk.ids.size > 0 || bulk.rows.length > 0)} onClose={() => (bulk = null)}>
+	<SidePanel title="Anwesenheit festlegen" subtitle="Nur für diese Veranstaltung" dirty={!saving && (bulk.ids.size > 0 || bulk.rows.length > 0)} onClose={() => (bulk = null)}>
 		<PresenceEditor bind:rows={bulk.rows} />
 		{#if overwritten}
 			<p role="status" class="bg-warning/15 px-3 py-2 text-sm">Bei {overwritten} {overwritten === 1 ? 'Person' : 'Personen'} wird die bisherige Anwesenheit ersetzt.</p>

@@ -7,7 +7,7 @@
 	import PresenceEditor from './PresenceEditor.svelte';
 	import SidePanel from './SidePanel.svelte';
 
-	let { personId, presences, onChange }: { personId: number; presences: Presence[]; onChange: () => void } = $props();
+	let { personId, eventId, presences, onChange }: { personId: number; eventId: number; presences: Presence[]; onChange: () => void } = $props();
 
 	let rows = $state<PresenceRow[] | null>(null);
 	let clean = $state('');
@@ -21,7 +21,7 @@
 	async function save() {
 		if (!rows) return;
 		saving = true;
-		const ok = await act(() => client.mutate.setPresences({ __args: { personIds: [personId], presences: rows!.map(fromRow) } } as never));
+		const ok = await act(() => client.mutate.setPresences({ __args: { personIds: [personId], eventId, presences: rows!.map(fromRow) } } as never));
 		saving = false;
 		if (!ok) return;
 		rows = null;

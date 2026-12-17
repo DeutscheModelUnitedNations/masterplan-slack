@@ -639,6 +639,7 @@ export type Mutation = {
     scope: String
   }) => Boolean,
   setPresences: (p: {
+    eventId: Int,
     personIds: Int[],
     presences: JSON
   }) => Boolean,

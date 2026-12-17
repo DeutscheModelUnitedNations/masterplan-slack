@@ -117,15 +117,17 @@ schemaBuilder.mutationFields((t) => {
 				return done(updatePerson(args.id, args.name, args.email));
 			}
 		}),
-		// presences: Presence[] ($lib/presence), ersetzt die bisherigen. Die eigenen darf jede Person selbst setzen.
+		// presences: Presence[] ($lib/presence), ersetzt die bisherigen in dieser Veranstaltung. Die eigenen
+		// darf jede Person selbst setzen.
 		setPresences: t.field({
 			type: 'Boolean',
-			args: { personIds: t.arg.intList({ required: true }), presences: t.arg({ type: 'JSON', required: true }) },
-			resolve: async (_root, { personIds, presences }, ctx) => {
+			args: { personIds: t.arg.intList({ required: true }), eventId: t.arg.int({ required: true }), presences: t.arg({ type: 'JSON', required: true }) },
+			resolve: async (_root, { personIds, eventId, presences }, ctx) => {
 				const ids = [...new Set(personIds)];
 				if (!ids.length) return true;
-				if (ids.length > 1 || !(await isOwnPerson(ctx.email, ids[0]))) await requirePeopleOfEvent(ids, await requireOn(ctx.access, 'people.edit', 'person', ids[0]));
-				return done(setPresences(ids, presences));
+				if (ids.length > 1 || !(await isOwnPerson(ctx.email, ids[0]))) requirePermission(ctx.access, 'people.edit', eventId);
+				await requirePeopleOfEvent(ids, eventId);
+				return done(setPresences(ids, eventId, presences));
 			}
 		}),
 		deletePerson: t.field({

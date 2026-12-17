@@ -292,8 +292,10 @@ dorthin). Die Buttons ändern auch im Testbetrieb den echten Masterplan.
 Jede Person kann beliebig viele Zeiträume haben, in denen sie da ist (von Datum/Uhrzeit bis
 Datum/Uhrzeit, ohne Uhrzeit zählt der ganze Tag). Ohne Eintrag gilt sie als immer da. Pflegen kann
 das, wer `people.edit` hat (im Seitenpanel der Person oder unter „Anwesenheit festlegen“ für mehrere
-auf einmal), und jede Person selbst in „Mein Plan“. Die Anwesenheit gilt für alle Veranstaltungen
-des Jahrgangs. Punkte an Tagen ohne Datum werden nicht geprüft.
+auf einmal), und jede Person selbst in „Mein Plan“. Die Anwesenheit gilt je Veranstaltung, VBT und
+Konferenz eines Jahrgangs lassen sich also unterschiedlich eintragen; „Mein Plan“ und die
+Personenverwaltung bearbeiten die gerade gewählte. Die Excel-Spalte gehört zur exportierten bzw.
+importierten Veranstaltung. Punkte an Tagen ohne Datum werden nicht geprüft.
 
 - **Ablaufplan:** Beim Einteilen sind Abwesende ausgegraut (lassen sich aber trotzdem anhaken), wer
   nur einen Teil der Zeit da ist, bekommt ein Uhr-Symbol. „Alle“ und Gruppen haken nur an, wer

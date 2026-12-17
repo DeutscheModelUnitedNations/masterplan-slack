@@ -515,7 +515,7 @@
 						Für <strong>{data.email}</strong> gibt es keinen Zeitplan. Bitte das Orga-Team, genau diese Adresse bei dir einzutragen.
 					</p>
 				{:else}
-				<MyPresence personId={myMatch.personId} presences={myMatch.presences} onChange={loadMySchedule} />
+				<MyPresence personId={myMatch.personId} eventId={myMatch.eventId} presences={myMatch.presences} onChange={loadMySchedule} />
 				{#if myDays.length === 0}
 					<p class="bg-base-200 p-6">Für dich ist noch nichts eingetragen.</p>
 				{:else}

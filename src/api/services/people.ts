@@ -28,16 +28,18 @@ function rethrowDuplicate(e: unknown): never {
 	throw e;
 }
 
+// presences: nur die dieser Veranstaltung
 export async function listPeople(eventId: number): Promise<Person[]> {
 	const { editionId } = await getEvent(eventId);
-	return db.query.people.findMany({ where: { editionId }, orderBy: { name: 'asc' } });
+	const rows = await db.query.people.findMany({ where: { editionId }, orderBy: { name: 'asc' } });
+	return rows.map((p) => ({ ...p, presences: p.presences[eventId] ?? [] }));
 }
 
 export async function createPerson(eventId: number, name: unknown, email: unknown): Promise<Person> {
 	const { editionId } = await getEvent(eventId);
 	try {
 		const [row] = await db.insert(people).values({ editionId, name: requireName(name), email: normalizeEmail(email) }).returning();
-		return row;
+		return { ...row, presences: [] };
 	} catch (e) {
 		rethrowDuplicate(e);
 	}
@@ -51,11 +53,14 @@ export async function updatePerson(id: number, name: unknown, email: unknown): P
 	}
 }
 
-// Ersetzt die Anwesenheiten aller genannten Personen; leere Liste = immer da.
-export async function setPresences(personIds: number[], value: unknown): Promise<void> {
+// Ersetzt die Anwesenheiten aller genannten Personen in einer Veranstaltung; leere Liste = immer da.
+export async function setPresences(personIds: number[], eventId: number, value: unknown, q: Executor = db): Promise<void> {
 	const presences = readPresences(value);
 	if (!presences) error(400, 'Ungültige Anwesenheit: Das Ende muss nach dem Beginn liegen.');
-	if (personIds.length) await db.update(people).set({ presences }).where(inArray(people.id, personIds));
+	if (!personIds.length) return;
+	const key = String(eventId);
+	const next = presences.length ? sql`${people.presences} || jsonb_build_object(${key}::text, ${JSON.stringify(presences)}::jsonb)` : sql`${people.presences} - ${key}::text`;
+	await q.update(people).set({ presences: next }).where(inArray(people.id, personIds));
 }
 
 // Steht genau diese E-Mail bei der Person? (Eigene Angaben ohne Rolle, wie „Mein Plan“.)
@@ -69,8 +74,8 @@ export async function deletePerson(id: number): Promise<void> {
 	await db.delete(people).where(eq(people.id, id));
 }
 
-// Einteilungen und Gruppen von source auf target umhängen, source löschen, E-Mail und
-// Anwesenheiten übernehmen, falls target keine hat.
+// Einteilungen und Gruppen von source auf target umhängen, source löschen, E-Mail (falls
+// target keine hat) und Anwesenheiten (je Veranstaltung, die target noch nicht hat) übernehmen.
 async function movePerson(q: Executor, sourceId: number, targetId: number): Promise<void> {
 	const rows = await q.select().from(people).where(inArray(people.id, [sourceId, targetId])).for('update');
 	const source = rows.find((r) => r.id === sourceId);
@@ -92,7 +97,8 @@ async function movePerson(q: Executor, sourceId: number, targetId: number): Prom
 		on conflict do nothing`);
 	// Erst löschen, dann die E-Mail übernehmen - sonst kollidiert sie mit dem Unique-Key.
 	await q.delete(people).where(eq(people.id, sourceId));
-	if (!target.presences.length && source.presences.length) await q.update(people).set({ presences: source.presences }).where(eq(people.id, targetId));
+	// Je Veranstaltung: was die Zielperson schon hat, bleibt.
+	await q.update(people).set({ presences: { ...source.presences, ...target.presences } }).where(eq(people.id, targetId));
 	if (!target.email && source.email) await q.update(people).set({ email: source.email }).where(eq(people.id, targetId));
 }
 
@@ -111,5 +117,8 @@ export async function findPeopleForEmail(email: string): Promise<{ person: Perso
 	const persons = await db.query.people.findMany({ where: { email: normalized } });
 	if (persons.length === 0) return [];
 	const byEdition = new Map(persons.map((p) => [p.editionId, p]));
-	return (await listEvents()).filter((e) => byEdition.has(e.editionId)).map((event) => ({ person: byEdition.get(event.editionId)!, event }));
+	return (await listEvents()).filter((e) => byEdition.has(e.editionId)).map((event) => {
+		const person = byEdition.get(event.editionId)!;
+		return { person: { ...person, presences: person.presences[event.id] ?? [] }, event };
+	});
 }

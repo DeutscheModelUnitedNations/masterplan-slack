@@ -84,8 +84,9 @@ export const people = snakeCase.table(
 			.references(() => editions.id, { onDelete: 'cascade' }),
 		name: text().notNull(),
 		email: text(),
-		// Wann die Person da ist ($lib/presence); leer = immer. Wird nur im Ganzen gelesen und ersetzt.
-		presences: jsonb().$type<Presence[]>().notNull().default([])
+		// Wann die Person da ist, je Veranstaltung: { [eventId]: Presence[] } ($lib/presence). Fehlt die
+		// Veranstaltung oder ist die Liste leer = immer da. Gelesen und ersetzt wird je Veranstaltung im Ganzen.
+		presences: jsonb().$type<Record<string, Presence[]>>().notNull().default({})
 	},
 	(t) => [
 		unique('people_edition_name').on(t.editionId, t.name),

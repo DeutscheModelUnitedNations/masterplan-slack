@@ -128,15 +128,19 @@ try {
 		const own = await login('check.a@example.invalid');
 		const { createPerson: pOther } = await must(admin, `mutation($e: Int!) { createPerson(eventId: $e, name: "Check Person Anwesend") { id } }`, { e: dmun.id });
 		const stay = [{ from: '2091-03-13 14:00', to: '2091-03-16 00:00' }];
-		const set = (s: Session, personIds: number[], presences: unknown = stay) => gql(s, `mutation($p: [Int!]!, $v: JSON!) { setPresences(personIds: $p, presences: $v) }`, { p: personIds, v: presences });
+		const set = (s: Session, personIds: number[], presences: unknown = stay, e = dmun.id) => gql(s, `mutation($p: [Int!]!, $e: Int!, $v: JSON!) { setPresences(personIds: $p, eventId: $e, presences: $v) }`, { p: personIds, e, v: presences });
 		check('Anwesenheit: die eigene setzen geht', !(await set(own, [pDmun.id])).errors);
 		const mine = await gql(own, `{ mySchedule }`);
 		check('Anwesenheit: steht in „Mein Plan“', mine.data?.mySchedule?.match?.presences?.map((x: { from: string; to: string }) => x.from + x.to).join() === stay.map((x) => x.from + x.to).join(), mine);
 		check('Anwesenheit: fremde (auch zusammen mit der eigenen) wird verweigert', !!(await set(own, [pOther.id])).errors && !!(await set(own, [pDmun.id, pOther.id])).errors);
 		check('Anwesenheit: Leserolle und Fremde werden verweigert', !!(await set(r, [pDmun.id])).errors && !!(await set(nobody, [pDmun.id])).errors);
 		check('Anwesenheit: Orga setzt mehrere, aber nicht über Jahrgänge hinweg', !(await set(admin, [pDmun.id, pOther.id])).errors && !!(await set(admin, [pDmun.id, pMunsh.id])).errors);
+		const vbt = await gql(admin, `query($e: Int!) { people(eventId: $e) { id presences } }`, { e: dmunVbt.id });
+		const raw = vbt.data?.people?.find((x: { id: number }) => x.id === pDmun.id)?.presences ?? {};
+		check('Anwesenheit: gilt nur in ihrer Veranstaltung', Object.keys(raw).join() === String(dmun.id) && raw[dmun.id]?.length === 1, raw);
+		check('Anwesenheit: in fremder Veranstaltung verweigert', !!(await set(admin, [pDmun.id], stay, munsh.id)).errors && !!(await set(own, [pDmun.id], stay, munsh.id)).errors);
 		check('Anwesenheit: Ende vor Beginn wird abgelehnt', !!(await set(admin, [pDmun.id], [{ from: '2091-03-16 00:00', to: '2091-03-13 14:00' }])).errors);
-		await must(admin, `mutation($p: [Int!]!) { setPresences(personIds: $p, presences: []) }`, { p: [pDmun.id, pOther.id] });
+		await must(admin, `mutation($p: [Int!]!, $e: Int!) { setPresences(personIds: $p, eventId: $e, presences: []) }`, { p: [pDmun.id, pOther.id], e: dmun.id });
 	}
 
 	// ---- Rollenverwaltung nur für einen Jahrgang: Weitergabe gedeckelt ----

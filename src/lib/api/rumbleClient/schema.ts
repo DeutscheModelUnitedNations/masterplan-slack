@@ -5104,6 +5104,17 @@ export const schema = {
             },
             "args": [
               {
+                "name": "eventId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
                 "name": "personIds",
                 "type": {
                   "kind": "NON_NULL",

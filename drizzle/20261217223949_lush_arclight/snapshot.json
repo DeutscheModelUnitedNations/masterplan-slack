@@ -1,0 +1,38 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "eae236fa-263e-49a9-b280-4fa95f9bc09f",
+  "prevIds": [
+    "292fab66-7a89-41a9-92f6-0ba005de36eb"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "people",
+        "presences"
+      ],
+      "writes": [
+        "s|colprop|public.people.presences.default"
+      ],
+      "reads": [
+        "n|tbl|public.people",
+        "n|sch|public",
+        "n|col|public.people.presences"
+      ],
+      "sqlHash": "d62bf9620b74d72a"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"people\",\"presences\"]",
+      "set": {
+        "default": "'{}'"
+      }
+    }
+  ]
+}

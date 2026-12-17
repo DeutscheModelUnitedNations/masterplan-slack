@@ -89,7 +89,7 @@ export interface Person {
 	// Einziger Schlüssel fürs Login: nur wer hier genau seine Login-E-Mail hinterlegt hat, sieht
 	// diesen Zeitplan - siehe findPeopleForEmail(). Immer klein geschrieben.
 	email: string | null;
-	// Zeiträume, in denen die Person da ist; leer = immer
+	// Zeiträume, in denen die Person in der gewählten Veranstaltung da ist; leer = immer
 	presences: Presence[];
 }
 
