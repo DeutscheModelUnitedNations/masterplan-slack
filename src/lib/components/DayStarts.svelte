@@ -18,8 +18,7 @@
 		locations,
 		canEdit,
 		onChange,
-		planned = new Map(),
-		bare = false
+		planned = new Map()
 	}: {
 		day: ScheduleDay;
 		days: ScheduleDay[];
@@ -30,8 +29,6 @@
 		onChange?: () => void;
 		// Tagesbeginn laut Lagebild (ohne eigenen Startort: Ende des Vortags bzw. Start der ersten Fahrt)
 		planned?: Map<number, number | null>;
-		// ohne eigene Überschrift (eingebettet, z.B. aufklappbar im Lagebild)
-		bare?: boolean;
 	} = $props();
 
 	let starts = $state<Map<number, number>>(new Map());
@@ -83,8 +80,7 @@
 </script>
 
 <section class="flex flex-col gap-3">
-	{#if !bare}<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">Startorte · {day.label}</h2>{/if}
-	<p class="text-base-content/60 -mt-1 text-sm">
+	<p class="text-base-content/60 text-sm">
 		Wo jede Person den Tag beginnt. Ohne Startort gilt, wo sie am Vortag aufgehört hat, sonst der Start ihres ersten Shuttles.
 	</p>
 
@@ -112,18 +108,18 @@
 		</div>
 	{/if}
 
-	<input class="input input-bordered input-sm w-60" placeholder="Person filtern…" bind:value={filter} />
-	<div class="grid max-h-96 grid-cols-1 gap-x-6 gap-y-1 overflow-auto sm:grid-cols-2">
+	<input class="input input-bordered input-sm w-60" placeholder="Person suchen" aria-label="Person suchen" type="search" bind:value={filter} />
+	<div class="grid grid-cols-1 gap-x-10 gap-y-1 lg:grid-cols-2">
 		{#each shown as p (p.id)}
 			<div class="flex items-center gap-2 text-sm">
 				<span class="flex-1 truncate">{p.name}</span>
 				{#if canEdit}
-					<span class="w-48">
+					<span class="w-56">
 						<LocationPicker
 							{locations}
 							value={starts.get(p.id) ?? null}
 							noneLabel={fallback(p.id)}
-							size="xs"
+							size="sm"
 							label="Startort von {p.name}"
 							onchange={(id) => set([p.id], id)}
 						/>

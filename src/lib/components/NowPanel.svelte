@@ -42,23 +42,23 @@
 	<section
 		data-theme="dark"
 		aria-label="Gerade dran"
-		class="bg-base-100 text-base-content flex flex-wrap items-start gap-6 px-8 py-7"
+		class="bg-base-100 text-base-content flex flex-wrap items-start gap-6 px-5 py-5 sm:px-8 sm:py-7"
 	>
 		<div class="flex min-w-64 flex-1 flex-col items-start gap-3">
 			<span aria-hidden="true" class="bg-accent h-2 w-12 rounded-full"></span>
 			{#if info.current}
-				<span class="text-xs font-bold tracking-widest uppercase opacity-70">
-					Jetzt · seit {info.current.item.time} · noch {info.left} Minuten
+				<span class="text-sm opacity-80">
+					Jetzt, noch {info.left} Minuten
 				</span>
-				<span class="text-3xl leading-tight font-light">{info.current.item.title}</span>
+				<span class="text-2xl leading-tight font-light sm:text-3xl">{info.current.item.title}</span>
 				{#if info.current.item.location}
 					<span class="flex items-center gap-2 text-sm opacity-85">
 						<i class="fa-solid fa-location-dot" aria-hidden="true"></i>{info.current.item.locationLabel ?? info.current.item.location.name}
 					</span>
 				{/if}
 			{:else if info.next}
-				<span class="text-xs font-bold tracking-widest uppercase opacity-70">Als Nächstes · {info.next.item.time}</span>
-				<span class="text-3xl leading-tight font-light">{info.next.item.title}</span>
+				<span class="text-sm opacity-80">Als Nächstes um {info.next.item.time}</span>
+				<span class="text-2xl leading-tight font-light sm:text-3xl">{info.next.item.title}</span>
 				{#if info.next.item.location}
 					<span class="flex items-center gap-2 text-sm opacity-85">
 						<i class="fa-solid fa-location-dot" aria-hidden="true"></i>{info.next.item.locationLabel ?? info.next.item.location.name}
@@ -68,7 +68,7 @@
 		</div>
 		{#if info.current && info.next}
 			<div class="flex flex-col gap-1">
-				<span class="text-xs tracking-widest uppercase opacity-70">Danach</span>
+				<span class="text-sm opacity-80">Danach</span>
 				<span class="font-bold">{info.next.item.time} {info.next.item.title}</span>
 				{#if info.next.item.location}<span class="text-sm opacity-75">{info.next.item.locationLabel ?? info.next.item.location.name}</span>{/if}
 			</div>

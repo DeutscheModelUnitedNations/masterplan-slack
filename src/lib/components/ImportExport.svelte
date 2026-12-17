@@ -203,33 +203,32 @@
 	}
 </script>
 
-<div class="flex flex-col">
-	<div class="flex flex-col gap-4">
-		<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">Import / Export</h2>
-		{#if !eventId}
-			<p class="text-sm text-base-content/60">Erst eine Veranstaltung auswählen.</p>
-		{:else}
-			<p class="text-sm text-base-content/60">
-				Masterpläne aus Google Sheets oder Excel übernehmen – ein Blatt pro Tag, danach eine Spalte pro Person.
-			</p>
-			<div class="flex flex-wrap gap-2">
-				{#if canImport}
-					<button class="btn btn-outline btn-sm" onclick={openModal}>
-						<i class="fa-solid fa-file-import"></i> Importieren
-					</button>
-				{/if}
-				{#if canExport}
-					<a class="btn btn-outline btn-sm" href="/api/export?eventId={eventId}" download>
-						<i class="fa-solid fa-file-export"></i> Als Excel exportieren
-					</a>
-					<button class="btn btn-outline btn-sm" onclick={openGoogle}>
-						<i class="fa-solid fa-table"></i> In Google Sheet exportieren
-					</button>
-				{/if}
-			</div>
-		{/if}
-	</div>
-</div>
+{#if eventId}
+	<section class="mt-4 flex flex-col gap-5">
+		<h2 class="section-title">Masterplan von {eventName}</h2>
+		<div class="grid gap-x-10 gap-y-6 md:grid-cols-2">
+			{#if canImport}
+				<div class="flex flex-col items-start gap-3">
+					<h3 class="font-bold">Importieren</h3>
+					<p class="text-base-content/75 max-w-prose text-sm">
+						Aus einer Excel-Datei oder einem Google Sheet: ein Blatt pro Tag, danach eine Spalte pro Person. Vor dem Speichern siehst du eine Vorschau.
+					</p>
+					<button class="btn btn-primary btn-sm" onclick={openModal}>Import starten</button>
+				</div>
+			{/if}
+			{#if canExport}
+				<div class="flex flex-col items-start gap-3">
+					<h3 class="font-bold">Exportieren</h3>
+					<p class="text-base-content/75 max-w-prose text-sm">Im selben Aufbau wie der Import. Die Datei taugt also auch als Vorlage für die nächste Veranstaltung.</p>
+					<div class="flex flex-wrap gap-2">
+						<a class="btn btn-outline btn-sm" href="/api/export?eventId={eventId}" download>Excel-Datei herunterladen</a>
+						<button class="btn btn-outline btn-sm" onclick={openGoogle}>In ein Google Sheet schreiben</button>
+					</div>
+				</div>
+			{/if}
+		</div>
+	</section>
+{/if}
 
 {#if showModal}
 	<div class="modal modal-open">
@@ -277,7 +276,7 @@
 				</div>
 				<p class="text-xs text-base-content/60 mt-1">
 					{#if googleAccount}
-						Für einen Link das Sheet für <span class="font-mono select-all">{googleAccount}</span> freigeben (Betrachter
+						Für einen Link das Sheet für <span class="font-bold select-all">{googleAccount}</span> freigeben (Betrachter
 						reicht) – oder für „Jeder mit dem Link“.
 					{:else}
 						Ein Link funktioniert nur, wenn das Sheet für „Jeder mit dem Link“ freigegeben ist.
@@ -317,7 +316,7 @@
 										<input type="date" class="input input-bordered input-xs w-36" bind:value={config.mapping.date} aria-label="Datum" />
 										{#if parsed}
 											<span class="text-xs text-base-content/60">
-												{parsed.day.items.length} Punkte · {personColumns(sheet, config.mapping).length} Personen
+												{parsed.day.items.length} Punkte, {personColumns(sheet, config.mapping).length} Personen
 												{#if parsed.skippedRows > 0}· {parsed.skippedRows} Zeile(n) ohne Titel übersprungen{/if}
 											</span>
 										{/if}
@@ -377,7 +376,7 @@
 												<tbody>
 													{#each parsed.day.items.slice(0, 8) as item, k (k)}
 														<tr>
-															<td class="font-mono whitespace-nowrap">{timeLabel(item)}</td>
+															<td class="whitespace-nowrap tabular-nums">{timeLabel(item)}</td>
 															<td>{item.title}</td>
 															<td>{item.location ?? ''}</td>
 															<td class="text-base-content/60">
@@ -449,7 +448,7 @@
 				</div>
 			{:else}
 				<p class="text-base-content/60 text-sm">
-					Das Sheet für <span class="font-mono select-all">{googleAccount}</span> als <strong>Bearbeiter</strong> freigeben und den Link einfügen.
+					Das Sheet für <span class="font-bold select-all">{googleAccount}</span> als <strong>Bearbeiter</strong> freigeben und den Link einfügen.
 				</p>
 				<fieldset class="fieldset">
 					<legend class="fieldset-legend">Google-Sheets-Link</legend>

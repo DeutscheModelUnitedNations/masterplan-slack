@@ -76,14 +76,14 @@
 	);
 </script>
 
-<aside data-theme="dark" class="bg-base-100 text-base-content flex min-h-full w-72 flex-col gap-4 pt-7 pb-6">
-	<div class="flex flex-col gap-1 px-6">
+<aside data-theme="dark" class="bg-base-100 text-base-content flex min-h-full w-72 flex-col gap-4 pt-5 pb-4">
+	<div class="flex items-center gap-3 px-5">
 		<img
 			src="https://cdn.dmun.de/cdn/logos/{LOGO[project]}-darkmode.svg"
 			alt={projectLabel(project)}
-			class="h-14 w-auto self-start"
+			class="h-14 w-auto"
 		/>
-		<span class="text-xs tracking-widest uppercase opacity-70">TMK-Bot · Masterplan</span>
+		<span class="leading-tight"><strong class="block">TMK-Bot</strong><span class="text-sm opacity-75">Masterplan</span></span>
 	</div>
 
 	{#if events.length === 1}
@@ -96,7 +96,7 @@
 
 	<nav aria-label="Navigation">
 		{#each shownGroups as group (group.title ?? 'main')}
-			<ul class="menu w-full px-3 py-1">
+			<ul class="menu w-full px-3 py-0.5">
 				{#if group.title}
 					<li class="menu-title">{group.title}</li>
 				{/if}
@@ -124,27 +124,24 @@
 
 	<div class="flex-1"></div>
 
-	<div class="border-base-content/20 mx-6 flex flex-col gap-3 border-t pt-5 text-sm">
-		<div class="flex items-center gap-3">
-			<span class="bg-accent text-accent-content flex size-10 shrink-0 items-center justify-center rounded-full font-bold">
-				{initials}
-			</span>
-			<span class="flex min-w-0 flex-col">
-				<span class="truncate font-bold">{email ?? 'Nicht angemeldet'}</span>
-				<span class="opacity-70">{roleLabel}</span>
-			</span>
-		</div>
+	<div class="border-base-content/20 mx-5 flex items-center gap-2 border-t pt-4 text-sm">
+		<span class="bg-accent text-accent-content flex size-9 shrink-0 items-center justify-center rounded-full font-bold" aria-hidden="true">
+			{initials}
+		</span>
+		<span class="flex min-w-0 flex-1 flex-col leading-tight">
+			<span class="truncate font-bold" title={email}>{email ?? 'Nicht angemeldet'}</span>
+			<span class="opacity-75">{roleLabel}</span>
+		</span>
 		<button
-			class="btn btn-ghost btn-sm self-start"
+			class="btn btn-ghost btn-sm btn-square"
 			onclick={() => theme.toggle()}
-			aria-label="Hell/Dunkel umschalten"
+			aria-label={theme.resolved === 'dark' ? 'Helles Design' : 'Dunkles Design'}
+			title={theme.resolved === 'dark' ? 'Helles Design' : 'Dunkles Design'}
 		>
 			<i class="fa-solid {theme.resolved === 'dark' ? 'fa-sun' : 'fa-moon'}" aria-hidden="true"></i>
-			{theme.resolved === 'dark' ? 'Helles Design' : 'Dunkles Design'}
 		</button>
-		<a class="btn btn-ghost btn-sm self-start" href="/logout" data-sveltekit-reload>
+		<a class="btn btn-ghost btn-sm btn-square" href="/logout" data-sveltekit-reload aria-label="Abmelden" title="Abmelden">
 			<i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
-			Abmelden
 		</a>
 	</div>
 </aside>

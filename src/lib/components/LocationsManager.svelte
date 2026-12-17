@@ -1,10 +1,14 @@
+<!-- Orte als Baum (Landtag › Plenarsaal); Name, Adresse, Kartenposition und Reichweite im Seitenpanel. -->
 <script lang="ts">
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
-	import { SCOPES, type Location } from '$lib/types';
-	import { locationTree } from '$lib/locations';
+	import { SCOPES, type Location, type Scope } from '$lib/types';
+	import { indexLocations, locationCoords, locationTree, searchLocations } from '$lib/locations';
+	import { leavePanel } from '$lib/utils/panel';
 	import LocationMap from './LocationMap.svelte';
 	import LocationPicker from './LocationPicker.svelte';
+	import PageHead from './PageHead.svelte';
+	import SidePanel from './SidePanel.svelte';
 
 	let {
 		locations,
@@ -13,219 +17,206 @@
 		reload
 	}: { locations: Location[]; eventId: number | null; canEdit: boolean; reload: () => void } = $props();
 
-	let newName = $state('');
-	let newLat = $state<number | null>(null);
-	let newAddress = $state('');
-	let newLng = $state<number | null>(null);
-	let newParentId = $state<number | null>(null);
-	const tree = $derived(locationTree(locations));
+	let query = $state('');
+	const index = $derived(indexLocations(locations));
+	const rows = $derived(
+		query.trim()
+			? searchLocations(locations, query, index).map((r) => ({ loc: r.loc, depth: 0, path: r.path }))
+			: locationTree(locations).map((t) => ({ ...t, path: t.loc.name }))
+	);
+	const scopeLabel = (s: Scope) => SCOPES.find((x) => x.id === s)?.label ?? s;
+	function position(loc: Location): { text: string; missing: boolean } {
+		if (loc.lat != null && loc.lng != null) return { text: loc.address ?? 'Auf der Karte gesetzt', missing: false };
+		return locationCoords(loc.id, index) ? { text: 'Wie übergeordneter Ort', missing: false } : { text: 'Keine Kartenposition', missing: true };
+	}
+
+	// ---- Seitenpanel: loc null = neu ----------------------------------------------
+	type Form = { loc: Location | null; name: string; parentId: number | null; scope: Scope; address: string; lat: number | null; lng: number | null };
+	let form = $state<Form | null>(null);
+	let clean = '';
 	let saving = $state(false);
-	let showPicker = $state(false);
+	const snapshot = (f: Form) => JSON.stringify({ ...f, loc: null });
+	const dirty = $derived(form != null && !saving && snapshot(form) !== clean);
 
-	interface GeocodeResult {
-		name: string;
-		lat: number;
-		lng: number;
-	}
-	let addressQuery = $state('');
-	let searchResults = $state<GeocodeResult[]>([]);
-	let searching = $state(false);
-
-	async function searchAddress() {
-		if (addressQuery.trim().length < 3) return;
-		searching = true;
-		try {
-			searchResults = [...(await client.query.geocode({ __args: { q: addressQuery.trim() }, name: true, lat: true, lng: true }))];
-		} finally {
-			searching = false;
-		}
-	}
-
-	async function setParent(id: number, parentId: number | null) {
-		if (await act(() => client.mutate.setLocationParent({ __args: { id, parentId } }))) reload();
-	}
-
-	async function setScope(id: number, scope: string) {
-		if (await act(() => client.mutate.setLocationScope({ __args: { id, scope } }))) reload();
-	}
-
-	function pickResult(r: GeocodeResult) {
-		newLat = r.lat;
-		newLng = r.lng;
-		newAddress = r.name;
-		if (!newName.trim()) newName = r.name.split(',')[0];
-		searchResults = [];
+	function open(loc: Location | null) {
+		if (!leavePanel()) return;
+		form = {
+			loc,
+			name: loc?.name ?? '',
+			parentId: loc?.parentId ?? null,
+			scope: loc?.scope ?? 'event',
+			address: loc?.address ?? '',
+			lat: loc?.lat ?? null,
+			lng: loc?.lng ?? null
+		};
+		clean = snapshot(form);
+		results = null;
 		addressQuery = '';
-		showPicker = true;
 	}
 
-	async function addLocation() {
-		if (!newName.trim() || !eventId) return;
-		saving = true;
-		const id = eventId;
-		const parentId = newParentId;
-		const ok = await act(async () => {
-			const created = await client.mutate.createLocation({ __args: { eventId: id, name: newName.trim(), lat: newLat, lng: newLng, address: newAddress.trim() || null }, id: true });
-			if (parentId != null) await client.mutate.setLocationParent({ __args: { id: created.id, parentId } });
+	// ---- Adresssuche ----------------------------------------------------------------
+	let addressQuery = $state('');
+	let results = $state<{ name: string; lat: number; lng: number }[] | null>(null);
+	let searching = $state(false);
+	async function searchAddress() {
+		if (addressQuery.trim().length < 3 || searching) return;
+		searching = true;
+		await act(async () => {
+			results = [...(await client.query.geocode({ __args: { q: addressQuery.trim() }, name: true, lat: true, lng: true }))];
 		});
+		searching = false;
+	}
+	function pickResult(r: { name: string; lat: number; lng: number }) {
+		if (!form) return;
+		form.lat = r.lat;
+		form.lng = r.lng;
+		form.address = r.name;
+		if (!form.name.trim()) form.name = r.name.split(',')[0];
+		results = null;
+		addressQuery = '';
+	}
+
+	async function save() {
+		if (!form?.name.trim() || !eventId || saving) return;
+		const { loc, parentId, scope, lat, lng } = form;
+		const input = { name: form.name.trim(), lat, lng, address: form.address.trim() || null };
+		const event = eventId;
+		saving = true;
+		const ok = await act(async () => {
+			const id = loc?.id ?? (await client.mutate.createLocation({ __args: { eventId: event, ...input }, id: true })).id;
+			if (loc) await client.mutate.updateLocation({ __args: { id, ...input } });
+			const before = { parentId: loc?.parentId ?? null, scope: loc?.scope ?? 'event' };
+			// Ein Unterort darf nie weiter sichtbar sein als der Ort darüber: enger werden vor dem Umhängen, weiter danach.
+			const rank = (s: Scope) => SCOPES.findIndex((x) => x.id === s);
+			const setScope = () => client.mutate.setLocationScope({ __args: { id, scope } });
+			if (rank(scope) < rank(before.scope)) await setScope();
+			if (parentId !== before.parentId) await client.mutate.setLocationParent({ __args: { id, parentId } });
+			if (rank(scope) > rank(before.scope)) await setScope();
+		});
+		// Beim Anlegen kann der Ort trotz Fehler schon da sein; offen lassen hieße doppelt anlegen.
+		if (ok || !loc) form = null;
 		saving = false;
-		if (!ok) return;
-		newName = '';
-		newLat = null;
-		newLng = null;
-		newAddress = '';
-		newParentId = null;
-		showPicker = false;
 		reload();
 	}
 
-	async function removeLocation(id: number) {
-		if (!confirm('Location wirklich löschen? Programmpunkte verlieren dann ihren Ort, Unterorte werden zu eigenständigen Orten.')) return;
-		if (await act(() => client.mutate.deleteLocation({ __args: { id } }))) reload();
+	async function remove(loc: Location) {
+		if (!confirm(`„${loc.name}“ löschen? Programmpunkte verlieren dann ihren Ort, Unterorte werden zu eigenständigen Orten.`)) return;
+		if (!(await act(() => client.mutate.deleteLocation({ __args: { id: loc.id } })))) return;
+		form = null;
+		reload();
 	}
 </script>
 
-<div class="flex flex-col">
+<PageHead title="Orte" text="Räume und Treffpunkte. Mit Kartenposition gibt es Karte, Route und Fahrtzeit.">
+	{#if canEdit}
+		<button class="btn btn-primary btn-sm" onclick={() => open(null)} disabled={!eventId}><i class="fa-solid fa-plus" aria-hidden="true"></i> Ort</button>
+	{/if}
+</PageHead>
+
+{#if !eventId}
+	<p class="text-base-content/70 text-sm">Wähle zuerst links eine Veranstaltung.</p>
+{:else if !locations.length}
+	<p class="bg-base-200 p-6">Noch keine Orte. {canEdit ? 'Lege z.B. zuerst das Tagungsgebäude an und danach seine Räume als Unterorte.' : ''}</p>
+{:else}
 	<div class="flex flex-col gap-4">
-
-		<div class="flex flex-col gap-2 max-h-96 overflow-auto">
-			{#each tree as { loc, depth } (loc.id)}
-				<div class="flex items-center gap-2 text-sm" style:padding-left="{depth * 1.25}rem">
-					<span class="flex-1 truncate">
-						{#if depth > 0}<i class="fa-solid fa-turn-down-right text-base-content/40 mr-1" aria-hidden="true"></i>{/if}{loc.name}
-					</span>
-					{#if canEdit}
-						<span class="w-44" title="Liegt in">
-							<LocationPicker
-								{locations}
-								value={loc.parentId}
-								noneLabel="Oberster Ort"
-								excludeSubtreeOf={loc.id}
-								size="xs"
-								label="{loc.name} liegt in"
-								onchange={(id) => setParent(loc.id, id)}
-							/>
-						</span>
-					{/if}
-					<span class="text-xs text-base-content/50">
-						{loc.lat != null && loc.lng != null ? `${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}` : 'keine Koordinaten'}
-					</span>
-					{#if canEdit}
-						<select
-							class="select select-xs w-auto"
-							title="Reichweite"
-							value={loc.scope}
-							onchange={(e) => setScope(loc.id, (e.target as HTMLSelectElement).value)}
-						>
-							{#each SCOPES as s (s.id)}<option value={s.id}>{s.label}</option>{/each}
-						</select>
-					{:else if loc.scope !== 'event'}
-						<span class="badge badge-sm badge-ghost">{SCOPES.find((s) => s.id === loc.scope)?.label}</span>
-					{/if}
-					{#if canEdit}
-						<button
-							class="btn btn-ghost btn-xs text-error"
-							onclick={() => removeLocation(loc.id)}
-							aria-label="Löschen"
-						>
-							<i class="fa-solid fa-trash"></i>
-						</button>
-					{/if}
-				</div>
-			{:else}
-				<p class="text-sm text-base-content/60">
-					{eventId ? 'Noch keine Locations angelegt.' : 'Erst eine Veranstaltung auswählen.'}
-				</p>
-			{/each}
-		</div>
-
-		{#if canEdit}
-		<fieldset class="fieldset">
-			<legend class="fieldset-legend">Name</legend>
-			<input
-				class="input input-bordered input-sm w-full"
-				placeholder="z.B. Plenarsaal"
-				bind:value={newName}
-				disabled={!eventId}
-			/>
-		</fieldset>
-
-		<fieldset class="fieldset">
-			<legend class="fieldset-legend">Liegt in (optional)</legend>
-			<LocationPicker {locations} bind:value={newParentId} noneLabel="Oberster Ort" size="sm" label="Liegt in" />
-			<p class="text-xs text-base-content/60">Ohne eigene Koordinate wird die des übergeordneten Orts verwendet.</p>
-		</fieldset>
-
-		<fieldset class="fieldset">
-			<legend class="fieldset-legend">Adresse suchen (OpenStreetMap)</legend>
-			<div class="flex gap-2">
-				<input
-					class="input input-bordered input-sm flex-1"
-					placeholder="z.B. Rathausplatz 1, Stuttgart"
-					bind:value={addressQuery}
-					disabled={!eventId}
-					onkeydown={(e) => e.key === 'Enter' && searchAddress()}
-				/>
-				<button
-					class="btn btn-outline btn-sm"
-					onclick={searchAddress}
-					disabled={!eventId || searching || addressQuery.trim().length < 3}
-					aria-label="Adresse suchen"
-				>
-					{#if searching}
-						<span class="loading loading-spinner loading-xs"></span>
-					{:else}
-						<i class="fa-solid fa-magnifying-glass"></i>
-					{/if}
-				</button>
-			</div>
-		</fieldset>
-
-		<fieldset class="fieldset">
-			<legend class="fieldset-legend">Adresse (optional, für „Route starten“)</legend>
-			<input class="input input-bordered input-sm" placeholder="wird aus der Suche übernommen" bind:value={newAddress} disabled={!eventId} />
-		</fieldset>
-
-		{#if searchResults.length > 0}
-			<div class="flex flex-col gap-1 border border-base-300 p-2 max-h-40 overflow-auto">
-				{#each searchResults as r, i (i)}
+		<label class="input input-sm w-72 max-w-full">
+			<i class="fa-solid fa-magnifying-glass opacity-50" aria-hidden="true"></i>
+			<input type="search" placeholder="Ort suchen" aria-label="Ort suchen" bind:value={query} />
+		</label>
+		<ul class="border-base-300/70 border-t">
+			{#each rows as { loc, depth, path } (loc.id)}
+				{@const on = form?.loc?.id === loc.id}
+				{@const pos = position(loc)}
+				<li class="border-base-300/70 border-b">
 					<button
 						type="button"
-						class="text-left text-xs hover:bg-base-200 rounded p-1 truncate"
-						onclick={() => pickResult(r)}
+						class="hover:bg-base-200 relative grid w-full cursor-pointer items-baseline gap-x-6 py-2.5 pr-3 pl-5 text-left sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] {on ? 'bg-base-200' : ''}"
+						onclick={() => open(loc)}
 					>
-						{r.name}
+						{#if on}<span aria-hidden="true" class="bg-accent absolute inset-y-2 left-1 w-1.5 rounded-full"></span>{/if}
+						<span class="truncate {depth ? '' : 'font-medium'}" style:padding-left="{depth * 1.25}rem">
+							{#if depth}<span class="border-base-content/40 mr-2 mb-1 inline-block h-2.5 w-2 border-b border-l" aria-hidden="true"></span>{/if}{path}
+						</span>
+						<span class="truncate text-sm {pos.missing ? 'text-caution' : 'text-base-content/70'}">{pos.text}</span>
+						{#if loc.scope !== 'event'}<span class="badge badge-ghost badge-sm">{scopeLabel(loc.scope)}</span>{/if}
 					</button>
-				{/each}
-			</div>
-		{/if}
-
-		<div class="flex items-center justify-between">
-			<button
-				class="btn btn-ghost btn-xs"
-				onclick={() => (showPicker = !showPicker)}
-				disabled={!eventId}
-			>
-				<i class="fa-solid fa-map-location-dot"></i>
-				{showPicker ? 'Karte ausblenden' : 'Koordinate stattdessen auf Karte setzen'}
-			</button>
-			<button
-				class="btn btn-primary btn-sm"
-				onclick={addLocation}
-				disabled={saving || !newName.trim() || !eventId}
-				aria-label="Location hinzufügen"
-			>
-				<i class="fa-solid fa-plus"></i>
-			</button>
-		</div>
-
-		{#if showPicker}
-			<p class="text-xs text-base-content/60">Auf die Karte klicken, um die Koordinate zu setzen.</p>
-			<LocationMap lat={newLat} lng={newLng} editable onpick={(lat, lng) => ((newLat = lat), (newLng = lng))} />
-			{#if newLat != null && newLng != null}
-				<p class="text-xs text-base-content/60">{newLat.toFixed(5)}, {newLng.toFixed(5)}</p>
-			{/if}
-		{/if}
-		{/if}
+				</li>
+			{:else}
+				<li class="text-base-content/70 border-base-300/70 border-b py-6 text-sm">Kein Ort gefunden.</li>
+			{/each}
+		</ul>
 	</div>
-</div>
+{/if}
+
+{#if form}
+	{#key form.loc?.id}
+		<SidePanel title={form.loc?.name ?? 'Neuer Ort'} {dirty} onClose={() => (form = null)}>
+			<fieldset class="contents" disabled={!canEdit}>
+				<label class="flex flex-col gap-1">
+					<span class="text-sm font-bold">Name</span>
+					<input class="input w-full" placeholder="z.B. Plenarsaal" bind:value={form.name} data-autofocus={form.loc ? undefined : true} />
+				</label>
+				<div class="flex flex-col gap-1">
+					<span class="text-sm font-bold">Liegt in</span>
+					<LocationPicker {locations} bind:value={form.parentId} noneLabel="Eigenständiger Ort" excludeSubtreeOf={form.loc?.id ?? null} label="Liegt in" />
+				</div>
+
+				<div class="flex flex-col gap-2">
+					<span class="text-sm font-bold">Kartenposition</span>
+					{#if canEdit}
+						<div class="flex gap-2">
+							<input
+								class="input w-full flex-1"
+								type="search"
+								placeholder="Adresse suchen, z.B. Rathausplatz 1, Stuttgart"
+								aria-label="Adresse suchen"
+								bind:value={addressQuery}
+								onkeydown={(e) => e.key === 'Enter' && searchAddress()}
+							/>
+							<button class="btn btn-outline" onclick={searchAddress} disabled={searching || addressQuery.trim().length < 3}>
+								{#if searching}<span class="loading loading-spinner loading-xs"></span>{/if}Suchen
+							</button>
+						</div>
+					{/if}
+					{#if results}
+						<ul class="border-base-300 max-h-52 overflow-auto border text-sm">
+							{#each results as r, i (i)}
+								<li><button type="button" class="hover:bg-base-200 w-full cursor-pointer px-3 py-2 text-left" onclick={() => pickResult(r)}>{r.name}</button></li>
+							{:else}
+								<li class="text-base-content/70 px-3 py-2">Keine Adresse gefunden. Setz die Position stattdessen per Klick auf die Karte.</li>
+							{/each}
+						</ul>
+					{/if}
+					<LocationMap lat={form.lat} lng={form.lng} height="240px" editable={canEdit} onpick={(lat, lng) => form && ((form.lat = lat), (form.lng = lng))} />
+					<p class="text-base-content/70 text-sm">
+						{#if form.lat != null}
+							Ein Klick auf die Karte verschiebt die Position.
+							{#if canEdit}<button type="button" class="link" onclick={() => form && ((form.lat = null), (form.lng = null))}>Position entfernen</button>{/if}
+						{:else if form.parentId != null}
+							Ohne eigene Position gilt die des übergeordneten Orts.
+						{:else}
+							Adresse suchen oder auf die Karte klicken.
+						{/if}
+					</p>
+				</div>
+
+				<label class="flex flex-col gap-1">
+					<span class="text-sm font-bold">Adresse für die Navigation <span class="text-base-content/70 font-normal">(optional)</span></span>
+					<input class="input w-full" placeholder="Wird aus der Suche übernommen" bind:value={form.address} />
+				</label>
+				<label class="flex flex-col gap-1">
+					<span class="text-sm font-bold">Sichtbar in</span>
+					<select class="select w-full" bind:value={form.scope}>
+						{#each SCOPES as s (s.id)}<option value={s.id}>{s.label}</option>{/each}
+					</select>
+				</label>
+			</fieldset>
+			{#snippet footer()}
+				{#if canEdit}
+					{#if form?.loc}<button class="btn btn-ghost btn-sm text-danger" onclick={() => remove(form!.loc!)}>Löschen</button>{/if}
+					<button class="btn btn-primary ml-auto" onclick={save} disabled={saving || !form?.name.trim()}>{form?.loc ? 'Speichern' : 'Anlegen'}</button>
+				{/if}
+			{/snippet}
+		</SidePanel>
+	{/key}
+{/if}

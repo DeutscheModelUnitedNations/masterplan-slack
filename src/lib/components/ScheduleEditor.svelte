@@ -1,12 +1,22 @@
+<!--
+	Der Ablaufplan: Tag wählen, Punkte als Liste oder Kalender, Bearbeiten im Seitenpanel daneben.
+	Ohne schedule.edit öffnet ein Klick nur die Details.
+-->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import type { Group, Location, Person, ScheduleDay, ScheduleItem } from '$lib/types';
-	import ItemModal from './ItemModal.svelte';
+	import ItemPanel from './ItemPanel.svelte';
+	import ItemDetails from './ItemDetails.svelte';
+	import Menu from './Menu.svelte';
+	import PageHead from './PageHead.svelte';
 	import ScheduleCalendar from './ScheduleCalendar.svelte';
+	import ScheduleList from './ScheduleList.svelte';
+	import Segmented from './Segmented.svelte';
+	import SidePanel from './SidePanel.svelte';
 	import DayTabs from './DayTabs.svelte';
-	import { pickInitialDay } from '$lib/utils/dates';
 	import { PLANNING_KINDS, type Warning } from '$lib/positions';
-	import { toISODate } from '$lib/utils/dates';
+	import { pickInitialDay, todayISO, toISODate } from '$lib/utils/dates';
+	import { leavePanel } from '$lib/utils/panel';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
 	import { fetchDays, fetchItems } from '$lib/api/schedule';
@@ -18,6 +28,7 @@
 		eventId,
 		selectedDayId = $bindable(null),
 		refreshKey = 0,
+		live = false,
 		canEdit,
 		canSeeWarnings = false
 	}: {
@@ -28,6 +39,8 @@
 		selectedDayId: number | null;
 		// Hochzaehlen, um Tage/Punkte neu zu laden (z.B. nach einem Import).
 		refreshKey?: number;
+		// Live-Verbindung steht
+		live?: boolean;
 		canEdit: boolean;
 		// shuttles.read: Planungswarnungen aus dem Lagebild (Shuttles passen nicht zum Plan)
 		canSeeWarnings?: boolean;
@@ -35,8 +48,6 @@
 
 	let days = $state<ScheduleDay[]>([]);
 	let items = $state<ScheduleItem[]>([]);
-	let newDayLabel = $state('');
-	let newDayDate = $state('');
 	let loadingItems = $state(false);
 
 	async function loadDays() {
@@ -92,9 +103,12 @@
 
 	$effect(() => {
 		eventId;
-		selectedDayId = null;
-		days = [];
-		loadDays();
+		// Liest und schreibt `days`; ohne untrack liefe der Effekt ohne Veranstaltung endlos.
+		untrack(() => {
+			selectedDayId = null;
+			days = [];
+			loadDays();
+		});
 	});
 	$effect(() => {
 		selectedDayId;
@@ -114,19 +128,67 @@
 
 	let selectedDay = $derived(days.find((d) => d.id === selectedDayId) ?? null);
 
-	async function addDay() {
-		if (!newDayLabel.trim() || !eventId) return;
-		const day = await client.mutate.createDay({ __args: { eventId, label: newDayLabel.trim(), date: newDayDate || null }, id: true });
-		newDayLabel = '';
-		newDayDate = '';
-		await loadDays();
-		selectedDayId = day.id;
+	// Der andere Tag hat andere Punkte, deshalb vorher das offene Panel schließen (fragt bei Änderungen nach).
+	function selectDay(id: number | null) {
+		if (id !== selectedDayId && leavePanel()) selectedDayId = id;
 	}
 
-	async function removeDay(id: number) {
-		if (!confirm('Tag inkl. aller Programmpunkte wirklich löschen?')) return;
-		await client.mutate.deleteDay({ __args: { id } });
-		if (selectedDayId === id) selectedDayId = null;
+	// ---- Ansicht ---------------------------------------------------------------
+	let layout = $state<'list' | 'calendar'>('list');
+	onMount(() => {
+		if (localStorage.getItem('ablauf-ansicht') === 'calendar') layout = 'calendar';
+	});
+	let query = $state('');
+	const nameOf = $derived(new Map(people.map((p) => [p.id, p.name.toLowerCase()])));
+	const shownItems = $derived.by(() => {
+		const q = query.trim().toLowerCase();
+		if (!q) return items;
+		return items.filter((i) => i.title.toLowerCase().includes(q) || i.locationLabel?.toLowerCase().includes(q) || i.personIds.some((id) => nameOf.get(id)?.includes(q)));
+	});
+	const warned = $derived.by(() => {
+		const out = new Map<number, string[]>();
+		for (const w of warnings) {
+			const ids = new Set([w.itemId, ...w.parts.flatMap((p) => (typeof p !== 'string' && 'itemId' in p ? [p.itemId] : []))]);
+			for (const id of ids) out.set(id, [...(out.get(id) ?? []), w.text]);
+		}
+		return out;
+	});
+
+	// ---- Tag anlegen / bearbeiten -----------------------------------------------
+	// id null = neuer Tag
+	let dayForm = $state<{ id: number | null; label: string; date: string } | null>(null);
+	let dayFormClean = '';
+	let savingDay = $state(false);
+	const dayDirty = $derived(dayForm != null && !savingDay && JSON.stringify(dayForm) !== dayFormClean);
+
+	function openDay(day: ScheduleDay | null) {
+		if (!leavePanel()) return;
+		dayForm = { id: day?.id ?? null, label: day?.label ?? '', date: day?.date ?? '' };
+		dayFormClean = JSON.stringify(dayForm);
+	}
+
+	async function saveDay() {
+		if (!dayForm?.label.trim() || !eventId || savingDay) return;
+		const { id, label, date } = dayForm;
+		const event = eventId;
+		savingDay = true;
+		let created: number | null = null;
+		const ok = await act(async () => {
+			if (id != null) await client.mutate.updateDay({ __args: { id, label: label.trim(), date: date || null } });
+			else created = (await client.mutate.createDay({ __args: { eventId: event, label: label.trim(), date: date || null }, id: true })).id;
+		});
+		if (ok) dayForm = null;
+		savingDay = false;
+		if (!ok) return;
+		await loadDays();
+		if (created != null) selectedDayId = created;
+	}
+
+	async function removeDay(day: ScheduleDay) {
+		if (!leavePanel()) return;
+		if (!confirm(`„${day.label}“ mit allen Programmpunkten löschen?`)) return;
+		if (!(await act(() => client.mutate.deleteDay({ __args: { id: day.id } })))) return;
+		if (selectedDayId === day.id) selectedDayId = null;
 		await loadDays();
 	}
 
@@ -135,159 +197,172 @@
 		await loadDays();
 	}
 
-	// ---- Tag bearbeiten (Name + Datum) --------------------------------------
-	let showDayModal = $state(false);
-	let editDayLabel = $state('');
-	let editDayDate = $state('');
-
-	function openEditDay() {
-		if (!selectedDay) return;
-		editDayLabel = selectedDay.label;
-		editDayDate = selectedDay.date ?? '';
-		showDayModal = true;
-	}
-
-	async function saveDay() {
-		if (!selectedDay || !editDayLabel.trim()) return;
-		await client.mutate.updateDay({ __args: { id: selectedDay.id, label: editDayLabel.trim(), date: editDayDate || null } });
-		showDayModal = false;
-		await loadDays();
-	}
-
-	// ---- Programmpunkt-Dialog (ItemModal) -------------------------------------
-	let showItemModal = $state(false);
-	let editingItem = $state<ScheduleItem | null>(null);
-	// Der Tag beim Öffnen: löscht ihn jemand anderes, springt die Auswahl um, der Dialog nicht.
-	let itemDayId = $state<number | null>(null);
-	function openNewItem() {
-		editingItem = null;
-		itemDayId = selectedDayId;
-		showItemModal = true;
-	}
-	function openEditItem(item: ScheduleItem) {
-		editingItem = item;
-		itemDayId = item.dayId;
-		showItemModal = true;
+	// ---- Programmpunkt im Seitenpanel -------------------------------------------
+	// `dayId` ist der Tag beim Öffnen: löscht ihn jemand anderes, springt die Auswahl um, das Panel nicht.
+	// `key` baut das Panel für jeden Punkt neu auf, weil es seine Startwerte nur einmal liest.
+	let panel = $state.raw<{ key: number; item: ScheduleItem | null; dayId: number; time: string | null } | null>(null);
+	let panelKey = 0;
+	function openItem(item: ScheduleItem | null, time: string | null = null) {
+		const dayId = item?.dayId ?? selectedDayId;
+		if (dayId == null || !leavePanel()) return;
+		panel = { key: ++panelKey, item, dayId, time };
 	}
 
 	async function removeItem(id: number) {
-		if (!confirm('Programmpunkt wirklich löschen?')) return;
-		await act(() => client.mutate.deleteItem({ __args: { id } }));
+		if (!confirm('Diesen Programmpunkt löschen?')) return;
+		if (!(await act(() => client.mutate.deleteItem({ __args: { id } })))) return;
+		panel = null;
 		await loadItems();
 	}
 </script>
 
-<div class="flex flex-col">
+<PageHead title="Ablaufplan" text="Der zentrale Masterplan. Jede Person bekommt daraus ihren eigenen Auszug." {live}>
+	{#if selectedDay}
+		<Segmented
+			label="Ansicht"
+			bind:value={layout}
+			options={[
+				{ id: 'list', label: 'Liste', icon: 'fa-list' },
+				{ id: 'calendar', label: 'Kalender', icon: 'fa-calendar-day' }
+			]}
+			onchange={(v) => localStorage.setItem('ablauf-ansicht', v)}
+		/>
+		{#if canEdit}
+			<button class="btn btn-primary btn-sm" onclick={() => openItem(null)}>
+				<i class="fa-solid fa-plus" aria-hidden="true"></i> Programmpunkt
+			</button>
+		{/if}
+	{/if}
+</PageHead>
+
+{#if !eventId}
+	<p class="text-base-content/70 text-sm">Wähle zuerst links eine Veranstaltung.</p>
+{:else}
 	<div class="flex flex-col gap-4">
-
-		{#if !eventId}
-			<p class="text-sm text-base-content/60">Erst eine Veranstaltung auswählen.</p>
-		{:else}
-			<DayTabs {days} bind:selectedId={selectedDayId} />
-
-			{#if canEdit}
-			<div class="flex flex-wrap items-center gap-2">
-				{#if selectedDay}
-					<button class="btn btn-ghost btn-sm" onclick={openEditDay}>
-						<i class="fa-solid fa-pen"></i> Tag bearbeiten
-					</button>
-					<button class="btn btn-ghost btn-sm" onclick={() => togglePlanning(selectedDay!)}>
-						<i class="fa-solid {selectedDay.planning ? 'fa-eye' : 'fa-eye-slash'}"></i> {selectedDay.planning ? 'Tag sichtbar machen' : 'Planungsmodus einschalten'}
-					</button>
-					<button class="btn btn-ghost btn-sm text-error" onclick={() => removeDay(selectedDay!.id)}>
-						<i class="fa-solid fa-trash"></i> Tag löschen
-					</button>
-				{/if}
-				<div class="flex flex-wrap gap-2 ml-auto">
-					<input class="input input-bordered input-sm" placeholder="Neuer Tag, z.B. Tag 1 – Mittwoch" bind:value={newDayLabel} />
-					<input type="date" class="input input-bordered input-sm w-40" bind:value={newDayDate} aria-label="Datum (optional)" />
-					<button class="btn btn-outline btn-sm" onclick={addDay} disabled={!newDayLabel.trim()}>
-						<i class="fa-solid fa-plus"></i> Tag anlegen
-					</button>
-				</div>
-			</div>
-			{/if}
-
-			{#if selectedDay?.planning}
-				<p role="status" class="bg-base-200 px-4 py-2 text-sm">
-					<i class="fa-solid fa-eye-slash" aria-hidden="true"></i> <strong>Planungsmodus</strong> – nur das Orga-Team sieht diesen Tag. In „Mein Plan“ fehlt er, und es gehen keine Slack-Nachrichten an die eingeteilten Personen.
-				</p>
-			{/if}
-			{#if !selectedDayId}
-				<p class="text-sm text-base-content/60">{canEdit ? 'Zuerst einen Tag anlegen.' : 'Noch keine Tage angelegt.'}</p>
-			{:else}
-			{#if warnings.length}
-				<details class="bg-warning/15 px-4 py-2 text-sm">
-					<summary class="cursor-pointer font-semibold">
-						<i class="fa-solid fa-triangle-exclamation text-warning"></i> {warnings.length} Warnung{warnings.length === 1 ? '' : 'en'} an diesem Tag
-					</summary>
-					<ul class="mt-2 list-disc pl-5">
-						{#each warnings as w (w.key)}<li>{w.text}</li>{/each}
-					</ul>
-					<p class="text-base-content/60 mt-1 text-xs">Stummschalten im Lagebild.</p>
-				</details>
-			{/if}
-			{#if loadingItems}
-				<span class="loading loading-spinner loading-sm"></span>
-			{:else}
-				<ScheduleCalendar
-					{items}
-					{locations}
-					date={selectedDay?.date ?? null}
-					{people}
-					editable={canEdit}
-					emptyMessage="Noch keine Programmpunkte für diesen Tag."
-					onEdit={openEditItem}
-					onDelete={removeItem}
-				/>
-			{/if}
-			{#if canEdit}
-				<button class="btn btn-primary btn-sm w-fit" onclick={openNewItem}>
-					<i class="fa-solid fa-plus"></i> Programmpunkt hinzufügen
+		<div class="flex items-stretch gap-2">
+			<div class="min-w-0 flex-1"><DayTabs {days} bind:selectedId={() => selectedDayId, selectDay} /></div>
+			{#if canEdit && days.length}
+				<button class="btn btn-outline btn-sm h-auto" onclick={() => openDay(null)} title="Neuen Tag anlegen">
+					<i class="fa-solid fa-plus" aria-hidden="true"></i> Tag
 				</button>
 			{/if}
-		{/if}
-		{/if}
-	</div>
-</div>
-
-{#if showDayModal}
-	<div class="modal modal-open">
-		<div class="modal-box">
-			<h3 class="font-bold text-lg mb-4">Tag bearbeiten</h3>
-			<div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3">
-				<fieldset class="fieldset">
-					<legend class="fieldset-legend">Bezeichnung</legend>
-					<input class="input input-bordered w-full" bind:value={editDayLabel} />
-				</fieldset>
-				<fieldset class="fieldset">
-					<legend class="fieldset-legend">Datum (optional)</legend>
-					<input type="date" class="input input-bordered" bind:value={editDayDate} />
-				</fieldset>
-			</div>
-			<p class="text-xs text-base-content/60 mt-2">
-				Mit Datum wird der Tag am Konferenztag als „Heute“ markiert und der Kalender zeigt die aktuelle Uhrzeit.
-			</p>
-			<div class="modal-action">
-				<button class="btn" onclick={() => (showDayModal = false)}>Abbrechen</button>
-				<button class="btn btn-primary" onclick={saveDay} disabled={!editDayLabel.trim()}>Speichern</button>
-			</div>
 		</div>
-		<button class="modal-backdrop" onclick={() => (showDayModal = false)} aria-label="Schließen"></button>
+
+		{#if !selectedDay}
+			<div class="bg-base-200 flex flex-col items-start gap-3 p-6">
+				<p>{canEdit ? 'Noch gibt es keine Tage. Lege den ersten an oder importiere einen Masterplan unter „Veranstaltungen & Daten“.' : 'Noch keine Tage angelegt.'}</p>
+				{#if canEdit}<button class="btn btn-primary btn-sm" onclick={() => openDay(null)}>Tag anlegen</button>{/if}
+			</div>
+		{:else}
+			<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+				<h2 class="text-xl font-bold">{selectedDay.label}</h2>
+				<span class="text-base-content/70 text-sm">
+					{query.trim() ? `${shownItems.length} von ${items.length}` : items.length} {items.length === 1 ? 'Punkt' : 'Punkte'}
+				</span>
+				<div class="ml-auto flex w-full items-center gap-2 sm:w-auto">
+					{#if selectedDay.date === todayISO() && layout === 'list'}<a class="btn btn-ghost btn-sm shrink-0" href="#jetzt" onclick={(e) => {
+						e.preventDefault();
+						document.getElementById('jetzt')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+					}}>Zu jetzt</a>{/if}
+					<label class="input input-sm min-w-0 flex-1 sm:w-64 sm:flex-none">
+						<i class="fa-solid fa-magnifying-glass opacity-50" aria-hidden="true"></i>
+						<input type="search" placeholder="Punkt, Ort oder Person" aria-label="Im Tag suchen" bind:value={query} />
+					</label>
+					{#if canEdit}
+						<Menu label="Aktionen für diesen Tag">
+							{#snippet trigger()}Tag <i class="fa-solid fa-chevron-down text-xs" aria-hidden="true"></i>{/snippet}
+							<li><button onclick={() => openDay(selectedDay)}>Name und Datum ändern</button></li>
+							<li><button onclick={() => togglePlanning(selectedDay!)}>{selectedDay.planning ? 'Für alle sichtbar machen' : 'Planungsmodus einschalten'}</button></li>
+							<li><button class="text-danger" onclick={() => removeDay(selectedDay!)}>Tag löschen</button></li>
+						</Menu>
+					{/if}
+				</div>
+			</div>
+
+			{#if selectedDay.planning}
+				<div role="status" class="bg-base-200 flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+					<i class="fa-solid fa-eye-slash" aria-hidden="true"></i>
+					<span class="min-w-60 flex-1"><strong>Planungsmodus:</strong> Nur das Orga-Team sieht diesen Tag. In „Mein Plan“ fehlt er, und die eingeteilten Personen bekommen keine Slack-Nachrichten.</span>
+					{#if canEdit}<button class="btn btn-outline btn-sm" onclick={() => togglePlanning(selectedDay!)}>Für alle sichtbar machen</button>{/if}
+				</div>
+			{/if}
+			{#if warnings.length}
+				<details class="bg-warning/15 px-4 py-3 text-sm">
+					<summary class="cursor-pointer font-bold">
+						<i class="fa-solid fa-triangle-exclamation text-caution" aria-hidden="true"></i>
+						{warnings.length === 1 ? 'Eine Warnung' : `${warnings.length} Warnungen`} an diesem Tag
+					</summary>
+					<ul class="mt-2 flex flex-col">
+						{#each warnings as w (w.key)}
+							{@const item = items.find((i) => i.id === w.itemId)}
+							<li class="flex items-start gap-3 py-1">
+								<span class="flex-1">{w.text}</span>
+								{#if item}<button class="btn btn-ghost btn-xs" onclick={() => openItem(item)}>Öffnen</button>{/if}
+							</li>
+						{/each}
+					</ul>
+					<p class="text-base-content/70 mt-1">Gewollt? Im Lagebild lassen sich Warnungen stummschalten.</p>
+				</details>
+			{/if}
+
+			{#if loadingItems}
+				<span class="loading loading-spinner loading-sm" aria-label="Lädt"></span>
+			{:else}
+				{@const empty = query.trim() ? `Nichts gefunden für „${query.trim()}“.` : canEdit ? 'Noch keine Programmpunkte. Lege oben rechts den ersten an.' : 'Noch keine Programmpunkte für diesen Tag.'}
+				{#if layout === 'list'}
+					<ScheduleList items={shownItems} date={selectedDay.date} {people} {groups} {warned} openId={panel?.item?.id} emptyMessage={empty} onOpen={openItem} />
+				{:else}
+					<ScheduleCalendar
+						items={shownItems}
+						date={selectedDay.date}
+						{warned}
+						openId={panel?.item?.id}
+						emptyMessage={empty}
+						onOpen={openItem}
+						onCreate={canEdit ? (time) => openItem(null, time) : undefined}
+					/>
+				{/if}
+			{/if}
+		{/if}
 	</div>
 {/if}
 
-{#if showItemModal && itemDayId}
-	<ItemModal
-		item={editingItem}
-		dayId={itemDayId}
-		{days}
-		dayItems={items}
-		{plan}
-		{people}
-		{groups}
-		{locations}
-		onClose={() => (showItemModal = false)}
-		onSaved={loadItems}
-	/>
+{#if dayForm}
+	<SidePanel title={dayForm.id == null ? 'Neuer Tag' : 'Tag ändern'} dirty={dayDirty} onClose={() => (dayForm = null)}>
+		<label class="flex flex-col gap-1">
+			<span class="text-sm font-bold">Name</span>
+			<input class="input w-full" placeholder="z.B. Konferenz Freitag" bind:value={dayForm.label} data-autofocus onkeydown={(e) => e.key === 'Enter' && saveDay()} />
+		</label>
+		<label class="flex flex-col gap-1">
+			<span class="text-sm font-bold">Datum <span class="text-base-content/70 font-normal">(optional)</span></span>
+			<input type="date" class="input w-full" bind:value={dayForm.date} />
+			<span class="text-base-content/70 text-sm">Mit Datum wird der Tag am Konferenztag als „Heute“ geöffnet und zeigt, was gerade läuft.</span>
+		</label>
+		{#snippet footer()}
+			<button class="btn btn-primary ml-auto" onclick={saveDay} disabled={savingDay || !dayForm?.label.trim()}>{dayForm?.id == null ? 'Tag anlegen' : 'Speichern'}</button>
+		{/snippet}
+	</SidePanel>
+{/if}
+
+{#if panel}
+	{#key panel.key}
+		{#if canEdit}
+			<ItemPanel
+				item={panel.item}
+				newTime={panel.time}
+				dayId={panel.dayId}
+				{days}
+				dayItems={items}
+				{plan}
+				{people}
+				{groups}
+				{locations}
+				onClose={() => (panel = null)}
+				onSaved={loadItems}
+				onDelete={removeItem}
+			/>
+		{:else if panel.item}
+			<ItemDetails item={panel.item} {people} {locations} onClose={() => (panel = null)} />
+		{/if}
+	{/key}
 {/if}

@@ -5,6 +5,7 @@
 	  Wege      – Personen mit gleichem Weg zusammengefasst, mit Namenssuche.
 -->
 <script lang="ts">
+	import Segmented from './Segmented.svelte';
 	import { ancestry, indexLocations, locationPath, locationTree } from '$lib/locations';
 	import { plannedFrom } from '$lib/positions';
 	import type { Location, Person, ScheduleItem } from '$lib/types';
@@ -64,10 +65,10 @@
 
 	type Status = 'done' | 'moving' | 'planned';
 	const statusOf = (s: ScheduleItem): Status => (s.arrivedAt ? 'done' : s.departedAt ? 'moving' : 'planned');
-	const STATUS: Record<Status, { label: (s: ScheduleItem) => string; badge: string; dot: string; edge: string }> = {
-		done: { label: (s) => `angekommen ${clock(s.arrivedAt!)}`, badge: 'badge-success', dot: 'bg-success', edge: 'border-success' },
-		moving: { label: (s) => `unterwegs seit ${clock(s.departedAt!)}`, badge: 'badge-warning', dot: 'bg-warning', edge: 'border-warning' },
-		planned: { label: () => 'geplant', badge: 'badge-ghost', dot: 'bg-base-300', edge: 'border-base-300' }
+	const STATUS: Record<Status, { label: (s: ScheduleItem) => string; badge: string; dot: string }> = {
+		done: { label: (s) => `angekommen ${clock(s.arrivedAt!)}`, badge: 'badge-success', dot: 'bg-success' },
+		moving: { label: (s) => `unterwegs seit ${clock(s.departedAt!)}`, badge: 'badge-warning', dot: 'bg-warning' },
+		planned: { label: () => 'geplant', badge: 'badge-ghost', dot: 'bg-base-300' }
 	};
 	const count = (st: Status) => trips.filter((s) => statusOf(s) === st).length;
 
@@ -120,32 +121,19 @@
 	});
 </script>
 
-{#snippet label(text: string)}
-	<span class="text-xs font-bold tracking-widest uppercase opacity-70">{text}</span>
-{/snippet}
-
-<div class="bg-base-300 grid grid-cols-2 gap-px sm:grid-cols-4" aria-label="Kennzahlen">
-	<div class="bg-base-100 flex flex-col gap-1 px-5 py-4">
-		{@render label('Fahrten')}<span class="text-3xl font-light">{trips.length}</span>
-	</div>
-	<div class="bg-base-100 flex flex-col gap-1 px-5 py-4">
-		{@render label('Unterwegs')}<span class="text-3xl font-light" class:text-warning={count('moving')}>{count('moving')}</span>
-	</div>
-	<div class="bg-base-100 flex flex-col gap-1 px-5 py-4">
-		{@render label('Angekommen')}<span class="text-3xl font-light">{count('done')}<span class="text-base opacity-50"> / {trips.length}</span></span>
-	</div>
-	<div class="bg-base-100 flex flex-col gap-1 px-5 py-4">
-		{@render label('Personen mit Fahrten')}<span class="text-3xl font-light">{new Set(trips.flatMap((s) => s.personIds.filter(filter))).size}</span>
-	</div>
-</div>
-
-<div class="join" role="group" aria-label="Ansicht im Tagesverlauf">
-	{#each [['plan', 'Fahrplan', 'fa-route'], ['load', 'Belegung', 'fa-table-cells'], ['routes', 'Wege', 'fa-people-arrows']] as [id, text, icon] (id)}
-		<button class="btn btn-sm join-item {tab === id ? 'btn-primary' : ''}" aria-pressed={tab === id} onclick={() => (tab = id as typeof tab)}>
-			<i class="fa-solid {icon}" aria-hidden="true"></i>
-			{text}
-		</button>
-	{/each}
+<div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+	<Segmented
+		label="Ansicht im Tagesverlauf"
+		bind:value={tab}
+		options={[
+			{ id: 'plan', label: 'Fahrplan', icon: 'fa-route' },
+			{ id: 'load', label: 'Belegung', icon: 'fa-table-cells' },
+			{ id: 'routes', label: 'Wege', icon: 'fa-people-arrows' }
+		]}
+	/>
+	<p class="text-base-content/75 text-sm">
+		{trips.length} {trips.length === 1 ? 'Fahrt' : 'Fahrten'} mit {new Set(trips.flatMap((s) => s.personIds.filter(filter))).size} Personen: {count('moving')} unterwegs, {count('done')} angekommen
+	</p>
 </div>
 
 {#if trips.length === 0}
@@ -153,7 +141,7 @@
 {:else if tab === 'plan'}
 	{#snippet nowLine()}
 		<li class="grid grid-cols-[4.5rem_1.5rem_1fr] items-center gap-x-3" aria-label="Jetzt, {hhmm(now ?? 0)}">
-			<span class="text-error text-right text-xs font-bold tracking-widest uppercase">Jetzt</span>
+			<span class="text-danger text-right text-xs font-bold">Jetzt</span>
 			<span class="flex justify-center"><span class="bg-error h-2.5 w-2.5 rounded-full"></span></span>
 			<span class="bg-error h-px"></span>
 		</li>
@@ -172,7 +160,7 @@
 					<span class="bg-base-300 absolute inset-y-0 w-px" aria-hidden="true"></span>
 					<span class="ring-base-100 relative mt-5 h-3 w-3 rounded-full ring-4 {st.dot}" aria-hidden="true"></span>
 				</div>
-				<div class="bg-base-200 my-1.5 flex flex-col gap-2 border-l-4 px-4 py-3 {st.edge}">
+				<div class="bg-base-200 my-1.5 flex flex-col gap-2 px-4 py-3">
 					<div class="flex items-center gap-2">
 					<button
 						type="button"
@@ -240,8 +228,8 @@
 				<tr>
 					<th class="bg-base-100 sticky left-0">Ort</th>
 					{#each columns as c, ci (c.label)}
-						<th class="text-center tabular-nums" class:text-error={ci === nowColumn} aria-current={ci === nowColumn ? 'time' : undefined}>
-							{c.label}{#if ci === nowColumn}<span class="block text-[0.6rem] tracking-widest uppercase">jetzt</span>{/if}
+						<th class="text-center tabular-nums" class:text-danger={ci === nowColumn} aria-current={ci === nowColumn ? 'time' : undefined}>
+							{c.label}{#if ci === nowColumn}<span class="block text-xs">jetzt</span>{/if}
 						</th>
 					{/each}
 				</tr>
@@ -277,7 +265,7 @@
 			<div class="bg-base-200 flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:gap-5">
 				<div class="flex shrink-0 items-baseline gap-2 sm:w-28 sm:flex-col sm:gap-0">
 					<span class="text-3xl leading-none font-light">{g.ids.length}</span>
-					{@render label(g.ids.length === 1 ? 'Person' : 'Personen')}
+					<span class="text-sm opacity-70">{g.ids.length === 1 ? 'Person' : 'Personen'}</span>
 				</div>
 				<div class="flex min-w-0 flex-1 flex-col gap-2">
 					<div class="flex flex-wrap items-center gap-1.5 text-sm" aria-label="Weg">

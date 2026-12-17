@@ -1,10 +1,11 @@
 <!--
-	Auswahl in der Seitenleiste: Projekt → Jahrgang → Veranstaltung.
+	Auswahl in der Seitenleiste: zugeklappt nur die gewählte Veranstaltung, aufgeklappt
+	Projekt → Jahrgang → Veranstaltung. Erst die Wahl der Veranstaltung klappt wieder zu.
 	Fest sichtbar sind der neueste und der vorherige Jahrgang; alle älteren stecken unter „Ältere“,
 	damit die Leiste mit jedem Jahr nicht breiter wird.
 -->
 <script lang="ts">
-	import { EVENT_KINDS, PROJECTS, eventLabel, type Event, type Project } from '$lib/types';
+	import { EVENT_KINDS, PROJECTS, editionLabel, eventLabel, type Event, type Project } from '$lib/types';
 
 	let { events, selectedId, onSelect }: { events: Event[]; selectedId: number | null; onSelect: (id: number) => void } = $props();
 
@@ -23,6 +24,8 @@
 	const older = $derived(years.slice(2));
 
 	let olderOpen = $state(false);
+	let open = $state(false);
+	let root: HTMLElement;
 
 	function pickYear(project: Project, year: number) {
 		olderOpen = false;
@@ -40,7 +43,31 @@
 	const off = 'border-base-content/20 hover:bg-base-content/5';
 </script>
 
-<div class="flex flex-col gap-3 px-5">
+<svelte:window onclick={(e) => open && !e.composedPath().includes(root) && (open = false)} />
+
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+	bind:this={root}
+	class="relative mx-5"
+	onkeydown={(e) => {
+		if (e.key !== 'Escape' || !open) return;
+		e.preventDefault();
+		open = false;
+		root.querySelector('button')?.focus();
+	}}
+>
+	<button type="button" class="bg-base-200 hover:bg-base-300/70 flex w-full cursor-pointer items-center gap-3 px-3 py-2.5 text-left" aria-expanded={open} onclick={() => (open = !open)}>
+		{#if selected}<span aria-hidden="true" class="h-7 w-2 shrink-0 rounded-full" style="background: {SWATCH[selected.project]}"></span>{/if}
+		<span class="min-w-0 flex-1 leading-tight">
+			{#if selected}
+				<span class="block truncate font-bold">{editionLabel(selected)}</span>
+				<span class="block truncate text-sm opacity-80">{kindLabel(selected)}</span>
+			{:else}Veranstaltung wählen{/if}
+		</span>
+		<i class="fa-solid fa-chevron-down text-xs transition-transform {open ? 'rotate-180' : ''}" aria-hidden="true"></i>
+	</button>
+	{#if open}
+	<div class="bg-base-100 border-base-content/25 absolute inset-x-0 top-full z-20 mt-1 flex flex-col gap-3 border p-2 shadow-2xl">
 	{#if projects.length > 1}
 		<div role="group" aria-label="Projekt" class="grid grid-cols-3 gap-1.5">
 			{#each projects as p (p.id)}
@@ -100,7 +127,10 @@
 							type="button"
 							class="{tile} !flex-row !items-center !justify-between {c.id === selectedId ? on : 'border-transparent hover:bg-base-content/5'}"
 							aria-pressed={c.id === selectedId}
-							onclick={() => onSelect(c.id)}
+							onclick={() => {
+								onSelect(c.id);
+								open = false;
+							}}
 						>
 							{kindLabel(c)}
 						</button>
@@ -109,5 +139,6 @@
 			{/if}
 		</div>
 	{/if}
-
+	</div>
+	{/if}
 </div>

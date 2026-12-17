@@ -1,7 +1,12 @@
+<!-- Gruppen: benannte Personenmengen, die im Ablaufplan mit einem Klick eingeteilt werden. -->
 <script lang="ts">
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
-	import { SCOPES, type Group, type Person } from '$lib/types';
+	import { SCOPES, type Group, type Person, type Scope } from '$lib/types';
+	import { leavePanel } from '$lib/utils/panel';
+	import PageHead from './PageHead.svelte';
+	import PeoplePicker from './PeoplePicker.svelte';
+	import SidePanel from './SidePanel.svelte';
 
 	let {
 		groups,
@@ -11,119 +16,119 @@
 		reload
 	}: { groups: Group[]; people: Person[]; eventId: number | null; canEdit: boolean; reload: () => void } = $props();
 
-	let newName = $state('');
-	let saving = $state(false);
-	let expandedId = $state<number | null>(null);
+	const nameOf = $derived(new Map(people.map((p) => [p.id, p.name])));
+	const names = (g: Group) =>
+		g.personIds
+			.map((id) => nameOf.get(id) ?? '?')
+			.sort((a, b) => a.localeCompare(b, 'de'))
+			.join(', ');
+	const scopeLabel = (s: Scope) => SCOPES.find((x) => x.id === s)?.label ?? s;
 
-	async function addGroup() {
-		if (!newName.trim() || !eventId) return;
+	// ---- Seitenpanel: group null = neu ------------------------------------------
+	let form = $state<{ group: Group | null; name: string; scope: Scope; members: Set<number> } | null>(null);
+	let saving = $state(false);
+	const memberDiff = $derived.by(() => {
+		const before = new Set(form?.group?.personIds ?? []);
+		const now = form?.members ?? new Set<number>();
+		return { add: [...now].filter((id) => !before.has(id)), remove: [...before].filter((id) => !now.has(id)) };
+	});
+	const dirty = $derived(
+		form != null && !saving && (form.name !== (form.group?.name ?? '') || form.scope !== (form.group?.scope ?? 'event') || memberDiff.add.length + memberDiff.remove.length > 0)
+	);
+
+	function open(group: Group | null) {
+		if (leavePanel()) form = { group, name: group?.name ?? '', scope: group?.scope ?? 'event', members: new Set(group?.personIds ?? []) };
+	}
+	function toggle(id: number) {
+		if (!form) return;
+		const next = new Set(form.members);
+		if (!next.delete(id)) next.add(id);
+		form.members = next;
+	}
+
+	async function save() {
+		if (!form?.name.trim() || !eventId || saving) return;
+		const { group, scope } = form;
+		const name = form.name.trim();
+		const { add, remove } = memberDiff;
+		const event = eventId;
 		saving = true;
-		const id = eventId;
-		const ok = await act(() => client.mutate.createGroup({ __args: { eventId: id, name: newName.trim() }, id: true }));
+		const ok = await act(async () => {
+			const groupId = group?.id ?? (await client.mutate.createGroup({ __args: { eventId: event, name }, id: true })).id;
+			if (group && name !== group.name) await client.mutate.renameGroup({ __args: { id: groupId, name } });
+			for (const personId of add) await client.mutate.setGroupMember({ __args: { groupId, personId, member: true } });
+			for (const personId of remove) await client.mutate.setGroupMember({ __args: { groupId, personId, member: false } });
+			if (scope !== (group?.scope ?? 'event')) await client.mutate.setGroupScope({ __args: { id: groupId, scope } });
+		});
+		// Beim Anlegen kann die Gruppe trotz Fehler schon da sein; offen lassen hieße doppelt anlegen.
+		if (ok || !group) form = null;
 		saving = false;
-		if (!ok) return;
-		newName = '';
 		reload();
 	}
 
-	async function removeGroup(id: number) {
-		if (!confirm('Gruppe wirklich löschen?')) return;
-		if (await act(() => client.mutate.deleteGroup({ __args: { id } }))) reload();
-	}
-
-	async function setScope(id: number, scope: string) {
-		if (await act(() => client.mutate.setGroupScope({ __args: { id, scope } }))) reload();
-	}
-
-	async function toggleMember(groupId: number, personId: number, member: boolean) {
-		await act(() => client.mutate.setGroupMember({ __args: { groupId, personId, member } }));
+	async function remove(group: Group) {
+		if (!confirm(`Gruppe „${group.name}“ löschen? Die Personen und ihre Einteilungen bleiben.`)) return;
+		if (!(await act(() => client.mutate.deleteGroup({ __args: { id: group.id } })))) return;
+		form = null;
 		reload();
 	}
 </script>
 
-<div class="flex flex-col">
-	<div class="flex flex-col gap-4">
-		<p class="text-xs text-base-content/60">
-			Zum schnellen Zuordnen mehrerer Personen auf einmal zu einem Programmpunkt.
-		</p>
+<PageHead title="Gruppen" text="Teams, die du im Ablaufplan mit einem Klick gemeinsam einteilst.">
+	{#if canEdit}
+		<button class="btn btn-primary btn-sm" onclick={() => open(null)} disabled={!eventId}><i class="fa-solid fa-plus" aria-hidden="true"></i> Gruppe</button>
+	{/if}
+</PageHead>
 
-		<div class="flex flex-col gap-1">
-			{#each groups as group (group.id)}
-				<div class="border border-base-300">
-					<div class="flex items-center gap-2 text-sm w-full p-2">
-						<button
-							type="button"
-							class="flex items-center gap-2 flex-1 min-w-0 text-left"
-							onclick={() => (expandedId = expandedId === group.id ? null : group.id)}
-						>
-							<i class="fa-solid {expandedId === group.id ? 'fa-chevron-down' : 'fa-chevron-right'} text-xs"></i>
-							<span class="flex-1 truncate">{group.name}</span>
-							<span class="text-xs text-base-content/50">{group.personIds.length} Personen</span>
-						</button>
-						{#if canEdit}
-						<select
-							class="select select-xs w-auto"
-							title="Reichweite"
-							value={group.scope}
-							onchange={(e) => setScope(group.id, (e.target as HTMLSelectElement).value)}
-						>
-							{#each SCOPES.filter((s) => s.id !== 'project') as s (s.id)}<option value={s.id}>{s.label}</option>{/each}
-						</select>
-					{:else if group.scope !== 'event'}
-						<span class="badge badge-sm badge-ghost">{SCOPES.find((s) => s.id === group.scope)?.label}</span>
-					{/if}
-						{#if canEdit}
-							<button
-								type="button"
-								class="btn btn-ghost btn-xs text-error"
-								aria-label="Gruppe löschen"
-								onclick={() => removeGroup(group.id)}
-							>
-								<i class="fa-solid fa-trash"></i>
-							</button>
-						{/if}
-					</div>
-					{#if expandedId === group.id}
-						<div class="grid grid-cols-2 gap-1 p-2 pt-0 max-h-40 overflow-auto">
-							{#each people as p (p.id)}
-								<label class="label cursor-pointer justify-start gap-2 text-sm">
-									<input
-										type="checkbox"
-										class="checkbox checkbox-xs"
-										checked={group.personIds.includes(p.id)}
-										disabled={!canEdit}
-										onchange={(e) => toggleMember(group.id, p.id, (e.target as HTMLInputElement).checked)}
-									/>
-									<span class="truncate">{p.name}</span>
-								</label>
-							{/each}
-						</div>
-					{/if}
-				</div>
-			{:else}
-				<p class="text-sm text-base-content/60">
-					{eventId ? 'Noch keine Gruppen angelegt.' : 'Erst eine Veranstaltung auswählen.'}
-				</p>
-			{/each}
-		</div>
+{#if !eventId}
+	<p class="text-base-content/70 text-sm">Wähle zuerst links eine Veranstaltung.</p>
+{:else if !groups.length}
+	<p class="bg-base-200 p-6">Noch keine Gruppen. {canEdit ? 'Lege eine an, z.B. für die Generalversammlung, und füge die Personen hinzu.' : ''}</p>
+{:else}
+	<ul class="border-base-300/70 border-t">
+		{#each groups as group (group.id)}
+			{@const on = form?.group?.id === group.id}
+			<li class="border-base-300/70 border-b">
+				<button
+					type="button"
+					class="hover:bg-base-200 relative grid w-full cursor-pointer grid-cols-[2.5rem_minmax(0,1fr)] items-baseline gap-x-4 py-3 pr-3 pl-5 text-left sm:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,2fr)_auto] {on
+						? 'bg-base-200'
+						: ''}"
+					onclick={() => open(group)}
+				>
+					{#if on}<span aria-hidden="true" class="bg-accent absolute inset-y-2 left-1 w-1.5 rounded-full"></span>{/if}
+					<span class="text-right text-xl font-light tabular-nums">{group.personIds.length}<span class="sr-only"> Personen</span></span>
+					<span class="truncate font-medium">{group.name}</span>
+					<span class="text-base-content/70 col-start-2 truncate text-sm sm:col-start-3">{names(group) || 'Noch niemand'}</span>
+					{#if group.scope !== 'event'}<span class="badge badge-ghost badge-sm col-start-2 sm:col-start-4">{scopeLabel(group.scope)}</span>{/if}
+				</button>
+			</li>
+		{/each}
+	</ul>
+{/if}
 
-		{#if canEdit}
-		<div class="flex gap-2">
-			<input
-				class="input input-bordered input-sm flex-1"
-				placeholder="Name, z.B. GV"
-				bind:value={newName}
-				disabled={!eventId}
-			/>
-			<button
-				class="btn btn-primary btn-sm"
-				onclick={addGroup}
-				disabled={saving || !newName.trim() || !eventId}
-				aria-label="Gruppe hinzufügen"
-			>
-				<i class="fa-solid fa-plus"></i>
-			</button>
-		</div>
-		{/if}
-	</div>
-</div>
+{#if form}
+	{#key form.group?.id}
+		<SidePanel title={form.group?.name ?? 'Neue Gruppe'} {dirty} onClose={() => (form = null)}>
+			<label class="flex flex-col gap-1">
+				<span class="text-sm font-bold">Name</span>
+				<input class="input w-full" placeholder="z.B. GV" bind:value={form.name} disabled={!canEdit} data-autofocus={form.group ? undefined : true} />
+			</label>
+			<label class="flex flex-col gap-1">
+				<span class="text-sm font-bold">Sichtbar in</span>
+				<select class="select w-full" bind:value={form.scope} disabled={!canEdit}>
+					{#each SCOPES.filter((s) => s.id !== 'project') as s (s.id)}<option value={s.id}>{s.label}</option>{/each}
+				</select>
+			</label>
+			<PeoplePicker {people} selected={form.members} onToggle={toggle} disabled={!canEdit} />
+			{#snippet footer()}
+				{#if canEdit}
+					{#if form?.group}<button class="btn btn-ghost btn-sm text-danger" onclick={() => remove(form!.group!)}>Löschen</button>{/if}
+					<button class="btn btn-primary ml-auto" onclick={save} disabled={saving || !form?.name.trim()}>
+						{#if saving}<span class="loading loading-spinner loading-sm"></span>{/if}{form?.group ? 'Speichern' : 'Anlegen'}
+					</button>
+				{/if}
+			{/snippet}
+		</SidePanel>
+	{/key}
+{/if}

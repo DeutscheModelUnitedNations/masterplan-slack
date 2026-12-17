@@ -18,7 +18,8 @@
 		editor = false,
 		onChange,
 		compact = false,
-		slackTest = false
+		slackTest = false,
+		onEdit
 	}: {
 		item: ScheduleItem;
 		myPersonId?: number | null;
@@ -28,6 +29,8 @@
 		compact?: boolean;
 		// Slack steht auf „nur Test-Channel“: Nachrichten von Hand auslösen
 		slackTest?: boolean;
+		// nur mit schedule.edit: Stift öffnet den Programmpunkt im Seitenpanel
+		onEdit?: () => void;
 	} = $props();
 
 	const driver = $derived(editor || (myPersonId != null && item.driverIds.includes(myPersonId)));
@@ -94,25 +97,29 @@
 <article class="flex flex-col gap-3 {compact ? '' : 'bg-base-200 p-4'}">
 	{#if compact}
 		<span class="text-sm opacity-70">
-			{item.title} · {item.personIds.length} Personen ({drivers} Fahrer, {item.personIds.length - drivers} Mitfahrende){#if item.missedIds.length} · {item.missedIds.length} nicht mitgefahren{/if}{#if item.addedIds.length} · {item.addedIds.length} nachträglich{/if}
+			{item.title}: {drivers} am Steuer, {item.personIds.length - drivers} Mitfahrende{#if item.missedIds.length}, {item.missedIds.length} nicht mitgefahren{/if}{#if item.addedIds.length}, {item.addedIds.length} nachträglich dazu{/if}
 		</span>
 	{:else}
 	<div class="flex flex-wrap items-start justify-between gap-2">
 		<div class="flex flex-col">
-			<span class="text-sm opacity-70">{timeLabel(item) || 'ohne Uhrzeit'} · {item.title}</span>
+			<span class="text-sm opacity-70"><strong>{timeLabel(item) || 'Ohne Uhrzeit'}</strong> {item.title}</span>
 			<span class="text-lg font-bold"><i class="fa-solid fa-van-shuttle text-primary mr-1" aria-hidden="true"></i>{item.locationLabel}</span>
 			<span class="text-sm opacity-70">
-				{item.personIds.length} Personen ({drivers} Fahrer, {item.personIds.length - drivers} Mitfahrende){#if item.missedIds.length} · {item.missedIds.length} nicht mitgefahren{/if}{#if item.addedIds.length} · {item.addedIds.length} nachträglich{/if}
+				{drivers} am Steuer, {item.personIds.length - drivers} Mitfahrende{#if item.missedIds.length}, {item.missedIds.length} nicht mitgefahren{/if}{#if item.addedIds.length}, {item.addedIds.length} nachträglich dazu{/if}
 			</span>
 		</div>
+		<div class="flex items-center gap-1">
 		{#if item.arrivedAt}
 			<span class="badge badge-success">Angekommen {clock(item.arrivedAt)}</span>
 		{:else if item.departedAt}
 			<span class="badge badge-warning">Unterwegs seit {clock(item.departedAt)}</span>
 		{:else}
-			<span class="badge badge-ghost">Noch nicht losgefahren</span>
+			<span class="text-sm">Noch nicht losgefahren</span>
 		{/if}
+		{#if onEdit}<button class="btn btn-ghost btn-sm btn-square" onclick={onEdit} aria-label="Fahrt bearbeiten" title="Fahrt bearbeiten"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>{/if}
+		</div>
 	</div>
+	{/if}
 	{#if dest}
 		<div class="flex flex-wrap items-center gap-2 text-sm">
 			<span class="opacity-70"><i class="fa-solid fa-location-dot mr-1" aria-hidden="true"></i>Ziel: {dest.address ?? dest.name}</span>
@@ -129,14 +136,13 @@
 			{/if}
 		</div>
 	{/if}
-	{/if}
 
 	{#if driver}
 		<div class="flex flex-wrap gap-2">
 			{#if !item.departedAt}
-				<button class="btn btn-primary btn-sm" onclick={() => departed(true)}><i class="fa-solid fa-play"></i> Losgefahren</button>
+				<button class="btn btn-primary grow sm:grow-0" onclick={() => departed(true)}><i class="fa-solid fa-play"></i> Losgefahren</button>
 			{:else if !item.arrivedAt}
-				<button class="btn btn-primary btn-sm" onclick={() => arrived(true)}><i class="fa-solid fa-flag-checkered"></i> Angekommen</button>
+				<button class="btn btn-primary grow sm:grow-0" onclick={() => arrived(true)}><i class="fa-solid fa-flag-checkered"></i> Angekommen</button>
 				<button class="btn btn-ghost btn-sm" onclick={() => departed(false)}><i class="fa-solid fa-rotate-left"></i> Losgefahren zurücknehmen</button>
 			{:else}
 				<button class="btn btn-ghost btn-sm" onclick={() => arrived(false)}><i class="fa-solid fa-rotate-left"></i> Ankunft zurücknehmen</button>
@@ -160,7 +166,7 @@
 								{isMissed ? 'nicht mitgefahren' : 'nicht mitgefahren?'}
 							</button>
 							{#if editor}
-								<button class="btn btn-ghost btn-xs text-error" onclick={() => passengerSet(id, false)} aria-label="Aus dem Shuttle entfernen">
+								<button class="btn btn-ghost btn-xs text-danger" onclick={() => passengerSet(id, false)} aria-label="Aus dem Shuttle entfernen">
 									<i class="fa-solid fa-xmark"></i>
 								</button>
 							{/if}
@@ -169,7 +175,7 @@
 				</ul>
 				<div class="mt-3 flex gap-2">
 					<input
-						class="input input-bordered input-sm flex-1"
+						class="input input-bordered input-sm min-w-0 flex-1"
 						list="shuttle-people-{item.id}"
 						placeholder="Person hinzufügen…"
 						bind:value={addName}
@@ -183,9 +189,9 @@
 			{/if}
 		</details>
 	{:else if passenger && !item.departedAt}
-		<button class="btn btn-primary btn-sm w-fit" onclick={() => departed(true)}><i class="fa-solid fa-play"></i> Wir sind losgefahren</button>
+		<button class="btn btn-primary w-full sm:w-fit" onclick={() => departed(true)}><i class="fa-solid fa-play"></i> Wir sind losgefahren</button>
 	{:else if passenger && !item.arrivedAt}
-		<button class="btn btn-primary btn-sm w-fit" onclick={() => arrived(true)}><i class="fa-solid fa-flag-checkered"></i> Wir sind angekommen</button>
+		<button class="btn btn-primary w-full sm:w-fit" onclick={() => arrived(true)}><i class="fa-solid fa-flag-checkered"></i> Wir sind angekommen</button>
 	{/if}
 
 	{#if (driver || passenger) && !item.arrivedAt}
@@ -195,10 +201,10 @@
 				<option value={0}>keine</option>
 				{#each DELAYS as m (m)}<option value={m}>{m} Minuten</option>{/each}
 			</select>
-			{#if delayText(item)}<span class="text-warning font-semibold">{delayText(item)}</span>{/if}
+			{#if delayText(item)}<span class="text-caution font-semibold">{delayText(item)}</span>{/if}
 		</label>
 	{:else if delayText(item)}
-		<span class="text-warning text-sm font-semibold">Verspätung {delayText(item)}</span>
+		<span class="text-caution text-sm font-semibold">Verspätung {delayText(item)}</span>
 	{/if}
 
 	{#if slackTest}
