@@ -110,7 +110,7 @@
 	onMount(() => {
 		if (now == null && value == null && trips.length) value = min;
 	});
-	const live = $derived(now == null ? 'Abgehakt' : 'Live');
+	const live = $derived(now == null ? 'Bestätigt' : 'Live');
 </script>
 
 {#if !trips.length}
@@ -120,7 +120,7 @@
 		<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
 			<p class="flex flex-wrap items-baseline gap-x-3">
 				<strong class="text-primary text-2xl font-bold tabular-nums">{value == null ? live : hhmm(value)}</strong>
-				<span class="text-base-content/75 text-sm">{value == null ? '' : 'laut Plan, '}{summary}</span>
+				<span class="text-base-content/75 text-sm">{value != null ? 'laut Plan, ' : now == null ? 'nur Fahrten, die als losgefahren oder angekommen markiert sind, ' : ''}{summary}</span>
 			</p>
 			<div class="ml-auto flex items-center gap-1">
 				<button class="btn btn-ghost btn-sm btn-square" disabled={prev == null} onclick={() => (value = prev!)} aria-label="Vorherige Abfahrt" title="Vorherige Abfahrt">
@@ -129,7 +129,8 @@
 				<button class="btn btn-ghost btn-sm btn-square" disabled={next == null} onclick={() => (value = next!)} aria-label="Nächste Abfahrt" title="Nächste Abfahrt">
 					<i class="fa-solid fa-forward-step" aria-hidden="true"></i>
 				</button>
-				{#if value != null}<button class="btn btn-primary btn-sm" onclick={() => (value = null)}>{now == null ? 'Abgehakten Stand zeigen' : 'Zurück zu live'}</button>{/if}
+				{#if value != null}<button class="btn btn-primary btn-sm" onclick={() => (value = null)}>{now == null ? 'Nur bestätigte Fahrten zählen' : 'Zurück zu live'}</button>
+				{:else if now == null}<button class="btn btn-primary btn-sm" onclick={() => (value = min)}>Zurück zum Plan</button>{/if}
 			</div>
 		</div>
 
