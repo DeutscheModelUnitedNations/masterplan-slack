@@ -8,6 +8,7 @@
 	import { PLANNING_KINDS, type Warning } from '$lib/positions';
 	import { toISODate } from '$lib/utils/dates';
 	import { client } from '$lib/api/rumbleClient/client';
+	import { act } from '$lib/api/call';
 	import { fetchDays, fetchItems } from '$lib/api/schedule';
 
 	let {
@@ -48,13 +49,22 @@
 		if (selectedDayId == null && days.length > 0) selectedDayId = pickInitialDay(days)!.id;
 	}
 
+	// Beim Nachladen desselben Tages bleibt der Plan stehen; es zählt nur die zuletzt gestartete Abfrage.
+	let loadedDayId: number | null = null;
+	let request = 0;
 	async function loadItems() {
-		if (!selectedDayId) {
+		const dayId = selectedDayId;
+		const mine = ++request;
+		if (!dayId) {
 			items = [];
+			loadedDayId = null;
 			return;
 		}
-		loadingItems = true;
-		items = await fetchItems(selectedDayId, locations);
+		loadingItems = dayId !== loadedDayId;
+		const rows = await fetchItems(dayId, locations);
+		if (mine !== request) return;
+		items = rows;
+		loadedDayId = dayId;
 		loadingItems = false;
 		loadWarnings();
 	}
@@ -120,6 +130,11 @@
 		await loadDays();
 	}
 
+	async function togglePlanning(day: ScheduleDay) {
+		await act(() => client.mutate.setDayPlanning({ __args: { id: day.id, planning: !day.planning } }));
+		await loadDays();
+	}
+
 	// ---- Tag bearbeiten (Name + Datum) --------------------------------------
 	let showDayModal = $state(false);
 	let editDayLabel = $state('');
@@ -142,12 +157,16 @@
 	// ---- Programmpunkt-Dialog (ItemModal) -------------------------------------
 	let showItemModal = $state(false);
 	let editingItem = $state<ScheduleItem | null>(null);
+	// Der Tag beim Öffnen: löscht ihn jemand anderes, springt die Auswahl um, der Dialog nicht.
+	let itemDayId = $state<number | null>(null);
 	function openNewItem() {
 		editingItem = null;
+		itemDayId = selectedDayId;
 		showItemModal = true;
 	}
 	function openEditItem(item: ScheduleItem) {
 		editingItem = item;
+		itemDayId = item.dayId;
 		showItemModal = true;
 	}
 
@@ -172,6 +191,9 @@
 					<button class="btn btn-ghost btn-sm" onclick={openEditDay}>
 						<i class="fa-solid fa-pen"></i> Tag bearbeiten
 					</button>
+					<button class="btn btn-ghost btn-sm" onclick={() => togglePlanning(selectedDay!)}>
+						<i class="fa-solid {selectedDay.planning ? 'fa-eye' : 'fa-eye-slash'}"></i> {selectedDay.planning ? 'Tag sichtbar machen' : 'Planungsmodus einschalten'}
+					</button>
 					<button class="btn btn-ghost btn-sm text-error" onclick={() => removeDay(selectedDay!.id)}>
 						<i class="fa-solid fa-trash"></i> Tag löschen
 					</button>
@@ -186,6 +208,11 @@
 			</div>
 			{/if}
 
+			{#if selectedDay?.planning}
+				<p role="status" class="bg-base-200 px-4 py-2 text-sm">
+					<i class="fa-solid fa-eye-slash" aria-hidden="true"></i> <strong>Planungsmodus</strong> – nur das Orga-Team sieht diesen Tag. In „Mein Plan“ fehlt er, und es gehen keine Slack-Nachrichten an die eingeteilten Personen.
+				</p>
+			{/if}
 			{#if !selectedDayId}
 				<p class="text-sm text-base-content/60">{canEdit ? 'Zuerst einen Tag anlegen.' : 'Noch keine Tage angelegt.'}</p>
 			{:else}
@@ -250,10 +277,10 @@
 	</div>
 {/if}
 
-{#if showItemModal && selectedDayId}
+{#if showItemModal && itemDayId}
 	<ItemModal
 		item={editingItem}
-		dayId={selectedDayId}
+		dayId={itemDayId}
 		{days}
 		dayItems={items}
 		{plan}

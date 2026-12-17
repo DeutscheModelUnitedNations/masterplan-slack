@@ -4625,9 +4625,12 @@ export const schema = {
               {
                 "name": "dayId",
                 "type": {
-                  "kind": "SCALAR",
-                  "name": "Int",
-                  "ofType": null
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
                 }
               },
               {
@@ -4782,6 +4785,41 @@ export const schema = {
                   "kind": "NON_NULL",
                   "ofType": {
                     "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "name": "setDayPlanning",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "planning",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Boolean",
                     "kind": "SCALAR",
                     "ofType": null
                   }
@@ -8035,6 +8073,18 @@ export const schema = {
             "args": []
           },
           {
+            "name": "planning",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "sortOrder",
             "type": {
               "kind": "NON_NULL",
@@ -8137,6 +8187,14 @@ export const schema = {
             }
           },
           {
+            "name": "planning",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
             "name": "sortOrder",
             "type": {
               "kind": "ENUM",
@@ -8231,6 +8289,14 @@ export const schema = {
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "StringWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "planning",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "BooleanWhereInputArgument",
               "ofType": null
             }
           },
@@ -9535,6 +9601,18 @@ export const schema = {
         "name": "Subscription",
         "fields": [
           {
+            "name": "dataChanged",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "edition",
             "type": {
               "kind": "NON_NULL",
@@ -9605,30 +9683,6 @@ export const schema = {
                   "kind": "INPUT_OBJECT",
                   "name": "EditionsWhereInputArgument",
                   "ofType": null
-                }
-              }
-            ]
-          },
-          {
-            "name": "lagebildChanged",
-            "type": {
-              "kind": "NON_NULL",
-              "ofType": {
-                "name": "Boolean",
-                "kind": "SCALAR",
-                "ofType": null
-              }
-            },
-            "args": [
-              {
-                "name": "eventId",
-                "type": {
-                  "kind": "NON_NULL",
-                  "ofType": {
-                    "name": "Int",
-                    "kind": "SCALAR",
-                    "ofType": null
-                  }
                 }
               }
             ]

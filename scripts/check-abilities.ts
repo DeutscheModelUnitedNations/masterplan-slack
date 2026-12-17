@@ -282,6 +282,21 @@ try {
 		'Slack: unbekannte Shuttle-Auswahl wird verweigert',
 		!!(await gql(admin, `mutation($i: Int!, $d: Int!, $f: Int!, $l: Int!) { updateItem(id: $i, dayId: $d, title: "x", fromLocationId: $f, locationId: $l, shuttleDetail: "x") }`, { i: shuttle, d: day.id, f: locYear.id, l: locEvent.id })).errors
 	);
+	// ---- Planungsmodus: Tag fehlt in „Mein Plan“, Fahrten sind für Beteiligte gesperrt ----
+	const planning = (s: typeof sh, on: boolean) => gql(s, `mutation($d: Int!, $p: Boolean!) { setDayPlanning(id: $d, planning: $p) }`, { d: day.id, p: on });
+	const myDay = async () => (await must(drv, `query($e: Int) { mySchedule(eventId: $e) }`, { e: dmun.id })).mySchedule.days.some((x: { day: { id: number } }) => x.day.id === day.id);
+	check('Planungsmodus: ohne schedule.edit verweigert', !!(await planning(drv, true)).errors && !!(await planning(sh, true)).errors);
+	check('Mein Plan: Tag ist sichtbar', await myDay());
+	check('Planungsmodus: einschalten geht', !(await planning(admin, true)).errors);
+	check('Planungsmodus: Tag fehlt in „Mein Plan“', !(await myDay()));
+	check('Planungsmodus: Fahrer:in kann die Fahrt nicht sehen oder abhaken', !!(await arrived(drv, true)).errors && !!(await gql(drv, `query($i: Int!) { shuttlePeople(itemId: $i) }`, { i: shuttle })).errors);
+	check('Planungsmodus: Shuttle-Rolle sieht das Lagebild weiter', !(await lageOf(sh)).errors);
+	check(
+		'Planungsmodus: echter Versand wird verweigert',
+		!!(await gql(admin, `mutation($e: Int!, $d: Int!) { sendMessages(eventId: $e, dayId: $d, test: false, entries: [{ recipient: "gibt es nicht", text: "x" }]) }`, { e: dmun.id, d: day.id })).errors?.[0].message.includes('Planungsmodus')
+	);
+	await planning(admin, false);
+	check('Planungsmodus aus: Tag wieder in „Mein Plan“', await myDay());
 	check('Shuttle-Rolle: Person entfernen geht', !(await passengerSet(sh, pC.id, false)).errors);
 	check('Fahrer:in: Ankunft zurücknehmen geht', !(await arrived(drv, false)).errors);
 

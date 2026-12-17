@@ -60,16 +60,9 @@ schemaBuilder.queryFields((t) => ({
 }));
 
 schemaBuilder.subscriptionFields((t) => ({
-	// Nur das Signal, dass sich etwas geändert hat (services/live.ts).
-	lagebildChanged: t.field({
-		type: 'Boolean',
-		args: { eventId: t.arg.int({ required: true }) },
-		subscribe: (_root, { eventId }, ctx) => {
-			requirePermission(ctx.access, 'shuttles.read', eventId);
-			return changes();
-		},
-		resolve: () => true
-	})
+	// Nur das Signal, dass sich irgendwo etwas geändert hat, ohne Inhalt (services/live.ts). Deshalb für
+	// alle Angemeldeten, auch für „Mein Plan“ ohne Rolle; ohne Sitzung antwortet hooks.server.ts mit 401.
+	dataChanged: t.field({ type: 'Boolean', subscribe: () => changes(), resolve: () => true })
 }));
 
 schemaBuilder.mutationFields((t) => {

@@ -142,6 +142,12 @@ Personen ohne einen einzigen Programmpunkt werden mit dem Hinweis
 Button **„Leere Zeitpläne ausschließen"** lassen sich alle leeren mit einem
 Klick vom Versand ausnehmen.
 
+### Planungsmodus pro Tag
+Im Ablaufplan lässt sich jeder Tag in den **Planungsmodus** schalten (`schedule.edit`). Dann sieht
+ihn nur das Orga-Team (alle mit Rolle für den Ablaufplan), in **„Mein Plan“** fehlt er für alle.
+Außerdem gibt es für ihn keinen echten Slack-Versand, keine automatischen Fahrt-Nachrichten und
+keine Meldungen an den Orga-Channel; der Test-Channel geht weiter. Ein Import, der den Tag ersetzt, behält den Modus.
+
 ### Nur Änderungen versenden
 Die App merkt sich pro Person und Tag, welcher Plan zuletzt verschickt wurde. Mit
 **„Nur Änderungen seit dem letzten Versand“** entstehen nur Nachrichten für Personen,
@@ -192,7 +198,8 @@ Fahrer:innen ziehen mit um wie Mitfahrende (Leerfahrten als eigenes Shuttle).
 
 Das **Lagebild** (`shuttles.read`) zeigt pro Ort (mit Unterorten), wer dort ist,
 wer unterwegs ist und wer nicht erfasst ist, filterbar nach Gruppe, und
-aktualisiert sich bei jeder Änderung sofort (bei getrennter Verbindung einmal pro Minute). Der **Tagesverlauf** zeigt alle Fahrten des Tages
+aktualisiert sich bei jeder Änderung sofort (bei getrennter Verbindung einmal pro Minute).
+Auch **Ablaufplan** und **„Mein Plan“** laden Änderungen von selbst nach, solange „Live“ angezeigt wird. Der **Tagesverlauf** zeigt alle Fahrten des Tages
 in Zeitreihenfolge und den Weg jeder Person (Tagesbeginn → Ziele ihrer Shuttles).
 Dazu **Warnungen**:
 - Termin woanders, als die Shuttles die Person hinbringen (geplant, und live

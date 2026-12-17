@@ -36,7 +36,7 @@ export async function alertTick(): Promise<void> {
 		.select({ id: scheduleDays.id, eventId: scheduleDays.eventId })
 		.from(scheduleDays)
 		.innerJoin(events, eq(events.id, scheduleDays.eventId))
-		.where(and(ne(events.shuttleSlack, 'off'), eq(scheduleDays.date, berlinNow().date)));
+		.where(and(ne(events.shuttleSlack, 'off'), eq(scheduleDays.planning, false), eq(scheduleDays.date, berlinNow().date)));
 	for (const day of days) {
 		const settings = await settingsOf(day.eventId);
 		const channel = channelOf(settings);

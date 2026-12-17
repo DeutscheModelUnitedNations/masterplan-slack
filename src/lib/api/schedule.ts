@@ -10,7 +10,7 @@ export const isoDate = (d: Date | string | null): string | null => (d == null ? 
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : null);
 
 export async function fetchDays(eventId: number): Promise<ScheduleDay[]> {
-	const days = await client.query.days({ __args: { eventId }, id: true, eventId: true, label: true, date: true, sortOrder: true });
+	const days = await client.query.days({ __args: { eventId }, id: true, eventId: true, label: true, date: true, sortOrder: true, planning: true });
 	return days.map((d) => ({ ...d, date: isoDate(d.date) }));
 }
 

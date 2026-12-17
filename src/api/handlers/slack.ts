@@ -1,11 +1,12 @@
 // Slack: Status, Nutzerliste, Nachrichten bauen und versenden. Der Workspace folgt dem Projekt der
 // Veranstaltung; die Seite schickt ihn mit (von Hand gewählt gilt er nur für die Anfrage).
 import type { MessageEntry, SlackStatus, SlackUser } from '$lib/types';
+import { error } from '@sveltejs/kit';
 import { workspaceOf } from '$lib/types';
 import { schemaBuilder } from '$api/rumble';
 import { getEvent } from '$api/services/events';
 import { requireOn, requirePermission, requireSameEvent, requireSomewhere } from '$api/services/guard';
-import { buildMessagesForDay, rememberSentPlan } from '$api/services/schedule';
+import { buildMessagesForDay, getDay, rememberSentPlan } from '$api/services/schedule';
 import { requirePeopleOfEvent } from '$api/services/shuttles';
 import { getStatus, getUsers, refreshSlackData, sendMessages, summarizeSend } from '$api/services/slack';
 import { workspaceParam } from '$api/services/slackParams';
@@ -92,7 +93,7 @@ schemaBuilder.mutationFields((t) => ({
 			eventId: t.arg.int({ required: true }),
 			entries: t.arg({ type: [SendEntry], required: true }),
 			// Welcher Tag verschickt wird; mit personId/plan je Eintrag merkt sich der Server den Stand
-			dayId: t.arg.int(),
+			dayId: t.arg.int({ required: true }),
 			test: t.arg.boolean({ defaultValue: true }),
 			workspace: t.arg.string()
 		},
@@ -101,13 +102,12 @@ schemaBuilder.mutationFields((t) => ({
 			requirePermission(ctx.access, live ? 'slack.send_live' : 'slack.send_test', eventId);
 			if (entries.length === 0) return 'Es sind keine Empfänger zum Senden ausgewählt.';
 			const w = workspaceParam(workspace) ?? workspaceOf((await getEvent(eventId)).project);
-			if (dayId != null) {
-				await requireSameEvent('day', dayId, eventId);
-				await requirePeopleOfEvent([...new Set(entries.flatMap((e) => e.personId ?? []))], eventId);
-			}
+			await requireSameEvent('day', dayId, eventId);
+			await requirePeopleOfEvent([...new Set(entries.flatMap((e) => e.personId ?? []))], eventId);
+			if (live && (await getDay(dayId)).planning) error(400, 'Der Tag ist im Planungsmodus. Erst im Ablaufplan sichtbar schalten, dann versenden.');
 			return summarizeSend(
 				await sendMessages(w, entries, !live, async ({ personId, plan }) => {
-					if (dayId != null && personId != null && plan) await rememberSentPlan(personId, dayId, !live, plan);
+					if (personId != null && plan) await rememberSentPlan(personId, dayId, !live, plan);
 				})
 			);
 		}

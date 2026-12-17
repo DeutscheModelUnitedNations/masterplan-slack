@@ -2,7 +2,7 @@ import { assertFindFirstExists } from '@m1212e/rumble';
 import { db } from '$api/db/db';
 import { schemaBuilder } from '$api/rumble';
 import { requireOn, requirePermission, requireSameEvent } from '$api/services/guard';
-import { createDay, createItemOnDays, deleteDay, deleteItem, getDay, setAssignment, updateDay, updateItem } from '$api/services/schedule';
+import { createDay, createItemOnDays, deleteDay, deleteItem, getDay, setAssignment, setDayPlanning, updateDay, updateItem } from '$api/services/schedule';
 import { DayRef, ItemRef } from './objects';
 
 schemaBuilder.queryFields((t) => ({
@@ -59,6 +59,16 @@ schemaBuilder.mutationFields((t) => {
 			resolve: async (_root, { id, label, date }, ctx) => {
 				await requireOn(ctx.access, 'schedule.edit', 'day', id);
 				await updateDay(id, label, date);
+				return true;
+			}
+		}),
+		// Planungsmodus: blendet den Tag in „Mein Plan“ aus
+		setDayPlanning: t.field({
+			type: 'Boolean',
+			args: { id: t.arg.int({ required: true }), planning: t.arg.boolean({ required: true }) },
+			resolve: async (_root, { id, planning }, ctx) => {
+				await requireOn(ctx.access, 'schedule.edit', 'day', id);
+				await setDayPlanning(id, planning);
 				return true;
 			}
 		}),

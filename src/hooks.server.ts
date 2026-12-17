@@ -4,7 +4,7 @@ import { sequence } from '@sveltejs/kit/hooks';
 import { authHandle, sessionEmail } from '$api/services/auth';
 import { loadAccess } from '$api/services/access';
 import { alertTick } from '$api/services/shuttleAlerts';
-import { closeStreams } from '$api/services/live';
+import { closeStreams, isClosing } from '$api/services/live';
 import { startShuttleBot } from '$api/services/shuttleBot';
 import { startSlackSockets, stopSlackSockets } from '$api/services/slackSocket';
 
@@ -35,7 +35,10 @@ const app: Handle = async ({ event, resolve }) => {
 
 	event.locals.email = email;
 	event.locals.access = await loadAccess(email);
-	return resolve(event);
+	const response = await resolve(event);
+	// Sonst kämen Browser beim Beenden über ihre offene Leitung immer wieder und hielten den Server auf.
+	if (isClosing()) response.headers.set('connection', 'close');
+	return response;
 };
 
 export const handle = sequence(sameOrigin, authHandle, app);

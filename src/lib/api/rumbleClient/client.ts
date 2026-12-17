@@ -584,7 +584,7 @@ export type Mutation = {
     name: String
   }) => Boolean,
   sendMessages: (p: {
-    dayId?: Int | null | undefined,
+    dayId: Int,
     entries: SendEntry[],
     eventId: Int,
     test?: Boolean | null | undefined,
@@ -602,6 +602,10 @@ export type Mutation = {
     driver?: Boolean | null | undefined,
     itemId: Int,
     personId: Int
+  }) => Boolean,
+  setDayPlanning: (p: {
+    id: Int,
+    planning: Boolean
   }) => Boolean,
   setDayStarts: (p: {
     dayId: Int,
@@ -1011,6 +1015,7 @@ export type Scheduledays = {
     where?: ScheduleitemsWhereInputArgument | null | undefined
   }) => Scheduleitems[],
   label: String,
+  planning: Boolean,
   sortOrder: Int,
   starts: (p?: {
     limit?: Int | null | undefined,
@@ -1025,6 +1030,7 @@ export type ScheduledaysOrderInputArgument = {
   eventId?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
   label?: SortingParameter | null | undefined,
+  planning?: SortingParameter | null | undefined,
   sortOrder?: SortingParameter | null | undefined    
 };
 		
@@ -1038,6 +1044,7 @@ export type ScheduledaysWhereInputArgument = {
   id?: IntWhereInputArgument | null | undefined,
   items?: ScheduleitemsWhereInputArgument | null | undefined,
   label?: StringWhereInputArgument | null | undefined,
+  planning?: BooleanWhereInputArgument | null | undefined,
   sortOrder?: IntWhereInputArgument | null | undefined,
   starts?: PersondaystartsWhereInputArgument | null | undefined    
 };
@@ -1201,6 +1208,7 @@ export type StringWhereInputArgument = {
 };
 		
 export type Subscription = {
+  dataChanged: Boolean,
   edition: (p: {
     id: ID
   }) => Editions,
@@ -1209,10 +1217,7 @@ export type Subscription = {
     offset?: Int | null | undefined,
     orderBy?: EditionsOrderInputArgument | null | undefined,
     where?: EditionsWhereInputArgument | null | undefined
-  }) => Editions[],
-  lagebildChanged: (p: {
-    eventId: Int
-  }) => Boolean    
+  }) => Editions[]    
 };
 		
 export const defaultOptions: ConstructorParameters<Client>[0] = {
@@ -1236,7 +1241,7 @@ export const client = {
    */
   liveQuery: makeLiveQuery<Query, false>({
 	  urqlClient,
-	  availableSubscriptions: new Set(["edition", "editions", "lagebildChanged"]),
+	  availableSubscriptions: new Set(["dataChanged", "edition", "editions"]),
 		schema,
   }),
   /**

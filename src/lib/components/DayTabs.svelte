@@ -19,6 +19,7 @@
 			>
 				<span class="flex items-center gap-1">
 					{#if isToday}<span class="w-2 h-2 rounded-full bg-error"></span>{/if}
+					{#if day.planning}<i class="fa-solid fa-eye-slash text-[10px] opacity-70" title="Planungsmodus: nur fürs Orga-Team sichtbar" aria-label="Planungsmodus"></i>{/if}
 					{day.label}
 				</span>
 				{#if day.date}

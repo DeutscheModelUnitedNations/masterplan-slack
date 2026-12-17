@@ -67,11 +67,12 @@ const keyOf = (personId: number | null, kind: MessageKind) => `${personId ?? 'te
 // `test`: diese Nachricht unabhängig von der Uhrzeit (neu) in den Test-Channel schicken.
 async function syncTrip(itemId: number, at = new Date(), test?: MessageKind): Promise<void> {
 	const [row] = await db
-		.select({ dayId: scheduleItems.dayId, eventId: scheduleItems.eventId, date: scheduleDays.date, departedBy: scheduleItems.departedBy, arrivedBy: scheduleItems.arrivedBy })
+		.select({ dayId: scheduleItems.dayId, eventId: scheduleItems.eventId, date: scheduleDays.date, planning: scheduleDays.planning, departedBy: scheduleItems.departedBy, arrivedBy: scheduleItems.arrivedBy })
 		.from(scheduleItems)
 		.innerJoin(scheduleDays, eq(scheduleDays.id, scheduleItems.dayId))
 		.where(eq(scheduleItems.id, itemId));
-	if (!row) return;
+	// Planungsmodus: nichts Neues, und schon Verschicktes bleibt stehen, bis der Tag wieder sichtbar ist.
+	if (!row || (row.planning && !test)) return;
 	const [settings, people, items, sent] = await Promise.all([
 		settingsOf(row.eventId),
 		listPeople(row.eventId),

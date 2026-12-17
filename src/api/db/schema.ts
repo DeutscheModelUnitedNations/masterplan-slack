@@ -102,7 +102,9 @@ export const scheduleDays = snakeCase.table(
 		label: text().notNull(),
 		// ISO-Datum als String - kein Date-Objekt, das sich mit der Server-Zeitzone verschiebt.
 		date: date({ mode: 'string' }),
-		sortOrder: integer().notNull().default(0)
+		sortOrder: integer().notNull().default(0),
+		// Planungsmodus: nur das Orga-Team sieht den Tag, nicht „Mein Plan“; nichts geht an Teilnehmende
+		planning: boolean().notNull().default(false)
 	},
 	// Ziel des zusammengesetzten Fremdschlüssels von schedule_items
 	(t) => [unique('schedule_days_id_event').on(t.id, t.eventId)]

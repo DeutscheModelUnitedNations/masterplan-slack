@@ -4,7 +4,7 @@
 	vom Server) und einmal pro Minute, weil Verspätungen allein durch die Uhrzeit entstehen.
 -->
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { fetchDays, fetchItems } from '$lib/api/schedule';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
@@ -25,6 +25,8 @@
 		locations,
 		groups,
 		eventId,
+		refreshKey = 0,
+		live = false,
 		canEdit,
 		canEditSchedule = false,
 		canSendLive = false,
@@ -34,6 +36,9 @@
 		locations: Location[];
 		groups: Group[];
 		eventId: number | null;
+		refreshKey?: number;
+		// Live-Verbindung steht
+		live?: boolean;
 		canEdit: boolean;
 		// schedule.edit: Stift an jeder Fahrt öffnet den Programmpunkt-Dialog hier im Lagebild
 		canEditSchedule?: boolean;
@@ -136,31 +141,9 @@
 		return () => clearInterval(timer);
 	});
 
-	// EventSource verbindet sich nach einem Abbruch selbst neu; `open` holt nach, was dazwischen war.
-	let live = $state(false);
+	// Hochgezählt von der Seite, sobald der Server eine Änderung meldet.
 	$effect(() => {
-		if (!eventId) return;
-		const url = new URL('/api/graphql', location.origin);
-		url.searchParams.set('query', 'subscription ($e: Int!) { lagebildChanged(eventId: $e) }');
-		url.searchParams.set('variables', JSON.stringify({ e: eventId }));
-		const source = new EventSource(url);
-		let pending: ReturnType<typeof setTimeout> | undefined;
-		// Mehrere Änderungen kurz nacheinander: einmal laden.
-		const soon = () => {
-			clearTimeout(pending);
-			pending = setTimeout(load, 250);
-		};
-		source.addEventListener('open', () => {
-			live = true;
-			soon();
-		});
-		source.addEventListener('next', soon);
-		source.addEventListener('error', () => (live = false));
-		return () => {
-			clearTimeout(pending);
-			source.close();
-			live = false;
-		};
+		if (refreshKey) untrack(load);
 	});
 
 	const index = $derived(indexLocations(locations));

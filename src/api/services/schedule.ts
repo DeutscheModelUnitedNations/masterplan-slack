@@ -25,7 +25,7 @@ function requireLabel(label: unknown): string {
 // Datierte Tage chronologisch, undatierte danach in Anlage-Reihenfolge.
 export async function listDays(eventId: number, q: Executor = db): Promise<ScheduleDay[]> {
 	return q
-		.select({ id: scheduleDays.id, eventId: scheduleDays.eventId, label: scheduleDays.label, date: scheduleDays.date, sortOrder: scheduleDays.sortOrder })
+		.select({ id: scheduleDays.id, eventId: scheduleDays.eventId, label: scheduleDays.label, date: scheduleDays.date, sortOrder: scheduleDays.sortOrder, planning: scheduleDays.planning })
 		.from(scheduleDays)
 		.where(eq(scheduleDays.eventId, eventId))
 		.orderBy(sql`${scheduleDays.date} asc nulls last`, asc(scheduleDays.sortOrder), asc(scheduleDays.id));
@@ -37,13 +37,14 @@ export async function getDay(id: number): Promise<ScheduleDay> {
 	return day;
 }
 
-export async function createDay(eventId: number, label: unknown, date: unknown, q: Executor = db): Promise<ScheduleDay> {
+export async function createDay(eventId: number, label: unknown, date: unknown, q: Executor = db, planning = false): Promise<ScheduleDay> {
 	const [row] = await q
 		.insert(scheduleDays)
 		.values({
 			eventId,
 			label: requireLabel(label),
 			date: normalizeDate(date),
+			planning,
 			sortOrder: sql`(select coalesce(max(${scheduleDays.sortOrder}), -1) + 1 from ${scheduleDays} where ${scheduleDays.eventId} = ${eventId})`
 		})
 		.returning();
@@ -52,6 +53,10 @@ export async function createDay(eventId: number, label: unknown, date: unknown, 
 
 export async function updateDay(id: number, label: unknown, date: unknown): Promise<void> {
 	await db.update(scheduleDays).set({ label: requireLabel(label), date: normalizeDate(date) }).where(eq(scheduleDays.id, id));
+}
+
+export async function setDayPlanning(id: number, planning: boolean): Promise<void> {
+	await db.update(scheduleDays).set({ planning }).where(eq(scheduleDays.id, id));
 }
 
 export async function deleteDay(id: number): Promise<void> {
@@ -289,7 +294,7 @@ export interface PersonalScheduleDay {
 }
 
 export async function getPersonalSchedule(personId: number, eventId: number): Promise<PersonalScheduleDay[]> {
-	const days = await listDays(eventId);
+	const days = (await listDays(eventId)).filter((d) => !d.planning);
 	const items = (await listItems(days.map((d) => d.id))).filter((i) => i.personIds.includes(personId));
 	return days.map((day) => ({ day, items: items.filter((i) => i.dayId === day.id) })).filter((d) => d.items.length > 0);
 }

@@ -91,6 +91,8 @@ export interface ScheduleDay {
 	// ISO-Datum (YYYY-MM-DD) oder null, wenn der Tag (noch) keinem Kalendertag zugeordnet ist.
 	date: string | null;
 	sortOrder: number;
+	// Planungsmodus: in „Mein Plan“ ausgeblendet
+	planning: boolean;
 }
 
 // Reichweite von Gruppen und Orten: nur diese Veranstaltung, alle des Jahrgangs

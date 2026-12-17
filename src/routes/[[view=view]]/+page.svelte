@@ -5,6 +5,7 @@
 	import { client } from '$lib/api/rumbleClient/client';
 	import { fetchDays, isoDate } from '$lib/api/schedule';
 	import { errorMessage } from '$lib/api/call';
+	import { liveReload } from '$lib/api/live';
 	import PeopleManager from '$lib/components/PeopleManager.svelte';
 	import LocationsManager from '$lib/components/LocationsManager.svelte';
 	import GroupsManager from '$lib/components/GroupsManager.svelte';
@@ -266,12 +267,18 @@
 	let myDayId = $state<number | null>(null);
 	let mySelected = $derived(myDays.find((d) => d.day.id === myDayId) ?? null);
 
-	async function loadMySchedule(eventId?: number) {
+	// Zuletzt gewählte Veranstaltung; eine überholte Antwort (Live-Update, Wechsel) wird verworfen.
+	let myWanted: number | undefined;
+	let myRequest = 0;
+	async function loadMySchedule(eventId = myWanted) {
+		myWanted = eventId;
+		const mine = ++myRequest;
 		const data = (await client.query.mySchedule({ __args: { eventId: eventId ?? null } } as never)) as unknown as {
 			match: { name: string; personId: number; eventId: number } | null;
 			events: Event[];
 			days: { day: ScheduleDay; items: ScheduleItem[] }[];
 		};
+		if (mine !== myRequest) return;
 		myMatch = data.match;
 		myEvents = data.events;
 		// Der Date-Exchange macht aus Datumstexten im JSON Date-Objekte; die App rechnet mit "YYYY-MM-DD".
@@ -346,6 +353,33 @@
 		if (view === 'plan' && !myLoaded) loadMySchedule();
 	});
 
+	// ---- Live: Ablaufplan, Lagebild und „Mein Plan“ laden nach jeder Änderung neu ----
+	let live = $state(false);
+	const liveView = $derived(['plan', 'ablauf', 'lage'].includes(view) ? view : null);
+	// Scheitert eine Abfrage, bleibt der alte Stand. Unveränderte Listen behalten ihre Identität, damit
+	// offene Dialoge nicht bei jedem Signal Karte und Route neu laden.
+	async function refreshEvent() {
+		const id = selectedEventId;
+		if (!id) return;
+		async function keep<T>(load: Promise<T>, old: T): Promise<T> {
+			const next = await load.catch(() => old);
+			return JSON.stringify(next) === JSON.stringify(old) ? old : next;
+		}
+		const [p, l, g] = await Promise.all([keep(fetchPeople(id), people), keep(fetchLocations(id), locations), keep(fetchGroups(id), groups)]);
+		if (id !== selectedEventId) return;
+		people = p;
+		locations = l;
+		groups = g;
+		scheduleRefreshKey++;
+	}
+	$effect(() => {
+		const v = liveView;
+		if (!v) return;
+		const set = (on: boolean) => (live = on);
+		// „Mein Plan“ haben viele gleichzeitig offen, deshalb gestreut.
+		return untrack(() => (v === 'plan' ? liveReload(() => loadMySchedule(), set, 2000) : liveReload(refreshEvent, set)));
+	});
+
 	// In „Mein Plan“ wählt die Seitenleiste unter den eigenen Veranstaltungen, sonst unter allen.
 	const sidebarEvents = $derived(view === 'plan' ? myEvents : events);
 	const sidebarEventId = $derived(view === 'plan' ? (myMatch?.eventId ?? null) : selectedEventId);
@@ -405,6 +439,9 @@
 				<span aria-hidden="true" class="bg-accent h-2 w-16 rounded-full"></span>
 				<h1 class="text-primary text-3xl leading-none font-bold">{VIEW_TEXT[view].title}</h1>
 				<p class="text-base-content/70 max-w-prose">{VIEW_TEXT[view].text}</p>
+				{#if live && (view === 'plan' || view === 'ablauf')}
+					<p class="text-base-content/60 text-sm" title="Änderungen erscheinen von selbst"><i class="fa-solid fa-circle text-success mr-1 text-[0.5rem]" aria-hidden="true"></i>Live</p>
+				{/if}
 				{#if isArchived}
 					<div role="status" class="bg-base-200 flex items-center gap-3 px-5 py-4 text-sm">
 						<i class="fa-duotone fa-box-archive text-primary text-xl" aria-hidden="true"></i>
@@ -458,6 +495,8 @@
 					{locations}
 					{groups}
 					eventId={selectedEventId}
+					refreshKey={scheduleRefreshKey}
+					{live}
 					canEdit={allowed('shuttles.edit')}
 					canEditSchedule={allowed('schedule.edit')}
 					canSendLive={allowed('slack.send_live')}
@@ -644,7 +683,11 @@
 								<span class="label-text">An Test-Channel senden (kein Versand an echte User)</span>
 							</label>
 							<p class="text-xs text-base-content/60">
-								Test-Schalter zuerst ausschalten, um wirklich zu versenden.
+								{#if sendDays.find((d) => d.id === selectedDayId)?.planning}
+									Dieser Tag ist im Planungsmodus: Es geht nur der Test-Channel.
+								{:else}
+									Test-Schalter zuerst ausschalten, um wirklich zu versenden.
+								{/if}
 							</p>
 						</div>
 						<button

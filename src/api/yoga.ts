@@ -33,7 +33,7 @@ const httpErrors = {
 	})
 };
 
-// Jede Mutation könnte das Lagebild betreffen (Plan, Personen, Orte, Status, Import).
+// Jede Mutation könnte eine Live-Ansicht betreffen (Plan, Personen, Orte, Status, Import).
 const liveSignal = {
 	onExecute: ({ args }: { args: any }) => ({
 		onExecuteDone: () => {

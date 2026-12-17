@@ -224,12 +224,15 @@ export async function importIntoEvent(eventId: number, payload: ImportPayload): 
 
 		const existingDays = await listDays(eventId, tx);
 		for (const day of payload.days) {
+			// Ein Tag im Planungsmodus darf durch einen Import nicht sichtbar werden.
+			let planning = false;
 			if (payload.replaceExistingDays) {
 				const same = existingDays.filter((d) => key(d.label) === key(day.label));
 				for (const d of same) await tx.delete(scheduleDays).where(eq(scheduleDays.id, d.id));
+				planning = same.some((d) => d.planning);
 				summary.replacedDays += same.length;
 			}
-			const created = await createDay(eventId, day.label, day.date, tx);
+			const created = await createDay(eventId, day.label, day.date, tx, planning);
 			summary.days++;
 
 			for (const [i, item] of day.items.entries()) {
