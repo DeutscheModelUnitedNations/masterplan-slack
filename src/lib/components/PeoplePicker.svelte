@@ -33,10 +33,13 @@
 
 	let query = $state('');
 	let onlySelected = $state(false);
-	const shown = $derived(
-		people.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()) && (!onlySelected || selected.has(p.id)))
-	);
 	const availability = $derived(new Map(people.map((p) => [p.id, availabilityOf(p)])));
+	// Abwesende immer ganz unten
+	const shown = $derived(
+		people
+			.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()) && (!onlySelected || selected.has(p.id)))
+			.sort((a, b) => Number(availability.get(a.id) === 'away') - Number(availability.get(b.id) === 'away'))
+	);
 	// Was „Alle“ und die Gruppen anhaken: alle, die nicht die ganze Zeit fehlen.
 	const sets = $derived(
 		[{ id: 0, name: 'Alle', personIds: people.map((p) => p.id) }, ...groups]
