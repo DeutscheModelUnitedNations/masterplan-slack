@@ -7,6 +7,7 @@
 	import { onMount, untrack, type Snippet } from 'svelte';
 	import { beforeNavigate } from '$app/navigation';
 	import { leavePanel, registerPanel } from '$lib/utils/panel';
+	import { isOwnNavigation, whileLeaving } from '$lib/utils/url.svelte';
 
 	let {
 		title,
@@ -38,10 +39,10 @@
 		};
 	});
 
-	beforeNavigate(({ cancel, willUnload }) => {
+	beforeNavigate(({ cancel, willUnload, to }) => {
 		if (willUnload) {
 			if (dirty) cancel();
-		} else if (!leavePanel()) cancel();
+		} else if (!isOwnNavigation(to?.url) && !whileLeaving(leavePanel)) cancel();
 	});
 </script>
 

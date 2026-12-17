@@ -1,5 +1,6 @@
 <!-- Ein Programmpunkt nur zum Ansehen (Mein Plan, oder Ablaufplan ohne Bearbeitungsrecht): Zeit, Ort mit Karte, Personen. -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { fetchRoute, type Route } from '$lib/api/places';
 	import { indexLocations, locationCoords, routeUrls } from '$lib/locations';
 	import { isShuttle } from '$lib/shuttles';
@@ -7,7 +8,20 @@
 	import LocationMap from './LocationMap.svelte';
 	import SidePanel from './SidePanel.svelte';
 
-	let { item, people = [], locations = [], onClose }: { item: ScheduleItem; people?: Person[]; locations?: Location[]; onClose: () => void } = $props();
+	let {
+		item,
+		people = [],
+		locations = [],
+		onClose,
+		shuttle
+	}: {
+		item: ScheduleItem;
+		people?: Person[];
+		locations?: Location[];
+		onClose: () => void;
+		// Fahrt zum Abhaken (Mein Plan); nennt Strecke, Adresse und Personen schon selbst
+		shuttle?: Snippet<[ScheduleItem]>;
+	} = $props();
 
 	const to = $derived(item.location?.lat != null && item.location.lng != null ? { lat: item.location.lat, lng: item.location.lng } : null);
 	const from = $derived(isShuttle(item) && item.fromLocationId != null ? locationCoords(item.fromLocationId, indexLocations(locations)) : null);
@@ -41,11 +55,15 @@
 		</p>
 	{/if}
 
-	{#if item.locationLabel ?? item.location}
+	{@render shuttle?.(item)}
+
+	{#if shuttle ? to : (item.locationLabel ?? item.location)}
 		<section class="flex flex-col gap-2">
-			<h3 class="text-sm font-bold">{isShuttle(item) ? 'Strecke' : 'Ort'}</h3>
-			<p>{item.locationLabel ?? item.location?.name}</p>
-			{#if item.location?.address}<p class="text-base-content/70 text-sm">{item.location.address}</p>{/if}
+			<h3 class="text-sm font-bold">{shuttle ? 'Ziel' : isShuttle(item) ? 'Strecke' : 'Ort'}</h3>
+			{#if !shuttle}
+				<p>{item.locationLabel ?? item.location?.name}</p>
+				{#if item.location?.address}<p class="text-base-content/70 text-sm">{item.location.address}</p>{/if}
+			{/if}
 			{#if to}<LocationMap lat={to.lat} lng={to.lng} height="220px" {from} line={route?.coordinates ?? null} />{/if}
 			{#if route}
 				<p class="text-sm">
@@ -53,7 +71,7 @@
 					({(route.distance / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km mit dem Auto)
 				</p>
 			{/if}
-			{#if links}
+			{#if links && !shuttle}
 				<p class="flex flex-wrap gap-2">
 					<a class="btn btn-outline btn-sm" href={links.google} target="_blank" rel="noopener">Route in Google Maps</a>
 					<a class="btn btn-outline btn-sm" href={links.apple} target="_blank" rel="noopener">Route in Apple Karten</a>
@@ -62,7 +80,7 @@
 		</section>
 	{/if}
 
-	{#if names.length}
+	{#if names.length && !shuttle}
 		<section class="flex flex-col gap-2">
 			<h3 class="text-sm font-bold">{item.team ? 'Mit dir eingeteilt' : 'Personen'} <span class="text-base-content/70 font-normal">{names.length}</span></h3>
 			<ul class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">

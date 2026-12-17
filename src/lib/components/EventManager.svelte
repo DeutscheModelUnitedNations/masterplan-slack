@@ -9,6 +9,7 @@
 	import { errorMessage } from '$lib/api/call';
 	import { EVENT_KINDS, PROJECTS, editionLabel, eventLabel, type Event, type EventKind, type Project } from '$lib/types';
 	import { leavePanel } from '$lib/utils/panel';
+	import { navigate, useOpen } from '$lib/utils/url.svelte';
 	import SidePanel from './SidePanel.svelte';
 
 	let {
@@ -45,8 +46,15 @@
 			? { event, name: event.name ?? '', project: event.project, kind: event.kind, year: String(event.year) }
 			: { event: null, name: '', project: current?.project ?? 'dmun', kind: 'konferenz', year: String(current?.year ?? new Date().getFullYear() + 1) };
 		clean = snapshot(form);
+		navigate({ offen: event?.id ?? null });
 		error = '';
 	}
+
+	function close() {
+		form = null;
+		navigate({ offen: null });
+	}
+	useOpen(() => events.filter((e) => canEdit(e.id)), () => form?.event?.id, open);
 
 	// Führt eine Änderung aus; bei einem Fehler steht die Meldung des Servers im Panel.
 	async function run<T>(action: () => Promise<T>): Promise<T | null> {
@@ -72,7 +80,7 @@
 			return event.id;
 		});
 		if (id == null) return;
-		form = null;
+		close();
 		await reload();
 		if (!event) selectedId = id;
 	}
@@ -80,7 +88,7 @@
 	async function remove(event: Event) {
 		if (!confirm(`„${eventLabel(event)}“ mit allen Tagen, Orten und Gruppen löschen? Ist sie die letzte ihres Jahrgangs, verschwinden auch dessen Personen.`)) return;
 		if (!(await run(async () => (await client.mutate.deleteEvent({ __args: { id: event.id } }), true)))) return;
-		form = null;
+		close();
 		if (selectedId === event.id) selectedId = null;
 		await reload();
 	}
@@ -120,7 +128,7 @@
 
 {#if form}
 	{#key form.event?.id}
-		<SidePanel title={form.event ? eventLabel(form.event) : 'Neue Veranstaltung'} {dirty} onClose={() => (form = null)}>
+		<SidePanel title={form.event ? eventLabel(form.event) : 'Neue Veranstaltung'} {dirty} onClose={close}>
 			{#if error}<p class="bg-error/15 px-4 py-3 text-sm" role="alert">{error}</p>{/if}
 			<label class="flex flex-col gap-1">
 				<span class="text-sm font-bold">Projekt</span>

@@ -5,6 +5,8 @@
 	let { title, text, live = null, children }: { title: string; text?: string; live?: boolean | null; children?: Snippet } = $props();
 </script>
 
+<svelte:head><title>{title} – TMK-Bot</title></svelte:head>
+
 <header class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
 	<div class="flex min-w-0 flex-col gap-2">
 		<span aria-hidden="true" class="bg-accent h-2 w-16 rounded-full"></span>

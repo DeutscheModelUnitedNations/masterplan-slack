@@ -273,7 +273,7 @@ const planRows = (items: ScheduleItem[], personId: number, nameOf: Map<number, s
 		title: shownTitle(i),
 		location: i.locationLabel ?? '',
 		// Nur, wenn die Nachricht die Fahrer:innen nennt
-		drivers: isShuttle(i) && shuttleDetailText(i, personId, i.shuttleDetail, () => 'x').startsWith('Fahrer:') ? i.driverIds.map((id) => nameOf.get(id)).filter(Boolean).join(', ') : ''
+		drivers: isShuttle(i) && shuttleDetailText(i, personId, i.shuttleDetail, () => 'x').startsWith('Am Steuer:') ? i.driverIds.map((id) => nameOf.get(id)).filter(Boolean).join(', ') : ''
 	}));
 
 // Nach erfolgreichem Versand: was die Person jetzt kennt.
@@ -339,9 +339,14 @@ export interface PersonalScheduleDay {
 export async function getPersonalSchedule(personId: number, eventId: number): Promise<PersonalScheduleDay[]> {
 	const days = (await listDays(eventId)).filter((d) => !d.planning);
 	const [all, people] = await Promise.all([listItems(days.map((d) => d.id)), listPeople(eventId)]);
-	// Namen nur bei Team-Info, wie in der Slack-Nachricht - sonst bleibt es bei den IDs.
+	// Namen nur bei Team-Info, wie in der Slack-Nachricht, und wer das eigene Shuttle fährt - sonst bleibt es bei den IDs.
+	const names = (ids: number[]) => people.filter((p) => ids.includes(p.id)).map((p) => p.name);
 	const items = all
 		.filter((i) => i.personIds.includes(personId))
-		.map((i) => (i.teamInfo ? { ...i, team: people.filter((p) => p.id !== personId && i.personIds.includes(p.id)).map((p) => p.name) } : i));
+		.map((i) => ({
+			...i,
+			...(i.teamInfo && { team: names(i.personIds.filter((id) => id !== personId)) }),
+			...(isShuttle(i) && { drivers: names(i.driverIds) })
+		}));
 	return days.map((day) => ({ day, items: items.filter((i) => i.dayId === day.id) })).filter((d) => d.items.length > 0);
 }

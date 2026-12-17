@@ -276,7 +276,7 @@
 				</div>
 				<p class="text-xs text-base-content/60 mt-1">
 					{#if googleAccount}
-						Für einen Link das Sheet für <span class="font-bold select-all">{googleAccount}</span> freigeben (Betrachter
+						Für einen Link das Sheet für <span class="font-bold select-all">{googleAccount}</span> freigeben (Lesezugriff
 						reicht) – oder für „Jeder mit dem Link“.
 					{:else}
 						Ein Link funktioniert nur, wenn das Sheet für „Jeder mit dem Link“ freigegeben ist.
@@ -448,7 +448,7 @@
 				</div>
 			{:else}
 				<p class="text-base-content/60 text-sm">
-					Das Sheet für <span class="font-bold select-all">{googleAccount}</span> als <strong>Bearbeiter</strong> freigeben und den Link einfügen.
+					Das Sheet für <span class="font-bold select-all">{googleAccount}</span> mit <strong>Bearbeitungszugriff</strong> freigeben und den Link einfügen.
 				</p>
 				<fieldset class="fieldset">
 					<legend class="fieldset-legend">Google-Sheets-Link</legend>

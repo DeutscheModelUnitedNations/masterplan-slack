@@ -103,7 +103,7 @@ schemaBuilder.mutationFields((t) => ({
 		resolve: async (_root, { eventId, dayId, entries, test, workspace }, ctx) => {
 			const live = test === false;
 			requirePermission(ctx.access, live ? 'slack.send_live' : 'slack.send_test', eventId);
-			if (entries.length === 0) return { message: 'Es sind keine Empfänger zum Senden ausgewählt.', failed: [] };
+			if (entries.length === 0) return { message: 'Es sind keine Personen zum Senden ausgewählt.', failed: [] };
 			const w = workspaceParam(workspace) ?? workspaceOf((await getEvent(eventId)).project);
 			await requireSameEvent('day', dayId, eventId);
 			await requirePeopleOfEvent([...new Set(entries.flatMap((e) => e.personId ?? []))], eventId);

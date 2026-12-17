@@ -128,7 +128,7 @@ export async function fetchGoogleSheet(link: string): Promise<ArrayBuffer> {
 	const type = res.headers.get('content-type') ?? '';
 	if (!res.ok || type.includes('text/html')) {
 		const share = account
-			? `Das Sheet für ${account} (Betrachter reicht) oder für „Jeder mit dem Link“ freigeben`
+			? `Das Sheet für ${account} (Lesezugriff reicht) oder für „Jeder mit dem Link“ freigeben`
 			: 'Entweder in Google Sheets die Freigabe auf „Jeder mit dem Link“ stellen';
 		throw new Error(
 			`Das Sheet konnte nicht geladen werden. ${share} ` +
@@ -347,11 +347,11 @@ export async function exportToGoogle(eventId: number, link: string, confirmed: b
 	const headers = { authorization: `Bearer ${await googleAccessToken(account, 'https://www.googleapis.com/auth/drive')}` };
 
 	const res = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?supportsAllDrives=true&fields=name,mimeType,capabilities(canEdit),permissions(type)`, { headers });
-	if (res.status === 404) throw new Error(`Das Sheet wurde nicht gefunden. Bitte für ${account} als „Bearbeiter“ freigeben.`);
+	if (res.status === 404) throw new Error(`Das Sheet wurde nicht gefunden. Bitte für ${account} mit Bearbeitungszugriff freigeben.`);
 	if (!res.ok) throw new Error(`Google lehnt den Zugriff ab: ${await googleError(res)}`);
 	const file = (await res.json()) as { name: string; mimeType: string; capabilities?: { canEdit?: boolean }; permissions?: { type: string }[] };
 	if (file.mimeType !== SHEET_MIME) throw new Error('Der Link zeigt nicht auf ein Google Sheet (hochgeladene Excel-Dateien bitte erst in Google Sheets umwandeln).');
-	if (!file.capabilities?.canEdit) throw new Error(`Das Sheet „${file.name}“ ist nur zum Lesen freigegeben. Bitte für ${account} als „Bearbeiter“ freigeben.`);
+	if (!file.capabilities?.canEdit) throw new Error(`Das Sheet „${file.name}“ ist nur zum Lesen freigegeben. Bitte für ${account} mit Bearbeitungszugriff freigeben.`);
 	const info = { name: file.name, isPublic: (file.permissions ?? []).some((p) => p.type === 'anyone') };
 	if (!confirmed) return { ...info, written: false };
 

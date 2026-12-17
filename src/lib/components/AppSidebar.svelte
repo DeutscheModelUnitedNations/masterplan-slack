@@ -74,6 +74,11 @@
 			.map((s) => s[0].toUpperCase())
 			.join('')
 	);
+
+	const carried = $derived.by(() => {
+		const keep = new URLSearchParams([...page.url.searchParams].filter(([k]) => k === 'event' || k === 'tag')).toString();
+		return keep && `?${keep}`;
+	});
 </script>
 
 <aside data-theme="dark" class="bg-base-100 text-base-content flex min-h-full w-72 flex-col gap-4 pt-5 pb-4">
@@ -103,9 +108,9 @@
 				{#each group.items as item (item.id)}
 					{@const active = item.id === view}
 					<li>
-						<!-- Echte Links: URL ändert sich, Zurück-Button und neuer Tab funktionieren; ?event bleibt. -->
+						<!-- Echte Links: URL ändert sich, Zurück-Button und neuer Tab funktionieren; Veranstaltung und Tag bleiben. -->
 						<a
-							href="/{item.id}{page.url.search}"
+							href="/{item.id}{carried}"
 							class="relative {active ? 'menu-active font-bold' : ''}"
 							aria-current={active ? 'page' : undefined}
 						>

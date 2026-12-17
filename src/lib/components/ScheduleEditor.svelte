@@ -15,8 +15,9 @@
 	import SidePanel from './SidePanel.svelte';
 	import DayTabs from './DayTabs.svelte';
 	import { PLANNING_KINDS, type Warning } from '$lib/positions';
-	import { pickInitialDay, todayISO, toISODate } from '$lib/utils/dates';
+	import { todayISO, toISODate } from '$lib/utils/dates';
 	import { leavePanel } from '$lib/utils/panel';
+	import { navigate, param, useDay, useOpen } from '$lib/utils/url.svelte';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
 	import { fetchDays, fetchItems } from '$lib/api/schedule';
@@ -26,7 +27,6 @@
 		locations,
 		groups,
 		eventId,
-		selectedDayId = $bindable(null),
 		refreshKey = 0,
 		live = false,
 		canEdit,
@@ -36,7 +36,6 @@
 		locations: Location[];
 		groups: Group[];
 		eventId: number | null;
-		selectedDayId: number | null;
 		// Hochzaehlen, um Tage/Punkte neu zu laden (z.B. nach einem Import).
 		refreshKey?: number;
 		// Live-Verbindung steht
@@ -46,17 +45,15 @@
 		canSeeWarnings?: boolean;
 	} = $props();
 
+	// Die Seite baut den Editor je Veranstaltung neu auf, `eventId` ändert sich hier also nicht.
 	let days = $state<ScheduleDay[]>([]);
+	const chosen = useDay(() => days);
+	const selectedDayId = $derived(chosen.id);
 	let items = $state<ScheduleItem[]>([]);
 	let loadingItems = $state(false);
 
 	async function loadDays() {
-		const id = eventId;
-		const rows = id ? await fetchDays(id) : [];
-		if (id !== eventId) return;
-		days = rows;
-		if (selectedDayId != null && !days.some((d) => d.id === selectedDayId)) selectedDayId = null;
-		if (selectedDayId == null && days.length > 0) selectedDayId = pickInitialDay(days)!.id;
+		days = eventId ? await fetchDays(eventId) : [];
 	}
 
 	// Beim Nachladen desselben Tages bleibt der Plan stehen; es zählt nur die zuletzt gestartete Abfrage.
@@ -101,15 +98,7 @@
 		plan = { starts: new Map(lage.starts.map((s) => [s.personId, s.locationId])), shuttles: lage.shuttles };
 	}
 
-	$effect(() => {
-		eventId;
-		// Liest und schreibt `days`; ohne untrack liefe der Effekt ohne Veranstaltung endlos.
-		untrack(() => {
-			selectedDayId = null;
-			days = [];
-			loadDays();
-		});
-	});
+	onMount(loadDays);
 	$effect(() => {
 		selectedDayId;
 		refreshKey;
@@ -130,13 +119,14 @@
 
 	// Der andere Tag hat andere Punkte, deshalb vorher das offene Panel schließen (fragt bei Änderungen nach).
 	function selectDay(id: number | null) {
-		if (id !== selectedDayId && leavePanel()) selectedDayId = id;
+		if (id !== selectedDayId && leavePanel()) navigate({ tag: id });
 	}
 
 	// ---- Ansicht ---------------------------------------------------------------
-	let layout = $state<'list' | 'calendar'>('list');
-	onMount(() => {
-		if (localStorage.getItem('ablauf-ansicht') === 'calendar') layout = 'calendar';
+	// Steht immer ausdrücklich in der URL, sonst sähe man beim Öffnen eines Links die eigene Vorliebe.
+	const layout = $derived(param('ansicht') === 'kalender' ? 'calendar' : 'list');
+	$effect(() => {
+		if (!param('ansicht')) navigate({ ansicht: localStorage.getItem('ablauf-ansicht') === 'calendar' ? 'kalender' : 'liste' }, true);
 	});
 	let query = $state('');
 	const nameOf = $derived(new Map(people.map((p) => [p.id, p.name.toLowerCase()])));
@@ -181,14 +171,13 @@
 		savingDay = false;
 		if (!ok) return;
 		await loadDays();
-		if (created != null) selectedDayId = created;
+		if (created != null) navigate({ tag: created });
 	}
 
 	async function removeDay(day: ScheduleDay) {
 		if (!leavePanel()) return;
 		if (!confirm(`„${day.label}“ mit allen Programmpunkten löschen?`)) return;
 		if (!(await act(() => client.mutate.deleteDay({ __args: { id: day.id } })))) return;
-		if (selectedDayId === day.id) selectedDayId = null;
 		await loadDays();
 	}
 
@@ -206,12 +195,18 @@
 		const dayId = item?.dayId ?? selectedDayId;
 		if (dayId == null || !leavePanel()) return;
 		panel = { key: ++panelKey, item, dayId, time };
+		navigate({ offen: item?.id ?? null });
 	}
+	function closeItem() {
+		panel = null;
+		navigate({ offen: null });
+	}
+	useOpen(() => items.filter((i) => i.dayId === selectedDayId), () => panel?.item?.id, (item) => openItem(item));
 
 	async function removeItem(id: number) {
 		if (!confirm('Diesen Programmpunkt löschen?')) return;
 		if (!(await act(() => client.mutate.deleteItem({ __args: { id } })))) return;
-		panel = null;
+		closeItem();
 		await loadItems();
 	}
 </script>
@@ -220,12 +215,15 @@
 	{#if selectedDay}
 		<Segmented
 			label="Ansicht"
-			bind:value={layout}
+			value={layout}
 			options={[
 				{ id: 'list', label: 'Liste', icon: 'fa-list' },
 				{ id: 'calendar', label: 'Kalender', icon: 'fa-calendar-day' }
 			]}
-			onchange={(v) => localStorage.setItem('ablauf-ansicht', v)}
+			onchange={(v) => {
+				localStorage.setItem('ablauf-ansicht', v);
+				navigate({ ansicht: v === 'calendar' ? 'kalender' : 'liste' });
+			}}
 		/>
 		{#if canEdit}
 			<button class="btn btn-primary btn-sm" onclick={() => openItem(null)}>
@@ -357,12 +355,12 @@
 				{people}
 				{groups}
 				{locations}
-				onClose={() => (panel = null)}
+				onClose={closeItem}
 				onSaved={loadItems}
 				onDelete={removeItem}
 			/>
 		{:else if panel.item}
-			<ItemDetails item={panel.item} {people} {locations} onClose={() => (panel = null)} />
+			<ItemDetails item={panel.item} {people} {locations} onClose={closeItem} />
 		{/if}
 	{/key}
 {/if}

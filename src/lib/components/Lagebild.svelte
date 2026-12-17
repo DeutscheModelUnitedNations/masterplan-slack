@@ -4,16 +4,17 @@
 	vom Server) und einmal pro Minute, weil Verspätungen allein durch die Uhrzeit entstehen.
 -->
 <script lang="ts">
-	import { tick, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { fetchDays, fetchItems } from '$lib/api/schedule';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
 	import { ancestry, indexLocations, locationTree } from '$lib/locations';
 	import { plannedEnd, plannedPosition, type Position, type Warning, type WarningPart } from '$lib/positions';
 	import type { ShuttleSlackMode } from '$lib/shuttleSlack';
-	import { parseMinutes, pickInitialDay, toISODate } from '$lib/utils/dates';
+	import { parseMinutes, toISODate } from '$lib/utils/dates';
 	import type { Group, Location, Person, ScheduleDay, ScheduleItem } from '$lib/types';
 	import { leavePanel } from '$lib/utils/panel';
+	import { navigate, param, useDay, useOpen } from '$lib/utils/url.svelte';
 	import DayTabs from './DayTabs.svelte';
 	import DayStarts from './DayStarts.svelte';
 	import ShuttleCard from './ShuttleCard.svelte';
@@ -68,28 +69,34 @@
 	}
 
 	let days = $state<ScheduleDay[]>([]);
-	let dayId = $state<number | null>(null);
+	const chosen = useDay(() => days);
+	const dayId = $derived(chosen.id);
 	const day = $derived(days.find((d) => d.id === dayId) ?? null);
 	let lage = $state<Lage | null>(null);
 	let loadedAt = $state<Date | null>(null);
 	let groupId = $state<number | null>(null);
-	let mode = $state<'now' | 'day' | 'starts'>('now');
+	// Ansicht samt Unteransicht des Tagesverlaufs in einem Parameter; ohne = „Jetzt“
+	const TABS = { plan: 'fahrplan', load: 'belegung', routes: 'wege' } as const;
+	type Tab = keyof typeof TABS;
+	const openTab = $derived((Object.keys(TABS) as Tab[]).find((t) => TABS[t] === param('ansicht')));
+	const dayTab = $derived<Tab>(openTab ?? 'plan');
+	const mode = $derived<'now' | 'day' | 'starts'>(param('ansicht') === 'startorte' ? 'starts' : openTab ? 'day' : 'now');
 	let showSettings = $state(false);
 	function selectDay(id: number | null) {
-		if (id !== dayId && leavePanel()) dayId = id;
+		if (id !== dayId && leavePanel()) navigate({ tag: id });
 	}
 	// Fahrt oder Programmpunkt im Seitenpanel bearbeiten; `all` = alle Punkte des Tages für die Hinweise.
 	function edit(item: ScheduleItem, all: ScheduleItem[] = []) {
 		if (!leavePanel()) return;
 		editingDayItems = all;
 		editing = item;
+		navigate({ offen: item.id });
 	}
 	// Zeitleiste in „Wer ist wo“: gewählte Uhrzeit in Minuten (laut Plan), null = live
 	let scrub = $state<number | null>(null);
 	let editing = $state<ScheduleItem | null>(null);
 	let editingDayItems = $state<ScheduleItem[]>([]);
 	// Tagesverlauf von außen steuern (Links in den Warnungen)
-	let dayTab = $state<'plan' | 'load' | 'routes'>('plan');
 	let daySearch = $state('');
 	let openTrip = $state<number | null>(null);
 
@@ -103,8 +110,7 @@
 	async function follow(w: Warning, part: WarningPart) {
 		if (typeof part === 'string' || !day) return;
 		if ('personId' in part) {
-			mode = 'day';
-			dayTab = 'routes';
+			navigate({ ansicht: TABS.routes });
 			daySearch = part.text;
 			return;
 		}
@@ -117,24 +123,23 @@
 			}
 		}
 		if (!shuttle(part.itemId)) return;
-		mode = 'day';
-		dayTab = 'plan';
 		openTrip = part.itemId;
+		await navigate({ ansicht: TABS.plan });
 		await tick();
 		document.getElementById(`trip-${part.itemId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 	}
 
-	$effect(() => {
-		if (!eventId) return;
-		const id = eventId;
-		days = [];
-		dayId = null;
-		fetchDays(id).then((d) => {
-			if (id !== eventId) return;
-			days = d;
-			dayId = pickInitialDay(d)?.id ?? null;
-		});
+	// Die Seite baut das Lagebild je Veranstaltung neu auf, `eventId` ändert sich hier also nicht.
+	onMount(async () => {
+		if (eventId) days = await fetchDays(eventId);
 	});
+	// Aus einem Link: auch Punkte, die keine Fahrt sind (aus den Warnungen geöffnet).
+	let linked = $state.raw<ScheduleItem[]>([]);
+	$effect(() => {
+		const id = canEditSchedule && param('offen') ? dayId : null;
+		if (id) fetchItems(id, untrack(() => locations)).then((rows) => (linked = rows));
+	});
+	useOpen(() => linked.filter((i) => i.dayId === dayId), () => editing?.id, (item) => edit(item, linked));
 
 	async function load() {
 		const id = dayId;
@@ -331,7 +336,8 @@
 		<div class="flex flex-wrap items-center gap-3">
 			<Segmented
 				label="Ansicht"
-				bind:value={mode}
+				value={mode}
+				onchange={(v) => navigate({ ansicht: v === 'now' ? null : v === 'starts' ? 'startorte' : TABS.plan })}
 				options={[
 					{ id: 'now', label: 'Jetzt' },
 					{ id: 'day', label: 'Tagesverlauf' },
@@ -361,7 +367,7 @@
 				{slackTest}
 				onChange={load}
 				onEditItem={canEditSchedule ? (item) => edit(item) : undefined}
-				bind:tab={dayTab}
+				bind:tab={() => dayTab, (t) => navigate({ ansicht: TABS[t] })}
 				bind:search={daySearch}
 				bind:openTrip
 				now={nowMinutes}
@@ -518,6 +524,7 @@
 		onClose={() => {
 			editing = null;
 			editingDayItems = [];
+			navigate({ offen: null });
 		}}
 		onSaved={load}
 	/>

@@ -5,6 +5,7 @@
 	import { SCOPES, type Location, type Scope } from '$lib/types';
 	import { indexLocations, locationCoords, locationTree, searchLocations } from '$lib/locations';
 	import { leavePanel } from '$lib/utils/panel';
+	import { navigate, useOpen } from '$lib/utils/url.svelte';
 	import LocationMap from './LocationMap.svelte';
 	import LocationPicker from './LocationPicker.svelte';
 	import PageHead from './PageHead.svelte';
@@ -50,9 +51,16 @@
 			lng: loc?.lng ?? null
 		};
 		clean = snapshot(form);
+		navigate({ offen: loc?.id ?? null });
 		results = null;
 		addressQuery = '';
 	}
+
+	function close() {
+		form = null;
+		navigate({ offen: null });
+	}
+	useOpen(() => locations, () => form?.loc?.id, open);
 
 	// ---- Adresssuche ----------------------------------------------------------------
 	let addressQuery = $state('');
@@ -94,7 +102,7 @@
 			if (rank(scope) > rank(before.scope)) await setScope();
 		});
 		// Beim Anlegen kann der Ort trotz Fehler schon da sein; offen lassen hieße doppelt anlegen.
-		if (ok || !loc) form = null;
+		if (ok || !loc) close();
 		saving = false;
 		reload();
 	}
@@ -102,7 +110,7 @@
 	async function remove(loc: Location) {
 		if (!confirm(`„${loc.name}“ löschen? Programmpunkte verlieren dann ihren Ort, Unterorte werden zu eigenständigen Orten.`)) return;
 		if (!(await act(() => client.mutate.deleteLocation({ __args: { id: loc.id } })))) return;
-		form = null;
+		close();
 		reload();
 	}
 </script>
@@ -152,7 +160,7 @@
 
 {#if form}
 	{#key form.loc?.id}
-		<SidePanel title={form.loc?.name ?? 'Neuer Ort'} {dirty} onClose={() => (form = null)}>
+		<SidePanel title={form.loc?.name ?? 'Neuer Ort'} {dirty} onClose={close}>
 			<fieldset class="contents" disabled={!canEdit}>
 				<label class="flex flex-col gap-1">
 					<span class="text-sm font-bold">Name</span>

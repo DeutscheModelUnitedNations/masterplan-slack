@@ -4,6 +4,7 @@
 	import { act } from '$lib/api/call';
 	import { SCOPES, type Group, type Person, type Scope } from '$lib/types';
 	import { leavePanel } from '$lib/utils/panel';
+	import { navigate, useOpen } from '$lib/utils/url.svelte';
 	import PageHead from './PageHead.svelte';
 	import PeoplePicker from './PeoplePicker.svelte';
 	import SidePanel from './SidePanel.svelte';
@@ -37,8 +38,16 @@
 	);
 
 	function open(group: Group | null) {
-		if (leavePanel()) form = { group, name: group?.name ?? '', scope: group?.scope ?? 'event', members: new Set(group?.personIds ?? []) };
+		if (!leavePanel()) return;
+		form = { group, name: group?.name ?? '', scope: group?.scope ?? 'event', members: new Set(group?.personIds ?? []) };
+		navigate({ offen: group?.id ?? null });
 	}
+	function close() {
+		form = null;
+		navigate({ offen: null });
+	}
+	useOpen(() => groups, () => form?.group?.id, open);
+
 	function toggle(id: number) {
 		if (!form) return;
 		const next = new Set(form.members);
@@ -61,7 +70,7 @@
 			if (scope !== (group?.scope ?? 'event')) await client.mutate.setGroupScope({ __args: { id: groupId, scope } });
 		});
 		// Beim Anlegen kann die Gruppe trotz Fehler schon da sein; offen lassen hieße doppelt anlegen.
-		if (ok || !group) form = null;
+		if (ok || !group) close();
 		saving = false;
 		reload();
 	}
@@ -69,7 +78,7 @@
 	async function remove(group: Group) {
 		if (!confirm(`Gruppe „${group.name}“ löschen? Die Personen und ihre Einteilungen bleiben.`)) return;
 		if (!(await act(() => client.mutate.deleteGroup({ __args: { id: group.id } })))) return;
-		form = null;
+		close();
 		reload();
 	}
 </script>
@@ -109,7 +118,7 @@
 
 {#if form}
 	{#key form.group?.id}
-		<SidePanel title={form.group?.name ?? 'Neue Gruppe'} {dirty} onClose={() => (form = null)}>
+		<SidePanel title={form.group?.name ?? 'Neue Gruppe'} {dirty} onClose={close}>
 			<label class="flex flex-col gap-1">
 				<span class="text-sm font-bold">Name</span>
 				<input class="input w-full" placeholder="z.B. GV" bind:value={form.name} disabled={!canEdit} data-autofocus={form.group ? undefined : true} />

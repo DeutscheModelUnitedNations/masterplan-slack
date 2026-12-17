@@ -183,6 +183,7 @@ try {
 	const sRow = sItems.find((i: { id: number }) => i.id === shuttle);
 	check('Fahrer-Markierung bleibt bei erneutem Zuordnen ohne driver', sRow?.fromLocationId === locYear.id && sRow.assignments[0]?.driver === true, sRow);
 	const sMine = (await gql(await login('check.a@example.invalid'), `{ mySchedule }`)).data?.mySchedule;
+	check('Mein Plan: Shuttle nennt, wer fährt', JSON.stringify(sMine?.days?.[0]?.items?.find((i: { id: number }) => i.id === shuttle)?.drivers) === '["Check Person A"]', sMine);
 	const sLabel = sMine?.days?.[0]?.items?.find((i: { id: number }) => i.id === shuttle)?.locationLabel;
 	check('Mein Plan: Shuttle als „Start → Ziel“', sLabel === 'Check-Ort Jahrgang → Check-Ort Jahrgang › Check-Ort Veranstaltung', sLabel);
 
@@ -291,7 +292,7 @@ try {
 		)?.messageBody as string;
 	};
 	check('Slack: Fahrer:in sieht Mitfahrende (Auswahl „roles“)', (await body('roles'))?.includes('Mitfahrende: Check Person C'), await body('roles'));
-	check('Slack: Standard zeigt Fahrer:innen und Mitfahrende', (await body('all'))?.includes('Fahrer: Check Person A; Mitfahrende: Check Person C'), await body('all'));
+	check('Slack: Standard zeigt Fahrer:innen und Mitfahrende', (await body('all'))?.includes('Am Steuer: Check Person A; Mitfahrende: Check Person C'), await body('all'));
 	check('Slack: „Nur die Zeile“ ohne Namen', !(await body('line'))?.includes('Fahrer:'), await body('line'));
 	check(
 		'Slack: unbekannte Shuttle-Auswahl wird verweigert',

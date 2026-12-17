@@ -5,7 +5,7 @@ Eine SvelteKit-Anwendung für DMUN e.V., die aus einem zentral gepflegten
 ihn per Slack-Direktnachricht verschickt. Admins pflegen Personen, Tage und
 Programmpunkte direkt in der App (Daten liegen in PostgreSQL), prüfen die
 Slack-Treffer und versenden alles in einem Durchgang. Alle anderen
-eingeloggten Nutzer sehen ausschließlich ihren eigenen Zeitplan.
+eingeloggten Personen sehen ausschließlich ihren eigenen Zeitplan.
 
 ---
 
@@ -19,9 +19,9 @@ eingeloggten Nutzer sehen ausschließlich ihren eigenen Zeitplan.
    (Uhrzeit, Programmpunkt, Location) und wer daran teilnimmt.
 4. **Pro Person eine Nachricht bauen** – aus allen Programmpunkten, denen die
    jeweilige Person zugeordnet ist.
-5. **Slack-Empfänger zuordnen** – über einen Namens-Abgleich, mit Anzeige der
+5. **Slack-Konten zuordnen** – über einen Namens-Abgleich, mit Anzeige der
    Treffergüte und manueller Korrekturmöglichkeit.
-6. **Versenden** – als Slack-DM an die echten Nutzer oder testweise an einen
+6. **Versenden** – als Slack-DM an die Personen selbst oder testweise an einen
    Test-Channel.
 
 Nicht-Admins sehen beim Login stattdessen nur „Mein Plan“: eine
@@ -59,6 +59,9 @@ sichtbar sind.
 **Bearbeitet wird überall gleich:** Ein Klick auf eine Zeile öffnet rechts eine Leiste, die Liste
 bleibt daneben sichtbar (auf dem Handy füllt die Leiste den Bildschirm). Esc schließt sie; bei
 ungespeicherten Änderungen fragt die App nach, auch beim Wechsel der Seite oder Veranstaltung.
+
+**Links:** Seite, Veranstaltung, Tag, Ansicht und der geöffnete Eintrag stehen in der URL. Links lassen
+sich also teilen, und Zurück/Vorwärts funktionieren. Was jemand sieht, entscheiden weiter die Berechtigungen.
 
 ---
 
@@ -127,7 +130,7 @@ Nur ohne Treffer per E-Mail zählt der Name. Gesendet wird an die Slack-ID; habe
 denselben Namen, steht in der Auswahl die E-Mail dahinter.
 
 ### Intelligenter Namens-Abgleich (Slack)
-Die Zuordnung Personen-Name → Slack-Nutzer läuft über einen normalisierten,
+Die Zuordnung Personen-Name → Slack-Konto läuft über einen normalisierten,
 token-sortierten **Jaro-Winkler-Vergleich** kombiniert mit einer
 Token-Überschneidung. Damit werden zuverlässig erkannt: vertauschte
 Reihenfolge, fehlende Zweit-/Mittelnamen, Umlaute/Akzente, kleinere
@@ -140,13 +143,13 @@ farbige Bewertung:
 - 🟡 **Unsicher** (75–89 %) – bitte kurz prüfen
 - 🔴 **Kein guter Treffer** (< 75 %)
 
-Der Slack-Empfänger lässt sich pro Person über ein durchsuchbares Feld
+Das Slack-Konto lässt sich pro Person über ein durchsuchbares Feld
 manuell korrigieren.
 
 ### Nachrichten prüfen
-Jede Person ist eine Zeile mit Empfänger und Treffergüte; aufgeklappt zeigt sie die
-Nachricht als Klartext und das Empfänger-Feld. Das Häkchen schließt sie vom Versand aus.
-Filter zeigen nur, was Aufmerksamkeit braucht: **Empfänger prüfen**, **Leerer Tag**,
+Jede Person ist eine Zeile mit Slack-Konto und Treffergüte; aufgeklappt zeigt sie die
+Nachricht als Klartext und das Feld für das Slack-Konto. Das Häkchen schließt sie vom Versand aus.
+Filter zeigen nur, was Aufmerksamkeit braucht: **Zuordnung prüfen**, **Leerer Tag**,
 **Ausgeschlossen**. Die Liste gilt für den gewählten Tag und Workspace und wird bei
 einem Wechsel verworfen.
 
@@ -173,7 +176,8 @@ Sind Personen zur gleichen Zeit für zwei Termine eingeteilt, melden Lagebild un
 
 ### Team-Info
 Ist bei einem Programmpunkt **Team-Info** eingeschaltet, sehen alle Eingeteilten, wer noch dabei
-ist: in der Slack-Nachricht und in „Mein Plan“. Ohne Team-Info liefert der Server dort keine Namen.
+ist: in der Slack-Nachricht und in „Mein Plan“. Ohne Team-Info liefert der Server dort keine Namen;
+nur bei Shuttles steht immer dabei, wer fährt.
 
 ### Gleichzeitig bearbeiten
 Hat jemand einen Programmpunkt gespeichert, während er bei dir offen war, wird deine Version nicht
@@ -187,11 +191,11 @@ Die App merkt sich pro Person und Tag, welcher Plan zuletzt verschickt wurde. Mi
 deren Plan sich seitdem geändert hat (Uhrzeit, Programmpunkt, Ort, Fahrer:innen, neu,
 entfällt), z.B. „Uhrzeit: 08:30 statt 08:00“. Andere Mitfahrende zählen nicht als Änderung.
 Wer noch nie etwas bekommen hat, bekommt den ganzen Plan. Test-Channel und echter Versand
-haben getrennte Stände: Ein Test ändert nichts daran, was echte Empfänger noch bekommen.
+haben getrennte Stände: Ein Test ändert nichts daran, was die Personen selbst noch bekommen.
 
 ### Sicherheitsabfrage vor echtem Versand
 Das Ziel steht unten neben dem Senden-Knopf. Voreingestellt ist **„Test-Channel“**; bei
-**„Echte Empfänger“** erscheint vor dem Versand eine **Bestätigungsabfrage** mit Übersicht (Anzahl sicherer,
+**„Direktnachrichten“** erscheint vor dem Versand eine **Bestätigungsabfrage** mit Übersicht (Anzahl sicherer,
 unsicherer, schlechter Treffer und leerer Zeitpläne).
 
 ### Mehrere Workspaces
@@ -332,7 +336,7 @@ also z.B. als Vorlage für eine neue Veranstaltung wieder importieren
 (Export → Import → Export ergibt dieselbe Datei).
 
 Mit dem Service-Account geht der Export auch **direkt in ein vorhandenes Google Sheet**: das Sheet
-für `GOOGLEAUTH_EMAIL` als *Bearbeiter* freigeben und den Link einfügen. Nach einer Rückfrage wird
+für `GOOGLEAUTH_EMAIL` mit Bearbeitungszugriff freigeben und den Link einfügen. Nach einer Rückfrage wird
 der **ganze Inhalt ersetzt**. Im Google-Cloud-Projekt des Service-Accounts muss dafür die
 *Google Drive API* eingeschaltet sein.
 

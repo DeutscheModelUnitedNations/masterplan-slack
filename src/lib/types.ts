@@ -143,6 +143,8 @@ export interface ScheduleItem {
 	teamInfo: boolean;
 	// Nur in „Mein Plan“ und nur bei Team-Info: wer außer einem selbst eingeteilt ist
 	team?: string[];
+	// Nur in „Mein Plan“ und nur bei Shuttles: Namen der Fahrer:innen
+	drivers?: string[];
 	// Hinweis (nur zur Info) statt Termin; Shuttles sind immer Termine
 	info: boolean;
 	sortOrder: number;

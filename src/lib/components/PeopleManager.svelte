@@ -5,6 +5,7 @@
 	import type { Group, Person } from '$lib/types';
 	import { expectedLocalPart, nameSimilarity } from '$lib/matching';
 	import { leavePanel } from '$lib/utils/panel';
+	import { navigate, useOpen } from '$lib/utils/url.svelte';
 	import PageHead from './PageHead.svelte';
 	import Segmented from './Segmented.svelte';
 	import SidePanel from './SidePanel.svelte';
@@ -50,7 +51,14 @@
 		if (!leavePanel()) return;
 		mergeIntoId = null;
 		form = { person, name: person?.name ?? '', email: person?.email ?? '' };
+		navigate({ offen: person?.id ?? null });
 	}
+
+	function close() {
+		form = null;
+		navigate({ offen: null });
+	}
+	useOpen(() => (canEdit ? people : []), () => form?.person?.id, open);
 
 	async function save() {
 		if (!form?.name.trim() || !eventId || !emailValid || saving) return;
@@ -62,7 +70,7 @@
 			if (person) await client.mutate.updatePerson({ __args: { id: person.id, ...input } });
 			else await client.mutate.createPerson({ __args: { eventId: id, ...input }, id: true });
 		});
-		if (ok) form = null;
+		if (ok) close();
 		saving = false;
 		if (ok) reload();
 	}
@@ -70,7 +78,7 @@
 	async function remove(person: Person) {
 		if (!confirm(`„${person.name}“ löschen? Alle Einteilungen im Ablaufplan gehen dabei verloren.`)) return;
 		if (!(await act(() => client.mutate.deletePerson({ __args: { id: person.id } })))) return;
-		form = null;
+		close();
 		reload();
 	}
 
@@ -91,7 +99,7 @@
 		if (!target) return;
 		if (!confirm(`„${source.name}“ in „${target.name}“ zusammenführen? Einteilungen und Gruppen gehen auf „${target.name}“ über, „${source.name}“ wird gelöscht.`)) return;
 		if (!(await act(() => client.mutate.mergePerson({ __args: { id: source.id, intoId: target.id } })))) return;
-		form = null;
+		close();
 		reload();
 	}
 </script>
@@ -161,7 +169,7 @@
 
 {#if form}
 	{#key form.person?.id}
-		<SidePanel title={form.person?.name ?? 'Neue Person'} {dirty} onClose={() => (form = null)}>
+		<SidePanel title={form.person?.name ?? 'Neue Person'} {dirty} onClose={close}>
 			<label class="flex flex-col gap-1">
 				<span class="text-sm font-bold">Name</span>
 				<input class="input w-full" bind:value={form.name} data-autofocus onkeydown={(e) => e.key === 'Enter' && save()} />

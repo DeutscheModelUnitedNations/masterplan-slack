@@ -9,6 +9,7 @@
 	import { client } from '$lib/api/rumbleClient/client';
 	import { errorMessage } from '$lib/api/call';
 	import { leavePanel } from '$lib/utils/panel';
+	import { navigate, useOpen } from '$lib/utils/url.svelte';
 	import PageHead from './PageHead.svelte';
 	import SidePanel from './SidePanel.svelte';
 
@@ -68,10 +69,17 @@
 		if (!leavePanel()) return;
 		form = next;
 		clean = JSON.stringify(next);
+		navigate({ offen: next.type === 'role' ? next.id : null });
 		error = '';
 	}
 	const openRole = (role: Role | null) => open({ type: 'role', id: role?.id ?? null, name: role?.name ?? '', permissions: [...(role?.permissions ?? [])] });
 	const openAssign = () => open({ type: 'assign', email: '', roleId: null, scope: scopes[0]?.id ?? '' });
+
+	function close() {
+		form = null;
+		navigate({ offen: null });
+	}
+	useOpen(() => (editRoles ? roles : []), () => (form?.type === 'role' ? form.id : null), openRole);
 
 	async function saveRole() {
 		if (form?.type !== 'role') return;
@@ -80,16 +88,16 @@
 			if (id == null) await client.mutate.createRole({ __args: { name, permissions }, id: true });
 			else await client.mutate.updateRole({ __args: { id, name, permissions } });
 		});
-		if (ok) form = null;
+		if (ok) close();
 	}
 	async function removeRole(id: number, name: string) {
 		if (!confirm(`Rolle „${name}“ und alle ihre Zuweisungen löschen?`)) return;
-		if (await call(() => client.mutate.deleteRole({ __args: { id } }))) form = null;
+		if (await call(() => client.mutate.deleteRole({ __args: { id } }))) close();
 	}
 	async function saveAssignment() {
 		if (form?.type !== 'assign' || form.roleId == null) return;
 		const { email, roleId, scope } = form;
-		if (await call(() => client.mutate.createRoleAssignment({ __args: { email, roleId, editionId: scope ? Number(scope) : null }, id: true }))) form = null;
+		if (await call(() => client.mutate.createRoleAssignment({ __args: { email, roleId, editionId: scope ? Number(scope) : null }, id: true }))) close();
 	}
 	function removeAssignment(a: RoleAssignment) {
 		if (confirm(`${a.email} die Rolle „${roleName(a.roleId)}“ (${scopeName(a.editionId)}) entziehen?`)) call(() => client.mutate.deleteRoleAssignment({ __args: { id: a.id } }));
@@ -171,7 +179,7 @@
 
 {#if form}
 	{#key form.type === 'role' ? form.id : 'assign'}
-		<SidePanel title={form.type === 'assign' ? 'Rolle zuweisen' : form.id == null ? 'Neue Rolle' : form.name || 'Rolle'} {dirty} onClose={() => (form = null)}>
+		<SidePanel title={form.type === 'assign' ? 'Rolle zuweisen' : form.id == null ? 'Neue Rolle' : form.name || 'Rolle'} {dirty} onClose={close}>
 			{#if error}<p class="bg-error/15 px-4 py-3 text-sm" role="alert">{error}</p>{/if}
 			{#if form.type === 'assign'}
 				<label class="flex flex-col gap-1">

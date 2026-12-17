@@ -137,6 +137,7 @@
 		</div>
 	{/if}
 
+	{#if item.drivers?.length}<p class="text-sm"><span class="opacity-70">{item.drivers.length === 1 ? 'Fahrer:in' : 'Fahrer:innen'}:</span> <strong>{item.drivers.join(', ')}</strong></p>{/if}
 	{#if item.team?.length}<p class="text-sm"><span class="opacity-70">Mit</span> {item.team.join(', ')}</p>{/if}
 
 	{#if driver}
