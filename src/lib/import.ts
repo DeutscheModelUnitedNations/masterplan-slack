@@ -233,7 +233,7 @@ export function isAssigned(raw: string): boolean {
 }
 
 // „F“ = fährt; gilt nur in Zeilen mit Startort.
-const isDriver = (raw: string) => /^(f|fahrer|fahrerin|fahrer:in)$/i.test(raw.trim());
+const isDriver = (raw: string) => /^(f|fahrer|fahrerin|fahrer[:*]in)$/i.test(raw.trim());
 
 function splitList(raw: string): string[] {
 	return raw

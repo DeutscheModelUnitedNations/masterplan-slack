@@ -184,7 +184,7 @@ export const scheduleAssignments = snakeCase.table(
 		personId: integer()
 			.notNull()
 			.references(() => people.id, { onDelete: 'cascade' }),
-		// Nur bei Shuttles: fährt (eine:r von mehreren Fahrer:innen). Fahrer:innen ziehen mit um wie Mitfahrende.
+		// Nur bei Shuttles: fährt (eine:r von mehreren Fahrer*innen). Fahrer*innen ziehen mit um wie Mitfahrende.
 		driver: boolean().notNull().default(false),
 		// Shuttle: „nicht mitgefahren“ - die Person bleibt, wo sie war.
 		missed: boolean().notNull().default(false),

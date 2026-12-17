@@ -53,8 +53,8 @@ export async function copyDayStarts(fromDayId: number, toDayId: number): Promise
 }
 
 // ---- Status -----------------------------------------------------------------------
-// Wer was darf, entscheidet shuttleAccess: shuttles.edit alles, Fahrer:innen (über die exakt
-// hinterlegte Login-E-Mail, wie „Mein Plan“) ihr eigenes Shuttle, Mitfahrende nur „losgefahren“ und „angekommen“ setzen.
+// Wer was darf, entscheidet shuttleAccess: shuttles.edit alles, Eingeteilte (über die exakt
+// hinterlegte Login-E-Mail, wie „Mein Plan“) ihr eigenes Shuttle, nur keine Personen entfernen.
 
 export interface ShuttleAccess {
 	item: typeof scheduleItems.$inferSelect;
@@ -130,7 +130,7 @@ export async function listShuttles(dayId: number): Promise<ScheduleItem[]> {
 	return (await listItems([dayId])).filter(isShuttle);
 }
 
-// Alle Namen des Jahrgangs (für „Person hinzufügen“ durch Fahrer:innen - nur Namen) und, wer zur
+// Alle Namen des Jahrgangs (für „Person hinzufügen“ durch Eingeteilte - nur Namen) und, wer zur
 // gleichen Zeit schon in einem anderen Shuttle sitzt.
 export async function shuttlePeople(item: ShuttleAccess['item']): Promise<{ id: number; name: string; busy: string | null }[]> {
 	const [persons, others] = await Promise.all([listPeople(item.eventId), listShuttles(item.dayId)]);
@@ -189,7 +189,7 @@ export async function loadSituation(dayId: number, now: Now) {
 	return { eventId, persons, index, dayItems, lateMinutes: event.lateMinutes, positions, dayStarts, warnings: warnings.map((w) => ({ ...w, muted: muted.has(w.key) })) };
 }
 
-// Wer ist laut Lagebild gerade am Startort des Shuttles? Ohne Ortsnamen, weil auch Fahrer:innen das sehen.
+// Wer ist laut Lagebild gerade am Startort des Shuttles? Ohne Ortsnamen, weil alle Eingeteilten das sehen.
 export async function whoIsHere(item: ShuttleAccess['item'], now: Now): Promise<Map<number, 'here' | 'away' | 'unknown'>> {
 	const { positions, index } = await loadSituation(item.dayId, now);
 	return new Map(
@@ -210,7 +210,7 @@ export async function lagebild(dayId: number, now: Now): Promise<Lagebild> {
 	};
 }
 
-// „Person hinzufügen“ (Fahrer:in/Shuttle-Rolle): markiert als nachträglich; schon Eingeplante bleiben unverändert.
+// „Person hinzufügen“ (Eingeteilte/Shuttle-Rolle): markiert als nachträglich; schon Eingeplante bleiben unverändert.
 export async function addPassengerLive(itemId: number, personId: number): Promise<void> {
 	await db.insert(scheduleAssignments).values({ itemId, personId, addedLive: true }).onConflictDoNothing();
 }

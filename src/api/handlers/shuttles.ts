@@ -194,7 +194,7 @@ schemaBuilder.mutationFields((t) => {
 				return true;
 			}
 		}),
-		// Hinzufügen dürfen auch Fahrer:innen, entfernen nur shuttles.edit.
+		// Hinzufügen dürfen auch alle Eingeteilten, entfernen nur shuttles.edit.
 		setShuttlePassenger: t.field({
 			type: 'Boolean',
 			args: { itemId: id(), personId: id(), assigned: t.arg.boolean({ required: true }) },

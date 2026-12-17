@@ -4,7 +4,7 @@
 // Wo eine Person ist, bestimmen ihre Shuttles, nicht ihre Termine:
 //   Tagesbeginn = Startort des Tages, sonst Ende des Vortags, sonst Start des ersten Shuttles.
 //   Danach die Shuttles des Tages in Zeitreihenfolge: angekommen = am Ziel, losgefahren = unterwegs,
-//   „nicht mitgefahren“ = bleibt, wo sie war. Fahrer:innen zählen wie Mitfahrende.
+//   „nicht mitgefahren“ = bleibt, wo sie war. Fahrer*innen zählen wie Mitfahrende.
 // „Geplant“ nimmt an, dass jedes Shuttle wie geplant fährt; „live“ folgt dem abgehakten Status.
 import { ancestry, locationPath, sameOrNested, type LocationIndex } from './locations';
 import { isShuttle, overlaps } from './shuttles';

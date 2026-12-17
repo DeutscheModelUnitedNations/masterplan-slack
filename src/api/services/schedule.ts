@@ -231,7 +231,7 @@ export async function deleteItem(id: number): Promise<void> {
 	await db.delete(scheduleItems).where(eq(scheduleItems.id, id));
 }
 
-// driver weggelassen: bestehende Markierung bleibt (bzw. neu: keine Fahrer:in).
+// driver weggelassen: bestehende Markierung bleibt (bzw. neu: keine Fahrer*in).
 export async function setAssignment(itemId: number, personId: number, assigned: boolean, driver?: boolean | null, q: Executor = db): Promise<void> {
 	if (assigned && driver != null)
 		await q
@@ -272,7 +272,7 @@ const planRows = (items: ScheduleItem[], personId: number, nameOf: Map<number, s
 		time: timeLabel(i),
 		title: shownTitle(i),
 		location: i.locationLabel ?? '',
-		// Nur, wenn die Nachricht die Fahrer:innen nennt
+		// Nur, wenn die Nachricht die Fahrer*innen nennt
 		drivers: isShuttle(i) && shuttleDetailText(i, personId, i.shuttleDetail, () => 'x').startsWith('Fahrer*') ? i.driverIds.map((id) => nameOf.get(id)).filter(Boolean).join(', ') : ''
 	}));
 

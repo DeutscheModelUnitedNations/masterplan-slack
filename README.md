@@ -98,7 +98,7 @@ anklicken; `admin@dev.test` ist Global Admin, die übrigen über die Ansicht
   vergeben, die er/sie im jeweiligen Geltungsbereich nicht selbst hat.
 - **Alle** sehen außerdem ihren eigenen Zeitplan, zugeordnet über ihre
   Login-E-Mail (siehe unten). Wer keine Rolle hat, sieht nur den.
-- **Fahrer:innen und Mitfahrende** brauchen keine Rolle: Wer in einem Shuttle
+- **Fahrer\*innen und Mitfahrende** brauchen keine Rolle: Wer in einem Shuttle
   eingeteilt ist (über die exakt hinterlegte Login-E-Mail), kann es in „Mein Plan“
   als losgefahren/angekommen abhaken und das zurücknehmen, „nicht mitgefahren“ setzen und Personen
   hinzufügen (sieht dafür alle Namen des Jahrgangs, keine E-Mails).
@@ -186,7 +186,7 @@ Eingaben. Gespeichert wird nur die letzte Änderung je Punkt, es gibt keinen Ver
 ### Nur Änderungen versenden
 Die App merkt sich pro Person und Tag, welcher Plan zuletzt verschickt wurde. Mit
 **„Nur Änderungen“** entstehen nur Nachrichten für Personen,
-deren Plan sich seitdem geändert hat (Uhrzeit, Programmpunkt, Ort, Fahrer:innen, neu,
+deren Plan sich seitdem geändert hat (Uhrzeit, Programmpunkt, Ort, Fahrer\*innen, neu,
 entfällt), z.B. „Uhrzeit: 08:30 statt 08:00“. Andere Mitfahrende zählen nicht als Änderung.
 Wer noch nie etwas bekommen hat, bekommt den ganzen Plan. Test-Channel und echter Versand
 haben getrennte Stände: Ein Test ändert nichts daran, was die Personen selbst noch bekommen.
@@ -220,7 +220,7 @@ der übergeordnete Ort in der Spalte „Übergeordnet“.
 ### Shuttles & Lagebild
 Ein **Shuttle** ist ein Programmpunkt mit Startort (Art „Shuttle“ beim
 Bearbeiten: Start und Ziel). Eingeteilt werden Mitfahrende und ein oder mehrere
-**Fahrer:innen** (Lenkrad-Symbol); der Editor zählt live mit und markiert
+**Fahrer\*innen** (Lenkrad-Symbol); der Editor zählt live mit und markiert
 Personen, die zur gleichen Zeit schon in einem anderen Shuttle sitzen.
 
 **Wo jemand ist, bestimmen die Shuttles, nicht die Termine:** Jeder Tag beginnt am
@@ -228,7 +228,7 @@ Personen, die zur gleichen Zeit schon in einem anderen Shuttle sitzen.
 einem anderen Tag kopierbar), sonst dort, wo sie am Vortag aufgehört hat, sonst
 am Start ihres ersten Shuttles. Danach zählt der abgehakte Status: angekommen =
 am Ziel, losgefahren = unterwegs, „nicht mitgefahren“ = bleibt, wo sie war.
-Fahrer:innen ziehen mit um wie Mitfahrende (Leerfahrten als eigenes Shuttle).
+Fahrer\*innen ziehen mit um wie Mitfahrende (Leerfahrten als eigenes Shuttle).
 
 Das **Lagebild** (`shuttles.read`) zeigt pro Ort (mit Unterorten), wer dort ist,
 wer unterwegs ist und wer nicht erfasst ist, filterbar nach Gruppe, und
@@ -248,7 +248,7 @@ Dazu **Warnungen**:
 Warnungen lassen sich einzeln **stummschalten** (`shuttles.edit`); ändern sich die
 beteiligten Daten, erscheint die Warnung wieder. Planungswarnungen zeigt auch
 der Ablaufplan-Editor. Pro Shuttle legt „In der Slack-Nachricht“ fest, ob die
-Nachricht Fahrer:innen und Mitfahrende nennt (Standard: beide für alle).
+Nachricht Fahrer\*innen und Mitfahrende nennt (Standard: beide für alle).
 
 #### Slack-Nachrichten zu Fahrten
 Im Lagebild einschaltbar (braucht `shuttles.edit` **und** `slack.send_live`, pro
@@ -303,7 +303,7 @@ gleichen Format wie die bisherigen Google Sheets:
   `Programmpunkt`, `Ort`, `Team Info`, optional `Datum`, `Zeit-Hinweis` und `Tagesname`), danach
   **eine Spalte pro Person** mit `1` (oder `x`) für "nimmt teil". Spalten wie
   `Summe`, `Mapping` oder `Gruppe` zählen nicht als Person.
-- **Fahrten** haben zusätzlich einen `Startort` (`Ort` ist das Ziel), Fahrer:innen stehen als `F`
+- **Fahrten** haben zusätzlich einen `Startort` (`Ort` ist das Ziel), Fahrer\*innen stehen als `F`
   statt `1`. Optional `Fahrt-Details` (`line`, `driver`, `roles`, `all`).
 - gleichnamige Orte mit Pfad: `Landtag › Plenarsaal`.
 - eine Spalte `Mapping`/`Gruppe` im Tagesblatt wie im alten Tool: dort

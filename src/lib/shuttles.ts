@@ -45,9 +45,9 @@ export function delayText(item: Pick<ScheduleItem, 'time' | 'endTime' | 'delayMi
 export type ShuttleDetail = ScheduleItem['shuttleDetail'];
 export const SHUTTLE_DETAILS: { id: ShuttleDetail; label: string }[] = [
 	{ id: 'line', label: 'Nur die Zeile' },
-	{ id: 'driver', label: 'Zeile + Fahrer:innen' },
-	{ id: 'roles', label: 'Mitfahrende sehen Fahrer:innen, Fahrer:innen sehen Mitfahrende' },
-	{ id: 'all', label: 'Fahrer:innen + alle Mitfahrenden für alle' }
+	{ id: 'driver', label: 'Zeile + Fahrer*innen' },
+	{ id: 'roles', label: 'Mitfahrende sehen Fahrer*innen, Fahrer*innen sehen Mitfahrende' },
+	{ id: 'all', label: 'Fahrer*innen + alle Mitfahrenden für alle' }
 ];
 export const DEFAULT_SHUTTLE_DETAIL: ShuttleDetail = 'all';
 
