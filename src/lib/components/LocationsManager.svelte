@@ -123,21 +123,22 @@
 			<i class="fa-solid fa-magnifying-glass opacity-50" aria-hidden="true"></i>
 			<input type="search" placeholder="Ort suchen" aria-label="Ort suchen" bind:value={query} />
 		</label>
-		<ul class="border-base-300/70 border-t">
+		<div class="@container">
+		<ul class="border-base-300/70 gap-x-8 border-t @4xl:columns-2">
 			{#each rows as { loc, depth, path } (loc.id)}
 				{@const on = form?.loc?.id === loc.id}
 				{@const pos = position(loc)}
-				<li class="border-base-300/70 border-b">
+				<li class="border-base-300/70 break-inside-avoid border-b">
 					<button
 						type="button"
-						class="hover:bg-base-200 relative grid w-full cursor-pointer items-baseline gap-x-6 py-2.5 pr-3 pl-5 text-left sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] {on ? 'bg-base-200' : ''}"
+						class="hover:bg-base-200 relative grid w-full cursor-pointer grid-cols-2 items-baseline gap-x-3 py-1 text-sm leading-5 pointer-coarse:py-2.5 pr-2 pl-3 text-left sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] {on ? 'bg-base-200' : ''}"
 						onclick={() => open(loc)}
 					>
-						{#if on}<span aria-hidden="true" class="bg-accent absolute inset-y-2 left-1 w-1.5 rounded-full"></span>{/if}
+						{#if on}<span aria-hidden="true" class="bg-accent absolute inset-y-1 left-0.5 w-1.5 rounded-full"></span>{/if}
 						<span class="truncate {depth ? '' : 'font-medium'}" style:padding-left="{depth * 1.25}rem">
 							{#if depth}<span class="border-base-content/40 mr-2 mb-1 inline-block h-2.5 w-2 border-b border-l" aria-hidden="true"></span>{/if}{path}
 						</span>
-						<span class="truncate text-sm {pos.missing ? 'text-caution' : 'text-base-content/70'}">{pos.text}</span>
+						<span class="truncate {pos.missing ? 'text-caution' : 'text-base-content/70'}">{pos.text}</span>
 						{#if loc.scope !== 'event'}<span class="badge badge-ghost badge-sm">{scopeLabel(loc.scope)}</span>{/if}
 					</button>
 				</li>
@@ -145,6 +146,7 @@
 				<li class="text-base-content/70 border-base-300/70 border-b py-6 text-sm">Kein Ort gefunden.</li>
 			{/each}
 		</ul>
+		</div>
 	</div>
 {/if}
 

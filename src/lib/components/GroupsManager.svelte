@@ -91,15 +91,15 @@
 			<li class="border-base-300/70 border-b">
 				<button
 					type="button"
-					class="hover:bg-base-200 relative grid w-full cursor-pointer grid-cols-[2.5rem_minmax(0,1fr)] items-baseline gap-x-4 py-3 pr-3 pl-5 text-left sm:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,2fr)_auto] {on
+					class="hover:bg-base-200 relative grid w-full cursor-pointer grid-cols-[1.5rem_minmax(0,1fr)] items-baseline gap-x-3 py-1 text-sm leading-5 pointer-coarse:py-2.5 pr-2 pl-3 text-left sm:grid-cols-[1.5rem_minmax(0,12rem)_minmax(0,1fr)_auto] {on
 						? 'bg-base-200'
 						: ''}"
 					onclick={() => open(group)}
 				>
-					{#if on}<span aria-hidden="true" class="bg-accent absolute inset-y-2 left-1 w-1.5 rounded-full"></span>{/if}
-					<span class="text-right text-xl font-light tabular-nums">{group.personIds.length}<span class="sr-only"> Personen</span></span>
+					{#if on}<span aria-hidden="true" class="bg-accent absolute inset-y-1 left-0.5 w-1.5 rounded-full"></span>{/if}
+					<span class="text-right font-bold tabular-nums">{group.personIds.length}<span class="sr-only"> Personen</span></span>
 					<span class="truncate font-medium">{group.name}</span>
-					<span class="text-base-content/70 col-start-2 truncate text-sm sm:col-start-3">{names(group) || 'Noch niemand'}</span>
+					<span class="text-base-content/70 col-start-2 truncate sm:col-start-3">{names(group) || 'Noch niemand'}</span>
 					{#if group.scope !== 'event'}<span class="badge badge-ghost badge-sm col-start-2 sm:col-start-4">{scopeLabel(group.scope)}</span>{/if}
 				</button>
 			</li>

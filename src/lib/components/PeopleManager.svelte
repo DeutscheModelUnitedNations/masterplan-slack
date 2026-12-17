@@ -127,33 +127,35 @@
 			{/if}
 		</div>
 
-		<ul class="border-base-300/70 border-t">
+		<div class="@container">
+		<ul class="border-base-300/70 gap-x-8 border-t @4xl:columns-2">
 			{#each shown as p (p.id)}
 				{@const on = form?.person?.id === p.id}
-				<li class="border-base-300/70 border-b">
+				<li class="border-base-300/70 break-inside-avoid border-b">
 					<svelte:element
 						this={canEdit ? 'button' : 'div'}
-						class="relative grid w-full gap-x-6 py-2.5 pr-3 pl-5 text-left sm:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1.5fr)] {on ? 'bg-base-200' : ''} {canEdit
+						class="relative grid w-full grid-cols-2 gap-x-3 py-1 text-sm leading-5 pointer-coarse:py-2.5 pr-2 pl-3 text-left sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,0.6fr)] {on ? 'bg-base-200' : ''} {canEdit
 							? 'hover:bg-base-200 cursor-pointer'
 							: ''}"
 						role={canEdit ? 'button' : undefined}
 						type={canEdit ? 'button' : undefined}
 						onclick={canEdit ? () => open(p) : undefined}
 					>
-						{#if on}<span aria-hidden="true" class="bg-accent absolute inset-y-2 left-1 w-1.5 rounded-full"></span>{/if}
+						{#if on}<span aria-hidden="true" class="bg-accent absolute inset-y-1 left-0.5 w-1.5 rounded-full"></span>{/if}
 						<span class="truncate font-medium">{p.name}</span>
 						{#if p.email}
-							<span class="text-base-content/75 truncate text-sm leading-6">{p.email}</span>
+							<span class="text-base-content/75 truncate">{p.email}</span>
 						{:else}
-							<span class="text-caution text-sm leading-6">E-Mail fehlt</span>
+							<span class="text-caution">E-Mail fehlt</span>
 						{/if}
-						<span class="text-base-content/70 truncate text-sm leading-6">{groupsOf(p.id)}</span>
+						<span class="text-base-content/70 col-span-2 truncate empty:hidden sm:col-span-1">{groupsOf(p.id)}</span>
 					</svelte:element>
 				</li>
 			{:else}
 				<li class="text-base-content/70 border-base-300/70 border-b py-6 text-sm">Niemand gefunden.</li>
 			{/each}
 		</ul>
+		</div>
 	</div>
 {/if}
 
