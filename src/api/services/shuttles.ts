@@ -1,7 +1,7 @@
 // Shuttles: Startorte pro Tag, Status (losgefahren/angekommen/nicht mitgefahren), Lagebild.
 import { error } from '@sveltejs/kit';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { indexLocations } from '$lib/locations';
+import { indexLocations, sameOrNested } from '$lib/locations';
 import { can, type Access } from '$lib/permissions';
 import { situation, type DayInput, type Now, type Position, type Warning } from '$lib/positions';
 import { isShuttle, overlaps } from '$lib/shuttles';
@@ -152,15 +152,14 @@ export function parseNow(date: unknown, minutes: unknown): Now {
 
 // Ganze Veranstaltung laden: der Tagesbeginn hängt am Ende des Vortags.
 // ponytail: alles pro Abruf neu berechnet; bei vielen hundert Personen und Polling ggf. cachen.
-export async function lagebild(dayId: number, now: Now): Promise<Lagebild> {
+async function loadSituation(dayId: number, now: Now) {
 	const { eventId } = await getDay(dayId);
 	const days = await listDays(eventId);
 	const dayIds = days.map((d) => d.id);
-	const [items, starts, persons, mutes, [event], allLocations] = await Promise.all([
+	const [items, starts, persons, [event], allLocations] = await Promise.all([
 		listItems(dayIds),
 		db.select().from(personDayStarts).where(inArray(personDayStarts.dayId, dayIds)),
 		listPeople(eventId),
-		db.select({ key: mutedWarnings.key }).from(mutedWarnings).where(eq(mutedWarnings.eventId, eventId)),
 		db.select({ lateMinutes: events.shuttleLateMinutes }).from(events).where(eq(events.id, eventId)),
 		db.select().from(locations)
 	]);
@@ -170,11 +169,25 @@ export async function lagebild(dayId: number, now: Now): Promise<Lagebild> {
 		items: items.filter((i) => i.dayId === d.id),
 		starts: new Map(starts.filter((s) => s.dayId === d.id).map((s) => [s.personId, s.locationId]))
 	}));
-	const { positions, starts: dayStarts, warnings } = situation(input, dayId, persons, indexLocations(allLocations), now, event.lateMinutes);
-	const muted = new Set(mutes.map((m) => m.key));
+	const index = indexLocations(allLocations);
 	const shuttles = items.filter((i) => i.dayId === dayId && isShuttle(i));
+	return { eventId, persons, index, shuttles, lateMinutes: event.lateMinutes, ...situation(input, dayId, persons, index, now, event.lateMinutes) };
+}
+
+// Wer ist laut Lagebild gerade am Startort des Shuttles? Ohne Ortsnamen, weil auch Fahrer:innen das sehen.
+export async function whoIsHere(item: ShuttleAccess['item'], now: Now): Promise<Map<number, 'here' | 'away' | 'unknown'>> {
+	const { positions, index } = await loadSituation(item.dayId, now);
+	return new Map(
+		[...positions].map(([id, p]) => [id, p.kind === 'unknown' ? 'unknown' : p.kind === 'at' && sameOrNested(p.locationId, item.fromLocationId!, index) ? 'here' : 'away'])
+	);
+}
+
+export async function lagebild(dayId: number, now: Now): Promise<Lagebild> {
+	const { eventId, persons, shuttles, lateMinutes, positions, starts: dayStarts, warnings } = await loadSituation(dayId, now);
+	const mutes = await db.select({ key: mutedWarnings.key }).from(mutedWarnings).where(eq(mutedWarnings.eventId, eventId));
+	const muted = new Set(mutes.map((m) => m.key));
 	return {
-		lateMinutes: event.lateMinutes,
+		lateMinutes,
 		positions: [...positions].map(([personId, pos]) => ({ personId, ...pos })),
 		starts: [...dayStarts].map(([personId, locationId]) => ({ personId, locationId })),
 		warnings: warnings.map((w) => ({ ...w, muted: muted.has(w.key) })),

@@ -208,7 +208,7 @@ dorthin). Die Buttons ändern auch im Testbetrieb den echten Masterplan.
   Direktnachricht mit **Losgefahren**, danach wird daraus **Angekommen**. Es bleibt
   eine Nachricht pro Fahrt; sie folgt dem Stand im Masterplan, egal wo abgehakt wird.
 - **Mitfahrende ändern** meldet, wer fehlt oder zusätzlich dabei ist (nur Personen
-  aus dem Masterplan). Dürfen Fahrer:innen und `shuttles.edit`; ist niemand als
+  aus dem Masterplan; zuerst die, die laut Lagebild gerade am Startort sind). Dürfen Fahrer:innen und `shuttles.edit`; ist niemand als
   Fahrer:in eingetragen, alle Mitfahrenden.
 - Die Nachricht nennt die Zieladresse; zwei Links starten die Navigation
   in Google Maps oder Apple Karten.

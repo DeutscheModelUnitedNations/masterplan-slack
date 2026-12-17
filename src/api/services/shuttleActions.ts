@@ -8,8 +8,8 @@ import type { Workspace } from '$lib/types';
 import { db, schema } from '$api/db/db';
 import { loadAccess } from './access';
 import { setAssignment } from './schedule';
-import { tripChanged, workspaceOfEvent } from './shuttleBot';
-import { addPassengerLive, listShuttles, requirePeopleOfEvent, setArrived, setDeparted, setMissed, shuttleAccess, shuttlePeople, type ShuttleAccess } from './shuttles';
+import { berlinNow, tripChanged, workspaceOfEvent } from './shuttleBot';
+import { addPassengerLive, listShuttles, requirePeopleOfEvent, setArrived, setDeparted, setMissed, shuttleAccess, shuttlePeople, whoIsHere, type ShuttleAccess } from './shuttles';
 import { emailOfSlackUser, slackClient } from './slack';
 
 const { scheduleAssignments } = schema;
@@ -95,8 +95,10 @@ export async function handleInteraction(ws: Workspace, payload: Payload): Promis
 				const itemId = Number(action.value);
 				if (action.action_id === ACTIONS.people) {
 					const { item } = await authorizePeople(ws, user, itemId);
-					const trip = (await listShuttles(item.dayId)).find((s) => s.id === itemId)!;
-					await slackClient(ws).views.open({ trigger_id: payload.trigger_id!, view: peopleModal(trip, await shuttlePeople(item)) as never });
+					const [shuttles, people, places] = await Promise.all([listShuttles(item.dayId), shuttlePeople(item), whoIsHere(item, berlinNow())]);
+					const trip = shuttles.find((s) => s.id === itemId)!;
+					const roster = people.map((p) => ({ ...p, place: places.get(p.id) ?? ('unknown' as const) }));
+					await slackClient(ws).views.open({ trigger_id: payload.trigger_id!, view: peopleModal(trip, roster) as never });
 					return;
 				}
 				const a = await authorize(ws, user, itemId);

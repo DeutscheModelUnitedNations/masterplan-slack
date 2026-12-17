@@ -133,7 +133,7 @@ export interface PeopleState {
 	added: number[];
 }
 
-export function peopleModal(trip: Trip, roster: { id: number; name: string; busy: string | null }[]): Record<string, unknown> {
+export function peopleModal(trip: Trip, roster: { id: number; name: string; busy: string | null; place: 'here' | 'away' | 'unknown' }[]): Record<string, unknown> {
 	const option = (id: number, label: string) => ({ text: { type: 'plain_text', text: cut(label, 75) }, value: String(id) });
 	const names = new Map(roster.map((p) => [p.id, p.name]));
 	const planned = trip.personIds.map((id) => option(id, names.get(id) ?? `#${id}`));
@@ -141,11 +141,12 @@ export function peopleModal(trip: Trip, roster: { id: number; name: string; busy
 	const others = roster.filter((p) => !trip.personIds.includes(p.id) || trip.addedIds.includes(p.id));
 	const groups: { label: object; options: ReturnType<typeof option>[] }[] = [];
 	for (const [title, list] of [
-		['Frei', others.filter((p) => !p.busy)],
+		['An deinem Ort', others.filter((p) => !p.busy && p.place === 'here')],
+		['An einem anderen Ort', others.filter((p) => !p.busy && p.place !== 'here')],
 		['Zur gleichen Zeit schon in einem anderen Shuttle', others.filter((p) => p.busy)]
 	] as const)
 		for (let i = 0; i < list.length; i += 100)
-			groups.push({ label: { type: 'plain_text', text: title }, options: list.slice(i, i + 100).map((p) => option(p.id, p.busy ? `${p.name} (${p.busy})` : p.name)) });
+			groups.push({ label: { type: 'plain_text', text: title }, options: list.slice(i, i + 100).map((p) => option(p.id, p.busy ? `${p.name} (${p.busy})` : p.place === 'unknown' ? `${p.name} (Ort unbekannt)` : p.name)) });
 
 	const pick = (block_id: string, text: string, placeholder: string, source: object, initial: object[]) => ({
 		type: 'input',
