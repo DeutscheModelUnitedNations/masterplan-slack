@@ -20,6 +20,7 @@
 	import ShuttleCard from './ShuttleCard.svelte';
 	import DayMovements from './DayMovements.svelte';
 	import ItemPanel from './ItemPanel.svelte';
+	import PersonFilter from './PersonFilter.svelte';
 	import PageHead from './PageHead.svelte';
 	import Segmented from './Segmented.svelte';
 	import SidePanel from './SidePanel.svelte';
@@ -98,8 +99,8 @@
 	let scrub = $state<number | null>(null);
 	let editing = $state<ScheduleItem | null>(null);
 	let editingDayItems = $state<ScheduleItem[]>([]);
-	// Namensfilter, gilt wie die Gruppe in allen Ansichten
-	let search = $state('');
+	// Ausgewählte Personen, gelten wie die Gruppe in allen Ansichten
+	let picked = $state<number[]>([]);
 	let openTrip = $state<number | null>(null);
 
 	// Programmpunkt in einer Warnung: mit schedule.edit der Dialog; bei Verspätung (oder ohne Recht)
@@ -113,7 +114,7 @@
 		if (typeof part === 'string' || !day) return;
 		if ('personId' in part) {
 			show('wege');
-			search = part.text;
+			picked = [part.personId];
 			return;
 		}
 		if (editsItem(kind)) {
@@ -172,22 +173,30 @@
 
 	const index = $derived(indexLocations(locations));
 	const nameOf = $derived(new Map(people.map((p) => [p.id, p.name])));
+	// Gruppe und einzelne Personen ergänzen sich.
 	const inFilter = $derived.by(() => {
 		const g = groups.find((x) => x.id === groupId);
-		const q = search.trim().toLowerCase();
-		return (personId: number | null) => personId == null || ((!g || g.personIds.includes(personId)) && (!q || (nameOf.get(personId) ?? '').toLowerCase().includes(q)));
+		const ids = new Set([...(g?.personIds ?? []), ...picked]);
+		return (personId: number | null) => personId == null || (!g && !picked.length) || ids.has(personId);
 	});
 	const positions = $derived((lage?.positions ?? []).filter((p) => inFilter(p.personId)));
 	const nowMinutes = $derived(loadedAt && day?.date === toISODate(loadedAt) ? loadedAt.getHours() * 60 + loadedAt.getMinutes() : null);
 	const startOf = $derived(new Map((lage?.starts ?? []).map((x) => [x.personId, x.locationId])));
-	// Was die Karten zeigen: live oder laut Plan zur gewählten Uhrzeit.
-	const shown = $derived.by(() => {
+	// Wo alle sind: live oder laut Plan zur gewählten Uhrzeit.
+	const everyone = $derived.by(() => {
 		const at = scrub;
-		if (at == null || !lage) return positions;
+		if (at == null || !lage) return lage?.positions ?? [];
 		const { shuttles } = lage;
-		return positions.map(({ personId }) => ({ personId, ...plannedPosition(startOf.get(personId) ?? null, shuttles, personId, at) }));
+		return lage.positions.map(({ personId }) => ({ personId, ...plannedPosition(startOf.get(personId) ?? null, shuttles, personId, at) }));
 	});
-
+	const shown = $derived(everyone.filter((p) => inFilter(p.personId)));
+	const whereIs = $derived.by(() => {
+		const map = new Map(everyone.map((p) => [p.personId, p]));
+		return (id: number) => {
+			const p = map.get(id);
+			return p?.kind === 'at' ? (index.get(p.locationId)?.name ?? '') : p?.kind === 'transit' ? 'unterwegs' : 'Ort nicht bekannt';
+		};
+	});
 	// Personen je Ort, und Zählung inklusive aller Unterorte.
 	const here = $derived.by(() => {
 		const map = new Map<number, number[]>();
@@ -328,13 +337,10 @@
 {:else}
 	<DayTabs {days} bind:selectedId={() => dayId, selectDay} />
 	{#if day}
-		<div class="flex flex-wrap items-center gap-3">
+		<div class="flex flex-wrap items-start gap-3">
 			<Segmented label="Ansicht" value={mode} onchange={show} options={Object.entries(VIEWS).map(([id, label]) => ({ id: id as View, label }))} />
 			<div class="flex min-w-0 flex-1 flex-wrap gap-2">
-				<label class="input input-sm min-w-40 flex-1 sm:max-w-56">
-					<i class="fa-solid fa-magnifying-glass opacity-50" aria-hidden="true"></i>
-					<input type="search" placeholder="Person suchen" aria-label="Person suchen" bind:value={search} />
-				</label>
+				<PersonFilter {people} bind:picked hint={mode === 'now' ? whereIs : undefined} />
 				<select class="select select-sm min-w-36 flex-1 sm:max-w-48" bind:value={groupId} aria-label="Nach Gruppe filtern">
 					<option value={null}>Alle Gruppen</option>
 					{#each groups as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
@@ -382,10 +388,46 @@
 				now={nowMinutes}
 			/>
 
-			<!-- Auf dem Handy zuerst das, was man abhakt; mit genug Platz steht „Wer ist wo“ links daneben. -->
+			<section class="flex flex-col" aria-label="Wer ist wo">
+				<h2 class="section-title">Wer ist wo</h2>
+						{#each [...transit] as [itemId, ids] (itemId)}
+							{@const sh = lage.shuttles.find((s) => s.id === itemId)}
+							<article class="border-base-300 grid gap-x-8 gap-y-1 border-b py-3 sm:grid-cols-[17rem_minmax(0,1fr)]">
+								{@render place(sh?.locationLabel ?? 'Shuttle', 'fa-van-shuttle', 'text-caution', ids.length)}
+								<div class="flex min-w-0 flex-col gap-1 pl-8 sm:pl-0">
+									<span class="text-caution text-sm">Unterwegs{#if scrub != null}{#if sh?.endTime}{` bis ${sh.endTime}`}{/if}{:else if sh?.departedAt}{` seit ${clock(sh.departedAt)}`}{/if}</span>
+									{@render names(ids)}
+								</div>
+							</article>
+						{/each}
+						{#if unknown.length}
+							<article class="border-base-300 grid gap-x-8 gap-y-1 border-b py-3 sm:grid-cols-[17rem_minmax(0,1fr)]">
+								{@render place('Ort nicht bekannt', 'fa-circle-question', 'text-caution', unknown.length)}
+								<div class="flex min-w-0 flex-col gap-1 pl-8 sm:pl-0">
+									<span class="text-base-content/75 text-sm">Kein Startort und keine Fahrt. {#if canEdit}<button class="link link-primary" onclick={() => show('startorte')}>Startort festlegen</button>{/if}</span>
+									{@render names(unknown)}
+								</div>
+							</article>
+						{/if}
+						{#each cards as { root, subs } (root.id)}
+							<article class="border-base-300 grid gap-x-8 gap-y-1 border-b py-3 sm:grid-cols-[17rem_minmax(0,1fr)]">
+								{@render place(root.name, 'fa-location-dot', 'text-primary', total.get(root.id) ?? 0)}
+								<div class="flex min-w-0 flex-col gap-2 pl-8 sm:pl-0">
+								{#if here.get(root.id)}{@render names(here.get(root.id)!)}{/if}
+								{#each subs as { loc, depth } (loc.id)}
+									<div class="flex flex-col gap-0.5" style:padding-left="{(depth - 1) * 0.75}rem">
+										<h4 class="text-sm font-semibold">{loc.name} <span class="text-base-content/75 font-normal">{total.get(loc.id)}</span></h4>
+										{#if here.get(loc.id)}{@render names(here.get(loc.id)!)}{/if}
+									</div>
+								{/each}
+								</div>
+							</article>
+						{/each}
+						{#if !shown.length}<p class="text-base-content/70 py-4 text-sm">Niemand gefunden.</p>{/if}
+			</section>
+
 			<div class="@container">
-				<div class="grid gap-x-10 gap-y-8 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-					<div class="flex min-w-0 flex-col gap-8">
+				<div class="grid items-start gap-x-10 gap-y-8 @4xl:grid-cols-2">
 						<section class="flex flex-col gap-3" aria-label="Fahrten">
 							<h2 class="section-title">Fahrten</h2>
 							{#each [['Unterwegs', moving, moving.length], [nowMinutes == null ? 'Noch nicht abgehakt' : 'Als Nächstes', upcoming, NEXT]] as [title, list, most] (title)}
@@ -458,43 +500,6 @@
 								{/if}
 							</section>
 						{/if}
-					</div>
-
-					<section class="flex min-w-0 flex-col @4xl:order-first" aria-label="Wer ist wo">
-						<h2 class="section-title">Wer ist wo</h2>
-						{#each [...transit] as [itemId, ids] (itemId)}
-							{@const sh = lage.shuttles.find((s) => s.id === itemId)}
-							<article class="border-base-300 flex flex-col gap-2 border-b py-4">
-								{@render place(sh?.locationLabel ?? 'Shuttle', 'fa-van-shuttle', 'text-caution', ids.length)}
-								<div class="flex flex-col gap-1 pl-8">
-									<span class="text-caution text-sm">Unterwegs{#if scrub != null}{#if sh?.endTime}{` bis ${sh.endTime}`}{/if}{:else if sh?.departedAt}{` seit ${clock(sh.departedAt)}`}{/if}</span>
-									{@render names(ids)}
-								</div>
-							</article>
-						{/each}
-						{#if unknown.length}
-							<article class="border-base-300 flex flex-col gap-2 border-b py-4">
-								{@render place('Ort nicht bekannt', 'fa-circle-question', 'text-caution', unknown.length)}
-								<div class="flex flex-col gap-1 pl-8">
-									<span class="text-base-content/75 text-sm">Kein Startort und keine Fahrt. {#if canEdit}<button class="link link-primary" onclick={() => show('startorte')}>Startort festlegen</button>{/if}</span>
-									{@render names(unknown)}
-								</div>
-							</article>
-						{/if}
-						{#each cards as { root, subs } (root.id)}
-							<article class="border-base-300 flex flex-col gap-2 border-b py-4">
-								{@render place(root.name, 'fa-location-dot', 'text-primary', total.get(root.id) ?? 0)}
-								{#if here.get(root.id)}<div class="pl-8">{@render names(here.get(root.id)!)}</div>{/if}
-								{#each subs as { loc, depth } (loc.id)}
-									<div class="flex flex-col gap-0.5" style:padding-left="{2 + (depth - 1) * 0.75}rem">
-										<div class="flex justify-between gap-2 text-sm font-semibold"><span>{loc.name}</span><span class="tabular-nums">{total.get(loc.id)}</span></div>
-										{#if here.get(loc.id)}{@render names(here.get(loc.id)!)}{/if}
-									</div>
-								{/each}
-							</article>
-						{/each}
-						{#if !shown.length}<p class="text-base-content/70 py-4 text-sm">Niemand gefunden.</p>{/if}
-					</section>
 				</div>
 			</div>
 		{/if}

@@ -231,7 +231,8 @@ am Ziel, losgefahren = unterwegs, „nicht mitgefahren“ = bleibt, wo sie war.
 Fahrer\*innen ziehen mit um wie Mitfahrende (Leerfahrten als eigenes Shuttle).
 
 Das **Lagebild** (`shuttles.read`) aktualisiert sich bei jeder Änderung sofort (bei getrennter Verbindung
-einmal pro Minute). Namenssuche und Gruppe filtern alle Ansichten:
+einmal pro Minute). Die Personensuche (mehrere auswählbar, zeigt gleich den Ort) und die Gruppe filtern alle
+Ansichten und ergänzen sich:
 - **Jetzt** – oben ein Bildfahrplan wie bei der Bahn: jeder Ort eine Linie, so dick wie Personen dort sind, jede
   Fahrt eine Schräge. Ziehen zeigt, wer laut Plan zu einer anderen Uhrzeit wo ist. Darunter wer wo ist (mit
   Unterorten), die nächsten Fahrten zum Abhaken und die Warnungen. Andere Tage als heute beginnen im Plan.

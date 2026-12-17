@@ -134,7 +134,7 @@
 			</div>
 		</div>
 
-		<div class="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
+		<div class="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3 sm:grid-cols-[13rem_minmax(0,1fr)]">
 			<ul>
 				{#each lanes as id (id)}
 					<li class="flex items-center justify-between gap-2 text-xs sm:text-sm" lang="de" style:height="{LANE}px">
