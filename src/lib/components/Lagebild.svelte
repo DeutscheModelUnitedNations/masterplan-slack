@@ -13,7 +13,7 @@
 	import { presenceChanges, presentAt, presentOn } from '$lib/presence';
 	import { groupWarnings, plannedPosition, type Position, type Warning, type WarningKind, type WarningPart } from '$lib/positions';
 	import type { ShuttleSlackMode } from '$lib/shuttleSlack';
-	import { parseMinutes, toISODate } from '$lib/utils/dates';
+	import { toISODate } from '$lib/utils/dates';
 	import type { Group, Location, Person, ScheduleDay, ScheduleItem } from '$lib/types';
 	import { confirmDialog } from '$lib/utils/dialogs.svelte';
 	import { leavePanel } from '$lib/utils/panel';

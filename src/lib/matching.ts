@@ -1,4 +1,4 @@
-import type { MatchQuality, Person, SlackUser } from './types';
+import type { MatchQuality, SlackUser } from './types';
 
 // Namens-Matching: normalisiert (Kleinschreibung, Umlaute, Diakritika, Satzzeichen),
 // vergleicht token-sortiert per Jaro-Winkler und beruecksichtigt Teilmengen

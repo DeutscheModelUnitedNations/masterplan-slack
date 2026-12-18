@@ -1,0 +1,7 @@
+build
+.svelte-kit
+node_modules
+drizzle
+src/lib/api/rumbleClient
+bun.lock
+*.R

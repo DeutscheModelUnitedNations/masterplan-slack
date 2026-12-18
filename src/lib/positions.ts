@@ -111,7 +111,7 @@ export function plannedEnd(i: Pick<Item, 'time' | 'endTime'>): number | null {
 	return st != null && end != null && end < st ? end + 1440 : end;
 }
 
-export function createSituation(days: DayInput[], index: LocationIndex) {
+export function createSituation(days: DayInput[], _index: LocationIndex) {
 	const shuttlesOf = (d: DayInput, p: number) => d.items.filter((i) => isShuttle(i) && i.personIds.includes(p)).sort(byTime);
 
 	// Abgehakt und mitgefahren. Frühere Fahrten, die niemand abgehakt hat, zählen nicht.

@@ -2,7 +2,7 @@
 // Fahrt aufteilen, aufgeteilte Fahrt löschen, Leerfahrt anlegen, Mietzeitraum.
 // Legt eine eigene Veranstaltung DMUN 2091 mit Testnamen an und löscht sie danach wieder.
 // Browser: der von Playwright (bunx playwright-core install chromium-headless-shell) oder CHROMIUM_PATH.
-import { chromium, type Page } from 'playwright-core';
+import { chromium } from 'playwright-core';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:8888';
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });

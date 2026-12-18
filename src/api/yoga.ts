@@ -1,4 +1,4 @@
-import { getOperationAST, GraphQLError } from 'graphql';
+import { getOperationAST, GraphQLError, type DocumentNode, type ExecutionResult } from 'graphql';
 import { dev } from '$app/environment';
 import { createYoga } from './rumble';
 import { announceChange } from './services/live';
@@ -20,7 +20,7 @@ const httpMessage = (e: unknown): string | null => {
 // dieser Meldung, bevor yoga unbekannte Fehler in Produktion maskiert.
 const httpErrors = {
 	onExecute: () => ({
-		onExecuteDone: ({ result, setResult }: { result: any; setResult: (r: any) => void }) => {
+		onExecuteDone: ({ result, setResult }: { result: ExecutionResult; setResult: (r: ExecutionResult) => void }) => {
 			if (Symbol.asyncIterator in result || !result.errors) return;
 			setResult({
 				...result,
@@ -35,7 +35,7 @@ const httpErrors = {
 
 // Jede Mutation könnte eine Live-Ansicht betreffen (Plan, Personen, Orte, Status, Import).
 const liveSignal = {
-	onExecute: ({ args }: { args: any }) => ({
+	onExecute: ({ args }: { args: { document: DocumentNode; operationName?: string | null } }) => ({
 		onExecuteDone: () => {
 			if (getOperationAST(args.document, args.operationName)?.operation === 'mutation') announceChange();
 		}

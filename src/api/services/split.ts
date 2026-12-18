@@ -2,7 +2,7 @@
 // sind normale Fahrten (fahren, Abhaken, Slack einzeln) und teilen nur `splitId`: darüber bietet der
 // Dialog an, Änderungen für alle zu übernehmen, und die Nummern stimmen nach dem Löschen wieder.
 import { error } from '@sveltejs/kit';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { splitBase, type SplitField, type SplitPart } from '$lib/shuttles';
 import { parseMinutes, formatMinutes } from '$lib/utils/dates';
 import { db, schema } from '$api/db/db';

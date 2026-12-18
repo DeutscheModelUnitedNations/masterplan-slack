@@ -91,6 +91,8 @@
 
 	// Ziel für „Route starten“. Apple Maps nur auf Apple-Geräten anbieten (iPadOS meldet sich als Macintosh).
 	const dest = $derived(routeUrls(item.location) ? item.location : null);
+	// navigator gibt es erst im Browser (nach dem Hydrieren), deshalb kein $derived.
+	// eslint-disable-next-line svelte/prefer-writable-derived
 	let apple = $state(false);
 	$effect(() => {
 		apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
