@@ -52,6 +52,7 @@ export async function record(
 		by: string | null;
 		eventId: number | null;
 		editionId?: number;
+		before?: unknown;
 	}
 ): Promise<void> {
 	if (!entry.text) return;
@@ -63,7 +64,13 @@ export async function record(
 
 export async function listHistory(kind: TrashKind, entityId: number) {
 	return db
-		.select({ id: history.id, text: history.text, by: history.by, at: history.at })
+		.select({
+			id: history.id,
+			text: history.text,
+			by: history.by,
+			at: history.at,
+			canRevert: sql<boolean>`${history.before} is not null`
+		})
 		.from(history)
 		.where(and(eq(history.kind, kind), eq(history.entityId, entityId)))
 		.orderBy(desc(history.at), desc(history.id))
@@ -506,4 +513,91 @@ export async function restore(id: number, by: string | null): Promise<void> {
 			);
 		throw e;
 	}
+}
+
+// ---- Zurücksetzen -----------------------------------------------------------
+
+// Programmpunkt auf den Stand vor einer Änderung im Verlauf zurück (samt allen späteren Änderungen).
+// Nur der Plan: Live-Status (losgefahren, angekommen) bleibt. Was es nicht mehr gibt (Ort, Fahrzeug,
+// Person, Tag), wird weggelassen. Das Zurücksetzen steht selbst im Verlauf und lässt sich so zurücknehmen.
+export async function revertItem(historyId: number, by: string | null): Promise<number> {
+	const [entry] = await db.select().from(history).where(eq(history.id, historyId));
+	if (!entry || entry.kind !== 'item' || !entry.before)
+		error(400, 'Zu dieser Änderung ist kein Stand gespeichert.');
+	const saved = entry.before as { item: ItemRow; assignments: AssignmentRow[] };
+	const { touchItem } = await import('./schedule');
+	await db.transaction(async (tx) => {
+		const current = await itemSnapshot(entry.entityId, tx);
+		if (!current)
+			error(
+				404,
+				'Den Programmpunkt gibt es nicht mehr – erst aus dem Papierkorb wiederherstellen.'
+			);
+		const s = saved.item;
+		const place = async (id: number | null) =>
+			id != null &&
+			(await tx.select({ id: locations.id }).from(locations).where(eq(locations.id, id))).length >
+				0;
+		const car = async (id: number | null) =>
+			id != null &&
+			(await tx.select({ id: vehicles.id }).from(vehicles).where(eq(vehicles.id, id))).length > 0;
+		const [day] = await tx
+			.select({ id: scheduleDays.id })
+			.from(scheduleDays)
+			.where(and(eq(scheduleDays.id, s.dayId), eq(scheduleDays.eventId, current.item.eventId)));
+		await tx
+			.update(scheduleItems)
+			.set({
+				dayId: day ? s.dayId : current.item.dayId,
+				time: s.time,
+				endTime: s.endTime,
+				timeNote: s.timeNote,
+				title: s.title,
+				locationId: (await place(s.locationId)) ? s.locationId : null,
+				fromLocationId: (await place(s.fromLocationId)) ? s.fromLocationId : null,
+				vehicleId: (await car(s.vehicleId)) ? s.vehicleId : null,
+				shuttleDetail: s.shuttleDetail,
+				teamInfo: s.teamInfo,
+				info: s.info
+			})
+			.where(eq(scheduleItems.id, entry.entityId));
+		const alive = new Set(
+			(
+				await tx
+					.select({ id: people.id })
+					.from(people)
+					.where(inArray(people.id, [0, ...saved.assignments.map((a) => a.personId)]))
+			).map((p) => p.id)
+		);
+		await tx.delete(scheduleAssignments).where(eq(scheduleAssignments.itemId, entry.entityId));
+		const keep = saved.assignments.filter((a) => alive.has(a.personId));
+		if (keep.length)
+			await tx.insert(scheduleAssignments).values(
+				keep.map((a) => ({
+					itemId: entry.entityId,
+					personId: a.personId,
+					driver: a.driver,
+					missed: a.missed,
+					addedLive: a.addedLive
+				}))
+			);
+		await touchItem(entry.entityId, by, tx);
+		const when = new Date(entry.at).toLocaleString('de-DE', {
+			day: '2-digit',
+			month: '2-digit',
+			hour: '2-digit',
+			minute: '2-digit',
+			timeZone: 'Europe/Berlin'
+		});
+		const diff = await describeItem(current, (await itemSnapshot(entry.entityId, tx))!, tx);
+		await record(tx, {
+			kind: 'item',
+			entityId: entry.entityId,
+			text: `Zurückgesetzt auf den Stand vor ${when}${diff ? `: ${diff}` : ''}`,
+			by,
+			eventId: current.item.eventId,
+			before: current
+		});
+	});
+	return entry.entityId;
 }

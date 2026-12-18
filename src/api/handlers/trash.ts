@@ -15,6 +15,7 @@ import {
 	listTrash,
 	READ_PERMISSION,
 	restore,
+	revertItem,
 	TRASH_PERMISSION
 } from '$api/services/trash';
 
@@ -60,6 +61,20 @@ schemaBuilder.queryFields((t) => ({
 }));
 
 schemaBuilder.mutationFields((t) => ({
+	// Programmpunkt auf den Stand vor einer Verlaufs-Änderung zurücksetzen (services/trash.ts)
+	revertHistory: t.field({
+		type: 'Int',
+		args: { id: t.arg.int({ required: true }) },
+		resolve: async (_root, { id }, ctx) => {
+			const [entry] = await db
+				.select({ kind: schema.history.kind, entityId: schema.history.entityId })
+				.from(schema.history)
+				.where(eq(schema.history.id, id));
+			if (entry?.kind !== 'item') error(400, 'Zu dieser Änderung ist kein Stand gespeichert.');
+			await requireOn(ctx.access, 'schedule.edit', 'item', entry.entityId);
+			return revertItem(id, ctx.email);
+		}
+	}),
 	restoreFromTrash: t.field({
 		extensions: mcpTool({
 			description:

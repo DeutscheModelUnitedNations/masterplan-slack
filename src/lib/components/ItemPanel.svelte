@@ -947,7 +947,11 @@
 				{/snippet}
 			</PeoplePicker>
 		</div>
-		{#if item}<History kind="item" id={item.id} />{/if}
+		{#if item}<History
+				kind="item"
+				id={item.id}
+				onReverted={() => ((saved = true), onSaved(), onClose())}
+			/>{/if}
 	{/if}
 
 	{#snippet footer()}

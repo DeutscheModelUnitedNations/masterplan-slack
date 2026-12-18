@@ -1,11 +1,28 @@
 <!-- Verlauf eines Eintrags: wer hat wann was geändert. Lädt erst beim Aufklappen. -->
 <script lang="ts">
-	import { ask } from '$lib/api/raw';
+	import { toast } from 'svelte-sonner';
+	import { ask, change } from '$lib/api/raw';
 	import { errorMessage } from '$lib/api/call';
+	import { confirmDialog } from '$lib/utils/dialogs.svelte';
 
-	let { kind, id }: { kind: 'item' | 'person' | 'location' | 'group'; id: number } = $props();
+	let {
+		kind,
+		id,
+		onReverted
+	}: {
+		kind: 'item' | 'person' | 'location' | 'group';
+		id: number;
+		// gesetzt = darf zurücksetzen (nur Programmpunkte); danach neu laden
+		onReverted?: () => void;
+	} = $props();
 
-	type Entry = { id: number; text: string; by: string | null; at: string | Date };
+	type Entry = {
+		id: number;
+		text: string;
+		by: string | null;
+		at: string | Date;
+		canRevert: boolean;
+	};
 	let entries = $state<Entry[] | null>(null);
 	let failed = $state<string | null>(null);
 
@@ -14,6 +31,24 @@
 			entries = await ask<Entry[]>('history', { kind, id });
 		} catch (e) {
 			failed = errorMessage(e);
+		}
+	}
+
+	async function revert(entry: Entry) {
+		if (
+			!(await confirmDialog({
+				title: `Auf den Stand vor ${when(entry.at)} zurücksetzen?`,
+				text: `Zurückgenommen werden „${entry.text}“ und alle späteren Änderungen an diesem Programmpunkt. Das Zurücksetzen steht danach selbst im Verlauf und lässt sich genauso zurücknehmen.`,
+				confirmLabel: 'Zurücksetzen'
+			}))
+		)
+			return;
+		try {
+			await change('revertHistory', { id: entry.id });
+			toast.success(`Auf den Stand vor ${when(entry.at)} zurückgesetzt.`);
+			onReverted?.();
+		} catch (e) {
+			toast.error(errorMessage(e));
 		}
 	}
 
@@ -50,8 +85,16 @@
 			{#each entries as entry (entry.id)}
 				<li class="border-base-300 border-l-2 pl-3">
 					<p>{entry.text}</p>
-					<p class="text-base-content/70 text-xs">
-						{when(entry.at)}{entry.by ? `, ${entry.by}` : ''}
+					<p class="text-base-content/70 flex flex-wrap items-baseline gap-x-3 text-xs">
+						<span>{when(entry.at)}{entry.by ? `, ${entry.by}` : ''}</span>
+						{#if onReverted && entry.canRevert}<button
+								type="button"
+								class="link link-hover"
+								onclick={() => revert(entry)}
+								aria-label="Auf den Stand vor {when(entry.at)} zurücksetzen"
+							>
+								Zurücksetzen
+							</button>{/if}
 					</p>
 				</li>
 			{/each}

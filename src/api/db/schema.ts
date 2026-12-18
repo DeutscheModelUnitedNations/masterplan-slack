@@ -505,6 +505,8 @@ export const history = snakeCase.table(
 		kind: text().$type<TrashKind>().notNull(),
 		entityId: integer().notNull(),
 		text: text().notNull(),
+		// Nur bei Programmpunkten: der Stand vor der Änderung ({ item, assignments }), zum Zurücksetzen
+		before: jsonb(),
 		by: text(),
 		at: timestamp({ withTimezone: true }).notNull().defaultNow()
 	},

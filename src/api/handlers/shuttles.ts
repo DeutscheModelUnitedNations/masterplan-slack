@@ -30,7 +30,7 @@ import {
 } from '$api/services/shuttles';
 import { sendTest, setShuttleSlack, tripChanged } from '$api/services/shuttleBot';
 import { changes } from '$api/services/live';
-import { record } from '$api/services/trash';
+import { itemSnapshot, record } from '$api/services/trash';
 import { sendAlertTest, setAlertChannel } from '$api/services/shuttleAlerts';
 import { DayStartRef, VehicleRef } from './objects';
 
@@ -319,6 +319,7 @@ schemaBuilder.mutationFields((t) => {
 				const a = await requirePassengerOrEditor(ctx, itemId);
 				if (!assigned && !a.editor) error(403, DENIED);
 				await requirePeopleOfEvent([personId], a.item.eventId);
+				const before = await itemSnapshot(itemId, db);
 				if (assigned) await addPassengerLive(itemId, personId);
 				else await setAssignment(itemId, personId, false);
 				await touchItem(itemId, ctx.email);
@@ -331,7 +332,8 @@ schemaBuilder.mutationFields((t) => {
 					entityId: itemId,
 					text: `Personen: ${assigned ? '+' : '−'} ${p?.name ?? '?'} (unterwegs)`,
 					by: ctx.email,
-					eventId: a.item.eventId
+					eventId: a.item.eventId,
+					before
 				});
 				tripChanged(itemId);
 				return true;
