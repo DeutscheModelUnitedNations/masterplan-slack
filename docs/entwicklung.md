@@ -32,7 +32,8 @@ bun run lint          # Prettier + ESLint;  bun run format  formatiert
 `check:all` baut sich eine eigene Umgebung: Postgres und Mock-OIDC als Compose-Projekt `tmk-check`
 (Ports 5435/9401), einen Fake-Slack (9402) und die gebaute App (`node build`, Port 8889) mit
 Demo-Daten. Dagegen laufen die Zugriffsregeln (`check-abilities`), der MCP-Server (`check-mcp`) und
-die Browser-Tests (`check-ui`, `check-flows`); danach wird alles abgebaut. `.env` liest es nie – dort
+die Browser-Tests (`check-ui`, `check-flows`) und die Barrierefreiheit (`check-a11y`: jede Ansicht hell
+und dunkel mit axe-core, WCAG 2.1 AA; ernste Verstöße lassen den Check scheitern); danach wird alles abgebaut. `.env` liest es nie – dort
 stehen echte Slack-Tokens –, der Dev-Server und seine Daten bleiben unberührt. Mit
 `bun run check:all --keep` bleibt die Umgebung zum Nachsehen stehen (Strg+C räumt auf).
 

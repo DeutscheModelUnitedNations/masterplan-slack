@@ -118,7 +118,7 @@
 		{#each shownGroups as group (group.title ?? 'main')}
 			<ul class="menu w-full px-3 py-0.5">
 				{#if group.title}
-					<li class="menu-title">{group.title}</li>
+					<li class="menu-title text-base-content/75">{group.title}</li>
 				{/if}
 				{#each group.items as item (item.id)}
 					{@const active = item.id === view}

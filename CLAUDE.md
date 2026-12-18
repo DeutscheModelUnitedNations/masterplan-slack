@@ -40,6 +40,7 @@ Package manager: **bun**.
 - `node --experimental-strip-types scripts/check-permissions.ts` — permission-implication self-check
 - `bun run check:mcp` — MCP server against the running dev server (sign-in, edition boundary,
   redaction, preview/confirm; fixtures in year 2092); `bun run check:redact` — redaction self-check
+- `bun run check:a11y` — axe-core (WCAG 2.1 AA) over every view, light and dark, needs the demo data
 - `bun run db:generate` — new Drizzle migration after editing `src/api/db/schema.ts`
 - No test framework: checks are plain scripts in `scripts/` (assert-based or a `check()` helper).
 - `scripts/check-flows.ts` sends for real: it refuses to run unless the app talks to the fake

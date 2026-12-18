@@ -268,7 +268,10 @@
 	title="Slack-Versand"
 	text="Jede Person bekommt ihren Tag als Direktnachricht. Schick zuerst alles an den Test-Channel."
 >
-	<Menu label="Slack-Verbindung: {workspace}">
+	<!-- Name beginnt mit dem sichtbaren Text, damit Sprachsteuerung ihn findet. -->
+	<Menu
+		label="{workspace}{status && !status.connected ? ' nicht verbunden' : ''}, Slack-Verbindung"
+	>
 		{#snippet trigger()}
 			{#if !status || refreshing}<span class="loading loading-spinner loading-xs"
 				></span>{:else}<span

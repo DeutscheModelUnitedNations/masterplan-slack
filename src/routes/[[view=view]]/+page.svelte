@@ -212,6 +212,13 @@
 	});
 </script>
 
+<!-- Offene Navigation auf dem Handy: Esc schließt sie (der Hintergrund ist nur für Maus und Touch). -->
+<svelte:window
+	onkeydown={(e) => {
+		if (e.key === 'Escape' && navOpen) navOpen = false;
+	}}
+/>
+
 <div class="drawer lg:drawer-open">
 	<input id="app-drawer" type="checkbox" class="drawer-toggle" bind:checked={navOpen} />
 
@@ -334,7 +341,7 @@
 	</div>
 
 	<div class="drawer-side z-30">
-		<label for="app-drawer" aria-label="Navigation schließen" class="drawer-overlay"></label>
+		<label for="app-drawer" aria-hidden="true" class="drawer-overlay"></label>
 		<AppSidebar
 			{view}
 			{project}

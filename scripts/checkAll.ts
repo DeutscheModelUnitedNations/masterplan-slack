@@ -110,7 +110,7 @@ if (!quick) {
 				}
 				if (!up) failed.push('App startet nicht');
 				else if (await run('Demo-Daten', bunScript('seedDemo.ts'), env))
-					for (const s of ['abilities', 'mcp', 'ui', 'flows'])
+					for (const s of ['abilities', 'mcp', 'ui', 'flows', 'a11y'])
 						await run(s, bunScript(`check-${s}.ts`), env);
 			}
 		}
