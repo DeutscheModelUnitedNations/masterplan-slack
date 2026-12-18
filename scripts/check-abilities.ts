@@ -92,9 +92,17 @@ try {
 	const { createPerson: pDmun } = await must(admin, `mutation($e: Int!) { createPerson(eventId: $e, name: "Check Person A", email: "check.a@example.invalid") { id } }`, { e: dmun.id });
 	// Programmpunkte brauchen mindestens eine Person; diese steht in allen Test-Punkten ohne eigene
 	const { createPerson: pFill } = await must(admin, `mutation($e: Int!) { createPerson(eventId: $e, name: "Check Füllperson") { id } }`, { e: dmun.id });
+	// Programmpunkt anlegen: fields als GraphQL-Argumente mit eingesetzten Werten; tryItem für erwartete Fehler
+	const tryItem = (dayId: number, fields: string, people = [pFill.id]) =>
+		gql(admin, `mutation($d: [Int!]!, $p: [ItemPerson!]) { createItem(dayIds: $d, people: $p, ${fields}) }`, { d: [dayId], p: people.map((id) => ({ id })) });
+	const addItem = async (dayId: number, fields: string, people = [pFill.id]) => {
+		const res = await tryItem(dayId, fields, people);
+		if (res.errors) throw new Error(`createItem ${fields}: ${res.errors[0].message}`);
+		return (res.data!.createItem as number[])[0];
+	};
 	const { createPerson: pMunsh } = await must(admin, `mutation($e: Int!) { createPerson(eventId: $e, name: "Check Person B") { id } }`, { e: munsh.id });
 	const { createDay: day } = await must(admin, `mutation($e: Int!) { createDay(eventId: $e, label: "Check-Tag") { id } }`, { e: dmun.id });
-	const [itemId] = (await must(admin, `mutation($d: [Int!]!) { createItem(dayIds: $d, people: [{ id: ${pFill.id} }], title: "Check-Punkt", time: "09:00") }`, { d: [day.id] })).createItem;
+	const itemId = await addItem(day.id, 'title: "Check-Punkt", time: "09:00"');
 	const { createLocation: locYear } = await must(admin, `mutation($e: Int!) { createLocation(eventId: $e, name: "Check-Ort Jahrgang") { id } }`, { e: dmun.id });
 	await must(admin, `mutation($id: Int!) { setLocationScope(id: $id, scope: "year") }`, { id: locYear.id });
 	const { createLocation: locEvent } = await must(admin, `mutation($e: Int!) { createLocation(eventId: $e, name: "Check-Ort Veranstaltung", address: "  Musterweg 1  ") { id address } }`, { e: dmun.id });
@@ -149,7 +157,7 @@ try {
 	{
 		const own = await login('check.a@example.invalid');
 		const { createDay: cDay } = await must(admin, `mutation($e: Int!) { createDay(eventId: $e, label: "Check-Kalendertag", date: "2091-03-13") { id } }`, { e: dmun.id });
-		await must(admin, `mutation($d: [Int!]!) { createItem(dayIds: $d, people: [{ id: ${pFill.id} }], title: "Check-Kalenderpunkt", time: "10:00", teamInfo: true) }`, { d: [cDay.id] }).then(({ createItem: [i] }) => must(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`, { i, p: pDmun.id }));
+		await addItem(cDay.id, 'title: "Check-Kalenderpunkt", time: "10:00", teamInfo: true', [pDmun.id]);
 		const link = async (s: Session) => (await gql(s, `mutation($e: Int!) { createCalendarLink(eventId: $e) }`, { e: dmun.id })).data?.createCalendarLink as string | undefined;
 		const feed = (path: string) => fetch(`${BASE}${path}`, { redirect: 'manual' });
 		const first = await link(own);
@@ -208,7 +216,7 @@ try {
 	// ---- „Mein Plan“: Namen der anderen nur bei Team-Info ----
 	const { createPerson: pTeam } = await must(admin, `mutation($e: Int!) { createPerson(eventId: $e, name: "Check Team-Person") { id } }`, { e: dmun.id });
 	const teamItem = async (teamInfo: boolean) => {
-		const [id] = (await must(admin, `mutation($d: [Int!]!, $t: Boolean) { createItem(dayIds: $d, people: [{ id: ${pDmun.id} }], title: "Check-Team", time: "07:00", teamInfo: $t) }`, { d: [day.id], t: teamInfo })).createItem;
+		const id = await addItem(day.id, `title: "Check-Team", time: "07:00", teamInfo: ${teamInfo}`, [pDmun.id]);
 		for (const p of [pDmun.id, pTeam.id]) await must(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`, { i: id, p });
 		const plan = (await gql(await login('check.a@example.invalid'), `{ mySchedule }`)).data?.mySchedule;
 		await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: id });
@@ -222,12 +230,12 @@ try {
 
 	// ---- Shuttles ----
 	check('Programmpunkt ohne Person wird verweigert',
-		!!(await gql(admin, `mutation($d: [Int!]!) { createItem(dayIds: $d, title: "x") }`, { d: [day.id] })).errors &&
+		!!(await tryItem(day.id, 'title: "x"', [])).errors &&
 			!!(await gql(admin, `mutation($i: Int!, $d: Int!) { updateItem(id: $i, dayId: $d, title: "Check-Punkt", people: []) }`, { i: itemId, d: day.id })).errors);
-	check('Shuttle ohne Ziel wird verweigert', !!(await gql(admin, `mutation($d: [Int!]!, $f: Int!) { createItem(dayIds: $d, people: [{ id: ${pFill.id} }], title: "x", fromLocationId: $f) }`, { d: [day.id], f: locYear.id })).errors);
+	check('Shuttle ohne Ziel wird verweigert', !!(await tryItem(day.id, `title: "x", fromLocationId: ${locYear.id}`)).errors);
 	const { createLocation: locMunsh } = await must(admin, `mutation($e: Int!) { createLocation(eventId: $e, name: "Check-Ort MUN-SH") { id } }`, { e: munsh.id });
-	check('Shuttle-Start aus fremder Veranstaltung wird verweigert', !!(await gql(admin, `mutation($d: [Int!]!, $f: Int!, $l: Int!) { createItem(dayIds: $d, people: [{ id: ${pFill.id} }], title: "x", fromLocationId: $f, locationId: $l) }`, { d: [day.id], f: locMunsh.id, l: locYear.id })).errors);
-	const [shuttle] = (await must(admin, `mutation($d: [Int!]!, $f: Int!, $l: Int!) { createItem(dayIds: $d, people: [{ id: ${pDmun.id} }], title: "Check-Shuttle", time: "08:00", fromLocationId: $f, locationId: $l) }`, { d: [day.id], f: locYear.id, l: locEvent.id })).createItem;
+	check('Shuttle-Start aus fremder Veranstaltung wird verweigert', !!(await tryItem(day.id, `title: "x", fromLocationId: ${locMunsh.id}, locationId: ${locYear.id}`)).errors);
+	const shuttle = await addItem(day.id, `title: "Check-Shuttle", time: "08:00", fromLocationId: ${locYear.id}, locationId: ${locEvent.id}`, [pDmun.id]);
 	await must(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true, driver: true) }`, { i: shuttle, p: pDmun.id });
 	await must(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`, { i: shuttle, p: pDmun.id });
 	const sItems = (await must(admin, `query($d: Int!) { items(dayId: $d) { id fromLocationId assignments { personId driver } } }`, { d: day.id })).items;
@@ -270,7 +278,7 @@ try {
 		const { createEvent: other } = await must(admin, `mutation { createEvent(project: "munbw", year: 2091, kind: "vbt") { id } }`);
 		created.events.push(other.id);
 		const { createVehicle: foreign } = await must(admin, `mutation($e: Int!) { createVehicle(eventId: $e, name: "Fremd", seats: 3) }`, { e: other.id });
-		const useVehicle = (v: number) => gql(admin, `mutation($d: [Int!]!, $v: Int!, $l: Int!) { createItem(dayIds: $d, people: [{ id: ${pFill.id} }], title: "Check-Fahrt", time: "11:00", fromLocationId: $l, locationId: ${locEvent.id}, vehicleId: $v) }`, { d: [day.id], v, l: locYear.id });
+		const useVehicle = (v: number) => tryItem(day.id, `title: "Check-Fahrt", time: "11:00", fromLocationId: ${locYear.id}, locationId: ${locEvent.id}, vehicleId: ${v}`);
 		check('Fahrzeug: im Programmpunkt nur aus derselben Veranstaltung', !(await useVehicle(bus)).errors && !!(await useVehicle(foreign)).errors);
 		check('Aufteilen: Leserolle darf nicht', !!(await gql(r, `mutation($i: Int!) { splitTrip(itemId: $i, parts: []) }`, { i: itemId })).errors);
 		check('Übernehmen: Leserolle darf nicht', !!(await gql(r, `mutation($i: Int!) { syncSplit(itemId: $i, fields: ["title"], shift: 0) }`, { i: itemId })).errors);
@@ -278,11 +286,7 @@ try {
 		// Aufteilen auf zwei Fahrzeuge; Übernehmen der Uhrzeit nicht über Mitternacht; Löschen nummeriert neu
 		{
 			const { createPerson: p2 } = await must(admin, `mutation($e: Int!) { createPerson(eventId: $e, name: "Check Füllperson 2") { id } }`, { e: dmun.id });
-			const [trip] = (
-				await must(admin, `mutation($d: [Int!]!, $a: Int!, $b: Int!, $v: Int!) { createItem(dayIds: $d, people: [{ id: $a }, { id: $b }], title: "Check-Split", time: "23:30", fromLocationId: ${locYear.id}, locationId: ${locEvent.id}, vehicleId: $v) }`, {
-					d: [day2Split.id], a: pFill.id, b: p2.id, v: bus
-				})
-			).createItem;
+			const trip = await addItem(day2Split.id, `title: "Check-Split", time: "23:30", fromLocationId: ${locYear.id}, locationId: ${locEvent.id}, vehicleId: ${bus}`, [pFill.id, p2.id]);
 			const parts = [{ vehicleId: bus, personIds: [pFill.id], driverIds: [] }, { vehicleId: byPlanner, personIds: [p2.id], driverIds: [] }];
 			const ids = (await must(admin, `mutation($i: Int!, $p: [SplitPartInput!]!) { splitTrip(itemId: $i, parts: $p) }`, { i: trip, p: parts })).splitTrip as number[];
 			const titles = async () => ((await must(admin, `query($d: Int!) { items(dayId: $d) { id title time splitId } }`, { d: day2Split.id })).items as { id: number; title: string; time: string; splitId: number | null }[]).sort((a, b) => a.id - b.id);
@@ -349,7 +353,7 @@ try {
 	// Lagebild: A fährt (Start Jahrgangs-Ort), ist angekommen -> im Unterort; C hat das Shuttle verpasst
 	// und keinen Startort -> bleibt am Start des Shuttles.
 	const { createLocation: locElsewhere } = await must(admin, `mutation($e: Int!) { createLocation(eventId: $e, name: "Check-Ort Mensa") { id } }`, { e: dmun.id });
-	const [elsewhere] = (await must(admin, `mutation($d: [Int!]!, $l: Int!) { createItem(dayIds: $d, people: [{ id: ${pFill.id} }], title: "Check-Mittag", time: "10:00", locationId: $l) }`, { d: [day.id], l: locElsewhere.id })).createItem;
+	const elsewhere = await addItem(day.id, `title: "Check-Mittag", time: "10:00", locationId: ${locElsewhere.id}`);
 	await must(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`, { i: elsewhere, p: pDmun.id });
 	const lage = (await lageOf(sh)).data?.lagebild;
 	check('Lagebild: Termin woanders als die Shuttles hinbringen = Warnung', lage?.warnings?.some((w: { kind: string; itemId: number }) => w.kind === 'plan_mismatch' && w.itemId === elsewhere), lage?.warnings);
@@ -402,7 +406,7 @@ try {
 		!!(await gql(admin, `mutation($i: Int!, $d: Int!, $f: Int!, $l: Int!) { updateItem(id: $i, dayId: $d, title: "x", fromLocationId: $f, locationId: $l, shuttleDetail: "x") }`, { i: shuttle, d: day.id, f: locYear.id, l: locEvent.id })).errors
 	);
 	// ---- Überschreibschutz: gespeichert wird nur auf dem Stand, den man vor sich hatte ----
-	const [shared] = (await must(admin, `mutation($d: [Int!]!, $p: Int!) { createItem(dayIds: $d, title: "Check-Konflikt", people: [{ id: $p }]) }`, { d: [day.id], p: pDmun.id })).createItem;
+	const shared = await addItem(day.id, 'title: "Check-Konflikt"', [pDmun.id]);
 	const opened = { dayId: day.id, time: null, endTime: null, timeNote: null, title: 'Check-Konflikt', locationId: null, fromLocationId: null, shuttleDetail: 'all', teamInfo: false, info: false, people: [{ id: pDmun.id, driver: false }] };
 	const save = (title: string, base: unknown, p = pDmun.id) => gql(admin, `mutation($i: Int!, $d: Int!, $t: String!, $b: JSON, $p: Int!) { updateItem(id: $i, dayId: $d, title: $t, base: $b, people: [{ id: $p }]) }`, { i: shared, d: day.id, t: title, b: base, p });
 	const first = await save('Check-Erste', opened);
@@ -433,7 +437,7 @@ try {
 	// ---- Querverweise: Person aus einer anderen Veranstaltung ----
 	check('fremde Person lässt sich keinem Programmpunkt zuordnen', !!(await gql(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`, { i: itemId, p: pMunsh.id })).errors);
 	const { createDay: vbtDay } = await must(admin, `mutation($e: Int!) { createDay(eventId: $e, label: "Check-VBT-Tag") { id } }`, { e: dmunVbt.id });
-	const [vbtItem] = (await must(admin, `mutation($d: [Int!]!) { createItem(dayIds: $d, people: [{ id: ${pFill.id} }], title: "Check-VBT-Punkt") }`, { d: [vbtDay.id] })).createItem;
+	const vbtItem = await addItem(vbtDay.id, 'title: "Check-VBT-Punkt"');
 	check('Person aus demselben Jahrgang lässt sich in der VBT zuordnen', !(await gql(admin, `mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`, { i: vbtItem, p: pDmun.id })).errors);
 	check('Tag einer anderen Veranstaltung lässt sich nicht als Ziel wählen', !!(await gql(admin, `mutation($i: Int!, $d: Int!) { updateItem(id: $i, dayId: $d, title: "x") }`, { i: itemId, d: vbtDay.id })).errors);
 } finally {
