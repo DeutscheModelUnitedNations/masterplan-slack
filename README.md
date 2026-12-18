@@ -382,6 +382,41 @@ Nächstes kommt.
 Die Suche gilt in beiden Ansichten. Aus den Vorschlägen lassen sich mehrere Personen auswählen, dann bleiben die Punkte, bei
 denen mindestens eine davon eingeteilt ist.
 
+### KI-Assistenten (MCP)
+
+Unter `/mcp` läuft ein [MCP](https://modelcontextprotocol.io)-Server, so dass ein
+KI-Assistent (Claude, ChatGPT, Claude Code …) mit dem Masterplan arbeiten kann. Er
+handelt mit den Rechten der Person, die ihn verbunden hat – nicht mehr.
+
+- **Berechtigungen:** `ai.use` („KI-Assistent: nutzen“) schaltet den Zugang für einen
+  Jahrgang frei, `ai.log` („Protokoll ansehen“) das Protokoll aller Aufrufe dort. Beide
+  folgen aus keinem anderen Recht und stehen in keiner Startrolle. `ai.use` allein zeigt
+  noch keine Daten: was der Assistent sieht und ändert, regeln die übrigen Rechte.
+- **Beschränkt auf den Jahrgang:** Jedes Tool nennt die Veranstaltung (`eventId`); der
+  Aufruf läuft mit Rechten nur für deren Jahrgang, auch für Global Admins.
+- **Personendaten:** Namen kommen gekürzt („Anna Maria M.“), E-Mails, Slack-IDs und
+  „wer hat geändert“ gar nicht (`[redacted]`). Neue Text-Felder sind geschwärzt, bis sie in
+  `src/api/mcp/redact.ts` als sichtbar stehen. Filtern nach Namen/E-Mails ist gesperrt;
+  kein Tool nimmt Namen oder E-Mails an (Personen anlegen/umbenennen/zusammenführen,
+  Rollen, Import und Veranstaltungen bleiben in der App).
+- **Tools:** `whoami`, `graphql_query` (nur lesen), `graphql_schema`, je ein Tool pro
+  freigegebener Mutation (`extensions: mcpTool(…)` am Feld) und `send_day_plans`
+  (Tagesplan per Slack; die Texte baut der Server). Was Teilnehmende erreicht – Tag aus dem
+  Planungsmodus holen, Shuttle-Nachrichten auf „live“, echter Versand – liefert erst eine
+  Vorschau und läuft nur mit `confirm: true`. Echt verschickt wird nur an Personen mit
+  sicherem Slack-Treffer, der Rest steht in der Antwort.
+- **Anmeldung:** TMK-Bot ist selbst der OAuth-Server (dynamische Registrierung, PKCE,
+  Zustimmungsseite `/mcp/authorize` mit dem normalen Login – egal ob OIDC oder Google).
+  Access-Token 1 Stunde, Refresh-Token 30 Tage ab Zustimmung. Ein Client braucht nur die
+  Adresse `https://<app>/mcp`.
+- **Ansicht „KI-Zugang“:** Adresse und Anleitung, die eigenen Verbindungen (Trennen wirkt
+  sofort) und das Protokoll des Jahrgangs (eigene Aufrufe mit `ai.use`, alle mit `ai.log`).
+
+Lokal ist `MCP_SECRET` in `.env.oidc` gesetzt: `claude mcp add --transport http tmk-bot
+http://localhost:8888/mcp`, dann in Claude Code `/mcp` und über den Mock anmelden.
+`bun run check:mcp` prüft Anmeldung, Grenzen, Schwärzung und Vorschau gegen den
+Dev-Server, `bun run check:redact` die Schwärzung ohne Server.
+
 ### Import & Export (Excel / Google Sheets)
 Bestehende Masterpläne lassen sich übernehmen, statt sie abzutippen – im
 gleichen Format wie die bisherigen Google Sheets:
@@ -479,6 +514,7 @@ ausschließlich als Umgebungsvariable setzen.
 | `AUTH_OIDC_ISSUER` / `AUTH_OIDC_ID` / `AUTH_OIDC_SECRET` | OIDC-Anbieter |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` / `AUTH_GOOGLE_HOSTED_DOMAIN` | Google-Login, optional auf eine Domain beschränkt |
 | `AUTH_SECRET` | Verschlüsselt das Session-Cookie (z.B. `openssl rand -base64 48`) |
+| `MCP_SECRET` | Schaltet den MCP-Server für KI-Assistenten ein und signiert dessen Tokens (≥ 32 Zeichen; leer = aus) |
 | `ORIGIN` | Öffentliche Adresse der App (hinter einem Proxy wichtig) |
 | `ADMIN_EMAILS` | Kommagetrennte Liste der Global Admins (haben immer alle Berechtigungen) |
 | `DATABASE_URL` | PostgreSQL-Verbindung (`postgres://user:pass@host:port/db`); in `docker-compose.yaml` aus `POSTGRES_PASSWORD` gebaut |
