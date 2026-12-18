@@ -216,6 +216,20 @@
 		}
 		return out;
 	});
+	// Knopf „Alle an diesem Ort“: wer laut Plan zu Beginn am Ort ist (beim Shuttle: am Start)
+	const hereGroup = $derived.by((): Group[] => {
+		const target = itemShuttle ? itemFromLocationId : itemLocationId;
+		const minutes = parseMinutes(itemTime || null);
+		if (!plan || target == null || minutes == null) return [];
+		const others = plan.shuttles.filter((s) => s.id !== item?.id);
+		const personIds = people
+			.filter((p) => {
+				const pos = plannedFrom(plan!.starts.get(p.id) ?? null, others, p.id, minutes, itemShuttle);
+				return pos != null && sameOrNested(pos, target, locationIndex);
+			})
+			.map((p) => p.id);
+		return [{ id: -1, eventId: days[0]?.eventId ?? 0, name: 'Alle an diesem Ort', scope: 'event', personIds }];
+	});
 	const driverCount = $derived([...itemDriverIds].filter((id) => itemPersonIds.has(id)).length);
 
 	// Ohne eigene Koordinate die des Eltern-Orts (Plenarsaal -> Landtag).
@@ -575,7 +589,7 @@
 	<div class="border-base-300 border-t pt-5">
 		<PeoplePicker
 			{people}
-			{groups}
+			groups={[...hereGroup, ...groups]}
 			selected={itemPersonIds}
 			onToggle={togglePerson}
 			onSet={setPeople}

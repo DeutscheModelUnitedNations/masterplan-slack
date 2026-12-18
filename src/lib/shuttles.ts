@@ -103,7 +103,7 @@ export interface SplitPart {
 
 // Verteilt die Personen einer Fahrt auf Fahrzeuge (Reihenfolge = Auswahl). Je Fahrzeug eine Fahrer*in:
 // wer in der Fahrt schon fährt, sonst wer das Fahrzeug zuletzt gefahren hat und mitfährt - nie wer
-// nicht fahren kann/will. Dann bleiben Gruppen zusammen (je Person ihre kleinste Gruppe): die größten
+// nicht fahren kann/will, zur Not irgendwer, der fahren kann/will. Dann bleiben Gruppen zusammen (je Person ihre kleinste Gruppe): die größten
 // zuerst, jeweils ins Fahrzeug mit den meisten freien Plätzen, eine zu große Gruppe wird geteilt.
 // Reichen die Plätze nicht, landen die Übrigen im Fahrzeug mit dem meisten Platz (überbucht).
 export function planSplit(
@@ -118,6 +118,14 @@ export function planSplit(
 	for (const part of parts) {
 		const d = (opts.drivers ?? []).find(canDrive) ?? (opts.lastDrivers?.get(part.v.id) ?? []).find(canDrive);
 		if (d == null) continue;
+		part.personIds.push(d);
+		part.driverIds.push(d);
+		placed.add(d);
+	}
+	// Sonst irgendwer, der fahren kann/will: jedes Fahrzeug braucht jemanden am Steuer
+	for (const part of parts.filter((x) => !x.driverIds.length)) {
+		const d = personIds.find(canDrive);
+		if (d == null) break;
 		part.personIds.push(d);
 		part.driverIds.push(d);
 		placed.add(d);

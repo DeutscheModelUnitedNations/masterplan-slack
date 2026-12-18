@@ -274,9 +274,12 @@ seiner letzten Fahrt davor, auch vom Vortag; Fahrten ohne Uhrzeit zählen nicht)
 gewählte ein Problem, steht darunter ein **Vorschlag** (frei, nicht woanders, genug Plätze; am Start
 vor unbekanntem Standort, dann das kleinste) mit „Übernehmen“; gesetzt wird nichts automatisch.
 
+**„Alle an diesem Ort“** (Personenauswahl im Programmpunkt): hakt alle an, die laut Plan zu Beginn
+am Ort sind, beim Shuttle am Start. Abwesende bleiben außen vor.
+
 **Fahrt aufteilen**: Im Programmpunkt-Dialog einer Shuttle-Fahrt „Auf Fahrzeuge aufteilen“, Fahrzeuge
 wählen. Vorschlag: je Fahrzeug fährt, wer in der Fahrt schon fährt, sonst wer das Fahrzeug zuletzt
-gefahren hat (nie „Kann/Will nicht fahren“); Gruppen bleiben zusammen (je Person die kleinste Gruppe
+gefahren hat, sonst irgendwer, der fahren kann/will (nie „Kann/Will nicht fahren“); Gruppen bleiben zusammen (je Person die kleinste Gruppe
 der Fahrt). Personen lassen sich umsetzen, Fahrer*innen ändern. Reichen die Plätze nicht, wird trotzdem
 aufgeteilt (Warnung „überbucht“). Die ursprüngliche Fahrt wird Teil 1, die übrigen sind Kopien;
 Titel „Titel (1/3)“ … Die Teilfahrten fahren einzeln (Abfahrt, Abhaken, Slack, Verspätung) und
