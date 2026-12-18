@@ -617,6 +617,9 @@ export type Mutation = {
     id: Int,
     name: String
   }) => Boolean,
+  revokeAiConnection: (p: {
+    id: Int
+  }) => Boolean,
   sendMessages: (p: {
     dayId: Int,
     entries: SendEntry[],
@@ -902,6 +905,11 @@ export type PhoneNumber = string;
 export type ProjectEnum = "dmun" | "munbw" | "munsh";
 		
 export type Query = {
+  aiCalls: (p: {
+    all?: Boolean | null | undefined,
+    eventId: Int
+  }) => JSON,
+  aiConnections: JSON,
   buildMessages: (p: {
     changesSince?: String | null | undefined,
     dayId: Int,

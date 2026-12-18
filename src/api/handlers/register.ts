@@ -5,6 +5,7 @@ import './roles';
 import './slack';
 import './plan';
 import './shuttles';
+import './ai';
 
 import { building, dev } from '$app/environment';
 import { clientCreator } from '$api/rumble';

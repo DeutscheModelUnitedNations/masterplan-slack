@@ -27,6 +27,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import RolesManager from '$lib/components/RolesManager.svelte';
+	import AiAccess from '$lib/components/AiAccess.svelte';
 	import Lagebild from '$lib/components/Lagebild.svelte';
 	import ShuttleCard from '$lib/components/ShuttleCard.svelte';
 	import { can, canSomewhere, isStaff, type Permission } from '$lib/permissions';
@@ -381,6 +382,7 @@
 		if (allowed('slack.send_test')) views.push('versand');
 		if (allowed('events.manage') || allowed('data.import') || allowed('data.export')) views.push('daten');
 		if (canSomewhere(access, 'roles.manage')) views.push('rollen');
+		if (canSomewhere(access, 'ai.use') || canSomewhere(access, 'ai.log')) views.push('ki-zugang');
 		return views;
 	});
 	// Fällt die aktuelle Ansicht beim Veranstaltungswechsel weg, zurück zur ersten erlaubten.
@@ -752,6 +754,8 @@
 				{/if}
 			{:else if view === 'rollen'}
 				<RolesManager {access} {events} />
+			{:else if view === 'ki-zugang'}
+				<AiAccess {access} event={events.find((e) => e.id === selectedEventId) ?? null} />
 			{/if}
 		</main>
 	</div>

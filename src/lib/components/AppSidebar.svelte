@@ -57,7 +57,13 @@
 				{ id: 'daten', label: 'Veranstaltungen & Daten', icon: 'fa-file-spreadsheet' }
 			]
 		},
-		{ title: 'Verwaltung', items: [{ id: 'rollen', label: 'Rollen', icon: 'fa-user-shield' }] }
+		{
+			title: 'Verwaltung',
+			items: [
+				{ id: 'rollen', label: 'Rollen', icon: 'fa-user-shield' },
+				{ id: 'ki-zugang', label: 'KI-Zugang', icon: 'fa-robot' }
+			]
+		}
 	];
 	const shownGroups = $derived(
 		groups

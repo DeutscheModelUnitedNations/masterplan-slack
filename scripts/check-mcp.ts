@@ -176,8 +176,33 @@ try {
 	for (const id of created.roles) await gql(admin, `mutation($id: Int!) { deleteRole(id: $id) }`, { id });
 }
 
-// Platz für die Prüfungen der weiteren Phasen (Protokoll, Lesen, Ändern).
-async function mcpChecks(_: { access: string; ai: Session; dmun: { id: number; editionId: number }; dmunVbt: { id: number }; munbw: { id: number }; conn: { clientId: string; access_token: string; refresh_token: string } }) {}
+type Ctx = { access: string; ai: Session; dmun: { id: number; editionId: number }; dmunVbt: { id: number }; munbw: { id: number }; conn: { clientId: string; access_token: string; refresh_token: string } };
+
+async function mcpChecks(c: Ctx) {
+	await connectionChecks(c);
+}
+
+// ---- KI-Zugang: Verbindungen, Trennen, Protokoll-Rechte ----
+async function connectionChecks({ ai, dmun, munbw }: Ctx) {
+	const extra = await connect(ai);
+	const list = (await gql(ai, `{ aiConnections }`)).data?.aiConnections ?? [];
+	check('Verbindungen: eigene stehen in der Liste', list.length >= 2 && list.every((x: { client: string }) => x.client === 'Check-Assistent'), list);
+	const other = await login('check.noai@example.invalid');
+	check('Verbindungen: fremde sieht man nicht', ((await gql(other, `{ aiConnections }`)).data?.aiConnections ?? []).length === 0);
+	const id = list.find((x: { id: number }) => x.id)?.id;
+	check('Trennen: fremde Verbindung geht nicht', !!(await gql(other, `mutation($id: Int!) { revokeAiConnection(id: $id) }`, { id })).errors);
+	// Die neueste Verbindung ist `extra`; die erste aus check-mcp bleibt für die weiteren Prüfungen.
+	const newest = Math.max(...list.map((x: { id: number }) => x.id));
+	await gql(ai, `mutation($id: Int!) { revokeAiConnection(id: $id) }`, { id: newest });
+	const [first, second] = await Promise.all([mcp(extra.access_token, 'tools/list'), token({ grant_type: 'refresh_token', refresh_token: extra.refresh_token, client_id: extra.clientId })]);
+	check('Trennen: Access-Token wirkt sofort nicht mehr', first.status === 401, first.status);
+	check('Trennen: Refresh-Token auch nicht', second.status === 400, second.body);
+
+	check('Protokoll: eigenes mit ai.use', !(await gql(ai, `query($e: Int!) { aiCalls(eventId: $e) }`, { e: dmun.id })).errors);
+	check('Protokoll: alle nur mit ai.log', !!(await gql(ai, `query($e: Int!) { aiCalls(eventId: $e, all: true) }`, { e: dmun.id })).errors);
+	check('Protokoll: ohne ai.use/ai.log im Jahrgang verweigert', !!(await gql(ai, `query($e: Int!) { aiCalls(eventId: $e) }`, { e: munbw.id })).errors);
+	check('Protokoll: Admin sieht alle', !(await gql(admin, `query($e: Int!) { aiCalls(eventId: $e, all: true) }`, { e: dmun.id })).errors);
+}
 
 console.log(failed() ? `\n${failed()} Prüfung(en) fehlgeschlagen` : '\nalle Prüfungen ok');
 process.exit(failed() ? 1 : 0);
