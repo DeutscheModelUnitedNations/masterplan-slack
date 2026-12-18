@@ -217,7 +217,8 @@
 		const minutes = parseMinutes(itemTime || null);
 		if (!plan || target == null || minutes == null) return out;
 		const others = plan.shuttles.filter((s) => s.id !== item?.id);
-		for (const p of itemPersonIds) {
+		// Für alle, nicht nur Ausgewählte: der Hinweis hilft schon beim Auswählen
+		for (const { id: p } of people) {
 			const pos = plannedFrom(plan.starts.get(p) ?? null, others, p, minutes, itemShuttle);
 			if (pos != null && !sameOrNested(pos, target, locationIndex)) out.set(p, pos);
 		}
@@ -400,7 +401,9 @@
 			? 'Es fehlt noch der Name des Programmpunkts.'
 			: itemShuttle && (itemFromLocationId == null || itemLocationId == null)
 				? 'Ein Shuttle braucht Start und Ziel.'
-				: ''
+				: !itemPersonIds.size
+					? 'Es ist noch niemand eingeteilt.'
+					: ''
 	);
 	const day = $derived(days.find((d) => d.id === (base?.dayId ?? dayId)));
 	const dayLabel = $derived(day?.label ?? '');

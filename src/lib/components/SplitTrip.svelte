@@ -46,6 +46,8 @@
 	});
 	const seats = $derived(chosen.reduce((n, id) => n + (vehicles.find((v) => v.id === id)?.seats ?? 0), 0));
 	const vehicleOf = (id: number) => vehicles.find((v) => v.id === id)!;
+	// Fahrzeuge ohne Person: so lässt sich nicht aufteilen
+	const empty = $derived(parts.filter((p) => !p.personIds.length).map((p) => vehicleOf(p.vehicleId).name));
 	const toggle = (id: number) => (chosen = chosen.includes(id) ? chosen.filter((c) => c !== id) : [...chosen, id]);
 
 	function move(p: number, to: number) {
@@ -156,10 +158,11 @@
 	{/if}
 
 	<div class="flex gap-2">
-		<button type="button" class="btn btn-primary" onclick={split} disabled={busy || parts.length < 2}>
+		<button type="button" class="btn btn-primary" onclick={split} disabled={busy || parts.length < 2 || empty.length > 0}>
 			{#if busy}<span class="loading loading-spinner loading-sm"></span>{/if}
 			In {parts.length >= 2 ? parts.length : ''} Fahrten aufteilen
 		</button>
 		<button type="button" class="btn btn-ghost" onclick={onCancel}>Abbrechen</button>
+		{#if empty.length}<span class="text-base-content/70 self-center text-sm">Leer: {empty.join(', ')}. Abwählen oder jemanden umsetzen.</span>{/if}
 	</div>
 </div>

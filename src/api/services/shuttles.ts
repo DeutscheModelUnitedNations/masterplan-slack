@@ -222,7 +222,9 @@ export async function transferDraft(itemId: number): Promise<TransferDraft> {
 	const route = a && b ? await drivingRoute(a, b).catch(() => null) : null;
 	// Wie „Als Ankunft übernehmen“: auf 5 Minuten aufgerundet
 	const drive = route ? Math.ceil(route.duration / 300) * 5 : 30;
-	const leave = Math.max(0, arrive - drive);
+	// Frühestens, wenn die Fahrt davor angekommen ist (am selben Tag, nicht über Mitternacht)
+	const lastEnd = m.last.date === m.day.date ? parseMinutes(m.last.endTime && m.last.endTime >= (m.last.time ?? '') ? m.last.endTime : m.last.time) : null;
+	const leave = Math.min(arrive, Math.max(0, arrive - drive, lastEnd ?? 0));
 	const s = createSituation(input, index);
 	const noDriving = new Set(persons.filter((p) => p.noDriving).map((p) => p.id));
 	const lastTrip = input.flatMap((d) => d.items).find((i) => i.id === m.last.id);

@@ -274,6 +274,10 @@ seiner letzten Fahrt davor, auch vom Vortag; Fahrten ohne Uhrzeit zählen nicht)
 gewählte ein Problem, steht darunter ein **Vorschlag** (frei, nicht woanders, genug Plätze; am Start
 vor unbekanntem Standort, dann das kleinste) mit „Übernehmen“; gesetzt wird nichts automatisch.
 
+**Mindestens eine Person**: Ein Programmpunkt lässt sich nur mit mindestens einer eingeteilten Person
+speichern (Dialog und Server, auch beim Aufteilen: kein Fahrzeug bleibt leer). Der Ortshinweis („ist laut
+Lagebild dann in …“) steht bei allen Personen, nicht erst bei den ausgewählten.
+
 **„Alle an diesem Ort“** (Personenauswahl im Programmpunkt): hakt alle an, die laut Plan zu Beginn
 am Ort sind, beim Shuttle am Start. Abwesende bleiben außen vor.
 

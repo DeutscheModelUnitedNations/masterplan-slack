@@ -59,6 +59,8 @@ schemaBuilder.mutationFields((t) => {
 		// Genau diese Einteilung; weggelassen bleibt sie (bzw. neu: niemand)
 		people: t.arg({ type: [ItemPerson] })
 	};
+	// Kein Programmpunkt ohne Person (people weggelassen beim Ändern = Einteilung bleibt)
+	const NOBODY = 'Bitte mindestens eine Person einteilen.';
 	const sameEventLocations = async (input: { locationId?: number | null; fromLocationId?: number | null; vehicleId?: number | null }, eventId: number) => {
 		if (input.vehicleId) await requireSameEvent('vehicle', input.vehicleId, eventId);
 		if (input.locationId) await requireSameEvent('location', input.locationId, eventId);
@@ -109,6 +111,7 @@ schemaBuilder.mutationFields((t) => {
 			resolve: async (_root, { dayIds, people, ...input }, ctx) => {
 				const days = [...new Set(dayIds)];
 				if (days.length === 0) return [];
+				if (!people?.length) error(400, NOBODY);
 				const eventId = await requireOn(ctx.access, 'schedule.edit', 'day', days[0]);
 				for (const d of days.slice(1)) await requireSameEvent('day', d, eventId);
 				await sameEventLocations(input, eventId);
@@ -124,6 +127,7 @@ schemaBuilder.mutationFields((t) => {
 			args: { id: t.arg.int({ required: true }), dayId: t.arg.int({ required: true }), base: t.arg({ type: 'JSON' }), ...itemFields },
 			resolve: async (_root, { id, dayId, base, people, ...input }, ctx) => {
 				const eventId = await requireOn(ctx.access, 'schedule.edit', 'item', id);
+				if (people && !people.length) error(400, NOBODY);
 				await requireSameEvent('day', dayId, eventId);
 				await sameEventLocations(input, eventId);
 				await requirePeopleOfEvent((people ?? []).map((p) => p.id), eventId);
@@ -148,6 +152,7 @@ schemaBuilder.mutationFields((t) => {
 				await requireOn(ctx.access, 'schedule.edit', 'item', itemId);
 				const ints = (v: unknown) => Array.isArray(v) && v.every((x) => Number.isInteger(x));
 				if (!Array.isArray(parts) || !parts.every((p) => p && Number.isInteger(p.vehicleId) && ints(p.personIds) && ints(p.driverIds))) throw new Error('Ungültige Aufteilung.');
+				if (parts.some((p) => !p.personIds.length)) error(400, 'Jedes Fahrzeug braucht mindestens eine Person.');
 				return splitTrip(itemId, parts, ctx.email);
 			}
 		}),
