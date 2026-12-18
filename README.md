@@ -277,7 +277,8 @@ vor unbekanntem Standort, dann das kleinste) mit „Übernehmen“; gesetzt wird
 **„Alle an diesem Ort“** (Personenauswahl im Programmpunkt): hakt alle an, die laut Plan zu Beginn
 am Ort sind, beim Shuttle am Start. Abwesende bleiben außen vor.
 
-**Fahrt aufteilen**: Im Programmpunkt-Dialog einer Shuttle-Fahrt „Auf Fahrzeuge aufteilen“, Fahrzeuge
+**Fahrt aufteilen**: Im Programmpunkt-Dialog einer Shuttle-Fahrt „Auf Fahrzeuge aufteilen“ (bei einer
+neuen Fahrt „Anlegen und aufteilen“, mit ungespeicherten Änderungen „Speichern und aufteilen“), Fahrzeuge
 wählen. Vorschlag: je Fahrzeug fährt, wer in der Fahrt schon fährt, sonst wer das Fahrzeug zuletzt
 gefahren hat, sonst irgendwer, der fahren kann/will (nie „Kann/Will nicht fahren“); Gruppen bleiben zusammen (je Person die kleinste Gruppe
 der Fahrt). Verteilen: „Gleichmäßig“ (nach Anteil belegter Plätze), „Kleine zuerst“ oder „Große

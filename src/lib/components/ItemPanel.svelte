@@ -106,6 +106,7 @@
 	});
 	// Fahrt aufteilen: Teilfahrten derselben Aufteilung (gleicher Tag), wer welches Fahrzeug zuletzt fuhr
 	let splitting = $state(false);
+	let splitItem = $state<ScheduleItem | null>(null);
 	const siblings = $derived(item?.splitId ? dayItems.filter((i) => i.splitId === item.splitId && i.id !== item.id).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? '') || a.id - b.id) : []);
 	const splitNo = $derived(item ? [...siblings, item].sort((a, b) => (a.time ?? '').localeCompare(b.time ?? '') || a.id - b.id).findIndex((i) => i.id === item.id) + 1 : 0);
 	const lastDrivers = $derived(
@@ -320,16 +321,19 @@
 		itemDriverIds = new Set(s.people.filter((p) => p.driver).map((p) => p.id));
 	}
 
-	async function saveItem() {
+	// split: nach dem Speichern direkt aufteilen (auch bei einem neuen Punkt); der Stand für SplitTrip
+	// kommt aus dem Formular, `item` ist dann veraltet bzw. fehlt.
+	async function saveItem(split = false) {
 		if (saving) return;
 		saving = true;
 		const state = mine();
 		const before = base;
 		const { dayId: onDay, ...input } = state;
 		let result: ItemConflict | null = null;
+		let id = item?.id ?? null;
 		const ok = await act(async () => {
 			if (item) result = (await client.mutate.updateItem({ __args: { id: item.id, dayId: onDay, base, ...input } } as never)) as unknown as ItemConflict | null;
-			else await client.mutate.createItem({ __args: { dayIds: [onDay, ...[...repeatOnDayIds].filter((d) => d !== onDay)], ...input } } as never);
+			else [id] = (await client.mutate.createItem({ __args: { dayIds: [onDay, ...[...repeatOnDayIds].filter((d) => d !== onDay)], ...input } } as never)) as unknown as number[];
 		});
 		saving = false;
 		if (!ok) return;
@@ -338,6 +342,12 @@
 		saved = true;
 		if (item && siblings.length && before) await offerSync(item.id, before, state);
 		onSaved();
+		if (split && id != null) {
+			const people = state.people;
+			splitItem = { ...(item ?? {}), id, title: state.title, vehicleId: state.vehicleId, personIds: people.map((p) => p.id), driverIds: people.filter((p) => p.driver).map((p) => p.id) } as ScheduleItem;
+			splitting = true;
+			return;
+		}
 		onClose();
 	}
 
@@ -395,8 +405,8 @@
 </script>
 
 <SidePanel title={item ? 'Programmpunkt bearbeiten' : 'Neuer Programmpunkt'} subtitle={dayLabel} {dirty} {onClose}>
-	{#if splitting && item}
-		<SplitTrip {item} {people} {groups} {vehicles} hint={vehicleHint} {lastDrivers} onCancel={() => (splitting = false)} onDone={() => ((saved = true), onSaved(), onClose())} />
+	{#if splitting && (splitItem ?? item)}
+		<SplitTrip item={(splitItem ?? item)!} {people} {groups} {vehicles} hint={vehicleHint} {lastDrivers} onCancel={() => (splitItem ? onClose() : (splitting = false))} onDone={() => ((saved = true), onSaved(), onClose())} />
 	{:else}
 	{#if conflict && base && merge}
 			<div role="alert" class="bg-warning/15 flex flex-col gap-2 px-4 py-3 text-sm">
@@ -534,17 +544,18 @@
 					{#each siblings as o (o.id)}<button type="button" class="link link-primary" onclick={() => openSibling(o.id)}>{o.time ?? ''} {o.vehicle?.name ?? o.title}</button>{/each}
 				</p>
 			{/if}
-			{#if item && itemPersonIds.size > 1}
+			{#if itemPersonIds.size > 1 && (item || repeatOnDayIds.size === 0)}
+				{@const pending = !item || dirty}
 				<div class="flex flex-wrap items-center gap-2">
 					<button
 						type="button"
 						class="btn btn-sm {vehicle && itemPersonIds.size > vehicle.seats ? 'btn-primary' : 'btn-outline'}"
-						onclick={() => (splitting = true)}
-						disabled={dirty}
+						onclick={() => (pending ? saveItem(true) : (splitting = true))}
+						disabled={saving || conflict != null || !!missingText}
 					>
-						<i class="fa-solid fa-code-branch" aria-hidden="true"></i> Auf Fahrzeuge aufteilen
+						<i class="fa-solid fa-code-branch" aria-hidden="true"></i>
+						{!item ? 'Anlegen und aufteilen' : dirty ? 'Speichern und aufteilen' : 'Auf Fahrzeuge aufteilen'}
 					</button>
-					{#if dirty}<span class="text-base-content/70 text-xs">Erst speichern, dann aufteilen.</span>{/if}
 				</div>
 			{/if}
 		</div>
@@ -637,7 +648,7 @@
 			<button type="button" class="btn btn-ghost btn-sm text-danger" onclick={() => onDelete(item.id)}>Löschen</button>
 		{/if}
 		{#if missingText}<span class="text-base-content/70 ml-auto text-right text-xs">{missingText}</span>{/if}
-		<button type="button" class="btn btn-primary {missingText ? '' : 'ml-auto'}" onclick={saveItem} disabled={saving || conflict != null || !!missingText}>
+		<button type="button" class="btn btn-primary {missingText ? '' : 'ml-auto'}" onclick={() => saveItem()} disabled={saving || conflict != null || !!missingText}>
 			{#if saving}<span class="loading loading-spinner loading-sm"></span>{/if}
 			{item ? 'Speichern' : 'Anlegen'}
 		</button>
