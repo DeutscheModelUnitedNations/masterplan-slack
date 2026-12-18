@@ -160,7 +160,7 @@ keine Meldungen an den Orga-Channel; der Test-Channel geht weiter. Ein Import, d
 
 Ein Programmpunkt ist ein **Termin** (man muss da sein) oder ein **Hinweis** (nur zur Info, z.B.
 „Ballkleidung einpacken“). Hinweise lösen keine Warnungen aus, „Jetzt / Als Nächstes“ überspringt
-sie, und in der Slack-Nachricht steht „Hinweis:“ davor. Shuttles sind immer Termine. In Excel
+sie, und in der Slack-Nachricht steht ℹ️ davor. Shuttles sind immer Termine. In Excel
 kennzeichnet ein **Sternchen vor dem Titel** einen Hinweis, beim Import wie beim Export.
 
 Sind Personen zur gleichen Zeit für zwei Termine eingeteilt, melden Lagebild und Ablaufplan eine

@@ -423,7 +423,7 @@ export async function setAssignment(
 
 // ---- Nachrichten aus dem Zeitplan bauen -------------------------------------
 
-const shownTitle = (i: ScheduleItem) => (i.info ? `Hinweis: ${i.title}` : i.title);
+const shownTitle = (i: ScheduleItem) => (i.info ? `ℹ️ ${i.title}` : i.title);
 
 // Ein Block je Punkt, wie Slack ihn lesbar zeigt (keine Tabelle: Tabs werden dort keine Spalten):
 // Zeit fett, Titel; darunter nur, was es gibt - Ort und bei Team-Info wer noch dabei ist.
