@@ -387,6 +387,22 @@ die sich beim Bearbeiten eines Programmpunkts mit einem Klick komplett
 hinzufügen lässt, statt jede Person einzeln anzuhaken. Einzelne Personen
 lassen sich danach trotzdem noch abwählen.
 
+### Veranstaltung kopieren
+
+In „Veranstaltungen & Daten“ legt **„Kopieren“** eine neue Veranstaltung mit dem Plan einer bestehenden
+an, z. B. die Konferenz des Vorjahres als Vorlage. Kopiert werden Tage, Programmpunkte, Fahrzeuge,
+Orte und Gruppen; Orte und Gruppen, die die neue Veranstaltung über ihre Reichweite schon sieht,
+werden weiterbenutzt statt verdoppelt. Mit **„Erster Tag“** verschieben sich alle Tage und
+Mietzeiten um denselben Abstand (Vorschlag: 52 Wochen später, also derselbe Wochentag). Was unterwegs
+geschah (losgefahren, Verspätung, nachträglich Mitfahrende), kommt nicht mit.
+
+**„Personen mitkopieren“** ist aus, solange man es nicht einschaltet:
+
+- Gleicher Jahrgang: Die Personen sind dieselben; Einteilungen, Gruppen-Mitgliedschaften und
+  Tagesstarts werden übernommen.
+- Neuer Jahrgang: Nur die Namen werden kopiert – ohne E-Mail, Anwesenheit und Slack-Konto, denn die
+  gehören zu einem Jahr. Einteilungen, Gruppen und Tagesstarts kommen mit.
+
 ### Tage mit Datum
 
 Tage werden als Tabs angezeigt und können optional ein Datum haben. Ist

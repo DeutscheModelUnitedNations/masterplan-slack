@@ -59,16 +59,21 @@ async function editionFor(q: Executor, project: Project, year: number): Promise<
 	return row.id;
 }
 
+export async function createEventIn(
+	q: Executor,
+	fields: EventFields,
+	settings: Partial<typeof events.$inferInsert> = {}
+): Promise<number> {
+	const editionId = await editionFor(q, fields.project, fields.year);
+	const [row] = await q
+		.insert(events)
+		.values({ ...settings, editionId, kind: fields.kind, name: fields.name })
+		.returning({ id: events.id });
+	return row.id;
+}
+
 export async function createEvent(fields: EventFields): Promise<Event> {
-	const id = await db.transaction(async (tx) => {
-		const editionId = await editionFor(tx, fields.project, fields.year);
-		const [row] = await tx
-			.insert(events)
-			.values({ editionId, kind: fields.kind, name: fields.name })
-			.returning({ id: events.id });
-		return row.id;
-	});
-	return getEvent(id);
+	return getEvent(await db.transaction((tx) => createEventIn(tx, fields)));
 }
 
 // Projekt/Jahr ändern geht nur, solange die Veranstaltung die einzige ihres Jahrgangs ist - dann

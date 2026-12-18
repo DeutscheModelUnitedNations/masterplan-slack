@@ -4,6 +4,7 @@ import { schemaBuilder, type ApiContext } from '$api/rumble';
 import { EventRef } from './objects';
 import { requirePermission } from '$api/services/guard';
 import { createEvent, deleteEvent, parseEventFields, updateEvent } from '$api/services/events';
+import { copyEvent } from '$api/services/copy';
 
 const readable = async (ctx: ApiContext, id: number) =>
 	(await ctx.abilities.events.filter('read')).merge({ where: { id } }).query.single;
@@ -43,6 +44,23 @@ schemaBuilder.mutationFields((t) => {
 				requirePermission(ctx.access, 'events.manage', id);
 				await updateEvent(id, parseEventFields(args));
 				return true;
+			}
+		}),
+		// Kopie mit um days Tage verschobenen Daten (services/copy.ts); braucht events.manage für alle.
+		copyEvent: t.drizzleField({
+			type: EventRef,
+			args: {
+				sourceId: t.arg.int({ required: true }),
+				days: t.arg.int({ required: true }),
+				withPeople: t.arg.boolean({ required: true }),
+				...fields
+			},
+			resolve: async (query, _root, { sourceId, days, withPeople, ...args }, ctx) => {
+				requirePermission(ctx.access, 'events.manage');
+				const id = await copyEvent(sourceId, parseEventFields(args), days, withPeople);
+				return db.query.events
+					.findFirst(query(await readable(ctx, id)))
+					.then(assertFindFirstExists);
 			}
 		}),
 		deleteEvent: t.field({

@@ -248,6 +248,81 @@ try {
 		{ before: brunoBefore?.assignments.length, after: brunoAfter?.assignments.length }
 	);
 
+	// ---- Veranstaltung kopieren ----
+	type Day = { id: number; date: string | null };
+	const planOf = async (e: number) => {
+		const { days: ds } = await must(admin, `query($e: Int!) { days(eventId: $e) { id date } }`, {
+			e
+		});
+		let items = 0;
+		let assigned = 0;
+		for (const d of ds as Day[]) {
+			const r = await must(admin, `query($d: Int!) { items(dayId: $d) { assignments { id } } }`, {
+				d: d.id
+			});
+			items += r.items.length;
+			assigned += r.items.reduce(
+				(n: number, i: { assignments: unknown[] }) => n + i.assignments.length,
+				0
+			);
+		}
+		const { people: ps } = await must(admin, `query($e: Int!) { people(eventId: $e) { email } }`, {
+			e
+		});
+		return { days: ds as Day[], items, assigned, people: ps as { email: string | null }[] };
+	};
+	const original = await planOf(demo);
+	await page.goto(`${BASE}/daten?event=${demo}`);
+	await page
+		.locator('main li', { hasText: 'ausgewählt' })
+		.getByRole('button', { name: 'Kopieren' })
+		.click();
+	const copyPanel = page.locator('[role="dialog"]').filter({ hasText: 'Kopie von' }).last();
+	await copyPanel.getByLabel('Jahrgang', { exact: true }).fill(String(DEMO_YEAR + 1));
+	await copyPanel.getByText('Personen mitkopieren').click();
+	await copyPanel.getByRole('button', { name: 'Kopie anlegen' }).click();
+	await copyPanel.waitFor({ state: 'detached' });
+	const findCopy = async (year: number, kind: string) =>
+		(await must(admin, `{ events { id year kind } }`)).events.find(
+			(e: { year: number; kind: string }) => e.year === year && e.kind === kind
+		)?.id as number | undefined;
+	const nextYear = await findCopy(DEMO_YEAR + 1, 'konferenz');
+	const copied = nextYear ? await planOf(nextYear) : null;
+	const shiftedBy = (a: string | null, b: string | null) =>
+		a && b ? (Date.parse(b) - Date.parse(a)) / 86_400_000 : null;
+	check(
+		'Kopie ins nächste Jahr: Tage um 52 Wochen verschoben, alle Punkte und Einteilungen',
+		!!copied &&
+			copied.days.length === original.days.length &&
+			copied.days.every((d, i) => shiftedBy(original.days[i].date, d.date) === 364) &&
+			copied.items === original.items &&
+			copied.assigned > 0 &&
+			copied.assigned <= original.assigned,
+		{
+			original: { ...original, people: original.people.length },
+			copied: copied && { ...copied, people: copied.people.length }
+		}
+	);
+	check(
+		'Kopie ins nächste Jahr: Personen nur mit Namen',
+		!!copied &&
+			copied.people.length === original.people.length &&
+			copied.people.every((p) => !p.email)
+	);
+	const { copyEvent: same } = await must(
+		admin,
+		`mutation($s: Int!) { copyEvent(sourceId: $s, days: 0, withPeople: false, project: "dmun", year: ${DEMO_YEAR}, kind: "vbt") { id } }`,
+		{ s: demo }
+	);
+	const sameCopy = await planOf(same.id);
+	check(
+		'Kopie im selben Jahrgang ohne Personen: Plan ohne Einteilungen',
+		sameCopy.items === original.items && sameCopy.assigned === 0,
+		sameCopy
+	);
+	for (const id of [same.id, nextYear].filter(Boolean))
+		await must(admin, `mutation($i: Int!) { deleteEvent(id: $i) }`, { i: id });
+
 	// ---- Fahrt-Nachricht: kommt von Ping (Testmodus, von Hand ausgelöst) ----
 	const { days } = await must(admin, `query($e: Int!) { days(eventId: $e) { id } }`, { e: demo });
 	const trips = (

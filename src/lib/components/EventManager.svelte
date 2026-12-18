@@ -7,6 +7,7 @@
 <script lang="ts">
 	import { client } from '$lib/api/rumbleClient/client';
 	import { errorMessage } from '$lib/api/call';
+	import { fetchDays } from '$lib/api/schedule';
 	import {
 		EVENT_KINDS,
 		PROJECTS,
@@ -39,9 +40,14 @@
 	const editions = $derived([...Map.groupBy(events, (e) => e.editionId).values()]);
 	const kindName = (e: Event) => EVENT_KINDS.find((k) => k.id === e.kind)?.long ?? e.kind;
 
-	// ---- Seitenpanel: event null = neu --------------------------------------------
+	// ---- Seitenpanel: event null = neu, copyFrom = Kopie davon --------------------
 	type Form = {
 		event: Event | null;
+		copyFrom?: Event;
+		// Kopie: erster Tag alt (fürs Verschieben) und neu, Personen mitnehmen
+		firstDay?: string | null;
+		newFirstDay?: string;
+		withPeople?: boolean;
 		name: string;
 		project: Project;
 		kind: EventKind;
@@ -51,7 +57,8 @@
 	let clean = '';
 	let saving = $state(false);
 	let error = $state('');
-	const snapshot = (f: Form) => JSON.stringify([f.name, f.project, f.kind, String(f.year)]);
+	const snapshot = (f: Form) =>
+		JSON.stringify([f.name, f.project, f.kind, String(f.year), f.newFirstDay, f.withPeople]);
 	const dirty = $derived(form != null && !saving && snapshot(form) !== clean);
 
 	async function open(event: Event | null) {
@@ -76,6 +83,33 @@
 		navigate({ offen: event?.id ?? null });
 		error = '';
 	}
+
+	// Kopie: Vorschlag ein Jahr später, gleicher Wochentag (52 Wochen), Name ohne Jahreszahl-Übernahme.
+	async function openCopy(source: Event) {
+		if (!(await leavePanel())) return;
+		const days = await fetchDays(source.id);
+		const firstDay = days.map((d) => d.date).find(Boolean) ?? null;
+		const next = firstDay ? new Date(`${firstDay}T00:00:00Z`) : null;
+		next?.setUTCDate(next.getUTCDate() + 364);
+		form = {
+			event: null,
+			copyFrom: source,
+			firstDay,
+			newFirstDay: next?.toISOString().slice(0, 10) ?? '',
+			withPeople: false,
+			name: '',
+			project: source.project,
+			kind: source.kind,
+			year: String(source.year + 1)
+		};
+		clean = snapshot(form);
+		error = '';
+	}
+	const sameEdition = $derived(
+		!!form?.copyFrom &&
+			form.copyFrom.project === form.project &&
+			form.copyFrom.year === Number(form.year)
+	);
 
 	function close() {
 		form = null;
@@ -111,6 +145,22 @@
 			year: Number(form.year)
 		};
 		const id = await run(async () => {
+			if (form?.copyFrom) {
+				const shift =
+					form.firstDay && form.newFirstDay
+						? Math.round((Date.parse(form.newFirstDay) - Date.parse(form.firstDay)) / 86_400_000)
+						: 0;
+				const copy = await client.mutate.copyEvent({
+					__args: {
+						sourceId: form.copyFrom.id,
+						days: shift,
+						withPeople: !!form.withPeople,
+						...args
+					},
+					id: true
+				});
+				return copy.id;
+			}
 			if (!event) return (await client.mutate.createEvent({ __args: args, id: true })).id;
 			await client.mutate.updateEvent({ __args: { id: event.id, ...args } });
 			return event.id;
@@ -173,12 +223,12 @@
 				<ul>
 					{#each list as e (e.id)}
 						<li
-							class="border-base-300/70 flex min-h-10 items-center gap-3 border-b {form?.event
-								?.id === e.id
+							class="border-base-300/70 flex min-h-10 flex-wrap items-center gap-x-3 border-b {form
+								?.event?.id === e.id
 								? 'bg-base-200'
 								: ''}"
 						>
-							<span class="min-w-0 flex-1 truncate">{e.name?.trim() || kindName(e)}</span>
+							<span class="min-w-24 flex-1 truncate">{e.name?.trim() || kindName(e)}</span>
 							{#if e.id === selectedId}
 								<span class="text-base-content/70 text-sm">ausgewählt</span>
 							{:else}
@@ -190,6 +240,13 @@
 									Auswählen
 								</button>
 							{/if}
+							{#if canCreate}<button
+									class="btn btn-ghost btn-xs"
+									onclick={() => openCopy(e)}
+									aria-label="{eventLabel(e)} kopieren"
+								>
+									Kopieren
+								</button>{/if}
 							{#if canEdit(e.id)}<button
 									class="btn btn-ghost btn-xs"
 									onclick={() => open(e)}
@@ -206,9 +263,13 @@
 </section>
 
 {#if form}
-	{#key form.event?.id}
+	{#key form.event?.id ?? form.copyFrom?.id}
 		<SidePanel
-			title={form.event ? eventLabel(form.event) : 'Neue Veranstaltung'}
+			title={form.event
+				? eventLabel(form.event)
+				: form.copyFrom
+					? `Kopie von ${eventLabel(form.copyFrom)}`
+					: 'Neue Veranstaltung'}
 			{dirty}
 			onClose={close}
 		>
@@ -247,6 +308,38 @@
 					bind:value={form.name}
 				/>
 			</label>
+			{#if form.copyFrom}
+				<p class="text-base-content/70 text-sm">
+					Kopiert werden Tage, Programmpunkte, Fahrzeuge, Orte und Gruppen. Orte und Gruppen, die
+					die neue Veranstaltung über ihre Reichweite schon sieht, werden weiterbenutzt.
+				</p>
+				{#if form.firstDay}
+					<label class="flex flex-col gap-1">
+						<span class="text-sm font-bold">Erster Tag</span>
+						<input class="input w-full" type="date" bind:value={form.newFirstDay} required />
+						<span class="text-base-content/70 text-sm">
+							Bisher {new Date(`${form.firstDay}T00:00:00Z`).toLocaleDateString('de-DE', {
+								weekday: 'short',
+								day: '2-digit',
+								month: '2-digit',
+								year: 'numeric',
+								timeZone: 'UTC'
+							})}. Alle Tage und Mietzeiten verschieben sich um denselben Abstand.
+						</span>
+					</label>
+				{/if}
+				<label class="flex items-start gap-3">
+					<input type="checkbox" class="toggle toggle-sm mt-0.5" bind:checked={form.withPeople} />
+					<span class="flex flex-col gap-0.5">
+						<span class="text-sm font-bold">Personen mitkopieren</span>
+						<span class="text-base-content/70 text-sm">
+							{sameEdition
+								? 'Gleicher Jahrgang: dieselben Personen, mit Einteilungen, Gruppen und Tagesstarts.'
+								: 'Neuer Jahrgang: nur die Namen, ohne E-Mail, Anwesenheit und Slack-Konto – mit Einteilungen, Gruppen und Tagesstarts.'}
+						</span>
+					</span>
+				</label>
+			{/if}
 			{#if form.event}
 				<p class="text-base-content/70 text-sm">
 					Projekt und Jahrgang lassen sich nur ändern, solange die Veranstaltung die einzige ihres
@@ -261,8 +354,12 @@
 					>
 						Löschen
 					</button>{/if}
-				<button class="btn btn-primary ml-auto" onclick={save} disabled={saving}>
-					{form?.event ? 'Speichern' : 'Anlegen'}
+				<button
+					class="btn btn-primary ml-auto"
+					onclick={save}
+					disabled={saving || (!!form?.firstDay && !form?.newFirstDay)}
+				>
+					{form?.event ? 'Speichern' : form?.copyFrom ? 'Kopie anlegen' : 'Anlegen'}
 				</button>
 			{/snippet}
 		</SidePanel>

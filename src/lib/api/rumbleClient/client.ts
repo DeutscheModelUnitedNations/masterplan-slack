@@ -506,6 +506,15 @@ export type Mutation = {
     fromDayId: Int,
     toDayId: Int
   }) => Boolean,
+  copyEvent: (p: {
+    days: Int,
+    kind: String,
+    name?: String | null | undefined,
+    project: String,
+    sourceId: Int,
+    withPeople: Boolean,
+    year: Int
+  }) => Events,
   createCalendarLink: (p: {
     eventId: Int
   }) => String,
