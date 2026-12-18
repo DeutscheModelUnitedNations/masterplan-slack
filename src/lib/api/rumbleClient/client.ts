@@ -630,6 +630,9 @@ export type Mutation = {
     eventId: Int,
     id: Int
   }) => Boolean,
+  revertHistory: (p: {
+    id: Int
+  }) => Int,
   revokeAiConnection: (p: {
     id: Int
   }) => Boolean,

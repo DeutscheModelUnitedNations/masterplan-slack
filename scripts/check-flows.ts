@@ -222,6 +222,29 @@ try {
 		['Angelegt', 'Gelöscht', 'Wiederhergestellt'].every((t) => log.includes(t)),
 		log
 	);
+	// Zurücksetzen: Uhrzeit über die API ändern, im Verlauf zurücknehmen
+	await must(
+		admin,
+		`mutation($i: Int!, $d: Int!) { updateItem(id: $i, dayId: $d, title: "Zusatztermin", time: "21:30") }`,
+		{ i: extra, d: sendDays[0].id }
+	);
+	await page.goto(`${BASE}/ablauf?event=${demo}`);
+	await page.getByText('Zusatztermin').first().click();
+	await page.getByText('Verlauf').click();
+	await page
+		.getByRole('button', { name: /zurücksetzen$/ })
+		.first()
+		.click();
+	await page.locator('dialog.modal[open]').getByRole('button', { name: 'Zurücksetzen' }).click();
+	await page.getByText(/zurückgesetzt\.$/).waitFor();
+	const timeNow = (
+		await must(admin, `query($d: Int!) { items(dayId: $d) { id time } }`, { d: sendDays[0].id })
+	).items.find((i: { id: number }) => i.id === extra)?.time;
+	check(
+		'Verlauf: Zurücksetzen holt die alte Uhrzeit zurück',
+		String(timeNow).startsWith('21:00'),
+		timeNow
+	);
 	await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: extra });
 	// Person samt Einteilungen: löschen und wiederherstellen (über die API)
 	const bruno = DEMO_PEOPLE[1];
@@ -296,6 +319,11 @@ try {
 		].every((t) => vanSheet.includes(t)),
 		vanSheet
 	);
+	await page.locator('fieldset label').first().getByRole('checkbox').uncheck();
+	check(
+		'Druck: abgewählter Tag fällt weg',
+		!(await page.locator('.druck').innerText()).includes('Druckfahrt')
+	);
 	const almaSheet = await printed(`art=person&id=${almaId}`);
 	check(
 		'Druck: persönlicher Plan nur dieser Person, mit Rolle am Steuer',
@@ -312,6 +340,45 @@ try {
 	);
 	await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: tripId });
 	await must(admin, `mutation($i: Int!) { deleteVehicle(id: $i) }`, { i: vanId });
+
+	// ---- Personen-Panel: Slack-Konto und Gruppen ----
+	const jonasRow = (
+		await must(admin, `query($e: Int!) { people(eventId: $e) { id name } }`, { e: demo })
+	).people.find((p: { name: string }) => p.name === 'Jonas Kiefer');
+	await page.goto(`${BASE}/personen?event=${demo}&offen=${jonasRow.id}`);
+	const personPanel = page.locator('[role="dialog"]');
+	await personPanel.getByText('Joachim Kiefer').waitFor();
+	check('Personen: gespeichertes Slack-Konto im Panel', true);
+	const groupsOf = async () =>
+		(
+			await must(
+				admin,
+				`query($e: Int!) { groups(eventId: $e) { id name members { personId } } }`,
+				{
+					e: demo
+				}
+			)
+		).groups as { id: number; name: string; members: { personId: number }[] }[];
+	const newGroup = (await groupsOf()).find(
+		(g) => !g.members.some((m) => m.personId === jonasRow.id)
+	)!;
+	await personPanel.getByRole('checkbox', { name: newGroup.name, exact: true }).check();
+	await personPanel.getByRole('button', { name: 'Speichern' }).click();
+	await personPanel.waitFor({ state: 'detached' });
+	check(
+		'Personen: Gruppe im Panel zugeordnet',
+		(await groupsOf())
+			.find((g) => g.id === newGroup.id)!
+			.members.some((m) => m.personId === jonasRow.id)
+	);
+	await must(
+		admin,
+		`mutation($g: Int!, $p: Int!) { setGroupMember(groupId: $g, personId: $p, member: false) }`,
+		{
+			g: newGroup.id,
+			p: jonasRow.id
+		}
+	);
 
 	// ---- Veranstaltung kopieren ----
 	type Day = { id: number; date: string | null };

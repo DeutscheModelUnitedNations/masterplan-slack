@@ -107,6 +107,11 @@ sicheren Treffer (über die E-Mail oder sicher über den Namen). Danach geht jed
 neu zu raten; in der Liste steht „Gespeichert“. „Lösen“ hebt das auf. Ändert sich die E-Mail der Person,
 endet die Bestätigung von selbst. Gespeichert wird je Workspace.
 
+Unter **Personen** zeigt das Panel einer Person, mit welchem Slack-Konto sie im Workspace der
+Veranstaltung verbunden ist (für alle mit Test-Versand-Recht). Dort lässt sich ein Konto wählen
+(Liste nach Vornamen sortiert) oder lösen. Wer Gruppen bearbeiten darf, setzt dort auch die Gruppen
+der Person.
+
 Unsichere und schlechte Treffer sind beim Erstellen der Nachrichten **abgewählt**: Sie gehen erst raus,
 wenn jemand das Konto bestätigt oder das Häkchen setzt. Die Nachrichten zu Fahrten richten sich weiter
 nur nach der E-Mail.
@@ -186,6 +191,11 @@ Unten in jedem Bearbeiten-Fenster steht der **Verlauf**: wer wann was geändert 
 09:00 → 09:30“, „Personen: + Alma Ahorn“). Bei Personen steht nur „E-Mail geändert“, nie die Adresse.
 Der Verlauf beginnt mit dieser Version; ältere Änderungen sind nicht aufgezeichnet.
 
+Bei Programmpunkten steht unter einer Änderung **„Zurücksetzen“**: Nach einer Rückfrage kommt der Punkt
+auf den Stand vor dieser Änderung zurück – samt allen späteren Änderungen, Einteilungen eingeschlossen.
+Der Live-Status einer Fahrt (losgefahren, angekommen) bleibt. Das Zurücksetzen steht selbst im Verlauf
+und lässt sich genauso zurücknehmen.
+
 ### Nur Änderungen versenden
 
 Die App merkt sich pro Person und Tag, welcher Plan zuletzt verschickt wurde. Mit
@@ -194,6 +204,12 @@ deren Plan sich seitdem geändert hat (Uhrzeit, Programmpunkt, Ort, Fahrer\*inne
 entfällt), z.B. „Uhrzeit: 08:30 statt 08:00“. Andere Mitfahrende zählen nicht als Änderung.
 Wer noch nie etwas bekommen hat, bekommt den ganzen Plan. Test-Channel und echter Versand
 haben getrennte Stände: Ein Test ändert nichts daran, was die Personen selbst noch bekommen.
+
+### Aufbau der Tagespläne
+
+Jede Nachricht beginnt mit Agendas Gruß, danach eine Zeile Überblick („Erster Termin 07:30 · 1 Fahrt am
+Steuer“) und dann ein Block je Punkt: Uhrzeit fett, Titel, darunter nur, was es gibt – 📍 Ort und bei
+Team-Info 👥 wer sonst noch dabei ist. Slack zeigt Tabs nicht als Spalten, deshalb keine Tabelle mehr.
 
 ### Absender in Slack
 
@@ -419,7 +435,8 @@ gibt es auch „Als PDF speichern“. Jedes Blatt kommt auf eine eigene Seite.
 - **Fahrzeugpläne** (Lagebild › Fahrzeuge): je Fahrzeug seine Fahrten mit Strecke, Fahrer*innen und
   Mitfahrenden.
 
-Gedruckt wird, was man in der App lesen darf.
+Über der Vorschau lassen sich einzelne Tage abwählen, etwa nur der Konferenzsamstag. Oben rechts auf
+jedem Blatt steht Agenda. Gedruckt wird, was man in der App lesen darf.
 
 ### Tage mit Datum
 
