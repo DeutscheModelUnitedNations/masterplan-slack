@@ -7,7 +7,8 @@
 	import { untrack } from 'svelte';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
-	import { planSplit, splitBase, type SplitPart } from '$lib/shuttles';
+	import { planSplit, splitBase, type SplitMode, type SplitPart } from '$lib/shuttles';
+	import Segmented from './Segmented.svelte';
 	import type { Group, Person, ScheduleItem, Vehicle } from '$lib/types';
 	import Menu from './Menu.svelte';
 
@@ -36,10 +37,12 @@
 	const noDriving = untrack(() => new Set(people.filter((p) => p.noDriving).map((p) => p.id)));
 	let chosen = $state<number[]>(untrack(() => (item.vehicleId != null ? [item.vehicleId] : [])));
 	let parts = $state<SplitPart[]>([]);
-	// Neu verteilen, sobald sich die Auswahl ändert (manuelles Umsetzen geht dann verloren)
+	let mode = $state<SplitMode>('even');
+	// Neu verteilen, sobald sich Auswahl oder Art ändern (manuelles Umsetzen geht dann verloren)
 	$effect(() => {
 		const list = chosen.map((id) => vehicles.find((v) => v.id === id)!).filter(Boolean);
-		parts = untrack(() => planSplit(riders, list, { drivers: item.driverIds, lastDrivers, noDriving, groups }));
+		const m = mode;
+		parts = untrack(() => planSplit(riders, list, { mode: m, drivers: item.driverIds, lastDrivers, noDriving, groups }));
 	});
 	const seats = $derived(chosen.reduce((n, id) => n + (vehicles.find((v) => v.id === id)?.seats ?? 0), 0));
 	const vehicleOf = (id: number) => vehicles.find((v) => v.id === id)!;
@@ -91,6 +94,18 @@
 	</p>
 
 	{#if parts.length >= 2}
+		<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+			<span class="text-sm font-bold">Verteilen</span>
+			<Segmented
+				label="Verteilen"
+				bind:value={mode}
+				options={[
+					{ id: 'even', label: 'Gleichmäßig' },
+					{ id: 'small', label: 'Kleine zuerst' },
+					{ id: 'large', label: 'Große zuerst' }
+				]}
+			/>
+		</div>
 		<div class="grid gap-3 sm:grid-cols-2">
 			{#each parts as part (part.vehicleId)}
 				{@const v = vehicleOf(part.vehicleId)}

@@ -280,7 +280,8 @@ am Ort sind, beim Shuttle am Start. Abwesende bleiben außen vor.
 **Fahrt aufteilen**: Im Programmpunkt-Dialog einer Shuttle-Fahrt „Auf Fahrzeuge aufteilen“, Fahrzeuge
 wählen. Vorschlag: je Fahrzeug fährt, wer in der Fahrt schon fährt, sonst wer das Fahrzeug zuletzt
 gefahren hat, sonst irgendwer, der fahren kann/will (nie „Kann/Will nicht fahren“); Gruppen bleiben zusammen (je Person die kleinste Gruppe
-der Fahrt). Personen lassen sich umsetzen, Fahrer*innen ändern. Reichen die Plätze nicht, wird trotzdem
+der Fahrt). Verteilen: „Gleichmäßig“ (nach Anteil belegter Plätze), „Kleine zuerst“ oder „Große
+zuerst“. Personen lassen sich umsetzen, Fahrer*innen ändern. Reichen die Plätze nicht, wird trotzdem
 aufgeteilt (Warnung „überbucht“). Die ursprüngliche Fahrt wird Teil 1, die übrigen sind Kopien;
 Titel „Titel (1/3)“ … Die Teilfahrten fahren einzeln (Abfahrt, Abhaken, Slack, Verspätung) und
 teilen nur `split_id`: Der Dialog zeigt „Teil 2 von 3“ mit Links, beim Speichern fragt er, ob

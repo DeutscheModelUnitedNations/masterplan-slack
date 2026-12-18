@@ -113,6 +113,11 @@ assert.equal(splitBase('Shuttle (C) (1/2)'), 'Shuttle (C)');
 	assert.deepEqual(planSplit(ids, [], { groups }), [], 'noch kein Fahrzeug gewählt');
 	const any = planSplit([1, 2, 3], [{ id: 1, seats: 2 }, { id: 2, seats: 2 }], { drivers: [1], noDriving: new Set([2]) });
 	assert.deepEqual(any.map((p) => p.driverIds), [[1], [3]], 'jedes Fahrzeug bekommt jemanden, der fahren kann/will');
+	const vs = [{ id: 1, seats: 9 }, { id: 2, seats: 5 }, { id: 3, seats: 50 }];
+	const sizes = (mode: 'even' | 'small' | 'large') => planSplit(ids, vs, { mode }).map((p) => p.personIds.length);
+	assert.deepEqual(sizes('small'), [4, 5, 1], 'kleine zuerst (jedes Fahrzeug hat eine Fahrer*in)');
+	assert.deepEqual(sizes('large'), [1, 1, 8], 'große zuerst');
+	assert.ok(sizes('even').every((n) => n > 0), 'gleichmäßig: alle bekommen welche ' + sizes('even'));
 	const over = planSplit(ids, [{ id: 1, seats: 3 }, { id: 2, seats: 4 }]);
 	assert.equal(over.reduce((n, p) => n + p.personIds.length, 0), 10, 'zu wenig Plätze: trotzdem alle verteilt');
 }

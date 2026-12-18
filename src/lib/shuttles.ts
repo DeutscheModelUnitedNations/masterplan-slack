@@ -95,6 +95,8 @@ export function vehicleBefore(trips: VehicleTrip[], vehicleId: number, self: { i
 export const splitBase = (title: string) => title.replace(/\s*\(\d+\/\d+\)$/, '');
 export const splitTitle = (title: string, n: number, of: number) => (of > 1 ? `${splitBase(title)} (${n}/${of})` : splitBase(title));
 
+// Gleichmäßig (nach Anteil belegter Plätze), kleine Fahrzeuge zuerst füllen oder große zuerst
+export type SplitMode = 'even' | 'small' | 'large';
 export interface SplitPart {
 	vehicleId: number;
 	personIds: number[];
@@ -105,11 +107,11 @@ export interface SplitPart {
 // wer in der Fahrt schon fährt, sonst wer das Fahrzeug zuletzt gefahren hat und mitfährt - nie wer
 // nicht fahren kann/will, zur Not irgendwer, der fahren kann/will. Dann bleiben Gruppen zusammen (je Person ihre kleinste Gruppe): die größten
 // zuerst, jeweils ins Fahrzeug mit den meisten freien Plätzen, eine zu große Gruppe wird geteilt.
-// Reichen die Plätze nicht, landen die Übrigen im Fahrzeug mit dem meisten Platz (überbucht).
+// Wohin, bestimmt `mode`. Reichen die Plätze nicht, landen die Übrigen im am wenigsten vollen Fahrzeug.
 export function planSplit(
 	personIds: number[],
 	vehicles: { id: number; seats: number }[],
-	opts: { drivers?: number[]; lastDrivers?: Map<number, number[]>; noDriving?: Set<number>; groups?: { id: number; personIds: number[] }[] } = {}
+	opts: { mode?: SplitMode; drivers?: number[]; lastDrivers?: Map<number, number[]>; noDriving?: Set<number>; groups?: { id: number; personIds: number[] }[] } = {}
 ): SplitPart[] {
 	const parts = vehicles.map((v) => ({ v, personIds: [] as number[], driverIds: [] as number[] }));
 	if (!parts.length) return [];
@@ -138,12 +140,22 @@ export function planSplit(
 		const key = String(groups.find((g) => g.personIds.includes(p))?.id ?? `p${p}`);
 		chunks.set(key, [...(chunks.get(key) ?? []), p]);
 	}
-	const free = (part: (typeof parts)[number]) => part.v.seats - part.personIds.length;
-	const roomiest = () => parts.reduce((a, b) => (free(b) > free(a) ? b : a));
+	type Part = (typeof parts)[number];
+	const free = (part: Part) => part.v.seats - part.personIds.length;
+	const fill = (part: Part) => part.personIds.length / Math.max(1, part.v.seats);
+	const mode = opts.mode ?? 'even';
+	// Reihenfolge der Kandidaten; genommen wird das erste Fahrzeug, in das die ganze Gruppe passt,
+	// sonst das erste mit freiem Platz, sonst (überbucht) das am wenigsten volle.
+	const order = () =>
+		[...parts].sort((a, b) => (mode === 'even' ? fill(a) - fill(b) : mode === 'small' ? a.v.seats - b.v.seats : b.v.seats - a.v.seats));
+	const pick = (n: number) => {
+		const o = order();
+		return o.find((x) => free(x) >= n) ?? o.find((x) => free(x) > 0) ?? [...parts].sort((a, b) => fill(a) - fill(b))[0];
+	};
 	for (const chunk of [...chunks.values()].sort((a, b) => b.length - a.length)) {
 		let rest = chunk;
 		while (rest.length) {
-			const part = roomiest();
+			const part = pick(rest.length);
 			const take = free(part) > 0 ? rest.slice(0, free(part)) : rest;
 			part.personIds.push(...take);
 			rest = rest.slice(take.length);
