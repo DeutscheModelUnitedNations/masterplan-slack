@@ -705,7 +705,7 @@ export type Mutation = {
   }) => Boolean,
   splitTrip: (p: {
     itemId: Int,
-    parts: JSON
+    parts: SplitPartInput[]
   }) => Int[],
   syncSplit: (p: {
     fields: String[],
@@ -1265,6 +1265,12 @@ export type SlackUser = {
 };
 		
 export type SortingParameter = "asc" | "desc";
+		
+export type SplitPartInput = {
+  driverIds?: Int[] | undefined,
+  personIds?: Int[] | undefined,
+  vehicleId: Int    
+};
 		
 export type String = string;
 		

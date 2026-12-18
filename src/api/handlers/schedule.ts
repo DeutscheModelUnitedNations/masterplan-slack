@@ -10,6 +10,10 @@ import type { ItemState } from '$lib/itemState';
 import { DayRef, ItemRef } from './objects';
 
 const ItemPerson = schemaBuilder.inputType('ItemPerson', { fields: (t) => ({ id: t.int({ required: true }), driver: t.boolean() }) });
+// Ein Fahrzeug beim Aufteilen ($lib/shuttles SplitPart)
+const SplitPartInput = schemaBuilder.inputType('SplitPartInput', {
+	fields: (t) => ({ vehicleId: t.int({ required: true }), personIds: t.intList({ required: true }), driverIds: t.intList({ required: true }) })
+});
 
 // Nur grob: verglichen wird Feld für Feld, Unbekanntes gilt als anderer Stand.
 function parseBase(value: unknown): ItemState | null {
@@ -147,11 +151,9 @@ schemaBuilder.mutationFields((t) => {
 		// Shuttle-Fahrt auf Fahrzeuge aufteilen. parts: [{ vehicleId, personIds, driverIds }] (services/split.ts)
 		splitTrip: t.field({
 			type: ['Int'],
-			args: { itemId: t.arg.int({ required: true }), parts: t.arg({ type: 'JSON', required: true }) },
+			args: { itemId: t.arg.int({ required: true }), parts: t.arg({ type: [SplitPartInput], required: true }) },
 			resolve: async (_root, { itemId, parts }, ctx) => {
 				await requireOn(ctx.access, 'schedule.edit', 'item', itemId);
-				const ints = (v: unknown) => Array.isArray(v) && v.every((x) => Number.isInteger(x));
-				if (!Array.isArray(parts) || !parts.every((p) => p && Number.isInteger(p.vehicleId) && ints(p.personIds) && ints(p.driverIds))) throw new Error('Ungültige Aufteilung.');
 				if (parts.some((p) => !p.personIds.length)) error(400, 'Jedes Fahrzeug braucht mindestens eine Person.');
 				return splitTrip(itemId, parts, ctx.email);
 			}

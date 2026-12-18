@@ -284,7 +284,7 @@ try {
 				})
 			).createItem;
 			const parts = [{ vehicleId: bus, personIds: [pFill.id], driverIds: [] }, { vehicleId: byPlanner, personIds: [p2.id], driverIds: [] }];
-			const ids = (await must(admin, `mutation($i: Int!, $p: JSON!) { splitTrip(itemId: $i, parts: $p) }`, { i: trip, p: parts })).splitTrip as number[];
+			const ids = (await must(admin, `mutation($i: Int!, $p: [SplitPartInput!]!) { splitTrip(itemId: $i, parts: $p) }`, { i: trip, p: parts })).splitTrip as number[];
 			const titles = async () => ((await must(admin, `query($d: Int!) { items(dayId: $d) { id title time splitId } }`, { d: day2Split.id })).items as { id: number; title: string; time: string; splitId: number | null }[]).sort((a, b) => a.id - b.id);
 			check('Aufteilen: zwei nummerierte Teilfahrten', JSON.stringify((await titles()).map((i) => i.title)) === '["Check-Split (1/2)","Check-Split (2/2)"]', await titles());
 			const sync = (shift: number) => gql(admin, `mutation($i: Int!, $s: Int!) { syncSplit(itemId: $i, fields: ["time"], shift: $s) }`, { i: ids[0], s: shift });

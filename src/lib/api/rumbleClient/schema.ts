@@ -5699,9 +5699,15 @@ export const schema = {
                 "type": {
                   "kind": "NON_NULL",
                   "ofType": {
-                    "name": "JSON",
-                    "kind": "SCALAR",
-                    "ofType": null
+                    "kind": "LIST",
+                    "ofType": {
+                      "kind": "NON_NULL",
+                      "ofType": {
+                        "name": "SplitPartInput",
+                        "kind": "INPUT_OBJECT",
+                        "ofType": null
+                      }
+                    }
                   }
                 }
               }
@@ -10072,6 +10078,57 @@ export const schema = {
           },
           {
             "name": "desc"
+          }
+        ]
+      },
+      {
+        "kind": "INPUT_OBJECT",
+        "name": "SplitPartInput",
+        "inputFields": [
+          {
+            "name": "driverIds",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "kind": "LIST",
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "personIds",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "kind": "LIST",
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "vehicleId",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            }
           }
         ]
       },
