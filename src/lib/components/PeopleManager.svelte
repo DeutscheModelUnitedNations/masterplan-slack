@@ -217,6 +217,7 @@
 </script>
 
 <PageHead
+	help="personen"
 	title="Personen"
 	text="Das Team dieses Jahrgangs. Nur mit hinterlegter E-Mail sieht jemand nach dem Login den eigenen Plan."
 >

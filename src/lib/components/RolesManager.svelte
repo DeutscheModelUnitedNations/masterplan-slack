@@ -168,6 +168,7 @@
 </script>
 
 <PageHead
+	help="rollen"
 	title="Rollen"
 	text="Eine Rolle bündelt Berechtigungen. Zugewiesen wird sie per E-Mail, für alle Veranstaltungen oder einen Jahrgang."
 >

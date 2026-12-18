@@ -295,6 +295,7 @@
 				{/key}
 			{:else if view === 'daten'}
 				<PageHead
+					help="daten"
 					title="Veranstaltungen & Daten"
 					text="Veranstaltungen verwalten, Masterpläne importieren und exportieren."
 				/>

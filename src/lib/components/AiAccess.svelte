@@ -96,6 +96,7 @@
 </script>
 
 <PageHead
+	help="ki-zugang"
 	title="KI-Zugang"
 	text="Ein KI-Assistent wie Claude arbeitet mit deinen Rechten im Masterplan – E-Mail-Adressen und volle Nachnamen bekommt er nie zu sehen."
 />

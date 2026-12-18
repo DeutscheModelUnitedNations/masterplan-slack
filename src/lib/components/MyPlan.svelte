@@ -105,6 +105,7 @@
 	<ShuttleCard {item} myPersonId={match?.personId} onChange={load} />
 {/snippet}
 <PageHead
+	help="plan"
 	title="Mein Plan"
 	text={match ? `Für ${match.name}${shownEvent ? `, ${eventLabel(shownEvent)}` : ''}` : undefined}
 	{live}

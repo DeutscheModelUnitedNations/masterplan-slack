@@ -313,6 +313,7 @@
 </script>
 
 <PageHead
+	help="ablauf"
 	title="Ablaufplan"
 	text="Der zentrale Masterplan. Jede Person bekommt daraus ihren eigenen Auszug."
 	{live}

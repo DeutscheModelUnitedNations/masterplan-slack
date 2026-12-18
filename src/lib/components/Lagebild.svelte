@@ -464,7 +464,11 @@
 	</div>
 {/snippet}
 
-<PageHead title="Lagebild" text="Wer gerade wo ist, berechnet aus Startorten und Shuttles.">
+<PageHead
+	help="lage"
+	title="Lagebild"
+	text="Wer gerade wo ist, berechnet aus Startorten und Shuttles."
+>
 	{#if loadedAt}
 		<span
 			class="text-base-content/70 text-sm"

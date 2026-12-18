@@ -125,7 +125,11 @@
 	}
 </script>
 
-<PageHead title="Gruppen" text="Teams, die du im Ablaufplan mit einem Klick gemeinsam einteilst.">
+<PageHead
+	help="gruppen"
+	title="Gruppen"
+	text="Teams, die du im Ablaufplan mit einem Klick gemeinsam einteilst."
+>
 	{#if canEdit}
 		<button class="btn btn-primary btn-sm" onclick={() => open(null)} disabled={!eventId}>
 			<i class="fa-solid fa-plus" aria-hidden="true"></i> Gruppe

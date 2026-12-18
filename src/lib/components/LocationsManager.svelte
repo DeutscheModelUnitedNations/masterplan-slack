@@ -155,6 +155,7 @@
 </script>
 
 <PageHead
+	help="orte"
 	title="Orte"
 	text="Räume und Treffpunkte. Mit Kartenposition gibt es Karte, Route und Fahrtzeit."
 >

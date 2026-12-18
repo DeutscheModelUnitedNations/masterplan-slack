@@ -190,6 +190,8 @@ try {
 	await rows.first().getByRole('button', { name: 'Trennen' }).click();
 	await ki.locator('dialog.modal[open]').getByRole('button', { name: 'Trennen' }).click();
 	await ki.getByText('Check-Flows getrennt.').waitFor();
+	// Die Meldung kommt vor der neu geladenen Liste.
+	for (let i = 0; i < 20 && (await rows.count()) >= before; i++) await ki.waitForTimeout(250);
 	check('KI-Zugang: getrennt und aus der Liste', (await rows.count()) === before - 1);
 } catch (e) {
 	const shot = `${tmpdir()}/check-flows-fehler.png`;

@@ -264,6 +264,7 @@
 </script>
 
 <PageHead
+	help="versand"
 	title="Slack-Versand"
 	text="Jede Person bekommt ihren Tag als Direktnachricht. Schick zuerst alles an den Test-Channel."
 >
