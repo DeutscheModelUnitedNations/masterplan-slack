@@ -9,6 +9,7 @@
 	import { act } from '$lib/api/call';
 	import { planSplit, splitBase, type SplitPart } from '$lib/shuttles';
 	import type { Group, Person, ScheduleItem, Vehicle } from '$lib/types';
+	import Menu from './Menu.svelte';
 
 	let {
 		item,
@@ -119,9 +120,18 @@
 								<span class="min-w-0 flex-1 truncate {drives ? 'font-semibold' : ''}"
 									>{#if drives}<i class="fa-solid fa-steering-wheel mr-1 {noDriving.has(p) ? 'text-error' : ''}" title="fährt" aria-label="fährt"></i>{/if}{name(p)}</span
 								>
-								<select class="select select-ghost select-xs w-28" aria-label="Fahrzeug für {name(p)}" value={part.vehicleId} onchange={(e) => move(p, Number(e.currentTarget.value))}>
-									{#each parts as o (o.vehicleId)}<option value={o.vehicleId}>{vehicleOf(o.vehicleId).name}</option>{/each}
-								</select>
+								<Menu label="Fahrzeug für {name(p)} ändern" class="btn btn-ghost btn-xs btn-square text-primary">
+									{#snippet trigger()}<i class="fa-solid fa-right-left" aria-hidden="true"></i>{/snippet}
+									{#each parts.filter((o) => o.vehicleId !== part.vehicleId) as o (o.vehicleId)}
+										{@const ov = vehicleOf(o.vehicleId)}
+										<li>
+											<button type="button" onclick={() => move(p, o.vehicleId)}>
+												<span class="flex-1">In {ov.name}</span>
+												<span class="text-xs tabular-nums {o.personIds.length >= ov.seats ? 'text-error' : 'text-base-content/70'}">{o.personIds.length}/{ov.seats}</span>
+											</button>
+										</li>
+									{/each}
+								</Menu>
 							</li>
 						{/each}
 					</ul>
