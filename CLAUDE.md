@@ -61,6 +61,9 @@ days/items, locations and groups belong to an event. Groups and locations have a
 `scope` (`event` | `year` | `project`, project only for locations). Item times are
 `time` columns plus a free-text `time_note`. Emails are stored lowercase. Changing an
 event's project/year is only allowed while it is the only event in its edition.
+Deleting an item, person, location or group goes through `services/trash.ts` (snapshot with its
+links in `trash` for 30 days, restorable under the old id) and every change of those four writes a
+line to `history`: new delete/update paths for them must call `trash*`/`record` too.
 Schema: `src/api/db/schema.ts`, relations `relations.ts`, migrations in `drizzle/`
 (applied by `migrate.ts`; `seed.ts` creates start roles if none exist). Join tables have
 an `id` column because rumble needs single-column primary keys.
