@@ -523,7 +523,14 @@ bun run check:shuttle-slack # Selbsttest Slack-Nachrichten zu Fahrten
 bun run check:item-state # Selbsttest Überschreibschutz
 bun run check:plan-changes # Selbsttest „Nur Änderungen“
 bun run check:positions # Selbsttest Lagebild (Positionen und Warnungen)
+bun run check:item-panel # Selbsttest Programmpunkt-Dialog (Fahrzeug-Hinweise, Teilfahrten)
+bun run check:ui      # Browser-Test der Shuttle-Abläufe gegen den Dev-Server
 ```
+
+`check:abilities` und `check:ui` legen eigene Testdaten (DMUN 2091) an und
+löschen sie danach. `check:ui` braucht einen Chromium für Playwright
+(`bunx playwright-core install chromium-headless-shell`, oder einen eigenen über
+`CHROMIUM_PATH`).
 
 Technik: SvelteKit mit einer GraphQL-API unter `/api/graphql` (rumble =
 Drizzle + Pothos, Zugriffsregeln in `src/api/rules.ts`), PostgreSQL über
