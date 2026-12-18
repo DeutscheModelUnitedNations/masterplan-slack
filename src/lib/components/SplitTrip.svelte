@@ -113,9 +113,12 @@
 						</select>
 					</label>
 					<ul class="flex flex-col">
-						{#each part.personIds.filter((p) => !part.driverIds.includes(p)) as p (p)}
+						{#each [...part.driverIds, ...part.personIds.filter((p) => !part.driverIds.includes(p))] as p (p)}
+							{@const drives = part.driverIds.includes(p)}
 							<li class="border-base-300/70 flex items-center gap-2 border-t py-1 text-sm">
-								<span class="min-w-0 flex-1 truncate">{name(p)}</span>
+								<span class="min-w-0 flex-1 truncate {drives ? 'font-semibold' : ''}"
+									>{#if drives}<i class="fa-solid fa-steering-wheel mr-1 {noDriving.has(p) ? 'text-error' : ''}" title="fährt" aria-label="fährt"></i>{/if}{name(p)}</span
+								>
 								<select class="select select-ghost select-xs w-28" aria-label="Fahrzeug für {name(p)}" value={part.vehicleId} onchange={(e) => move(p, Number(e.currentTarget.value))}>
 									{#each parts as o (o.vehicleId)}<option value={o.vehicleId}>{vehicleOf(o.vehicleId).name}</option>{/each}
 								</select>
