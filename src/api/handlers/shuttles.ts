@@ -112,7 +112,8 @@ schemaBuilder.mutationFields((t) => {
 		}),
 		updateVehicle: t.field({
 			type: 'Boolean',
-			args: { id: id(), name: t.arg.string({ required: true }), seats: id(), plate: t.arg.string() },
+			// availableFrom/-Until: „2026-03-09T10:00“, leer = unbegrenzt, weggelassen = unverändert
+			args: { id: id(), name: t.arg.string({ required: true }), seats: id(), plate: t.arg.string(), availableFrom: t.arg.string(), availableUntil: t.arg.string() },
 			resolve: async (_root, { id, ...input }, ctx) => {
 				await requireOn(ctx.access, 'shuttles.edit', 'vehicle', id);
 				await updateVehicle(id, input);

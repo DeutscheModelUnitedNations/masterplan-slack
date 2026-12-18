@@ -5,7 +5,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { untrack } from 'svelte';
-	import { vehicleLabel, type Group, type Location, type Person, type ScheduleDay, type ScheduleItem, type Vehicle } from '$lib/types';
+	import { momentLabel, outsideRental, vehicleLabel, type Group, type Location, type Person, type ScheduleDay, type ScheduleItem, type Vehicle } from '$lib/types';
 	import LocationMap from './LocationMap.svelte';
 	import LocationPicker from './LocationPicker.svelte';
 	import PeoplePicker from './PeoplePicker.svelte';
@@ -74,33 +74,35 @@
 		const eventId = days[0]?.eventId;
 		if (!itemShuttle || !eventId || vehiclesOf === eventId) return;
 		vehiclesOf = eventId;
-		client.query.vehicles({ __args: { eventId }, id: true, eventId: true, name: true, seats: true, plate: true }).then((v) => (vehicles = v));
+		client.query.vehicles({ __args: { eventId }, id: true, eventId: true, name: true, seats: true, plate: true, availableFrom: true, availableUntil: true }).then((v) => (vehicles = v));
 		(client.query.vehicleTrips({ __args: { eventId } } as never) as unknown as Promise<VehicleTrip[]>).then((t) => (vehicleTrips = t));
 	});
 	let vehicleTrips = $state<VehicleTrip[]>([]);
 	// Je Fahrzeug: zeitgleich anders verplant? Laut Plan woanders als am Start dieser Fahrt?
 	// atStart: laut Plan am Start dieser Fahrt (nicht nur „unbekannt“)
-	function vehicleNote(id: number): { busy: VehicleTrip | null; at: number | null; atStart: boolean } {
+	function vehicleNote(id: number): { busy: VehicleTrip | null; at: number | null; atStart: boolean; out: 'from' | 'until' | null } {
 		const date = day?.date;
-		if (!date) return { busy: null, at: null, atStart: false };
+		if (!date) return { busy: null, at: null, atStart: false, out: null };
+		const v = vehicles.find((x) => x.id === id);
+		const out = v ? outsideRental(v, date, itemTime || null, itemEndTime || null) : null;
 		const { busy, last } = vehicleBefore(vehicleTrips, id, { id: item?.id ?? null, date, time: itemTime || null, endTime: itemEndTime || null });
 		const known = last?.locationId != null && itemFromLocationId != null;
 		const here = known && sameOrNested(last!.locationId!, itemFromLocationId!, locationIndex);
-		return { busy, at: known && !here ? last!.locationId : null, atStart: here };
+		return { busy, at: known && !here ? last!.locationId : null, atStart: here, out };
 	}
 	// Vorschlag: frei, nicht woanders, genug Plätze; am Start bekannt vor unbekannt, dann das kleinste passende
 	const suggestion = $derived.by(() => {
 		if (!itemShuttle || !itemTime || !day?.date) return null;
 		const fits = vehicles
 			.map((v) => ({ v, n: vehicleNote(v.id) }))
-			.filter(({ v, n }) => !n.busy && n.at == null && v.seats >= itemPersonIds.size)
+			.filter(({ v, n }) => !n.busy && n.at == null && !n.out && v.seats >= itemPersonIds.size)
 			.sort((a, b) => Number(b.n.atStart) - Number(a.n.atStart) || a.v.seats - b.v.seats);
 		const best = fits[0];
 		if (!best || best.v.id === itemVehicleId) return null;
 		// Nur zeigen, wenn noch keins gewählt ist oder das gewählte ein Problem hat
 		if (vehicle) {
 			const n = vehicleNote(vehicle.id);
-			if (!n.busy && n.at == null && itemPersonIds.size <= vehicle.seats) return null;
+			if (!n.busy && n.at == null && !n.out && itemPersonIds.size <= vehicle.seats) return null;
 		}
 		return best;
 	});
@@ -128,8 +130,8 @@
 	const span = (t: VehicleTrip) => (t.endTime ? `${t.time}–${t.endTime}` : `ab ${t.time}`);
 	const placeName = (id: number) => locationIndex.get(id)?.name ?? '?';
 	function vehicleHint(id: number): string {
-		const { busy, at } = vehicleNote(id);
-		return [busy && `belegt ${span(busy)}`, at != null && `steht in ${placeName(at)}`].filter(Boolean).join(', ');
+		const { busy, at, out } = vehicleNote(id);
+		return [out && 'nicht verfügbar', busy && `belegt ${span(busy)}`, at != null && `steht in ${placeName(at)}`].filter(Boolean).join(', ');
 	}
 	const vehicle = $derived(vehicles.find((v) => v.id === itemVehicleId) ?? null);
 	// „+ Neues Fahrzeug“ in der Auswahl: kleines Formular, angelegt wird sofort (nicht erst beim Speichern)
@@ -141,7 +143,7 @@
 		let id = 0;
 		if (!(await act(async () => (id = (await client.mutate.createVehicle({ __args: { eventId, name, seats: Number(seats), plate: plate || null } })) as unknown as number)))) return;
 		// Direkt einfügen: eine gleiche Abfrage gleich danach liefert noch die alte Liste
-		vehicles = [...vehicles, { id, eventId, name: name.trim(), seats: Number(seats), plate: plate.trim() || null }].sort((a, b) => a.name.localeCompare(b.name));
+		vehicles = [...vehicles, { id, eventId, name: name.trim(), seats: Number(seats), plate: plate.trim() || null, availableFrom: null, availableUntil: null }].sort((a, b) => a.name.localeCompare(b.name));
 		newVehicle = null;
 		// Erst wenn die Option im DOM steht, sonst bleibt die Auswahl leer
 		await tick();
@@ -526,6 +528,7 @@
 			{#if vehicle}
 				{@const note = vehicleNote(vehicle.id)}
 				{#if note.busy}<span class="text-caution text-sm" role="status"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {vehicle.name} ist zur gleichen Zeit verplant: {span(note.busy)} „{note.busy.title}“.</span>{/if}
+				{#if note.out}<span class="text-caution text-sm" role="status"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {vehicle.name} ist {note.out === 'from' ? `erst ab ${momentLabel(vehicle.availableFrom!)}` : `nur bis ${momentLabel(vehicle.availableUntil!)}`} verfügbar.</span>{/if}
 				{#if note.at != null}<span class="text-caution text-sm" role="status"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {vehicle.name} steht laut Plan in {placeName(note.at)}, nicht am Start.</span>{/if}
 			{/if}
 			{#if vehicle && itemPersonIds.size > vehicle.seats}

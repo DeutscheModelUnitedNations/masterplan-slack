@@ -290,6 +290,12 @@ Strecke, Titel, Uhrzeit (um dieselbe Differenz) und weitere Angaben auch für di
 Beim Löschen einer Teilfahrt fragt die App „Alle löschen“ oder „Nur diese“; „Nur diese“ nummeriert neu, bleibt eine übrig, ist sie wieder eine normale Fahrt. Slack und „Mein Plan“
 erwähnen die anderen Fahrzeuge nicht.
 
+**Mietzeitraum**: Unter „Fahrzeuge bearbeiten“ (Lagebild → Fahrzeuge) „Verfügbar ab“ und „Verfügbar
+bis“ mit Datum und Uhrzeit, gespeichert als Ortszeit `2026-03-09T10:00`; leer = immer verfügbar. Die
+Zeitleiste schraffiert die Zeit außerhalb, Fahrten dort sind rot. Planungswarnung „… ist erst ab …
+verfügbar“ bzw. „nur bis …“ (Abfahrt vor dem Beginn oder Ankunft nach dem Ende); im Programmpunkt steht
+das Fahrzeug als „nicht verfügbar“, der Vorschlag lässt es aus.
+
 **Leerfahrt fehlt** (Planungswarnung): Ein Fahrzeug steht laut Plan, also am Ziel seiner letzten Fahrt
 (auch vom Vortag), nicht am Start seiner nächsten. „Leerfahrt anlegen“ (Ablaufplan und Lagebild) legt
 eine Fahrt „Leerfahrt“ ohne Mitfahrende an: vom Standort zum Start, Ankunft = Abfahrt der nächsten

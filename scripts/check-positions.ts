@@ -1,6 +1,7 @@
 // Selbsttest für das Lagebild (Positionen und Warnungen): bun scripts/check-positions.ts
 import assert from 'node:assert/strict';
 import { indexLocations, searchLocations } from '../src/lib/locations';
+import { outsideRental } from '../src/lib/types';
 import { plannedFrom, plannedPosition, situation, createSituation, missingTransfer, transferDriver, type DayInput, groupWarnings, type WarningKind } from '../src/lib/positions';
 
 const index = indexLocations([
@@ -164,6 +165,19 @@ assert.deepEqual(grouped.map((g) => [g.keys.length, g.parts.map((x) => (typeof x
 	assert.equal(transferDriver(s2, 1, [11, 10], 2, 8 * 60 + 30, index), 10, 'nächste Fahrer*in ist in der Mensa, die letzte im Landtag');
 	assert.equal(transferDriver(s2, 1, [11, 10], 2, 8 * 60 + 30, index, new Set([10])), null, 'kann/will nicht fahren');
 	assert.equal(missingTransfer([vd[0], { ...vd[1], items: [{ ...t2, fromLocationId: 3 }] }], index, 61), null, 'Plenarsaal liegt im Landtag');
+}
+
+// Mietzeitraum: Fahrt vor der Abholung bzw. nach der Rückgabe
+{
+	assert.equal(outsideRental({ availableFrom: '2091-01-01T10:00', availableUntil: null }, '2091-01-01', '09:30', '10:30'), 'from');
+	assert.equal(outsideRental({ availableFrom: '2091-01-01T10:00', availableUntil: null }, '2091-01-01', '10:00', null), null);
+	assert.equal(outsideRental({ availableFrom: null, availableUntil: '2091-01-02T12:00' }, '2091-01-02', '11:30', '12:15'), 'until');
+	assert.equal(outsideRental({ availableFrom: null, availableUntil: '2091-01-02T12:00' }, '2091-01-01', '23:00', '00:30'), null, 'über Mitternacht zählt nur die Abfahrt');
+	assert.equal(outsideRental({ availableFrom: '2091-01-01T10:00', availableUntil: null }, '2091-01-01', null, null), null, 'ohne Uhrzeit keine Prüfung');
+	const rent = { id: 9, name: 'Mietbus', seats: 9, availableFrom: '2091-01-01T10:00', availableUntil: null };
+	const early = item({ id: 70, time: '09:00', fromLocationId: 1, locationId: 2, personIds: [10], vehicle: rent });
+	const w = situation([{ ...days[0], items: [early] }], 100, people, index, now, 10).warnings.filter((x) => x.kind === 'vehicle_unavailable');
+	assert.ok(w.length === 1 && w[0].text.includes('erst ab') && w[0].text.includes('10:00') && w[0].text.includes('davor'), JSON.stringify(w));
 }
 
 // Ein Tag ohne Datum erbt nichts vom Tag davor.

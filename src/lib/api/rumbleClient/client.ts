@@ -762,6 +762,8 @@ export type Mutation = {
     permissions: String[]
   }) => Boolean,
   updateVehicle: (p: {
+    availableFrom?: String | null | undefined,
+    availableUntil?: String | null | undefined,
     id: Int,
     name: String,
     plate?: String | null | undefined,
@@ -1318,6 +1320,8 @@ export type Subscription = {
 };
 		
 export type Vehicles = {
+  availableFrom: String | null,
+  availableUntil: String | null,
   event: (p?: {
     orderBy?: EventsOrderInputArgument | null | undefined,
     where?: EventsWhereInputArgument | null | undefined
@@ -1336,6 +1340,8 @@ export type Vehicles = {
 };
 		
 export type VehiclesOrderInputArgument = {
+  availableFrom?: SortingParameter | null | undefined,
+  availableUntil?: SortingParameter | null | undefined,
   eventId?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
   name?: SortingParameter | null | undefined,
@@ -1347,6 +1353,8 @@ export type VehiclesWhereInputArgument = {
   AND?: VehiclesWhereInputArgument[] | undefined,
   NOT?: VehiclesWhereInputArgument | null | undefined,
   OR?: VehiclesWhereInputArgument[] | undefined,
+  availableFrom?: StringWhereInputArgument | null | undefined,
+  availableUntil?: StringWhereInputArgument | null | undefined,
   event?: EventsWhereInputArgument | null | undefined,
   eventId?: IntWhereInputArgument | null | undefined,
   id?: IntWhereInputArgument | null | undefined,

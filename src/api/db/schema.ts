@@ -328,9 +328,17 @@ export const vehicles = snakeCase.table(
 			.references(() => events.id, { onDelete: 'cascade' }),
 		name: text().notNull(),
 		seats: smallint().notNull(),
-		plate: text()
+		plate: text(),
+		// Mietzeitraum als Ortszeit „2026-03-09T10:00“ (wie <input type="datetime-local">, als Text
+		// vergleichbar, ohne Zeitzonen); leer = unbegrenzt
+		availableFrom: text(),
+		availableUntil: text()
 	},
-	(t) => [index('vehicles_event').on(t.eventId), check('vehicles_seats', sql`${t.seats} between 1 and 99`)]
+	(t) => [
+		index('vehicles_event').on(t.eventId),
+		check('vehicles_seats', sql`${t.seats} between 1 and 99`),
+		check('vehicles_available', sql`${t.availableFrom} is null or ${t.availableUntil} is null or ${t.availableFrom} < ${t.availableUntil}`)
+	]
 );
 
 // Stummgeschaltete Lagebild-Warnungen. Der Schlüssel enthält die beteiligten Daten (siehe

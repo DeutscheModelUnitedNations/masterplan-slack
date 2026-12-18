@@ -388,6 +388,7 @@
 		{:else if mode === 'fahrzeuge'}
 			<VehiclesEditor
 				{eventId}
+				date={day.date}
 				shuttles={lage.shuttles}
 				{canEdit}
 				onChange={load}

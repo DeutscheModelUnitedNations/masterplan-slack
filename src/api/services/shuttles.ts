@@ -259,13 +259,24 @@ export async function muteWarning(eventId: number, key: unknown, muted: boolean,
 }
 
 // ---- Fahrzeuge ----
-function vehicleValues(input: { name: unknown; seats: unknown; plate?: unknown }) {
+type VehicleInput = { name: unknown; seats: unknown; plate?: unknown; availableFrom?: unknown; availableUntil?: unknown };
+// „2026-03-09T10:00“ oder leer; undefined = nicht ändern
+function moment(v: unknown, label: string): string | null | undefined {
+	if (v === undefined) return undefined;
+	if (v == null || v === '') return null;
+	if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v)) error(400, `${label}: Datum und Uhrzeit, z. B. 2026-03-09T10:00.`);
+	return v;
+}
+function vehicleValues(input: VehicleInput) {
 	const name = typeof input.name === 'string' ? input.name.trim() : '';
 	if (!name) error(400, 'Das Fahrzeug braucht einen Namen.');
 	const seats = Number(input.seats);
 	if (!Number.isInteger(seats) || seats < 1 || seats > 99) error(400, 'Sitzplätze: 1 bis 99.');
 	const plate = typeof input.plate === 'string' && input.plate.trim() ? input.plate.trim() : null;
-	return { name, seats, plate };
+	const availableFrom = moment(input.availableFrom, 'Verfügbar ab');
+	const availableUntil = moment(input.availableUntil, 'Verfügbar bis');
+	if (availableFrom && availableUntil && availableFrom >= availableUntil) error(400, '„Verfügbar bis“ muss nach „Verfügbar ab“ liegen.');
+	return { name, seats, plate, ...(availableFrom !== undefined && { availableFrom }), ...(availableUntil !== undefined && { availableUntil }) };
 }
 // Alle Fahrten mit Fahrzeug in einer Veranstaltung (Tage mit Datum), für „wo steht es, ist es frei“.
 export async function vehicleTrips(eventId: number): Promise<VehicleTrip[]> {
@@ -290,11 +301,11 @@ export async function vehicleTrips(eventId: number): Promise<VehicleTrip[]> {
 	return rows.map((r) => ({ ...r, vehicleId: r.vehicleId!, date: r.date!, time: hhmm(r.time), endTime: hhmm(r.endTime) }));
 }
 
-export async function createVehicle(eventId: number, input: { name: unknown; seats: unknown; plate?: unknown }): Promise<number> {
+export async function createVehicle(eventId: number, input: VehicleInput): Promise<number> {
 	const [row] = await db.insert(vehicles).values({ eventId, ...vehicleValues(input) }).returning({ id: vehicles.id });
 	return row.id;
 }
-export async function updateVehicle(id: number, input: { name: unknown; seats: unknown; plate?: unknown }): Promise<void> {
+export async function updateVehicle(id: number, input: VehicleInput): Promise<void> {
 	await db.update(vehicles).set(vehicleValues(input)).where(eq(vehicles.id, id));
 }
 export async function deleteVehicle(id: number): Promise<void> {

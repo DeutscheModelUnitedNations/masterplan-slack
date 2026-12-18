@@ -10,13 +10,13 @@
 import { ancestry, locationPath, sameOrNested, type LocationIndex } from './locations';
 import { availability, presentAt, type Presence } from './presence';
 import { isShuttle, overlaps, vehicleBefore, type VehicleTrip } from './shuttles';
-import { timeLabel, type ScheduleItem } from './types';
+import { momentLabel, outsideRental, timeLabel, type ScheduleItem, type Vehicle } from './types';
 import { parseMinutes } from './utils/dates';
 
 type Item = Pick<
 	ScheduleItem,
 	'id' | 'time' | 'endTime' | 'timeNote' | 'title' | 'locationId' | 'fromLocationId' | 'locationLabel' | 'sortOrder' | 'personIds' | 'missedIds' | 'info'
-> & { departedAt: unknown; arrivedAt: unknown; delayMinutes?: number; driverIds?: number[]; vehicle?: { id: number; name: string; seats: number } | null };
+> & { departedAt: unknown; arrivedAt: unknown; delayMinutes?: number; driverIds?: number[]; vehicle?: ({ id: number; name: string; seats: number } & Partial<Pick<Vehicle, 'availableFrom' | 'availableUntil'>>) | null };
 
 export interface DayInput {
 	id: number;
@@ -28,9 +28,9 @@ export interface DayInput {
 
 export type Position = { kind: 'at'; locationId: number } | { kind: 'transit'; itemId: number } | { kind: 'unknown' };
 
-export type WarningKind = 'plan_mismatch' | 'live_mismatch' | 'chain' | 'overlap' | 'double_booked' | 'absent' | 'no_driving' | 'overbooked' | 'vehicle_double' | 'vehicle_away' | 'late_departure' | 'late_arrival';
+export type WarningKind = 'plan_mismatch' | 'live_mismatch' | 'chain' | 'overlap' | 'double_booked' | 'absent' | 'no_driving' | 'overbooked' | 'vehicle_double' | 'vehicle_away' | 'vehicle_unavailable' | 'late_departure' | 'late_arrival';
 // Planungswarnungen hängen nicht an der Uhrzeit und erscheinen auch im Ablaufplan-Editor.
-export const PLANNING_KINDS: WarningKind[] = ['plan_mismatch', 'chain', 'overlap', 'double_booked', 'absent', 'no_driving', 'overbooked', 'vehicle_double', 'vehicle_away'];
+export const PLANNING_KINDS: WarningKind[] = ['plan_mismatch', 'chain', 'overlap', 'double_booked', 'absent', 'no_driving', 'overbooked', 'vehicle_double', 'vehicle_away', 'vehicle_unavailable'];
 
 // Teil eines Warnungstexts: Klartext, Person oder Programmpunkt (im Lagebild als Link).
 export type WarningPart = string | { personId: number; text: string } | { itemId: number; text: string };
@@ -324,6 +324,11 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 		const v = sh.vehicle;
 		if (!v) continue;
 		const riding = sh.personIds.filter((id) => !sh.missedIds.includes(id)).length;
+		const out = outsideRental({ availableFrom: v.availableFrom ?? null, availableUntil: v.availableUntil ?? null }, day.date, sh.time, sh.endTime);
+		if (out) {
+			const edge = out === 'from' ? `erst ab ${momentLabel(v.availableFrom!)}` : `nur bis ${momentLabel(v.availableUntil!)}`;
+			warnings.push({ key: `vehicle_unavailable:${sh.id}:${v.id}:${v.availableFrom}-${v.availableUntil}`, kind: 'vehicle_unavailable', personId: null, itemId: sh.id, ...say(`${v.name} ist ${edge} verfügbar, Shuttle `, trip(sh), ` liegt ${out === 'from' ? 'davor' : 'danach'}.`) });
+		}
 		if (riding > v.seats)
 			warnings.push({ key: `overbooked:${sh.id}:${v.id}:${v.seats}:${riding}`, kind: 'overbooked', personId: null, itemId: sh.id, ...say('Shuttle ', trip(sh), `: ${riding} Personen, aber ${v.name} hat ${v.seats} Plätze.`) });
 		for (const o of trips.slice(n + 1))

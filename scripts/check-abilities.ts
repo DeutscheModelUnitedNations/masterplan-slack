@@ -256,6 +256,10 @@ try {
 		const byPlanner = (await make(pl)).data?.createVehicle;
 		check('Fahrzeug: wer plant, legt auch an, ändert aber nicht', !!byPlanner && !!(await gql(pl, `mutation($i: Int!) { deleteVehicle(id: $i) }`, { i: byPlanner })).errors);
 		check('Fahrzeug: Leserolle sieht es, Fremde nicht', ids((await gql(r, `query($e: Int!) { vehicles(eventId: $e) { id } }`, { e: dmun.id })).data?.vehicles).includes(bus) && ((await gql(nobody, `query($e: Int!) { vehicles(eventId: $e) { id } }`, { e: dmun.id })).data?.vehicles ?? []).length === 0);
+		const upd = (from: string | null, until: string | null) =>
+			gql(sh, `mutation($i: Int!, $f: String, $u: String) { updateVehicle(id: $i, name: "Check-Bus", seats: 2, availableFrom: $f, availableUntil: $u) }`, { i: bus, f: from, u: until });
+		check('Mietzeitraum: gültig geht, falsches Format und bis vor ab nicht',
+			!(await upd('2091-03-09T10:00', '2091-03-16T12:00')).errors && !!(await upd('09.03.2091', null)).errors && !!(await upd('2091-03-16T12:00', '2091-03-09T10:00')).errors);
 		check('Fahrzeug: 0 Plätze wird abgelehnt, Leserolle darf nicht ändern', !!(await gql(sh, `mutation($i: Int!) { updateVehicle(id: $i, name: "x", seats: 0) }`, { i: bus })).errors && !!(await gql(r, `mutation($i: Int!) { deleteVehicle(id: $i) }`, { i: bus })).errors);
 		const { createEvent: other } = await must(admin, `mutation { createEvent(project: "munbw", year: 2091, kind: "vbt") { id } }`);
 		created.events.push(other.id);

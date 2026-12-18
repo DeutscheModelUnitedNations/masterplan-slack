@@ -6202,6 +6202,22 @@ export const schema = {
             },
             "args": [
               {
+                "name": "availableFrom",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "availableUntil",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              {
                 "name": "id",
                 "type": {
                   "kind": "NON_NULL",
@@ -10538,6 +10554,24 @@ export const schema = {
         "name": "Vehicles",
         "fields": [
           {
+            "name": "availableFrom",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
+            "name": "availableUntil",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
             "name": "event",
             "type": {
               "kind": "NON_NULL",
@@ -10682,6 +10716,22 @@ export const schema = {
         "name": "VehiclesOrderInputArgument",
         "inputFields": [
           {
+            "name": "availableFrom",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "availableUntil",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
             "name": "eventId",
             "type": {
               "kind": "ENUM",
@@ -10761,6 +10811,22 @@ export const schema = {
                   "ofType": null
                 }
               }
+            }
+          },
+          {
+            "name": "availableFrom",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "StringWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "availableUntil",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "StringWhereInputArgument",
+              "ofType": null
             }
           },
           {
