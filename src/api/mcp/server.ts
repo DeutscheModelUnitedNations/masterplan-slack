@@ -2,14 +2,16 @@
 // den Assistenten verbunden hat. Jedes Tool außer whoami nennt die Veranstaltung, um die es geht; der
 // Aufruf läuft nur, wenn die Person dort ai.use hat, und dann mit Rechten, die auf den Jahrgang dieser
 // Veranstaltung beschränkt sind (narrowAccess). Jeder solche Aufruf landet im Protokoll des Jahrgangs.
-import { McpServer, type CallToolResult } from '@modelcontextprotocol/server';
+import { fromJsonSchema, McpServer, type CallToolResult, type JsonSchemaType } from '@modelcontextprotocol/server';
 import type { RequestEvent } from '@sveltejs/kit';
 import { z } from 'zod';
 import { can, narrowAccess, PERMISSIONS, type Access } from '$lib/permissions';
 import { eventLabel } from '$lib/types';
 import { listEvents } from '$api/services/events';
 import { db, schema } from '$api/db/db';
-import { describe, McpRefusal, runQuery, schemaOf } from './graphql';
+import { describe, McpRefusal, run, runQuery, schemaOf } from './graphql';
+import { mutationDocument, mutationTools, needsConfirm } from './mutations';
+import { sendDayPlans } from './send';
 import type { McpPrincipal } from './oauth';
 
 const INSTRUCTIONS = `TMK-Bot holds the conference schedules ("Masterplan") of DMUN e.V. projects (DMUN, MUN-SH, MUNBW): events with days and schedule items, the people of an edition (a project's year), groups, locations, shuttles with vehicles, and sending each person their daily plan as a Slack DM.
@@ -144,6 +146,46 @@ export function createMcpServer(call: ToolCall) {
 				return refusal(e instanceof McpRefusal ? e.message : 'Unexpected error.');
 			}
 		}
+	);
+
+	const { tools, problems } = mutationTools(schemaOf(call.event));
+	if (problems.length) console.error('MCP mutation tools left out:', problems);
+	for (const tool of tools) {
+		server.registerTool(
+			tool.name,
+			{
+				description: tool.description,
+				inputSchema: fromJsonSchema<Record<string, unknown>>(tool.inputSchema as JsonSchemaType),
+				annotations: { readOnlyHint: false, destructiveHint: tool.name.startsWith('delete'), openWorldHint: !!tool.options.outward }
+			},
+			(input) => {
+				const { eventId, confirm, ...args } = input as { eventId: number; confirm?: boolean } & Record<string, unknown>;
+				return aboutEvent(call, tool.name, eventId, { ...args, ...(confirm ? { confirm } : {}) }, async () => {
+					if (needsConfirm(tool, args) && confirm !== true)
+						return { preview: true, message: 'Nothing changed yet. This reaches people outside the team. Tell the user exactly what will change and call again with confirm: true once they agreed.', tool: tool.name, arguments: args };
+					const { document, variables } = mutationDocument(tool, args, eventId);
+					return (await run(call.event, document, variables, 'mutation'))[tool.name];
+				});
+			}
+		);
+	}
+
+	server.registerTool(
+		'send_day_plans',
+		{
+			description:
+				'Sends each person their plan for a day as a Slack message, built by the server like the app\'s "Slack-Versand". live false (default): everything goes to the workspace\'s test channel. live true: direct messages, only to people with a certain Slack match; answers a preview first and sends only when called again with confirm: true after the user agreed. onlyChanges: only what changed since the last send of that kind. personIds: only these people.',
+			inputSchema: z.object({
+				eventId: eventIdSchema,
+				dayId: z.number().int().positive(),
+				live: z.boolean().optional(),
+				onlyChanges: z.boolean().optional(),
+				personIds: z.array(z.number().int().positive()).optional(),
+				confirm: z.boolean().optional()
+			}),
+			annotations: { readOnlyHint: false, openWorldHint: true }
+		},
+		({ eventId, ...input }) => aboutEvent(call, 'send_day_plans', eventId, input, () => sendDayPlans(call.event.locals.access, eventId, input))
 	);
 
 	return server;

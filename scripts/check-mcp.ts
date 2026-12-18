@@ -181,6 +181,41 @@ type Ctx = { access: string; ai: Session; dmun: { id: number; editionId: number 
 async function mcpChecks(c: Ctx) {
 	await connectionChecks(c);
 	await readChecks(c);
+	await changeChecks(c);
+}
+
+// ---- Ändern: nur freigegebene Mutationen, im Jahrgang, mit Vorschau wo nötig ----
+async function changeChecks({ access, ai, dmun, munbw }: Ctx) {
+	const { body } = await mcp(access, 'tools/list');
+	const tools = (body?.result?.tools ?? []) as { name: string; inputSchema: { properties: Record<string, unknown> } }[];
+	const names = new Set(tools.map((t) => t.name));
+	const expected = ['createDay', 'createItem', 'updateItem', 'deleteItem', 'setDayPlanning', 'setPresences', 'createGroup', 'setGroupMember', 'createLocation', 'createVehicle', 'setShuttleSlack', 'send_day_plans', 'graphql_query'];
+	check('Tools: die freigegebenen sind da', expected.every((n) => names.has(n)), expected.filter((n) => !names.has(n)));
+	const forbidden = ['createPerson', 'updatePerson', 'deletePerson', 'mergePerson', 'createRole', 'createRoleAssignment', 'deleteEvent', 'createEvent', 'sendMessages', 'importMasterplan', 'revokeAiConnection', 'createCalendarLink'];
+	check('Tools: Personen, Rollen, Import, Rohversand fehlen', forbidden.every((n) => !names.has(n)), forbidden.filter((n) => names.has(n)));
+	check('Tools: updateItem ohne base', !('base' in (tools.find((t) => t.name === 'updateItem')?.inputSchema.properties ?? {})));
+
+	const created = await tool(access, 'createDay', { eventId: dmun.id, label: 'Check KI-Tag', date: '2092-03-10' });
+	check('Ändern: Tag anlegen', !created.isError && created.value?.label === 'Check KI-Tag', created.text);
+	const dayId = created.value?.id as number;
+	const { createDay: foreignDay } = await must(admin, `mutation($e: Int!) { createDay(eventId: $e, label: "Check fremder Tag") { id } }`, { e: munbw.id });
+	check('Ändern: Tag eines anderen Jahrgangs nicht löschbar, trotz schedule.edit dort', (await tool(access, 'deleteDay', { eventId: dmun.id, id: foreignDay.id })).isError);
+	check('Ändern: ohne people.edit keine Anwesenheit', (await tool(access, 'setPresences', { eventId: dmun.id, personIds: [1], presences: [] })).isError);
+	check('Ändern: unbekanntes Argument (Name) wird abgelehnt', (await tool(access, 'createGroup', { eventId: dmun.id, name: 'x', email: 'a@b.c' })).isError);
+
+	await tool(access, 'setDayPlanning', { eventId: dmun.id, id: dayId, planning: true });
+	const planning = async () => (await must(admin, `query($e: Int!) { days(eventId: $e) { id planning } }`, { e: dmun.id })).days.find((d: { id: number }) => d.id === dayId)?.planning;
+	check('Vorschau: Planungsmodus einschalten geht direkt', (await planning()) === true);
+	const preview = await tool(access, 'setDayPlanning', { eventId: dmun.id, id: dayId, planning: false });
+	check('Vorschau: ausschalten erreicht Teilnehmende, erst Vorschau', preview.value?.preview === true && (await planning()) === true, preview.text);
+	const confirmed = await tool(access, 'setDayPlanning', { eventId: dmun.id, id: dayId, planning: false, confirm: true });
+	check('Vorschau: mit confirm ausgeführt', !confirmed.isError && (await planning()) === false, confirmed.text);
+	const live = await tool(access, 'send_day_plans', { eventId: dmun.id, dayId, live: true });
+	check('Versand: echt ohne slack.send_live verweigert', live.isError, live.text);
+	check('Versand: auch Test ohne slack.send_test verweigert', (await tool(access, 'send_day_plans', { eventId: dmun.id, dayId })).isError);
+
+	const log = ((await gql(ai, `query($e: Int!) { aiCalls(eventId: $e) }`, { e: dmun.id })).data?.aiCalls ?? []) as { tool: string; arguments: Record<string, unknown> }[];
+	check('Protokoll: Änderungen mit Argumenten, confirm vermerkt', log.some((l) => l.tool === 'createDay' && l.arguments.label === 'Check KI-Tag') && log.some((l) => l.tool === 'setDayPlanning' && l.arguments.confirm === true), log.slice(0, 4));
 }
 
 // ---- Lesen: geschwärzt, auf den Jahrgang beschränkt, protokolliert ----

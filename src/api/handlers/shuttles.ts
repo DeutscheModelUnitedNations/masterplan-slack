@@ -3,6 +3,7 @@ import { error } from '@sveltejs/kit';
 import { can } from '$lib/permissions';
 import { db } from '$api/db/db';
 import { schemaBuilder, type ApiContext } from '$api/rumble';
+import { mcpTool } from '$api/mcp/mcpTool';
 import { requireOn, requirePermission, requireSameEvent } from '$api/services/guard';
 import { setAssignment, touchItem } from '$api/services/schedule';
 import {
@@ -100,6 +101,7 @@ schemaBuilder.mutationFields((t) => {
 	return {
 		// Für eine Person oder eine ganze Gruppe; locationId leer entfernt den Startort.
 		setDayStarts: t.field({
+			extensions: mcpTool({}),
 			type: 'Boolean',
 			args: { dayId: id(), personIds: t.arg.intList({ required: true }), locationId: t.arg.int() },
 			resolve: async (_root, { dayId, personIds, locationId }, ctx) => {
@@ -111,6 +113,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		createVehicle: t.field({
+			extensions: mcpTool({ textArguments: ['name', 'plate'] }),
 			type: 'Int',
 			args: { eventId: id(), name: t.arg.string({ required: true }), seats: id(), plate: t.arg.string() },
 			resolve: async (_root, { eventId, ...input }, ctx) => {
@@ -120,6 +123,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		updateVehicle: t.field({
+			extensions: mcpTool({ textArguments: ['name', 'plate', 'availableFrom', 'availableUntil'] }),
 			type: 'Boolean',
 			// availableFrom/-Until: „2026-03-09T10:00“, leer = unbegrenzt, weggelassen = unverändert
 			args: { id: id(), name: t.arg.string({ required: true }), seats: id(), plate: t.arg.string(), availableFrom: t.arg.string(), availableUntil: t.arg.string() },
@@ -131,6 +135,7 @@ schemaBuilder.mutationFields((t) => {
 		}),
 		// Fahrten mit diesem Fahrzeug bleiben, nur ohne Fahrzeug.
 		deleteVehicle: t.field({
+			extensions: mcpTool({}),
 			type: 'Boolean',
 			args: { id: id() },
 			resolve: async (_root, { id }, ctx) => {
@@ -140,6 +145,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		copyDayStarts: t.field({
+			extensions: mcpTool({}),
 			type: 'Boolean',
 			args: { fromDayId: id(), toDayId: id() },
 			resolve: async (_root, { fromDayId, toDayId }, ctx) => {
@@ -150,6 +156,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		setShuttleDeparted: t.field({
+			extensions: mcpTool({}),
 			type: 'Boolean',
 			args: { itemId: id(), departed: t.arg.boolean({ required: true }) },
 			resolve: async (_root, { itemId, departed }, ctx) => {
@@ -160,6 +167,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		setShuttleArrived: t.field({
+			extensions: mcpTool({}),
 			type: 'Boolean',
 			args: { itemId: id(), arrived: t.arg.boolean({ required: true }) },
 			resolve: async (_root, { itemId, arrived }, ctx) => {
@@ -171,6 +179,7 @@ schemaBuilder.mutationFields((t) => {
 		}),
 		// Verspätung melden darf, wer mitfährt. 0 = doch pünktlich.
 		setShuttleDelay: t.field({
+			extensions: mcpTool({}),
 			type: 'Boolean',
 			args: { itemId: id(), minutes: id() },
 			resolve: async (_root, { itemId, minutes }, ctx) => {
@@ -181,6 +190,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		setShuttleMissed: t.field({
+			extensions: mcpTool({}),
 			type: 'Boolean',
 			args: { itemId: id(), personId: id(), missed: t.arg.boolean({ required: true }) },
 			resolve: async (_root, { itemId, personId, missed }, ctx) => {
@@ -191,6 +201,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		muteWarning: t.field({
+			extensions: mcpTool({ textArguments: ['key'] }),
 			type: 'Boolean',
 			args: { eventId: id(), key: t.arg.string({ required: true }), muted: t.arg.boolean({ required: true }) },
 			resolve: async (_root, { eventId, key, muted }, ctx) => {
@@ -200,6 +211,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		setShuttleLateMinutes: t.field({
+			extensions: mcpTool({}),
 			type: 'Boolean',
 			args: { eventId: id(), minutes: id() },
 			resolve: async (_root, { eventId, minutes }, ctx) => {
@@ -211,6 +223,7 @@ schemaBuilder.mutationFields((t) => {
 		// Automatische Slack-Nachrichten: einschalten braucht beide Rechte, weil danach ohne weiteren
 		// Klick gesendet wird. Ausschalten darf, wer Shuttles bearbeitet.
 		setShuttleSlack: t.field({
+			extensions: mcpTool({ textArguments: ['mode'], outward: (a) => a.mode === 'live', description: 'Automatic Slack messages about shuttles: mode off, test (test channel) or live (direct messages to the people in each shuttle, leadMinutes before departure).' }),
 			type: 'Boolean',
 			args: { eventId: id(), mode: t.arg.string({ required: true }), leadMinutes: id() },
 			resolve: async (_root, { eventId, mode, leadMinutes }, ctx) => {
@@ -222,6 +235,7 @@ schemaBuilder.mutationFields((t) => {
 		}),
 		// Orga-Channel: dieselben Rechte wie das Einschalten; leer = keine Meldungen.
 		setShuttleAlertChannel: t.field({
+			extensions: mcpTool({ textArguments: ['channel'] }),
 			type: 'Boolean',
 			args: { eventId: id(), channel: t.arg.string({ required: true }) },
 			resolve: async (_root, { eventId, channel }, ctx) => {
@@ -233,6 +247,7 @@ schemaBuilder.mutationFields((t) => {
 		}),
 		// Alle offenen Meldungen eines Tages in den Test-Channel (nur im Testmodus); liefert die Anzahl.
 		sendShuttleAlertTest: t.field({
+			extensions: mcpTool({}),
 			type: 'Int',
 			args: { dayId: id() },
 			resolve: async (_root, { dayId }, ctx) => {
@@ -243,6 +258,7 @@ schemaBuilder.mutationFields((t) => {
 		}),
 		// Nachricht zu einer Fahrt von Hand in den Test-Channel schicken (nur im Testmodus).
 		sendShuttleTest: t.field({
+			extensions: mcpTool({ textArguments: ['kind'] }),
 			type: 'Boolean',
 			args: { itemId: id(), kind: t.arg.string({ required: true }) },
 			resolve: async (_root, { itemId, kind }, ctx) => {
@@ -255,6 +271,7 @@ schemaBuilder.mutationFields((t) => {
 		}),
 		// Hinzufügen dürfen auch alle Eingeteilten, entfernen nur shuttles.edit.
 		setShuttlePassenger: t.field({
+			extensions: mcpTool({}),
 			type: 'Boolean',
 			args: { itemId: id(), personId: id(), assigned: t.arg.boolean({ required: true }) },
 			resolve: async (_root, { itemId, personId, assigned }, ctx) => {

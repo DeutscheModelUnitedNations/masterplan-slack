@@ -4,6 +4,7 @@ import type { MessageEntry, SlackStatus, SlackUser } from '$lib/types';
 import { error } from '@sveltejs/kit';
 import { workspaceOf } from '$lib/types';
 import { schemaBuilder } from '$api/rumble';
+import { mcpTool } from '$api/mcp/mcpTool';
 import { getEvent } from '$api/services/events';
 import { requireOn, requirePermission, requireSameEvent, requireSomewhere } from '$api/services/guard';
 import { buildMessagesForDay, getDay, rememberSentPlan } from '$api/services/schedule';
@@ -80,6 +81,7 @@ schemaBuilder.queryFields((t) => ({
 
 schemaBuilder.mutationFields((t) => ({
 	refreshSlack: t.field({
+		extensions: mcpTool({ textArguments: ['workspace'] }),
 		type: StatusRef,
 		args: { workspace: t.arg.string() },
 		resolve: (_root, { workspace }, ctx) => {

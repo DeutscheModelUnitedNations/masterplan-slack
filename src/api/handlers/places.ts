@@ -2,6 +2,7 @@
 import { assertFindFirstExists } from '@m1212e/rumble';
 import { db } from '$api/db/db';
 import { schemaBuilder, type ApiContext } from '$api/rumble';
+import { mcpTool } from '$api/mcp/mcpTool';
 import { searchAddress, type GeocodeResult } from '$api/services/geocode';
 import { drivingRoute, validPoint } from '$api/services/routing';
 import { requireOn, requirePermission, requireSameEvent, requireSomewhere } from '$api/services/guard';
@@ -120,6 +121,7 @@ schemaBuilder.mutationFields((t) => {
 		// presences: Presence[] ($lib/presence), ersetzt die bisherigen in dieser Veranstaltung. Die eigenen
 		// darf jede Person selbst setzen.
 		setPresences: t.field({
+			extensions: mcpTool({ textArguments: ['presences'], description: 'Sets when the people are present at this event: presences is a list of { from: "YYYY-MM-DD HH:MM", to: "YYYY-MM-DD HH:MM" } (empty list = always present), replacing what was there.' }),
 			type: 'Boolean',
 			args: { personIds: t.arg.intList({ required: true }), eventId: t.arg.int({ required: true }), presences: t.arg({ type: 'JSON', required: true }) },
 			resolve: async (_root, { personIds, eventId, presences }, ctx) => {
@@ -151,6 +153,7 @@ schemaBuilder.mutationFields((t) => {
 
 		// ---- Orte ----
 		createLocation: t.drizzleField({
+			extensions: mcpTool({ textArguments: ['name', 'address'] }),
 			type: LocationRef,
 			args: { eventId: id(), name: t.arg.string({ required: true }), lat: t.arg.float(), lng: t.arg.float(), address: t.arg.string() },
 			resolve: async (query, _root, { eventId, ...input }, ctx) => {
@@ -162,6 +165,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		updateLocation: t.field({
+			extensions: mcpTool({ textArguments: ['name', 'address'] }),
 			type: 'Boolean',
 			args: { id: id(), name: t.arg.string({ required: true }), lat: t.arg.float(), lng: t.arg.float(), address: t.arg.string() },
 			resolve: async (_root, { id, ...input }, ctx) => {
@@ -170,6 +174,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		setLocationScope: t.field({
+			extensions: mcpTool({ textArguments: ['scope'] }),
 			type: 'Boolean',
 			args: { id: id(), scope: t.arg.string({ required: true }) },
 			resolve: async (_root, args, ctx) => {
@@ -180,6 +185,7 @@ schemaBuilder.mutationFields((t) => {
 		// parentId null: oberster Ort. Der Eltern-Ort muss in einer Veranstaltung sichtbar sein, in der
 		// man Orte bearbeiten darf; Reichweite und Zyklen prüft der Service.
 		setLocationParent: t.field({
+			extensions: mcpTool({}),
 			type: 'Boolean',
 			args: { id: id(), parentId: t.arg.int() },
 			resolve: async (_root, { id, parentId }, ctx) => {
@@ -189,6 +195,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		deleteLocation: t.field({
+			extensions: mcpTool({}),
 			type: 'Boolean',
 			args: { id: id() },
 			resolve: async (_root, args, ctx) => {
@@ -199,6 +206,7 @@ schemaBuilder.mutationFields((t) => {
 
 		// ---- Gruppen ----
 		createGroup: t.drizzleField({
+			extensions: mcpTool({ textArguments: ['name'] }),
 			type: GroupRef,
 			args: { eventId: id(), name: t.arg.string({ required: true }) },
 			resolve: async (query, _root, { eventId, name }, ctx) => {
@@ -208,6 +216,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		renameGroup: t.field({
+			extensions: mcpTool({ textArguments: ['name'] }),
 			type: 'Boolean',
 			args: { id: id(), name: t.arg.string({ required: true }) },
 			resolve: async (_root, args, ctx) => {
@@ -216,6 +225,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		setGroupScope: t.field({
+			extensions: mcpTool({ textArguments: ['scope'] }),
 			type: 'Boolean',
 			args: { id: id(), scope: t.arg.string({ required: true }) },
 			resolve: async (_root, args, ctx) => {
@@ -224,6 +234,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		deleteGroup: t.field({
+			extensions: mcpTool({}),
 			type: 'Boolean',
 			args: { id: id() },
 			resolve: async (_root, args, ctx) => {
@@ -232,6 +243,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		setGroupMember: t.field({
+			extensions: mcpTool({}),
 			type: 'Boolean',
 			args: { groupId: id(), personId: id(), member: t.arg.boolean({ required: true }) },
 			resolve: async (_root, args, ctx) => {
