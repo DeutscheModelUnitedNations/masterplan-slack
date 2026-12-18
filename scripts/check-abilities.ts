@@ -127,6 +127,10 @@ try {
 	check('Deckel: Zuweisung in einem fremden Jahrgang wird verweigert', !!(await grant(manager, munsh.editionId)).errors);
 	const own = await grant(manager, dmun.editionId);
 	check('Deckel: eigene Rechte im eigenen Jahrgang weitergeben geht', !own.errors, own);
+	const { createRoleAssignment: big } = await assign('check.other@example.invalid', planner, dmun.editionId);
+	const revoke = (id: number) => gql(m, `mutation($id: Int!) { deleteRoleAssignment(id: $id) }`, { id });
+	check('Deckel: Zuweisung mit Rechten, die man nicht hat, entziehen wird verweigert', !!(await revoke(big.id)).errors);
+	check('Deckel: eigene Rechte wieder entziehen geht', !(await revoke(own.data!.createRoleAssignment.id)).errors);
 	check('Rollenverwaltung im Jahrgang: neue Rolle anlegen wird verweigert', !!(await gql(m, `mutation { createRole(name: "Check X", permissions: []) { id } }`)).errors);
 	const mAssignments = (await gql(m, `{ roleAssignments { email editionId } }`)).data?.roleAssignments ?? [];
 	check('Rollenverwaltung im Jahrgang: sieht nur Zuweisungen ihres Jahrgangs', mAssignments.length > 0 && mAssignments.every((a: { editionId: number | null }) => a.editionId === dmun.editionId), mAssignments);

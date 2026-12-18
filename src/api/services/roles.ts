@@ -97,5 +97,7 @@ export async function deleteAssignment(access: Access, id: number): Promise<void
 	const [row] = await db.select().from(roleAssignments).where(eq(roleAssignments.id, id));
 	if (!row) error(404, 'Zuweisung nicht gefunden.');
 	if (!(await canManage(access, row.editionId))) error(403, 'Keine Berechtigung.');
+	// Wie beim Zuweisen: entziehen nur, was man selbst vergeben könnte.
+	requireCanGrant(access, (await getRole(row.roleId)).permissions, await anyEventOf(row.editionId));
 	await db.delete(roleAssignments).where(eq(roleAssignments.id, id));
 }
