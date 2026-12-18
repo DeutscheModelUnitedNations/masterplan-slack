@@ -243,6 +243,14 @@
 					? `${without} ${without === 1 ? 'Fahrt' : 'Fahrten'} an diesem Tag ohne Fahrzeug.`
 					: ''}{/if}
 		</p>
+		{#if list.length}<a
+				class="btn btn-outline btn-sm"
+				href="/druck?event={eventId}&art=fahrzeug"
+				target="_blank"
+				rel="noopener"
+			>
+				<i class="fa-solid fa-print" aria-hidden="true"></i> Fahrzeugpläne drucken
+			</a>{/if}
 		{#if canEdit}
 			<button
 				class="btn btn-sm {editing || !list.length ? 'btn-primary' : 'btn-outline'}"

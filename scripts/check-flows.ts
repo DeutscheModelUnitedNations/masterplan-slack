@@ -248,6 +248,71 @@ try {
 		{ before: brunoBefore?.assignments.length, after: brunoAfter?.assignments.length }
 	);
 
+	// ---- Druckansichten ----
+	const { days: printDays } = await must(admin, `query($e: Int!) { days(eventId: $e) { id } }`, {
+		e: demo
+	});
+	const { items: firstItems } = await must(
+		admin,
+		`query($d: Int!) { items(dayId: $d) { fromLocationId locationId } }`,
+		{ d: printDays[0].id }
+	);
+	const route = firstItems.find((i: { fromLocationId: number | null }) => i.fromLocationId);
+	const { createVehicle: vanId } = await must(
+		admin,
+		`mutation($e: Int!) { createVehicle(eventId: $e, name: "Druck-Bus", seats: 8, plate: "DM-UN 89") }`,
+		{ e: demo }
+	);
+	const [tripId] = (
+		await must(
+			admin,
+			`mutation($d: [Int!]!, $p: [ItemPerson!], $v: Int, $f: Int, $l: Int) { createItem(dayIds: $d, people: $p, title: "Druckfahrt", time: "22:00", vehicleId: $v, fromLocationId: $f, locationId: $l) }`,
+			{
+				d: [printDays[0].id],
+				p: [
+					{ id: almaId, driver: true },
+					{ id: brunoAfter.id, driver: false }
+				],
+				v: vanId,
+				f: route.fromLocationId,
+				l: route.locationId
+			}
+		)
+	).createItem;
+	const printed = async (query: string) => {
+		await page.goto(`${BASE}/druck?event=${demo}&${query}`);
+		await page.getByText(/Blatt|Blätter/).waitFor();
+		return page.locator('.druck').innerText();
+	};
+	const vanSheet = await printed('art=fahrzeug');
+	check(
+		'Druck: Fahrzeugplan mit Kennzeichen, Fahrt und Fahrer*in',
+		[
+			'Druck-Bus',
+			'DM-UN 89',
+			'Druckfahrt',
+			`Am Steuer: ${DEMO_PEOPLE[0].name}`,
+			`Mit: ${bruno.name}`
+		].every((t) => vanSheet.includes(t)),
+		vanSheet
+	);
+	const almaSheet = await printed(`art=person&id=${almaId}`);
+	check(
+		'Druck: persönlicher Plan nur dieser Person, mit Rolle am Steuer',
+		almaSheet.includes(DEMO_PEOPLE[0].name) &&
+			almaSheet.includes('Am Steuer') &&
+			!almaSheet.includes(bruno.name) &&
+			(await page.locator('article').count()) === 1,
+		almaSheet
+	);
+	const roomSheets = await printed('art=ort');
+	check(
+		'Druck: Raumplan mit Abfahrt der Fahrt',
+		roomSheets.includes('Druckfahrt') && roomSheets.includes('Abfahrt nach')
+	);
+	await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: tripId });
+	await must(admin, `mutation($i: Int!) { deleteVehicle(id: $i) }`, { i: vanId });
+
 	// ---- Veranstaltung kopieren ----
 	type Day = { id: number; date: string | null };
 	const planOf = async (e: number) => {

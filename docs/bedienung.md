@@ -403,6 +403,20 @@ geschah (losgefahren, Verspätung, nachträglich Mitfahrende), kommt nicht mit.
 - Neuer Jahrgang: Nur die Namen werden kopiert – ohne E-Mail, Anwesenheit und Slack-Konto, denn die
   gehören zu einem Jahr. Einteilungen, Gruppen und Tagesstarts kommen mit.
 
+### Drucken
+
+Druckansichten öffnen sich in einem neuen Tab; „Drucken“ ruft den Druckdialog des Browsers auf, dort
+gibt es auch „Als PDF speichern“. Jedes Blatt kommt auf eine eigene Seite.
+
+- **Raumpläne** (Orte): je Ort alle Programmpunkte dort und in seinen Unterorten, mit Personenzahl,
+  dazu Abfahrten und Ankünfte von Shuttles. Einzeln über „Raumplan drucken“ im Ort.
+- **Pläne** (Personen): je Person ihr Plan mit Ort und „Am Steuer“, ohne Tage im Planungsmodus. Einzeln
+  über „Plan drucken“ in der Person.
+- **Fahrzeugpläne** (Lagebild › Fahrzeuge): je Fahrzeug seine Fahrten mit Strecke, Fahrer*innen und
+  Mitfahrenden.
+
+Gedruckt wird, was man in der App lesen darf.
+
 ### Tage mit Datum
 
 Tage werden als Tabs angezeigt und können optional ein Datum haben. Ist

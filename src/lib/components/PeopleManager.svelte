@@ -223,6 +223,14 @@
 	title="Personen"
 	text="Das Team dieses Jahrgangs. Nur mit hinterlegter E-Mail sieht jemand nach dem Login den eigenen Plan."
 >
+	{#if eventId}<a
+			class="btn btn-outline btn-sm"
+			href="/druck?event={eventId}&art=person"
+			target="_blank"
+			rel="noopener"
+		>
+			<i class="fa-solid fa-print" aria-hidden="true"></i> Pläne drucken
+		</a>{/if}
 	{#if canEdit && eventId}<TrashMenu kind="person" {eventId} onRestored={reload} />{/if}
 	{#if canEdit}
 		<button class="btn btn-outline btn-sm" onclick={openBulk} disabled={!people.length}>
@@ -419,6 +427,14 @@
 					</details>
 				{/if}
 			{/if}
+			{#if form?.person && eventId}<a
+					class="btn btn-ghost btn-sm self-start"
+					href="/druck?event={eventId}&art=person&id={form.person.id}"
+					target="_blank"
+					rel="noopener"
+				>
+					<i class="fa-solid fa-print" aria-hidden="true"></i> Plan drucken
+				</a>{/if}
 			{#if form?.person}<History kind="person" id={form.person.id} />{/if}
 
 			{#snippet footer()}

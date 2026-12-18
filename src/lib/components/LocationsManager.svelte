@@ -161,6 +161,14 @@
 	title="Orte"
 	text="Räume und Treffpunkte. Mit Kartenposition gibt es Karte, Route und Fahrtzeit."
 >
+	{#if eventId}<a
+			class="btn btn-outline btn-sm"
+			href="/druck?event={eventId}&art=ort"
+			target="_blank"
+			rel="noopener"
+		>
+			<i class="fa-solid fa-print" aria-hidden="true"></i> Raumpläne drucken
+		</a>{/if}
 	{#if canEdit && eventId}<TrashMenu kind="location" {eventId} onRestored={reload} />{/if}
 	{#if canEdit}
 		<button class="btn btn-primary btn-sm" onclick={() => open(null)} disabled={!eventId}>
@@ -335,6 +343,14 @@
 					</select>
 				</label>
 			</fieldset>
+			{#if form.loc && eventId}<a
+					class="btn btn-ghost btn-sm self-start"
+					href="/druck?event={eventId}&art=ort&id={form.loc.id}"
+					target="_blank"
+					rel="noopener"
+				>
+					<i class="fa-solid fa-print" aria-hidden="true"></i> Raumplan drucken
+				</a>{/if}
 			{#if form.loc}<History kind="location" id={form.loc.id} />{/if}
 			{#snippet footer()}
 				{#if canEdit}
