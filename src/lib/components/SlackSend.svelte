@@ -55,7 +55,7 @@
 				label: true
 			}))
 		];
-		if (ws === workspace) users = rows;
+		if (ws === workspace) users = rows.toSorted((a, b) => a.label.localeCompare(b.label, 'de'));
 	}
 
 	async function refreshSlack() {

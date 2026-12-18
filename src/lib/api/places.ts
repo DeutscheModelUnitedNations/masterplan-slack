@@ -13,7 +13,9 @@ export async function fetchPeople(eventId: number): Promise<Person[]> {
 				name: true,
 				email: true,
 				presences: true,
-				noDriving: true
+				noDriving: true,
+				slackId: true,
+				slackWorkspace: true
 			})
 		).map((p) => ({
 			...p,

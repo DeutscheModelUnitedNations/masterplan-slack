@@ -3,7 +3,8 @@
 	import { change } from '$lib/api/raw';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
-	import type { Group, Person } from '$lib/types';
+	import type { Group, Person, Workspace } from '$lib/types';
+	import { toast } from 'svelte-sonner';
 	import { expectedLocalPart, nameSimilarity } from '$lib/matching';
 	import { fromRow, presencesLabel, rowError, toRow, type PresenceRow } from '$lib/presence';
 	import { confirmDialog } from '$lib/utils/dialogs.svelte';
@@ -25,12 +26,20 @@
 		groups = [],
 		eventId,
 		canEdit,
+		canEditGroups = false,
+		canSlack = false,
+		workspace = 'DMUN',
 		reload
 	}: {
 		people: Person[];
 		groups?: Group[];
 		eventId: number | null;
 		canEdit: boolean;
+		// Gruppen im Panel ändern (groups.edit)
+		canEditGroups?: boolean;
+		// Slack-Konto zeigen und ändern (slack.send_test)
+		canSlack?: boolean;
+		workspace?: Workspace;
 		reload: () => void;
 	} = $props();
 
@@ -66,7 +75,12 @@
 		email: string;
 		noDriving: boolean;
 		presences: PresenceRow[];
+		groupIds: number[];
 	} | null>(null);
+	const memberOf = (id: number | undefined) =>
+		id == null ? [] : groups.filter((g) => g.personIds.includes(id)).map((g) => g.id);
+	const groupsChanged = () =>
+		form != null && [...form.groupIds].sort().join() !== memberOf(form.person?.id).sort().join();
 	let saving = $state(false);
 	// Nur ein Vorschlag auf Knopfdruck - die Adresse entscheidet, wer den Plan sieht.
 	const suggestion = $derived.by(() => {
@@ -82,7 +96,8 @@
 			(form.name !== (form.person?.name ?? '') ||
 				form.email !== (form.person?.email ?? '') ||
 				form.noDriving !== (form.person?.noDriving ?? false) ||
-				presencesChanged())
+				presencesChanged() ||
+				groupsChanged())
 	);
 
 	// Einfache Formatprüfung gegen Tippfehler; ein leeres Feld ist gültig.
@@ -97,8 +112,10 @@
 			name: person?.name ?? '',
 			email: person?.email ?? '',
 			noDriving: person?.noDriving ?? false,
-			presences: (person?.presences ?? []).map(toRow)
+			presences: (person?.presences ?? []).map(toRow),
+			groupIds: memberOf(person?.id)
 		};
+		if (person && canSlack) loadSlackUsers();
 		navigate({ offen: person?.id ?? null });
 	}
 
@@ -123,6 +140,8 @@
 			return;
 		const { person, name, email } = form;
 		const presences = presencesChanged() ? form.presences.map(fromRow) : null;
+		const was = memberOf(person?.id);
+		const groupIds = form.groupIds;
 		const id = eventId;
 		const input = { name: name.trim(), email: email.trim() || null, noDriving: form.noDriving };
 		saving = true;
@@ -135,10 +154,46 @@
 					id: true
 				}))!.id;
 			if (presences) await setPresences([personId!], presences);
+			for (const g of groups) {
+				const member = groupIds.includes(g.id);
+				if (member !== was.includes(g.id))
+					await client.mutate.setGroupMember({
+						__args: { groupId: g.id, personId: personId!, member }
+					});
+			}
 		});
 		if (ok) close();
 		saving = false;
 		if (ok) reload();
+	}
+
+	// ---- Slack-Konto ------------------------------------------------------------
+	let slackUsers = $state<{ id: string; label: string }[] | null>(null);
+	let slackUsersOf = '';
+	async function loadSlackUsers() {
+		if (slackUsersOf === workspace) return;
+		slackUsersOf = workspace;
+		try {
+			slackUsers = (
+				await client.query.slackUsers({ __args: { workspace }, id: true, label: true })
+			).toSorted((a, b) => a.label.localeCompare(b.label, 'de'));
+		} catch {
+			slackUsers = [];
+		}
+	}
+	async function setSlack(person: Person, slackId: string | null) {
+		const ok = await act(() =>
+			change('setPersonSlack', { eventId: eventId!, personId: person.id, workspace, slackId })
+		);
+		if (!ok) return;
+		toast.success(
+			slackId
+				? `Slack-Konto für ${person.name} gespeichert.`
+				: `Slack-Konto von ${person.name} gelöst.`
+		);
+		person.slackId = slackId;
+		person.slackWorkspace = slackId ? workspace : null;
+		reload();
 	}
 
 	const setPresences = (personIds: number[], presences: ReturnType<typeof fromRow>[]) =>
@@ -398,7 +453,71 @@
 
 			{#if form.person}
 				{@const person = form.person}
-				{#if groupsOf(person.id)}
+				{#if canSlack}
+					{@const saved = person.slackWorkspace === workspace ? person.slackId : null}
+					{@const label = saved ? slackUsers?.find((u) => u.id === saved)?.label : null}
+					<div class="flex flex-col gap-1 text-sm">
+						<h3 class="font-bold">Slack <span class="font-normal">({workspace})</span></h3>
+						{#if saved}
+							<p class="flex flex-wrap items-baseline gap-x-3">
+								<span>
+									<i class="fa-brands fa-slack" aria-hidden="true"></i>
+									{label ?? (slackUsers ? 'Konto nicht mehr im Workspace' : 'Lädt …')}
+								</span>
+								<button
+									type="button"
+									class="link link-hover"
+									onclick={() => setSlack(person, null)}
+								>
+									Lösen
+								</button>
+							</p>
+						{:else}
+							<p class="text-base-content/70">
+								Kein Konto gespeichert. Beim Versand wird es über E-Mail oder Namen gesucht.
+							</p>
+						{/if}
+						{#if slackUsers?.length}
+							<label class="flex flex-col gap-1">
+								<span class="sr-only">Slack-Konto wählen</span>
+								<input
+									class="input input-sm w-full"
+									list="people-slack-users"
+									placeholder={saved ? 'Anderes Konto wählen' : 'Konto wählen'}
+									onchange={(e) => {
+										const u = slackUsers?.find((x) => x.label === e.currentTarget.value);
+										if (u) setSlack(person, u.id);
+									}}
+								/>
+							</label>
+							<datalist id="people-slack-users">
+								{#each slackUsers as u (u.id)}<option value={u.label}></option>{/each}
+							</datalist>
+						{/if}
+					</div>
+				{/if}
+				{#if canEditGroups && groups.length}
+					<fieldset class="flex flex-col gap-1 text-sm">
+						<legend class="mb-1 font-bold">Gruppen</legend>
+						<div class="grid grid-cols-2 gap-x-4 gap-y-1">
+							{#each groups as g (g.id)}
+								<label class="flex items-center gap-2">
+									<input
+										type="checkbox"
+										class="checkbox checkbox-sm checkbox-primary"
+										checked={form.groupIds.includes(g.id)}
+										onchange={(e) =>
+											form &&
+											(form.groupIds = e.currentTarget.checked
+												? [...form.groupIds, g.id]
+												: form.groupIds.filter((id) => id !== g.id))}
+									/>
+									{g.name}
+								</label>
+							{/each}
+						</div>
+					</fieldset>
+				{:else if groupsOf(person.id)}
 					<p class="text-sm"><strong>Gruppen:</strong> {groupsOf(person.id)}</p>
 				{/if}
 				{#if mergeCandidates.length}

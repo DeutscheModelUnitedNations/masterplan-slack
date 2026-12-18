@@ -23,6 +23,7 @@
 	import { navigate, paramId } from '$lib/utils/url.svelte';
 	import {
 		eventLabel,
+		workspaceOf,
 		type Event,
 		type Group,
 		type Location,
@@ -279,6 +280,9 @@
 					{groups}
 					eventId={selectedEventId}
 					canEdit={allowed('people.edit')}
+					canEditGroups={allowed('groups.edit')}
+					canSlack={allowed('slack.send_test')}
+					workspace={workspaceOf(events.find((e) => e.id === selectedEventId)?.project ?? 'dmun')}
 					reload={() => (loadPeople(), loadGroups())}
 				/>
 			{:else if view === 'gruppen'}
