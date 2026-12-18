@@ -70,6 +70,18 @@ assert.equal(
 	}).hasFrom,
 	false
 );
+const blank = guessDayMapping({
+	name: 'Samstag',
+	rows: [
+		['', 'bis', 'Task', 'Anna'],
+		['6.40', '7.00', 'Frühstück', 'x']
+	]
+});
+assert.deepEqual(
+	[blank.columns.time, blank.columns.endTime, blank.columns.title],
+	[0, 1, 2],
+	'Leere Kopfzelle vor „bis“ ist die Uhrzeit, „Task“ der Titel'
+);
 assert.deepEqual(parseTimeRange('22:00 - 24:30'), {
 	time: '22:00',
 	endTime: null,

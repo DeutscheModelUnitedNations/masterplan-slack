@@ -115,7 +115,8 @@ const HEADER_PATTERNS: Record<HeadField, RegExp> = {
 	time: /^(uhrzeit|zeit|von|beginn|start|time|wann)$/,
 	endTime: /^(bis|ende|end|end time|endzeit)$/,
 	timeNote: /^(zeit ?hinweis|zeit ?notiz)$/,
-	title: /^(programmpunkt|programm|was|titel|title|aktivitat|beschreibung|event|punkt|termin)$/,
+	title:
+		/^(programmpunkt|programm|was|titel|title|aktivitat|beschreibung|event|punkt|termin|task|aufgabe)$/,
 	from: /^(startort|start ort|von ort|abfahrtsort)$/,
 	location: /^(ort|location|raum|wo|venue)$/,
 	shuttleDetail: /^fahrt ?details?$/,
@@ -161,6 +162,9 @@ export function guessDayMapping(
 			}
 		}
 	});
+	// „bis“ ohne Beginn: die unbeschriftete Spalte direkt davor ist die Uhrzeit (Blatt mit leerer Ecke).
+	if (columns.time == null && columns.endTime != null && columns.endTime > 0)
+		if (!header[columns.endTime - 1]?.trim()) columns.time = columns.endTime - 1;
 	// Ohne erkannten Titel: erste Text-Spalte nach der Uhrzeit nehmen.
 	if (columns.title == null) {
 		const taken = new Set(Object.values(columns).filter((c) => c != null));
