@@ -2,6 +2,7 @@
 //   bun --env-file=.env.oidc scripts/check-mcp.ts [http://localhost:8888]
 // Legt eigene Testdaten im Jahrgang 2092 an und räumt danach auf. Braucht MCP_SECRET (.env.oidc).
 import { createHash, randomBytes } from 'node:crypto';
+import { SQL } from 'bun';
 import {
 	ADMIN,
 	BASE,
@@ -206,7 +207,17 @@ try {
 		'Registrierung: javascript: wird abgelehnt',
 		(await register(['javascript:alert(1)'])).status === 400
 	);
+	// Aufräumen: ein Client ohne Zustimmung, älter als ein Tag, verschwindet bei der nächsten Registrierung.
+	const pg = new SQL(process.env.DATABASE_URL!);
+	await pg`insert into mcp_clients (id, name, redirect_uris, created_at) values ('check-stale', 'Check alt', ${'{http://localhost/cb}'}, now() - interval '2 days')`;
 	const { status: regStatus, body: client } = await register([REDIRECT]);
+	const staleClient = await pg`select 1 from mcp_clients where id = 'check-stale'`;
+	check(
+		'Registrierung: alte Clients ohne Zustimmung werden aufgeräumt',
+		staleClient.length === 0,
+		staleClient
+	);
+	await pg.end();
 	check(
 		'Registrierung: localhost geht',
 		regStatus === 201 && typeof client?.client_id === 'string',

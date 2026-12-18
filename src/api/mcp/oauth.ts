@@ -5,7 +5,7 @@
 //   - ein Refresh-Token (30 Tage ab Zustimmung, nicht verlängert, bei jeder Nutzung neu).
 // Clients registrieren sich selbst (RFC 7591), sind öffentlich (kein Geheimnis) und brauchen PKCE (S256).
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { and, eq, gt } from 'drizzle-orm';
+import { and, eq, gt, lt, notExists } from 'drizzle-orm';
 import { jwtVerify, SignJWT } from 'jose';
 import { env } from '$env/dynamic/private';
 import { db, schema } from '$api/db/db';
@@ -71,8 +71,20 @@ export function validRedirect(uri: string): boolean {
 	return !['javascript:', 'data:', 'file:', 'blob:', 'vbscript:'].includes(url.protocol);
 }
 
-// ponytail: offene Registrierung ohne Aufräumen; ungenutzte Clients bleiben liegen. Ein Cleanup
-// (ohne Grant, älter als ein Tag) lohnt erst, wenn die Tabelle merklich wächst.
+// Abgelaufene Grants und Clients ohne Grant (älter als ein Tag: Zustimmung nie erteilt, getrennt oder
+// abgelaufen) entfernen. Läuft bei jeder Registrierung, denn nur dabei kommt etwas dazu.
+async function cleanUp() {
+	await db.delete(mcpGrants).where(lt(mcpGrants.expiresAt, new Date()));
+	await db
+		.delete(mcpClients)
+		.where(
+			and(
+				lt(mcpClients.createdAt, new Date(Date.now() - 86_400_000)),
+				notExists(db.select().from(mcpGrants).where(eq(mcpGrants.clientId, mcpClients.id)))
+			)
+		);
+}
+
 export async function registerClient(body: unknown) {
 	const meta = (body ?? {}) as { redirect_uris?: unknown; client_name?: unknown };
 	const uris = Array.isArray(meta.redirect_uris)
@@ -87,6 +99,7 @@ export async function registerClient(body: unknown) {
 		typeof meta.client_name === 'string' && meta.client_name.trim()
 			? meta.client_name.trim().slice(0, 100)
 			: 'KI-Assistent';
+	await cleanUp().catch((e) => console.error('MCP cleanup failed', e));
 	const id = randomUUID();
 	await db.insert(mcpClients).values({ id, name, redirectUris: uris });
 	return {
