@@ -42,6 +42,9 @@ const app: Handle = async ({ event, resolve }) => {
 	event.locals.email = email;
 	event.locals.access = await loadAccess(email);
 	const response = await resolve(event);
+	// Keine Seite in fremden Rahmen: sonst ließe sich z.B. „Verbinden“ auf /mcp/authorize unterschieben.
+	response.headers.set('x-frame-options', 'DENY');
+	response.headers.set('content-security-policy', "frame-ancestors 'none'");
 	// Sonst kämen Browser beim Beenden über ihre offene Leitung immer wieder und hielten den Server auf.
 	if (isClosing()) response.headers.set('connection', 'close');
 	return response;

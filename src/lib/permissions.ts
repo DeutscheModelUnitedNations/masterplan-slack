@@ -85,6 +85,9 @@ export interface Access {
 	global: Permission[];
 	// Aus Rollen für einen Jahrgang, aufgefächert auf seine Veranstaltungen (nach event id).
 	byEvent: Record<number, Permission[]>;
+	// Nur bei KI-Assistenten (narrowAccess): gilt ausschließlich in diesen Veranstaltungen, auch für
+	// Rechte ohne Rolle (eingeteilt im Shuttle).
+	onlyEvents?: number[];
 }
 
 export const NO_ACCESS: Access = { globalAdmin: false, global: [], byEvent: {} };
@@ -139,5 +142,5 @@ export function narrowAccess(access: Access, eventIds: number[]): Access {
 		const perms = access.globalAdmin ? PERMISSIONS : [...new Set([...access.global, ...(access.byEvent[id] ?? [])])];
 		if (perms.length) byEvent[id] = perms;
 	}
-	return { globalAdmin: false, global: [], byEvent };
+	return { globalAdmin: false, global: [], byEvent, onlyEvents: eventIds };
 }

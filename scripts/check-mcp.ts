@@ -138,6 +138,8 @@ try {
 	const denied = await decide(ai, authorizeUrl(client.client_id, challenge), 'deny');
 	check('Zustimmung: Abbrechen meldet access_denied mit state', denied?.searchParams.get('error') === 'access_denied' && denied.searchParams.get('state') === 'xyz', denied?.href);
 
+	const framed = await request(ai, authorizeUrl(client.client_id, challenge));
+	check('Zustimmung: nicht in fremde Rahmen einbettbar', framed.headers.get('x-frame-options') === 'DENY' && !!framed.headers.get('content-security-policy')?.includes("frame-ancestors 'none'"), Object.fromEntries(framed.headers));
 	const noai = await login('check.noai@example.invalid');
 	const noaiPage = await (await request(noai, authorizeUrl(client.client_id, challenge))).text();
 	check('Zustimmung: ohne ai.use nur Hinweis', noaiPage.includes('in keinem Jahrgang'));
@@ -214,6 +216,18 @@ async function changeChecks({ access, ai, dmun, munbw }: Ctx) {
 	check('Versand: echt ohne slack.send_live verweigert', live.isError, live.text);
 	check('Versand: auch Test ohne slack.send_test verweigert', (await tool(access, 'send_day_plans', { eventId: dmun.id, dayId })).isError);
 
+	// Eingeteilt in einem Shuttle eines anderen Jahrgangs: in der App darf check.ai es abhaken, der Assistent nicht.
+	const loc = async (name: string) => (await must(admin, `mutation($e: Int!, $n: String!) { createLocation(eventId: $e, name: $n) { id } }`, { e: munbw.id, n: name })).createLocation.id as number;
+	const { createPerson: rider } = await must(admin, `mutation($e: Int!) { createPerson(eventId: $e, name: "Check Mitfahrend", email: "check.ai@example.invalid") { id } }`, { e: munbw.id });
+	const { createDay: munbwDay } = await must(admin, `mutation($e: Int!) { createDay(eventId: $e, label: "Check Shuttle-Tag") { id } }`, { e: munbw.id });
+	const [shuttle] = (await must(admin, `mutation($d: [Int!]!, $p: [ItemPerson!]) { createItem(dayIds: $d, people: $p, title: "Check-Shuttle", time: "08:00", fromLocationId: ${await loc('Check Start')}, locationId: ${await loc('Check Ziel')}) }`, { d: [munbwDay.id], p: [{ id: rider.id }] })).createItem as number[];
+	const delay = `mutation($i: Int!) { setShuttleDelay(itemId: $i, minutes: 5) }`;
+	check('Shuttle: in der App als Mitfahrende*r erlaubt', !(await gql(ai, delay, { i: shuttle })).errors);
+	const viaAi = await tool(access, 'setShuttleDelay', { eventId: dmun.id, itemId: shuttle, minutes: 5 });
+	check('Shuttle: Assistent kann ein eingeteiltes Shuttle eines anderen Jahrgangs nicht ändern', viaAi.isError, viaAi.text);
+	const peek = await tool(access, 'graphql_query', { eventId: dmun.id, query: `query($i: Int!) { shuttlePeople(itemId: $i) }`, variables: { i: shuttle } });
+	check('Shuttle: und nicht lesen', peek.isError, peek.text);
+
 	const log = ((await gql(ai, `query($e: Int!) { aiCalls(eventId: $e) }`, { e: dmun.id })).data?.aiCalls ?? []) as { tool: string; arguments: Record<string, unknown> }[];
 	check('Protokoll: Änderungen mit Argumenten, confirm vermerkt', log.some((l) => l.tool === 'createDay' && l.arguments.label === 'Check KI-Tag') && log.some((l) => l.tool === 'setDayPlanning' && l.arguments.confirm === true), log.slice(0, 4));
 }
@@ -240,6 +254,8 @@ async function readChecks({ access, ai, dmun, dmunVbt, munbw }: Ctx) {
 	check('Lesen: Filtern nach Namen abgelehnt', byName.isError && byName.text.includes('name'), byName.text);
 	const byEmail = await q(dmun.id, `query($w: PeopleWhereInputArgument) { editions { people(where: $w) { id } } }`, { w: { email: { eq: 'check.anna@example.invalid' } } });
 	check('Lesen: Filtern nach E-Mail über Variablen abgelehnt', byEmail.isError, byEmail.text);
+	const byDefault = await q(dmun.id, `query($w: PeopleWhereInputArgument = { email: { eq: "check.anna@example.invalid" } }) { editions { people(where: $w) { id } } }`);
+	check('Lesen: Filtern nach E-Mail über Standardwert abgelehnt', byDefault.isError, byDefault.text);
 	const byId = await q(dmun.id, `{ editions { people(where: { noDriving: { eq: false } }) { id } } }`);
 	check('Lesen: Filtern nach anderem geht', !byId.isError, byId.text);
 	const schemaText = (await tool(access, 'graphql_schema', { type: 'People' })).text;

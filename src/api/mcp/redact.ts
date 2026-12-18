@@ -175,7 +175,9 @@ function keysDeep(value: unknown, out: Set<string> = new Set()): Set<string> {
 }
 
 /** Ein where-/orderBy-Argument, das nach Personendaten filtert; undefined = in Ordnung. */
-export function forbiddenFilter(operation: OperationDefinitionNode, fragments: Fragments, variables: Record<string, unknown>): string | undefined {
+export function forbiddenFilter(operation: OperationDefinitionNode, fragments: Fragments, given: Record<string, unknown>): string | undefined {
+	// Standardwerte der Variablen gelten bei der Ausführung genauso.
+	const variables = { ...Object.fromEntries((operation.variableDefinitions ?? []).filter((d) => d.defaultValue).map((d) => [d.variable.name.value, valueFromASTUntyped(d.defaultValue!)])), ...given };
 	const visit = (set: SelectionSetNode): string | undefined => {
 		for (const node of fieldsOf(set, fragments)) {
 			for (const arg of node.arguments ?? []) {

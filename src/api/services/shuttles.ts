@@ -70,7 +70,7 @@ export async function shuttleAccess(email: string | null, access: Access, itemId
 	if (!item || item.fromLocationId == null) error(404, 'Shuttle nicht gefunden.');
 	// Im Planungsmodus gibt es die Fahrt nur fürs Orga-Team.
 	const { planning } = await getDay(item.dayId);
-	const mine = email && !planning
+	const mine = email && !planning && (!access.onlyEvents || access.onlyEvents.includes(item.eventId))
 		? await db
 				.select({ id: scheduleAssignments.id })
 				.from(scheduleAssignments)
