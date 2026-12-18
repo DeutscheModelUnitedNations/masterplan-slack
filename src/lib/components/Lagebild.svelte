@@ -386,7 +386,15 @@
 		{#if !lage}
 			<span class="loading loading-spinner loading-sm"></span>
 		{:else if mode === 'fahrzeuge'}
-			<VehiclesEditor {eventId} shuttles={lage.shuttles} {canEdit} onChange={load} onEditItem={canEditSchedule ? (item) => edit(item) : undefined} />
+			<VehiclesEditor
+				{eventId}
+				shuttles={lage.shuttles}
+				{canEdit}
+				onChange={load}
+				onEditItem={canEditSchedule ? (item) => edit(item) : undefined}
+				transfers={lage.warnings.filter((w) => w.kind === 'vehicle_away' && !w.muted)}
+				onTransfer={canEditSchedule ? addTransfer : undefined}
+			/>
 		{:else if mode === 'startorte'}
 			{#key day.id}
 				<DayStarts {day} {days} {people} {groups} {locations} filter={inFilter} {canEdit} onChange={load} planned={startOf} />

@@ -15,8 +15,23 @@
 		shuttles,
 		canEdit,
 		onChange,
-		onEditItem
-	}: { eventId: number; shuttles: ScheduleItem[]; canEdit: boolean; onChange: () => void; onEditItem?: (item: ScheduleItem) => void } = $props();
+		onEditItem,
+		transfers = [],
+		onTransfer
+	}: {
+		eventId: number;
+		shuttles: ScheduleItem[];
+		canEdit: boolean;
+		onChange: () => void;
+		onEditItem?: (item: ScheduleItem) => void;
+		// Warnungen „Leerfahrt fehlt“ (Schlüssel vehicle_away:<Fahrt>:<Fahrzeug>:…), Knopf nur mit onTransfer
+		transfers?: { key: string; text: string }[];
+		onTransfer?: (key: string) => void;
+	} = $props();
+	// Je Fahrt die fehlende Leerfahrt davor, mit Standort aus dem Warnungstext
+	const missing = $derived(
+		new Map(transfers.map((w) => [Number(w.key.split(':')[1]), { key: w.key, at: /steht laut Plan in (.+?) \(/.exec(w.text)?.[1] ?? null, text: w.text }]))
+	);
 
 	let list = $state<Vehicle[]>([]);
 	let editing = $state(false);
@@ -130,6 +145,13 @@
 						<ul class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm">
 							{#each trips as t (t.s.id)}
 								{@const bad = t.full || t.clash}
+								{@const gap = missing.get(t.s.id)}
+								{#if gap}
+									<li class="text-caution flex flex-wrap items-center gap-x-2" title={gap.text}>
+										<span><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Leerfahrt fehlt{gap.at ? `: steht in ${gap.at}` : ''}</span>
+										{#if onTransfer}<button type="button" class="btn btn-outline btn-xs" onclick={() => onTransfer(gap.key)}>Leerfahrt anlegen</button>{/if}
+									</li>
+								{/if}
 								<li class={bad ? 'text-error' : ''}>
 																			{#if onEditItem}
 											<button type="button" class="link link-hover text-left" onclick={() => onEditItem(t.s)} title="Fahrt bearbeiten">{@render label(t, v.seats)}</button>
