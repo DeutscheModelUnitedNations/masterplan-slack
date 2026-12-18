@@ -1,6 +1,7 @@
 # Nur Entwicklung: Postgres + Mock-OIDC-Provider. Die App selbst läuft auf dem Host:
 #   bun run dev:oidc   (startet diese Container, migriert und startet `vite dev --mode oidc`, Werte aus .env.oidc)
 # Login-Seite des Mocks: dev/mock-oidc-login.html - beliebige E-Mail oder Test-Person anklicken.
+# bun run check:all startet dieselben Dienste als eigenes Projekt (tmk-check) auf 5435/9401.
 services:
   postgres:
     image: postgres:17
@@ -13,7 +14,7 @@ services:
       interval: 2s
       retries: 15
     ports:
-      - 5434:5432
+      - ${PG_PORT:-5434}:5432
     volumes:
       - masterplan-dev-postgres:/var/lib/postgresql/data
 
@@ -24,7 +25,7 @@ services:
     environment:
       - 'JSON_CONFIG={"interactiveLogin":true,"loginPagePath":"/login.html"}'
     ports:
-      - 9400:8080
+      - ${OIDC_PORT:-9400}:8080
     volumes:
       - ./dev/mock-oidc-login.html:/login.html:ro
 

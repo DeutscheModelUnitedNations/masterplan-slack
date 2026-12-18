@@ -1,0 +1,125 @@
+// Alle Prüfungen in einem Lauf:  bun run check:all          (bun run check:quick = ohne Server)
+// 1. Typen, Lint und die Selbsttests ohne Server.
+// 2. Eine eigene Umgebung: Postgres + Mock-OIDC als Compose-Projekt tmk-check (Ports 5435/9401),
+//    ein Fake-Slack (9402) und die gebaute App (node build, 8889) mit nur den Werten von hier.
+//    .env wird nirgends gelesen: dort stehen echte Slack-Tokens. Dein Dev-Server bleibt unberührt.
+// 3. Demo-Daten, dann die Checks gegen diese App. Am Ende wird alles wieder abgebaut.
+import { startFakeSlack, TEST_CHANNEL } from './fakeSlack';
+
+const quick = process.argv.includes('--quick');
+const failed: string[] = [];
+
+async function run(name: string, cmd: string[], env: Record<string, string> = {}) {
+	const started = Date.now();
+	const proc = Bun.spawn(cmd, {
+		// Selbst mit --no-env-file gestartet: process.env ist die Shell, ohne .env.
+		env: { ...process.env, ...env },
+		stdout: 'pipe',
+		stderr: 'pipe'
+	});
+	const [out, err, code] = await Promise.all([
+		new Response(proc.stdout).text(),
+		new Response(proc.stderr).text(),
+		proc.exited
+	]);
+	const secs = ((Date.now() - started) / 1000).toFixed(0);
+	console.log(`${code === 0 ? 'ok  ' : 'FAIL'} ${name} (${secs} s)`);
+	if (code !== 0) {
+		failed.push(name);
+		console.log((out + err).trim().split('\n').slice(-40).join('\n'));
+	}
+	return code === 0;
+}
+
+const bunScript = (file: string) => ['bun', '--no-env-file', `scripts/${file}`];
+
+// ---- 1. ohne Server ----
+await run('svelte-check', ['bun', '--no-env-file', 'run', 'check']);
+await run('lint', ['bun', '--no-env-file', 'run', 'lint']);
+for (const s of ['permissions', 'redact'])
+	await run(s, ['node', '--experimental-strip-types', `scripts/check-${s}.ts`]);
+for (const s of [
+	'positions',
+	'presence',
+	'calendar',
+	'plan-changes',
+	'item-state',
+	'item-panel',
+	'matching',
+	'import',
+	'shuttle-slack'
+])
+	await run(s, bunScript(`check-${s}.ts`));
+
+// ---- 2./3. eigene Umgebung ----
+if (!quick) {
+	const PG = 5435;
+	const OIDC = 9401;
+	const APP = 8889;
+	const compose = ['docker', 'compose', '-p', 'tmk-check', '-f', 'docker-compose.dev.yaml'];
+	const ports = { PG_PORT: String(PG), OIDC_PORT: String(OIDC) };
+	const slack = startFakeSlack(9402);
+	let app: ReturnType<typeof Bun.spawn> | null = null;
+	const env = {
+		DATABASE_URL: `postgres://masterplan:masterplan@localhost:${PG}/masterplan`,
+		ADMIN_EMAILS: 'admin@dev.test',
+		BASE_URL: `http://localhost:${APP}`,
+		SLACK_FAKE_URL: slack.url
+	};
+	try {
+		if (await run('Postgres + Mock-OIDC starten', [...compose, 'up', '-d', '--wait'], ports)) {
+			const ready =
+				(await run('Migrationen', ['bun', '--no-env-file', 'src/api/db/migrate.ts'], env)) &&
+				(await run('Startrollen', ['bun', '--no-env-file', 'src/api/db/seed.ts'], env)) &&
+				(await run('Build', ['bun', '--no-env-file', 'run', 'build']));
+			if (ready) {
+				app = Bun.spawn(['node', 'build'], {
+					env: {
+						PATH: process.env.PATH!,
+						...env,
+						PORT: String(APP),
+						ORIGIN: env.BASE_URL,
+						AUTH_PROVIDER: 'oidc',
+						AUTH_OIDC_ISSUER: `http://localhost:${OIDC}/default`,
+						AUTH_OIDC_ID: 'tmk-check',
+						AUTH_OIDC_SECRET: 'check',
+						AUTH_SECRET: 'check-only-auth-secret-0123456789abcdef',
+						MCP_SECRET: 'check-only-mcp-secret-0123456789abcdef',
+						SLACK_API_URL: `${slack.url}/api/`,
+						...Object.fromEntries(
+							['MUNBW', 'MUNSH', 'DMUN'].flatMap((w) => [
+								[`SLACK_TOKEN_${w}`, 'xoxb-fake'],
+								[`TEST_CHANNEL_${w}`, TEST_CHANNEL],
+								[`SLACK_SIGNING_SECRET_${w}`, 'fake']
+							])
+						),
+						TZ: 'Europe/Berlin'
+					},
+					stdout: 'ignore',
+					stderr: 'inherit'
+				});
+				let up = false;
+				for (let i = 0; i < 60 && !up; i++) {
+					up = await fetch(`${env.BASE_URL}/healthz`).then(
+						(r) => r.ok,
+						() => false
+					);
+					if (!up) await Bun.sleep(500);
+				}
+				if (!up) failed.push('App startet nicht');
+				else if (await run('Demo-Daten', bunScript('seedDemo.ts'), env))
+					for (const s of ['abilities', 'mcp', 'ui']) await run(s, bunScript(`check-${s}.ts`), env);
+			}
+		}
+	} finally {
+		app?.kill();
+		await app?.exited;
+		slack.stop();
+		await run('Umgebung abbauen', [...compose, 'down', '-v'], ports);
+	}
+}
+
+console.log(
+	failed.length ? `\n${failed.length} fehlgeschlagen: ${failed.join(', ')}` : '\nalles ok'
+);
+process.exit(failed.length ? 1 : 0);

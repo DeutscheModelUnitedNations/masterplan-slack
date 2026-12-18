@@ -1,5 +1,5 @@
 // Gemeinsame Helfer der Checks gegen den laufenden Dev-Server: Login über den Mock-OIDC, GraphQL, Ergebnis.
-export const BASE = process.argv[2] ?? 'http://localhost:8888';
+export const BASE = process.env.BASE_URL ?? process.argv[2] ?? 'http://localhost:8888';
 export const ADMIN = (process.env.ADMIN_EMAILS ?? '').split(',')[0]?.trim();
 if (!ADMIN) throw new Error('ADMIN_EMAILS fehlt (z.B. --env-file=.env.oidc)');
 
