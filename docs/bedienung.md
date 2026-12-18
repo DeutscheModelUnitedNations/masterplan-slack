@@ -171,6 +171,11 @@ entfällt), z.B. „Uhrzeit: 08:30 statt 08:00“. Andere Mitfahrende zählen ni
 Wer noch nie etwas bekommen hat, bekommt den ganzen Plan. Test-Channel und echter Versand
 haben getrennte Stände: Ein Test ändert nichts daran, was die Personen selbst noch bekommen.
 
+### Absender in Slack
+
+Tagespläne kommen von **Agenda (TMK-Bot)**, dem Pinguin. Nachrichten zu Fahrten, Erinnerungen und
+Meldungen an den Orga-Channel bringt **Ping (TMK-Bot)**, die Taube.
+
 ### Sicherheitsabfrage vor echtem Versand
 
 Das Ziel steht unten neben dem Senden-Knopf. Voreingestellt ist **„Test-Channel“**; bei

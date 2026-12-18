@@ -344,7 +344,18 @@
 		</div>
 	</section>
 
-	{#if messages && !messages.length}
+	{#if !messages && !building}
+		<!-- Noch keine Liste: zeigt, wer verschickt (Agenda, Ping bringt nur die Fahrt-Nachrichten). -->
+		<div class="flex max-w-prose items-center gap-6">
+			<img src="/maskottchen/uebergabe.webp" alt="" class="w-56 shrink-0 max-sm:hidden" />
+			<p class="text-base-content/70 text-sm">
+				In Slack kommen die Tagespläne von <strong class="text-base-content">
+					Agenda (TMK-Bot)
+				</strong>. Nachrichten zu Fahrten und Erinnerungen bringt Ping (TMK-Bot), eingestellt im
+				Lagebild.
+			</p>
+		</div>
+	{:else if messages && !messages.length}
 		<p class="bg-base-200 p-6">
 			{changesOnly
 				? 'Seit dem letzten Versand hat sich an diesem Tag nichts geändert.'

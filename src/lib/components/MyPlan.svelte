@@ -125,10 +125,13 @@
 {#if !loaded}
 	<span class="loading loading-spinner loading-sm" aria-label="Lädt"></span>
 {:else if !match}
-	<p class="bg-base-200 max-w-prose p-6">
-		Für <strong>{email}</strong> gibt es keinen Zeitplan. Bitte das Orga-Team, genau diese Adresse bei
-		dir einzutragen.
-	</p>
+	<div class="bg-base-200 flex max-w-prose items-center gap-6 p-6">
+		<img src="/maskottchen/agenda.webp" alt="" class="h-32 w-auto shrink-0" />
+		<p>
+			Für <strong>{email}</strong> gibt es keinen Zeitplan. Bitte das Orga-Team, genau diese Adresse bei
+			dir einzutragen.
+		</p>
+	</div>
 {:else}
 	<div class="flex flex-col gap-1">
 		<MyPresence

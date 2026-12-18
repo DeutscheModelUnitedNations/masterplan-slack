@@ -9,6 +9,9 @@ export interface SentMessage {
 	method: string;
 	channel: string;
 	text: string;
+	// Absender (Agenda/Ping), falls die App einen mitschickt
+	username?: string;
+	icon_url?: string;
 }
 
 export function startFakeSlack(port = 9402) {
@@ -46,7 +49,13 @@ export function startFakeSlack(port = 9402) {
 				case 'chat.postMessage':
 				case 'chat.update':
 				case 'chat.postEphemeral':
-					sent.push({ method, channel: body.channel, text: body.text ?? '' });
+					sent.push({
+						method,
+						channel: body.channel,
+						text: body.text ?? '',
+						username: body.username,
+						icon_url: body.icon_url
+					});
 					return ok({ channel: body.channel, ts: `${Date.now() / 1000}.${ts++}` });
 				case 'views.open':
 				case 'views.update':

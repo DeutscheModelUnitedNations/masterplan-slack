@@ -79,6 +79,14 @@ try {
 		test.length > 0 && test.every((m) => m.channel === TEST_CHANNEL),
 		test.map((m) => m.channel)
 	);
+	check(
+		'Versand: Tagespläne kommen von Agenda',
+		test.every(
+			(m) =>
+				m.username === 'Agenda (TMK-Bot)' && m.icon_url?.endsWith('/maskottchen/agenda-kopf.png')
+		),
+		test.map((m) => m.username)
+	);
 
 	// Wie gedacht: alles Unsichere vor dem echten Versand ausschließen.
 	await toCheck.click();
@@ -106,6 +114,47 @@ try {
 		'Versand: jede Person höchstens eine Nachricht',
 		new Set(live.map((m) => m.channel)).size === live.length,
 		live.map((m) => m.channel)
+	);
+
+	// ---- Fahrt-Nachricht: kommt von Ping (Testmodus, von Hand ausgelöst) ----
+	const { days } = await must(admin, `query($e: Int!) { days(eventId: $e) { id } }`, { e: demo });
+	const trips = (
+		await Promise.all(
+			days.map(async (d: { id: number }) =>
+				(
+					await must(admin, `query($d: Int!) { items(dayId: $d) { id fromLocationId } }`, {
+						d: d.id
+					})
+				).items.filter((i: { fromLocationId: number | null }) => i.fromLocationId)
+			)
+		)
+	).flat();
+	await must(
+		admin,
+		`mutation($e: Int!) { setShuttleSlack(eventId: $e, mode: "test", leadMinutes: 10) }`,
+		{
+			e: demo
+		}
+	);
+	await fetch(`${SLACK}/_reset`);
+	await must(admin, `mutation($i: Int!) { sendShuttleTest(itemId: $i, kind: "trip") }`, {
+		i: trips[0].id
+	});
+	await must(
+		admin,
+		`mutation($e: Int!) { setShuttleSlack(eventId: $e, mode: "off", leadMinutes: 10) }`,
+		{
+			e: demo
+		}
+	);
+	const trip = await sent();
+	check(
+		'Fahrten: Nachricht kommt von Ping',
+		trip.length > 0 &&
+			trip.every(
+				(m) => m.username === 'Ping (TMK-Bot)' && m.icon_url?.endsWith('/maskottchen/ping-kopf.png')
+			),
+		trip.map((m) => m.username)
 	);
 
 	// ---- Import: Export der Demo in eine neue Veranstaltung ----

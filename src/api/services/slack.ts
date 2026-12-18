@@ -162,6 +162,36 @@ export async function slackIdsByEmail(
 	return state.byEmail;
 }
 
+// Absender je Art der Nachricht: Agenda schickt Geplantes (Tagespläne), Ping was unterwegs passiert
+// (Fahrten, Erinnerungen, Orga-Meldungen). Name und Bild pro Nachricht brauchen den Scope
+// chat:write.customize; fehlt er, schreibt die App wie bisher unter eigenem Namen. Das Bild lädt
+// Slack über ORIGIN, lokal (ohne öffentliche Adresse) bleibt es beim App-Bild.
+export type Mascot = 'agenda' | 'ping';
+const MASCOT_NAME: Record<Mascot, string> = { agenda: 'Agenda (TMK-Bot)', ping: 'Ping (TMK-Bot)' };
+const withoutCustomize = new Set<Workspace>();
+
+export async function postAs(
+	ws: Workspace,
+	who: Mascot,
+	args: Record<string, unknown> & { channel: string }
+): Promise<{ ok?: boolean; channel?: string; ts?: string }> {
+	const client = slackClient(ws);
+	if (!withoutCustomize.has(ws)) {
+		try {
+			return await client.chat.postMessage({
+				...args,
+				username: MASCOT_NAME[who],
+				...(env.ORIGIN ? { icon_url: `${env.ORIGIN}/maskottchen/${who}-kopf.png` } : {})
+			} as never);
+		} catch (e) {
+			if ((e as { data?: { error?: string } }).data?.error !== 'missing_scope') throw e;
+			withoutCustomize.add(ws);
+			console.warn(`[slack] ${ws}: Scope chat:write.customize fehlt, sende ohne Agenda/Ping.`);
+		}
+	}
+	return client.chat.postMessage(args as never);
+}
+
 // Slack hat die Anfrage sicher abgelehnt (im Gegensatz zu: keine Antwort erhalten).
 export const isRejected = (e: unknown) =>
 	(e as { code?: string } | null)?.code === ErrorCode.PlatformError;
@@ -201,7 +231,7 @@ export async function sendMessages<
 			continue;
 		}
 		try {
-			const res = await state.client.chat.postMessage({ channel, text: entry.text });
+			const res = await postAs(ws, 'agenda', { channel, text: entry.text });
 			results.push({ personId: entry.personId, recipient: entry.recipient, ok: Boolean(res.ok) });
 			if (res.ok)
 				await onSent(entry).catch((e) =>

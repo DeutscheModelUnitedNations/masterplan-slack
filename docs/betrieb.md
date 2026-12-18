@@ -88,7 +88,8 @@ Die App benötigt pro Workspace ein **Bot-Token** (beginnt mit `xoxb-`).
 1. **App anlegen** – auf <https://api.slack.com/apps> einloggen, _„Create New
    App" → „From scratch"_, Namen vergeben, Ziel-Workspace wählen.
 2. **Bot Token Scopes** hinzufügen: `chat:write`, `users:read`,
-   `channels:read`, `groups:read`, `im:read`, `mpim:read`, `im:write`.
+   `channels:read`, `groups:read`, `im:read`, `mpim:read`, `im:write`,
+   `chat:write.customize` (Absender Agenda und Ping, siehe unten).
 3. **App installieren** – _„Install to Workspace"_ → _„Allow"_.
 4. **Token kopieren** – das **Bot User OAuth Token** in die passende
    Umgebungsvariable eintragen (`SLACK_TOKEN_MUNBW`, `_MUNSH` oder `_DMUN`).
@@ -119,6 +120,16 @@ Einen Tunnel auf den Dev-Server vermeiden: sein `AUTH_SECRET` steht im Repositor
 
 Bot-Token, App-Token und Signing Secret nie in den Code oder ins Repository schreiben, sondern
 ausschließlich als Umgebungsvariable setzen.
+
+### Absender: Agenda und Ping
+
+Die App schickt unter zwei Namen: **Agenda (TMK-Bot)**, der Pinguin, schickt Geplantes (Tagespläne aus
+„Slack-Versand“), **Ping (TMK-Bot)**, die Taube, was unterwegs passiert (Nachrichten zu Fahrten,
+Erinnerungen, Meldungen an den Orga-Channel). Dafür braucht jede Slack-App den Scope
+`chat:write.customize`; danach die App neu installieren. Fehlt er, geht alles wie bisher unter dem Namen
+der App raus. Die Bilder lädt Slack von `ORIGIN/maskottchen/agenda-kopf.png` bzw. `ping-kopf.png`, also
+nur bei öffentlich erreichbarer App. Als Profilbild der Slack-App selbst passt
+`static/maskottchen/duo-kopf.png` (von Hand in der App-Konfiguration hochladen).
 
 ## Google Sheets
 

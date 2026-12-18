@@ -851,11 +851,16 @@
 
 		<fieldset class="border-base-300 flex flex-col gap-3 border-t pt-5">
 			<legend class="sr-only">Slack-Nachrichten zu Fahrten</legend>
-			<span class="font-bold" aria-hidden="true">Slack-Nachrichten zu Fahrten</span>
-			<p class="text-base-content/70 text-sm">
-				Vor jeder Abfahrt bekommen die Eingeteilten eine Nachricht, in der sie Abfahrt und Ankunft
-				bestätigen.
-			</p>
+			<div class="flex items-center gap-3">
+				<img src="/maskottchen/ping-kopf.png" alt="" class="size-12 shrink-0" />
+				<div class="flex flex-col gap-1">
+					<span class="font-bold" aria-hidden="true">Slack-Nachrichten zu Fahrten</span>
+					<p class="text-base-content/70 text-sm">
+						Vor jeder Abfahrt bekommen die Eingeteilten von Ping (TMK-Bot) eine Nachricht, in der
+						sie Abfahrt und Ankunft bestätigen.
+					</p>
+				</div>
+			</div>
 			{#key slackReset}
 				{#each [['off', 'Aus', ''], ['test', 'Nur an den Test-Channel', 'Zum Ausprobieren. Die Knöpfe in den Nachrichten ändern trotzdem den echten Masterplan.'], ['live', 'An alle Mitfahrenden', 'Automatisch per Direktnachricht.']] as [id, label, hint] (id)}
 					<label

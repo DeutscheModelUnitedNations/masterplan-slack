@@ -18,7 +18,14 @@ import { db, schema } from '$api/db/db';
 import { announceChange } from './live';
 import { listPeople } from './people';
 import { listItems } from './schedule';
-import { isRejected, missingConfig, slackClient, slackIdsByEmail, testChannelOf } from './slack';
+import {
+	isRejected,
+	missingConfig,
+	postAs,
+	slackClient,
+	slackIdsByEmail,
+	testChannelOf
+} from './slack';
 
 const { editions, events, scheduleDays, scheduleItems, shuttleMessages } = schema;
 
@@ -241,12 +248,12 @@ async function send(
 		.returning({ id: shuttleMessages.id });
 	if (!row) return null;
 	try {
-		const res = await slackClient(ws).chat.postMessage({
+		const res = await postAs(ws, 'ping', {
 			channel: to,
 			...message,
 			unfurl_links: false,
 			unfurl_media: false
-		} as never);
+		});
 		await db
 			.update(shuttleMessages)
 			.set({ channel: res.channel, ts: res.ts, content: JSON.stringify(message) })
