@@ -461,6 +461,12 @@ für `GOOGLEAUTH_EMAIL` mit Bearbeitungszugriff freigeben und den Link einfügen
 der **ganze Inhalt ersetzt**. Im Google-Cloud-Projekt des Service-Accounts muss dafür die
 *Google Drive API* eingeschaltet sein.
 
+**Bewusst so:** Es gibt nur einen Service-Account für alle Projekte. Wer `data.import` bzw.
+`data.export` für irgendeine Veranstaltung hat, kann jedes Sheet lesen bzw. überschreiben, das für
+diese Adresse freigegeben ist – auch eines anderen Projekts oder Jahrgangs. Dafür muss man allerdings
+den Link (die nicht erratbare ID) des Sheets kennen. Beide Rechte deshalb nur an vertrauenswürdige
+Leute vergeben, Sheets nur so lange wie nötig freigeben und Links nicht herumreichen.
+
 ---
 
 ## Slack-API-Token erstellen
