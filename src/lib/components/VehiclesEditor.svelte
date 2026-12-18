@@ -3,6 +3,7 @@
 	doppelt belegt. Mit shuttles.edit lassen sich die Fahrzeuge hier anlegen, ändern und löschen.
 -->
 <script lang="ts">
+	import { change } from '$lib/api/raw';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
 	import { momentLabel, outsideRental, overlaps } from '$lib/shuttles';
@@ -58,7 +59,7 @@
 		const { name, seats, plate, availableFrom, availableUntil } = draft;
 		let id = 0;
 		await run(async () => {
-			id = (await client.mutate.createVehicle({ __args: { eventId, name, seats: Number(seats), plate: plate || null } })) as unknown as number;
+			id = await change<number>('createVehicle', { eventId, name, seats: Number(seats), plate: plate || null });
 			if (availableFrom || availableUntil)
 				await client.mutate.updateVehicle({ __args: { id, name, seats: Number(seats), plate: plate || null, availableFrom: availableFrom || null, availableUntil: availableUntil || null } });
 		});

@@ -3,6 +3,7 @@
 	Liest seine Startwerte einmal beim Öffnen; nach dem Speichern onSaved, dann schließen.
 -->
 <script lang="ts">
+	import { ask, change } from '$lib/api/raw';
 	import { tick } from 'svelte';
 	import { untrack } from 'svelte';
 	import { vehicleLabel, type Group, type Location, type Person, type ScheduleDay, type ScheduleItem, type Vehicle } from '$lib/types';
@@ -79,7 +80,7 @@
 		if (!itemShuttle || !eventId || vehiclesOf === eventId) return;
 		vehiclesOf = eventId;
 		client.query.vehicles({ __args: { eventId }, id: true, eventId: true, name: true, seats: true, plate: true, availableFrom: true, availableUntil: true }).then((v) => (vehicles = v));
-		(client.query.vehicleTrips({ __args: { eventId } } as never) as unknown as Promise<VehicleTrip[]>).then((t) => (vehicleTrips = t));
+		ask<VehicleTrip[]>('vehicleTrips', { eventId }).then((t) => (vehicleTrips = t));
 	});
 	let vehicleTrips = $state<VehicleTrip[]>([]);
 	// Je Fahrzeug: zeitgleich anders verplant? Laut Plan woanders als am Start dieser Fahrt?
@@ -145,7 +146,7 @@
 		if (!newVehicle?.name.trim() || !eventId) return;
 		const { name, seats, plate } = newVehicle;
 		let id = 0;
-		if (!(await act(async () => (id = (await client.mutate.createVehicle({ __args: { eventId, name, seats: Number(seats), plate: plate || null } })) as unknown as number)))) return;
+		if (!(await act(async () => (id = await change<number>('createVehicle', { eventId, name, seats: Number(seats), plate: plate || null }))))) return;
 		// Direkt einfügen: eine gleiche Abfrage gleich danach liefert noch die alte Liste
 		vehicles = [...vehicles, { id, eventId, name: name.trim(), seats: Number(seats), plate: plate.trim() || null, availableFrom: null, availableUntil: null }].sort((a, b) => a.name.localeCompare(b.name));
 		newVehicle = null;
@@ -339,8 +340,8 @@
 		let result: ItemConflict | null = null;
 		let id = item?.id ?? null;
 		const ok = await act(async () => {
-			if (item) result = (await client.mutate.updateItem({ __args: { id: item.id, dayId: onDay, base, ...input } } as never)) as unknown as ItemConflict | null;
-			else [id] = (await client.mutate.createItem({ __args: { dayIds: [onDay, ...[...repeatOnDayIds].filter((d) => d !== onDay)], ...input } } as never)) as unknown as number[];
+			if (item) result = await change<ItemConflict | null>('updateItem', { id: item.id, dayId: onDay, base, ...input });
+			else [id] = await change<number[]>('createItem', { dayIds: [onDay, ...[...repeatOnDayIds].filter((d) => d !== onDay)], ...input });
 		});
 		saving = false;
 		if (!ok) return;

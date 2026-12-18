@@ -1,6 +1,6 @@
 <!-- „Mein Plan“: die eigene Anwesenheit sehen und selbst ändern. -->
 <script lang="ts">
-	import { client } from '$lib/api/rumbleClient/client';
+	import { change } from '$lib/api/raw';
 	import { act } from '$lib/api/call';
 	import { fromRow, presencesLabel, rowError, toRow, type Presence, type PresenceRow } from '$lib/presence';
 	import { leavePanel } from '$lib/utils/panel';
@@ -21,7 +21,7 @@
 	async function save() {
 		if (!rows) return;
 		saving = true;
-		const ok = await act(() => client.mutate.setPresences({ __args: { personIds: [personId], eventId, presences: rows!.map(fromRow) } } as never));
+		const ok = await act(() => change('setPresences', { personIds: [personId], eventId, presences: rows!.map(fromRow) }));
 		saving = false;
 		if (!ok) return;
 		rows = null;

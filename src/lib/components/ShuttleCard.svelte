@@ -4,6 +4,7 @@
 	dasselbe noch einmal: alle Eingeteilten dürfen das, Personen entfernen nur mit shuttles.edit.
 -->
 <script lang="ts">
+	import { ask } from '$lib/api/raw';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { toast } from 'svelte-sonner';
 	import { act } from '$lib/api/call';
@@ -46,7 +47,7 @@
 	const candidates = $derived((roster ?? []).filter((p) => !item.personIds.includes(p.id)).sort((a, b) => Number(a.absent) - Number(b.absent)));
 
 	async function loadRoster() {
-		roster = (await client.query.shuttlePeople({ __args: { itemId: item.id } } as never)) as unknown as typeof roster;
+		roster = await ask<typeof roster>('shuttlePeople', { itemId: item.id });
 	}
 	$effect(() => {
 		if (open && member && !roster) loadRoster();

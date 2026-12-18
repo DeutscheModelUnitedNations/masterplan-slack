@@ -4,8 +4,8 @@
 	Teilfahrt an (services/split.ts).
 -->
 <script lang="ts">
+	import { change } from '$lib/api/raw';
 	import { untrack } from 'svelte';
-	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
 	import { planSplit, splitBase, type SplitMode, type SplitPart } from '$lib/shuttles';
 	import Segmented from './Segmented.svelte';
@@ -62,7 +62,7 @@
 	let busy = $state(false);
 	async function split() {
 		busy = true;
-		const ok = await act(() => client.mutate.splitTrip({ __args: { itemId: item.id, parts } } as never));
+		const ok = await act(() => change('splitTrip', { itemId: item.id, parts }));
 		busy = false;
 		if (ok) onDone();
 	}

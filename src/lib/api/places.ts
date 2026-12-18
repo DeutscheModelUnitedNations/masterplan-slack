@@ -1,3 +1,4 @@
+import { ask } from '$lib/api/raw';
 // Personen, Orte und Gruppen einer Veranstaltung über GraphQL, in der Form der App-Typen.
 import type { Group, Location, Person } from '$lib/types';
 import { client } from './rumbleClient/client';
@@ -20,7 +21,7 @@ export async function fetchGroups(eventId: number): Promise<Group[]> {
 export type Route = { distance: number; duration: number; coordinates: [number, number][] };
 export async function fetchRoute(from: { lat: number; lng: number }, to: { lat: number; lng: number }): Promise<Route | null> {
 	try {
-		return (await client.query.drivingRoute({ __args: { fromLat: from.lat, fromLng: from.lng, toLat: to.lat, toLng: to.lng } } as never)) as unknown as Route | null;
+		return await ask<Route | null>('drivingRoute', { fromLat: from.lat, fromLng: from.lng, toLat: to.lat, toLng: to.lng });
 	} catch {
 		return null;
 	}

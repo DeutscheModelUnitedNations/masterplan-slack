@@ -1,6 +1,6 @@
 <script lang="ts">
+	import { change } from '$lib/api/raw';
 	import { timeLabel, type Group, type Person } from '$lib/types';
-	import { client } from '$lib/api/rumbleClient/client';
 	import { errorMessage } from '$lib/api/call';
 	import {
 		HEAD_FIELDS,
@@ -186,9 +186,7 @@
 		errorMsg = null;
 		try {
 			const id = eventId;
-			const result = (await client.mutate.importMasterplan({
-				__args: { eventId: id, payload: { ...$state.snapshot(payload), confirmed: losses.length > 0 } }
-			} as never)) as unknown as ImportResult;
+			const result = await change<ImportResult>('importMasterplan', { eventId: id, payload: { ...$state.snapshot(payload), confirmed: losses.length > 0 } });
 			if ('losses' in result) {
 				losses = result.losses;
 				return;

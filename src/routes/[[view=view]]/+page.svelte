@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ask, change } from '$lib/api/raw';
 	import { fetchGroups, fetchLocations, fetchPeople } from '$lib/api/places';
 	import { onMount, untrack } from 'svelte';
 	import EventManager from '$lib/components/EventManager.svelte';
@@ -284,9 +285,7 @@
 		const test = testMode || !allowed('slack.send_live');
 		sending = true;
 		try {
-			const result = (await client.mutate.sendMessages({
-				__args: { entries, test, eventId, workspace, dayId: builtDayId }
-			} as never)) as unknown as { message: string; failed: number[] };
+			const result = await change<{ message: string; failed: number[] }>('sendMessages', { entries, test, eventId, workspace, dayId: builtDayId });
 			sendStatus = result.message;
 			// Gesendetes fällt sofort aus der Liste, damit ein zweiter Klick nichts doppelt schickt. Nach
 			// einem Test des ganzen Plans bleibt sie stehen: dieselbe Liste geht danach an alle.
@@ -346,12 +345,12 @@
 	async function loadMySchedule() {
 		const eventId = urlEvent;
 		const mine = ++myRequest;
-		const data = (await client.query.mySchedule({ __args: { eventId: eventId ?? null } } as never)) as unknown as {
+		const data = await ask<{
 			match: { name: string; personId: number; eventId: number; presences: Presence[] } | null;
 			events: Event[];
 			days: { day: ScheduleDay; items: ScheduleItem[] }[];
 			calendar: { since: string; until: string | null } | null;
-		};
+		}>('mySchedule', { eventId: eventId ?? null });
 		if (mine !== myRequest) return;
 		myMatch = data.match;
 		myCalendar = data.calendar;

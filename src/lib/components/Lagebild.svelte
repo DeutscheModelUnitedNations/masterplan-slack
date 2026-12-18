@@ -4,6 +4,7 @@
 	vom Server) und einmal pro Minute, weil Verspätungen allein durch die Uhrzeit entstehen.
 -->
 <script lang="ts">
+	import { ask, change } from '$lib/api/raw';
 	import { onMount, tick, untrack } from 'svelte';
 	import { fetchDays, fetchItems } from '$lib/api/schedule';
 	import { client } from '$lib/api/rumbleClient/client';
@@ -152,9 +153,7 @@
 		const id = dayId;
 		if (!id) return;
 		const now = new Date();
-		const data = (await client.query.lagebild({
-			__args: { dayId: id, today: toISODate(now), minutes: now.getHours() * 60 + now.getMinutes() }
-		} as never)) as unknown as Lage;
+		const data = await ask<Lage>('lagebild', { dayId: id, today: toISODate(now), minutes: now.getHours() * 60 + now.getMinutes() });
 		if (id !== dayId) return;
 		const at = (v: Date | string | null) => (v ? new Date(v) : null);
 		lage = { ...data, shuttles: data.shuttles.map((i) => ({ ...i, departedAt: at(i.departedAt), arrivedAt: at(i.arrivedAt) })) };
@@ -289,7 +288,7 @@
 	async function testAlerts() {
 		alertResult = '…';
 		const sent = await act(async () => {
-			const n = (await client.mutate.sendShuttleAlertTest({ __args: { dayId: dayId! } })) as unknown as number;
+			const n = await change<number>('sendShuttleAlertTest', { dayId: dayId! });
 			alertResult = n ? `${n} gesendet` : 'Für diesen Tag gibt es nichts zu melden';
 		});
 		if (!sent) alertResult = '';
@@ -301,7 +300,7 @@
 	let transfer = $state<Partial<ScheduleItem> | null>(null);
 	async function addTransfer(itemId: number) {
 		let draft: Partial<ScheduleItem> | null = null;
-		if (!(await act(async () => (draft = (await client.query.transferDraft({ __args: { itemId: itemId } } as never)) as unknown as Partial<ScheduleItem>))) || !draft) return;
+		if (!(await act(async () => (draft = await ask<Partial<ScheduleItem>>('transferDraft', { itemId })))) || !draft) return;
 		if (!(await leavePanel())) return;
 		editing = null;
 		transfer = draft;

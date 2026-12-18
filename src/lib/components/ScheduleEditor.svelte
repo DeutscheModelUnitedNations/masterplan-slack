@@ -3,6 +3,7 @@
 	Ohne schedule.edit öffnet ein Klick nur die Details.
 -->
 <script lang="ts">
+	import { ask } from '$lib/api/raw';
 	import { onMount, untrack } from 'svelte';
 	import type { Group, Location, Person, ScheduleDay, ScheduleItem } from '$lib/types';
 	import ItemPanel from './ItemPanel.svelte';
@@ -82,7 +83,7 @@
 	// „Leerfahrt anlegen“: neuer Punkt, vom Server vorausgefüllt; gespeichert wird erst im Dialog
 	async function addTransfer(itemId: number) {
 		let draft: Partial<ScheduleItem> | null = null;
-		if (!(await act(async () => (draft = (await client.query.transferDraft({ __args: { itemId } } as never)) as unknown as Partial<ScheduleItem>))) || !draft) return;
+		if (!(await act(async () => (draft = await ask<Partial<ScheduleItem>>('transferDraft', { itemId })))) || !draft) return;
 		if (!(await leavePanel())) return;
 		panel = { key: ++panelKey, item: null, dayId: (draft as Partial<ScheduleItem>).dayId!, time: null, draft };
 		navigate({ offen: null });
@@ -96,13 +97,11 @@
 			return (warnings = []);
 		}
 		const now = new Date();
-		const lage = (await client.query.lagebild({
-			__args: { dayId, today: toISODate(now), minutes: now.getHours() * 60 + now.getMinutes() }
-		} as never)) as unknown as {
+		const lage = await ask<{
 			warnings: (Warning & { muted: boolean })[];
 			starts: { personId: number; locationId: number | null }[];
 			shuttles: ScheduleItem[];
-		};
+		}>('lagebild', { dayId, today: toISODate(now), minutes: now.getHours() * 60 + now.getMinutes() });
 		if (dayId !== selectedDayId) return;
 		warnings = lage.warnings.filter((w) => !w.muted && PLANNING_KINDS.includes(w.kind));
 		plan = { starts: new Map(lage.starts.map((s) => [s.personId, s.locationId])), shuttles: lage.shuttles };

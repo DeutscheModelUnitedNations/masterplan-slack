@@ -1,5 +1,6 @@
 <!-- „Mein Plan“: den eigenen Plan als Kalender abonnieren (geheimer Link, siehe services/calendar.ts). -->
 <script lang="ts">
+	import { change } from '$lib/api/raw';
 	import { toast } from 'svelte-sonner';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
@@ -17,7 +18,7 @@
 	async function create() {
 		if (status && !(await confirmDialog({ title: 'Neuen Link erzeugen?', text: 'Der bisherige Link funktioniert dann nicht mehr. Kalender, die ihn abonniert haben, bleiben leer stehen.', confirmLabel: 'Neuen Link erzeugen', danger: true }))) return;
 		let path = '';
-		if (!(await act(async () => (path = (await client.mutate.createCalendarLink({ __args: { eventId } })) as unknown as string)))) return;
+		if (!(await act(async () => (path = await change<string>('createCalendarLink', { eventId }))))) return;
 		url = new URL(path, location.origin).href;
 		onChange();
 	}

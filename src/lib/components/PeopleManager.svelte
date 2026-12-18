@@ -1,5 +1,6 @@
 <!-- Das Team eines Jahrgangs: suchen, fehlende E-Mails finden, im Seitenpanel bearbeiten. -->
 <script lang="ts">
+	import { change } from '$lib/api/raw';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
 	import type { Group, Person } from '$lib/types';
@@ -92,7 +93,7 @@
 		if (ok) reload();
 	}
 
-	const setPresences = (personIds: number[], presences: ReturnType<typeof fromRow>[]) => client.mutate.setPresences({ __args: { personIds, eventId: eventId!, presences } } as never);
+	const setPresences = (personIds: number[], presences: ReturnType<typeof fromRow>[]) => change('setPresences', { personIds, eventId: eventId!, presences });
 
 	// ---- Anwesenheit für mehrere auf einmal ------------------------------------
 	let bulk = $state<{ ids: Set<number>; rows: PresenceRow[] } | null>(null);
