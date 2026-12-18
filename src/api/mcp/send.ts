@@ -7,6 +7,7 @@ import type { Access } from '$lib/permissions';
 import { workspaceOf } from '$lib/types';
 import { getEvent } from '$api/services/events';
 import { requirePermission, requireSameEvent } from '$api/services/guard';
+import { setPersonSlack } from '$api/services/people';
 import { buildMessagesForDay, getDay, rememberSentPlan } from '$api/services/schedule';
 import { getUsers, sendMessages, slackIdsByEmail } from '$api/services/slack';
 import { maskName } from './redact';
@@ -28,11 +29,12 @@ export async function sendDayPlans(access: Access, eventId: number, input: SendI
 	const ws = workspaceOf((await getEvent(eventId)).project);
 	const entries = await buildMessagesForDay(
 		input.dayId,
-		{ users: await getUsers(ws), byEmail: await slackIdsByEmail(ws) },
+		{ workspace: ws, users: await getUsers(ws), byEmail: await slackIdsByEmail(ws) },
 		input.onlyChanges ? (live ? 'live' : 'test') : undefined
 	);
 	const wanted = input.personIds ? new Set(input.personIds) : null;
-	const chosen = entries.filter((e) => e.include && (!wanted || wanted.has(e.personId)));
+	// Nicht nach include filtern: unsichere Treffer stehen sonst stillschweigend nicht in der Antwort.
+	const chosen = entries.filter((e) => !wanted || wanted.has(e.personId));
 	const sure = (e: (typeof entries)[number]) => !!e.slackId && e.matchQuality === 'good';
 	const sendable = live ? chosen.filter(sure) : chosen;
 	const unsure = live
@@ -79,8 +81,10 @@ export async function sendDayPlans(access: Access, eventId: number, input: SendI
 			plan: e.plan
 		})),
 		!live,
-		async ({ personId, plan }) => {
+		async ({ personId, plan, slackId }) => {
 			if (personId != null && plan) await rememberSentPlan(personId, input.dayId, !live, plan);
+			// Echt geht es nur an sichere Treffer: die gelten danach als bestätigt.
+			if (live && personId != null && slackId) await setPersonSlack(personId, ws, slackId);
 		}
 	);
 	const failed = results.filter((r) => !r.ok).map((r) => r.personId);

@@ -666,6 +666,12 @@ export type Mutation = {
     id: Int,
     scope: String
   }) => Boolean,
+  setPersonSlack: (p: {
+    eventId: Int,
+    personId: Int,
+    slackId?: String | null | undefined,
+    workspace?: String | null | undefined
+  }) => Boolean,
   setPresences: (p: {
     eventId: Int,
     personIds: Int[],
@@ -831,7 +837,9 @@ export type People = {
   }) => Groupmembers[],
   name: String,
   noDriving: Boolean,
-  presences: JSON    
+  presences: JSON,
+  slackId: ID | null,
+  slackWorkspace: String | null    
 };
 		
 export type PeopleOrderInputArgument = {
@@ -840,7 +848,9 @@ export type PeopleOrderInputArgument = {
   id?: SortingParameter | null | undefined,
   name?: SortingParameter | null | undefined,
   noDriving?: SortingParameter | null | undefined,
-  presences?: SortingParameter | null | undefined    
+  presences?: SortingParameter | null | undefined,
+  slackId?: SortingParameter | null | undefined,
+  slackWorkspace?: SortingParameter | null | undefined    
 };
 		
 export type PeopleWhereInputArgument = {
@@ -856,7 +866,9 @@ export type PeopleWhereInputArgument = {
   memberships?: GroupmembersWhereInputArgument | null | undefined,
   name?: StringWhereInputArgument | null | undefined,
   noDriving?: BooleanWhereInputArgument | null | undefined,
-  presences?: JSONWhereInputArgument | null | undefined    
+  presences?: JSONWhereInputArgument | null | undefined,
+  slackId?: IDWhereInputArgument | null | undefined,
+  slackWorkspace?: StringWhereInputArgument | null | undefined    
 };
 		
 export type PersonName = string;
@@ -1247,6 +1259,7 @@ export type ScheduleitemsWhereInputArgument = {
 export type ScopeEnum = "event" | "project" | "year";
 		
 export type SendEntry = {
+  confirmed?: Boolean | null | undefined,
   personId?: Int | null | undefined,
   plan?: String | null | undefined,
   recipient: String,

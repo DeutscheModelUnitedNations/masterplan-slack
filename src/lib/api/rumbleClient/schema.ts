@@ -5326,6 +5326,57 @@ export const schema = {
             ]
           },
           {
+            "name": "setPersonSlack",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "eventId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "personId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "slackId",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "workspace",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
             "name": "setPresences",
             "type": {
               "kind": "NON_NULL",
@@ -6752,6 +6803,24 @@ export const schema = {
               }
             },
             "args": []
+          },
+          {
+            "name": "slackId",
+            "type": {
+              "kind": "SCALAR",
+              "name": "ID",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
+            "name": "slackWorkspace",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "args": []
           }
         ],
         "interfaces": []
@@ -6802,6 +6871,22 @@ export const schema = {
           },
           {
             "name": "presences",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "slackId",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "slackWorkspace",
             "type": {
               "kind": "ENUM",
               "name": "SortingParameter",
@@ -6927,6 +7012,22 @@ export const schema = {
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "JSONWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "slackId",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IDWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "slackWorkspace",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "StringWhereInputArgument",
               "ofType": null
             }
           }
@@ -9955,6 +10056,14 @@ export const schema = {
         "kind": "INPUT_OBJECT",
         "name": "SendEntry",
         "inputFields": [
+          {
+            "name": "confirmed",
+            "type": {
+              "kind": "SCALAR",
+              "name": "Boolean",
+              "ofType": null
+            }
+          },
           {
             "name": "personId",
             "type": {

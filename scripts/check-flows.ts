@@ -71,6 +71,14 @@ try {
 		/Zuordnung prüfen 3/.test(await toCheck.innerText()),
 		await toCheck.innerText()
 	);
+	await toCheck.click();
+	const boxes = page.getByRole('checkbox', { name: /^An .* senden$/ });
+	check(
+		'Versand: unsichere Treffer starten abgewählt',
+		(await boxes.count()) === 3 &&
+			(await Promise.all((await boxes.all()).map((b) => b.isChecked()))).every((c) => !c)
+	);
+	await page.getByRole('button', { name: /^Alle \d+/ }).click();
 	await page.getByRole('button', { name: /Nachrichten testen/ }).click();
 	await page.getByRole('status').waitFor();
 	const test = await sent();
@@ -90,8 +98,18 @@ try {
 
 	// Wie gedacht: alles Unsichere vor dem echten Versand ausschließen.
 	await toCheck.click();
-	for (const box of await page.getByRole('checkbox', { name: /^An .* senden$/ }).all())
-		await box.uncheck();
+	for (const box of await boxes.all()) await box.uncheck();
+	// Von Hand gewählt: wird gespeichert und geht mit.
+	const jonas = page.locator('li', { hasText: 'Jonas Kiefer' });
+	await jonas.locator('summary').click();
+	await jonas.locator('input[list]').fill('Joachim Kiefer');
+	await page.getByText('Slack-Konto für Jonas Kiefer gespeichert.').waitFor();
+	// Bestätigt ist nichts mehr zu prüfen: die Person steht nur noch unter „Alle“.
+	await page.getByRole('button', { name: /^Alle \d+/ }).click();
+	check(
+		'Versand: Wahl von Hand nimmt die Person mit',
+		await page.getByRole('checkbox', { name: 'An Jonas Kiefer senden' }).isChecked()
+	);
 	await fetch(`${SLACK}/_reset`);
 	await page.getByRole('button', { name: 'Direktnachrichten' }).click();
 	await page.getByRole('button', { name: /Nachrichten senden/ }).click();
@@ -115,6 +133,46 @@ try {
 		new Set(live.map((m) => m.channel)).size === live.length,
 		live.map((m) => m.channel)
 	);
+
+	// Bestätigt: von Hand gewählt und sichere Treffer nach dem echten Versand, sonst nichts.
+	const slackOf = async () =>
+		new Map(
+			(
+				await must(admin, `query($e: Int!) { people(eventId: $e) { name email slackId } }`, {
+					e: demo
+				})
+			).people.map((p: { name: string; slackId: string | null }) => [p.name, p.slackId])
+		);
+	const saved = await slackOf();
+	const fakeId = (name: string) => FAKE_SLACK_USERS.find((u) => u.real_name === name)?.id;
+	check(
+		'Slack-Konten: nach echtem Versand gespeichert',
+		saved.get('Jonas Kiefer') === fakeId('Joachim Kiefer') &&
+			saved.get(alma.name) === fakeId(alma.name) &&
+			DEMO_PEOPLE.slice(-2).every((p) => saved.get(p.name) == null),
+		Object.fromEntries(saved)
+	);
+	await page.getByRole('button', { name: 'Neu erstellen' }).click();
+	await page.getByRole('button', { name: /Zuordnung prüfen 2/ }).waitFor();
+	check('Slack-Konten: Gespeichertes zählt als sicher', true);
+	// Andere E-Mail: die Bestätigung endet (vielleicht war es die falsche Person).
+	const almaId = (
+		await must(admin, `query($e: Int!) { people(eventId: $e) { id name } }`, { e: demo })
+	).people.find((p: { name: string }) => p.name === alma.name).id;
+	const setEmail = (email: string) =>
+		must(
+			admin,
+			`mutation($i: Int!, $n: String!, $m: String) { updatePerson(id: $i, name: $n, email: $m) }`,
+			{
+				i: almaId,
+				n: alma.name,
+				m: email
+			}
+		);
+	await setEmail('anders@example.invalid');
+	const afterChange = await slackOf();
+	await setEmail(alma.email);
+	check('Slack-Konten: neue E-Mail löst die Bestätigung', afterChange.get(alma.name) == null);
 
 	// ---- Fahrt-Nachricht: kommt von Ping (Testmodus, von Hand ausgelöst) ----
 	const { days } = await must(admin, `query($e: Int!) { days(eventId: $e) { id } }`, { e: demo });

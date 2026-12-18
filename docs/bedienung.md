@@ -99,6 +99,18 @@ Ist bei einer Person eine E-Mail hinterlegt und gibt es dazu ein Slack-Konto, ge
 Nur ohne Treffer per E-Mail zählt der Name. Gesendet wird an die Slack-ID; haben mehrere Konten
 denselben Namen, steht in der Auswahl die E-Mail dahinter.
 
+### Gespeicherte Slack-Konten
+
+Ein Slack-Konto wird an der Person gespeichert, sobald es bestätigt ist: wenn jemand es unter
+„Slack-Versand“ von Hand wählt (auch den Vorschlag selbst), oder nach einem echten Versand an einen
+sicheren Treffer (über die E-Mail oder sicher über den Namen). Danach geht jeder Versand dorthin, ohne
+neu zu raten; in der Liste steht „Gespeichert“. „Lösen“ hebt das auf. Ändert sich die E-Mail der Person,
+endet die Bestätigung von selbst. Gespeichert wird je Workspace.
+
+Unsichere und schlechte Treffer sind beim Erstellen der Nachrichten **abgewählt**: Sie gehen erst raus,
+wenn jemand das Konto bestätigt oder das Häkchen setzt. Die Nachrichten zu Fahrten richten sich weiter
+nur nach der E-Mail.
+
 ### Intelligenter Namens-Abgleich (Slack)
 
 Die Zuordnung Personen-Name → Slack-Konto läuft über einen normalisierten,

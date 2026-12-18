@@ -95,7 +95,11 @@ export const people = snakeCase.table(
 		// Veranstaltung oder ist die Liste leer = immer da. Gelesen und ersetzt wird je Veranstaltung im Ganzen.
 		presences: jsonb().$type<Record<string, Presence[]>>().notNull().default({}),
 		// „Kann/Will nicht fahren“: am Steuer eines Shuttles gibt es dann eine Warnung
-		noDriving: boolean().notNull().default(false)
+		noDriving: boolean().notNull().default(false),
+		// Bestätigtes Slack-Konto: von Hand gewählt oder nach echtem Versand an einen sicheren Treffer.
+		// Gilt nur im genannten Workspace und geht vor jedem Raten; endet, wenn sich die E-Mail ändert.
+		slackId: text(),
+		slackWorkspace: text()
 	},
 	(t) => [
 		unique('people_edition_name').on(t.editionId, t.name),

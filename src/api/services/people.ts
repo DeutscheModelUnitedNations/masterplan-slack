@@ -65,6 +65,11 @@ export async function updatePerson(
 	try {
 		const next = normalizeEmail(email);
 		await db.transaction(async (tx) => {
+			// Andere E-Mail: das bestätigte Slack-Konto wurde vielleicht über die alte Adresse gefunden.
+			await tx
+				.update(people)
+				.set({ slackId: null, slackWorkspace: null })
+				.where(and(eq(people.id, id), sql`${people.email} is distinct from ${next}`));
 			await tx
 				.update(people)
 				.set({ name: requireName(name), email: next, ...(noDriving == null ? {} : { noDriving }) })
@@ -144,6 +149,23 @@ async function movePerson(q: Executor, sourceId: number, targetId: number): Prom
 		.where(eq(people.id, targetId));
 	if (!target.email && source.email)
 		await q.update(people).set({ email: source.email }).where(eq(people.id, targetId));
+	if (!target.slackId && source.slackId)
+		await q
+			.update(people)
+			.set({ slackId: source.slackId, slackWorkspace: source.slackWorkspace })
+			.where(eq(people.id, targetId));
+}
+
+// Slack-Konto bestätigen (slackId) oder die Bestätigung lösen (null).
+export async function setPersonSlack(
+	personId: number,
+	workspace: string,
+	slackId: string | null
+): Promise<void> {
+	await db
+		.update(people)
+		.set({ slackId, slackWorkspace: slackId ? workspace : null })
+		.where(eq(people.id, personId));
 }
 
 // Doppelt angelegte Person (z.B. Tippfehler im Import) in eine andere desselben Jahrgangs

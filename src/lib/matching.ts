@@ -100,18 +100,28 @@ export function bestMatch(
 
 export interface SlackMatch {
 	user: SlackUser | null;
-	by: 'email' | 'name';
+	by: 'saved' | 'email' | 'name';
 	score: number;
 	quality: MatchQuality;
 }
 
 // Die hinterlegte E-Mail geht vor. Dann ist der Treffer sicher, außer der Slack-Name weicht stark ab
 // (falsche Adresse eingetragen?). Ohne Treffer per E-Mail zählt der ähnlichste Name.
+// Ein bestätigtes Konto (saved, aus demselben Workspace) geht allem vor, solange es das Konto noch gibt.
 export function slackMatch(
 	person: { name: string; email: string | null },
 	users: SlackUser[],
-	byEmail: Map<string, string>
+	byEmail: Map<string, string>,
+	saved?: string | null
 ): SlackMatch {
+	const confirmed = saved ? users.find((u) => u.id === saved) : undefined;
+	if (confirmed)
+		return {
+			user: confirmed,
+			by: 'saved',
+			score: nameSimilarity(person.name, confirmed.realName),
+			quality: 'good'
+		};
 	const id = person.email ? byEmail.get(person.email) : undefined;
 	const own = id ? users.find((u) => u.id === id) : undefined;
 	if (own) {

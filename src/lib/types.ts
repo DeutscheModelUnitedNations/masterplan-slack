@@ -31,7 +31,8 @@ export interface MessageEntry {
 	// Vorgeschlagener Empfänger: über die hinterlegte E-Mail, sonst der ähnlichste Name
 	slackId: string | null;
 	nameSlack: string | null;
-	matchedBy: 'email' | 'name';
+	// saved = bestätigtes Konto an der Person (siehe people.slackId)
+	matchedBy: 'saved' | 'email' | 'name';
 	matchScore: number;
 	matchQuality: MatchQuality;
 	nItems: number;
@@ -94,6 +95,9 @@ export interface Person {
 	presences: Presence[];
 	// „Kann/Will nicht fahren“
 	noDriving: boolean;
+	// Bestätigtes Slack-Konto (siehe Schema), nur im genannten Workspace
+	slackId?: string | null;
+	slackWorkspace?: string | null;
 }
 
 // Fahrzeug für Shuttles; seats zählt alle Eingeteilten

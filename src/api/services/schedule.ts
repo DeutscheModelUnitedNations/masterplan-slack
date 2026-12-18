@@ -475,7 +475,7 @@ export async function rememberSentPlan(
 // changesSince: nur Personen, deren Plan sich seit dem letzten (Test- bzw. echten) Versand geändert hat.
 export async function buildMessagesForDay(
 	dayId: number,
-	slack: { users: SlackUser[]; byEmail: Map<string, string> },
+	slack: { workspace: string; users: SlackUser[]; byEmail: Map<string, string> },
 	changesSince?: 'test' | 'live'
 ): Promise<MessageEntry[]> {
 	const day = await getDay(dayId);
@@ -500,7 +500,8 @@ export async function buildMessagesForDay(
 		const before = sent?.get(person.id);
 		const changes = before ? planChanges(before, plan) : '';
 		if (sent && (before ? !changes : plan.length === 0)) return [];
-		const match = slackMatch(person, slack.users, slack.byEmail);
+		const saved = person.slackWorkspace === slack.workspace ? person.slackId : null;
+		const match = slackMatch(person, slack.users, slack.byEmail, saved);
 		return {
 			personId: person.id,
 			kind: !sent ? 'plan' : before ? 'changes' : 'new',
@@ -512,7 +513,8 @@ export async function buildMessagesForDay(
 			matchScore: match.score,
 			matchQuality: match.quality,
 			nItems: relevantItems.length,
-			include: true,
+			// Unsichere Treffer erst nach Prüfung: sonst geht der Plan womöglich an jemand anderen.
+			include: !!match.user && match.quality === 'good',
 			messageHead: `${before ? 'Änderungen im Zeitplan' : 'Zeitplan'} für ${person.name}\nTag: ${day.label}${day.date ? ` (${formatDateDE(day.date)})` : ''}`,
 			messageBody: before
 				? changes

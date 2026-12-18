@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Slack-Versand: Nachrichten eines Tages erstellen, prüfen und an Test-Channel oder Personen schicken.
 	import { untrack } from 'svelte';
+	import { toast } from 'svelte-sonner';
 	import { change } from '$lib/api/raw';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { fetchDays } from '$lib/api/schedule';
@@ -151,6 +152,40 @@
 	};
 	const includedOf = (entry: MessageEntry) => includes[entry.personId] ?? entry.include;
 
+	// Von Hand gewähltes Konto gleich an der Person speichern: es gilt dann auch bei jedem
+	// späteren Versand, statt neu zu raten.
+	async function pickSlack(entry: MessageEntry, label: string) {
+		picks[entry.personId] = label;
+		const user = users.find((u) => u.label === label);
+		// Auch den Vorschlag selbst zu bestätigen zählt, nur ein schon gespeichertes Konto nicht.
+		if (!user || (entry.matchedBy === 'saved' && user.id === entry.slackId)) return;
+		try {
+			await change('setPersonSlack', {
+				eventId,
+				personId: entry.personId,
+				workspace,
+				slackId: user.id
+			});
+			includes[entry.personId] = true;
+			toast.success(`Slack-Konto für ${entry.personName} gespeichert.`);
+		} catch (e) {
+			toast.error(errorMessage(e));
+		}
+	}
+
+	// Gespeichertes Konto lösen: danach wird wieder über E-Mail oder Namen gesucht.
+	async function releaseSlack(entry: MessageEntry) {
+		try {
+			await change('setPersonSlack', { eventId, personId: entry.personId, workspace });
+			delete picks[entry.personId];
+			delete includes[entry.personId];
+			toast.success(`Gespeichertes Slack-Konto von ${entry.personName} gelöst.`);
+			await build();
+		} catch (e) {
+			toast.error(errorMessage(e));
+		}
+	}
+
 	// „Alles entfällt“ ist auch eine Änderung und kein leerer Zeitplan.
 	const isEmpty = (e: MessageEntry) => e.nItems === 0 && e.kind !== 'changes';
 
@@ -211,7 +246,8 @@
 			slackId: slackIdOf(entry),
 			text: messageText(entry),
 			personId: entry.personId,
-			plan: entry.plan
+			plan: entry.plan,
+			confirmed: picks[entry.personId] != null || entry.matchQuality === 'good'
 		}));
 		const test = testMode || !canSendLive;
 		sending = true;
@@ -422,7 +458,11 @@
 										<span class="text-base-content/70">Von Hand gewählt</span>
 									{:else if entry.matchQuality === 'good'}
 										<span class="text-base-content/70">
-											{entry.matchedBy === 'email' ? 'Über die E-Mail' : 'Sicher über den Namen'}
+											{entry.matchedBy === 'saved'
+												? 'Gespeichert'
+												: entry.matchedBy === 'email'
+													? 'Über die E-Mail'
+													: 'Sicher über den Namen'}
 										</span>
 									{:else if entry.matchQuality === 'weak'}
 										<span class="text-caution font-bold">
@@ -453,9 +493,17 @@
 											class="input input-sm w-full"
 											list="slack-users"
 											value={recipientOf(entry)}
-											oninput={(e) => (picks[entry.personId] = e.currentTarget.value)}
+											oninput={(e) => pickSlack(entry, e.currentTarget.value)}
 										/>
 									</label>
+									{#if entry.matchedBy === 'saved' || (picked && slackIdOf(entry))}
+										<p class="text-base-content/70 text-sm">
+											Gespeichert, gilt auch bei jedem weiteren Versand.
+											{#if entry.matchedBy === 'saved' && !picked}
+												<button class="link" onclick={() => releaseSlack(entry)}>Lösen</button>
+											{/if}
+										</p>
+									{/if}
 									{#if recipientOf(entry) && !slackIdOf(entry)}<p class="text-danger text-sm">
 											So heißt niemand in Slack. Wähle einen Namen aus den Vorschlägen.
 										</p>{/if}

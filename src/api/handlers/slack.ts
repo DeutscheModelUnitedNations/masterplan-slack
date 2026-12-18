@@ -12,6 +12,7 @@ import {
 	requireSameEvent,
 	requireSomewhere
 } from '$api/services/guard';
+import { setPersonSlack } from '$api/services/people';
 import { buildMessagesForDay, getDay, rememberSentPlan } from '$api/services/schedule';
 import { requirePeopleOfEvent } from '$api/services/shuttles';
 import {
@@ -63,7 +64,9 @@ const SendEntry = schemaBuilder.inputType('SendEntry', {
 		slackId: t.string(),
 		text: t.string({ required: true }),
 		personId: t.int(),
-		plan: t.string()
+		plan: t.string(),
+		// Konto ist bestätigt (von Hand gewählt, gespeichert oder sicherer Treffer): nach echtem Versand merken
+		confirmed: t.boolean()
 	})
 });
 
@@ -102,7 +105,7 @@ schemaBuilder.queryFields((t) => ({
 			const w = workspaceParam(workspace) ?? workspaceOf((await getEvent(eventId)).project);
 			return buildMessagesForDay(
 				dayId,
-				{ users: await getUsers(w), byEmail: await slackIdsByEmail(w) },
+				{ workspace: w, users: await getUsers(w), byEmail: await slackIdsByEmail(w) },
 				changesSince === 'test' || changesSince === 'live' ? changesSince : undefined
 			);
 		}
@@ -145,13 +148,39 @@ schemaBuilder.mutationFields((t) => ({
 					400,
 					'Der Tag ist im Planungsmodus. Erst im Ablaufplan sichtbar schalten, dann versenden.'
 				);
-			const results = await sendMessages(w, entries, !live, async ({ personId, plan }) => {
-				if (personId != null && plan) await rememberSentPlan(personId, dayId, !live, plan);
-			});
+			const results = await sendMessages(
+				w,
+				entries,
+				!live,
+				async ({ personId, plan, slackId, confirmed }) => {
+					if (personId != null && plan) await rememberSentPlan(personId, dayId, !live, plan);
+					if (live && confirmed && personId != null && slackId)
+						await setPersonSlack(personId, w, slackId);
+				}
+			);
 			return {
 				message: summarizeSend(results),
 				failed: results.filter((r) => !r.ok).map((r) => r.personId)
 			};
+		}
+	}),
+	// Slack-Konto einer Person bestätigen (von Hand gewählt) oder lösen (slackId leer).
+	setPersonSlack: t.field({
+		type: 'Boolean',
+		args: {
+			eventId: t.arg.int({ required: true }),
+			personId: t.arg.int({ required: true }),
+			workspace: t.arg.string(),
+			slackId: t.arg.string()
+		},
+		resolve: async (_root, { eventId, personId, workspace, slackId }, ctx) => {
+			requirePermission(ctx.access, 'slack.send_test', eventId);
+			await requirePeopleOfEvent([personId], eventId);
+			const w = workspaceParam(workspace) ?? workspaceOf((await getEvent(eventId)).project);
+			if (slackId && !(await getUsers(w)).some((u) => u.id === slackId))
+				error(400, 'Dieses Slack-Konto gibt es im Workspace nicht.');
+			await setPersonSlack(personId, w, slackId || null);
+			return true;
 		}
 	})
 }));
