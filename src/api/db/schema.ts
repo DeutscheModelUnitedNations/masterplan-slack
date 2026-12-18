@@ -20,6 +20,8 @@ import {
 import type { PlanRow } from '../../lib/planChanges';
 import type { Presence } from '../../lib/presence';
 
+export type TrashKind = 'item' | 'person' | 'location' | 'group';
+
 // Projekt: bestimmt Akzentfarbe, Logo und Slack-Workspace (siehe PROJECTS in $lib/types).
 export const project = pgEnum('project', ['dmun', 'munsh', 'munbw']);
 // Art der Veranstaltung innerhalb eines Jahrgangs.
@@ -466,4 +468,45 @@ export const mcpCalls = snakeCase.table(
 		at: timestamp({ withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [index('mcp_calls_edition_at').on(t.editionId, t.at)]
+);
+
+// Papierkorb: gelöschte Programmpunkte, Personen, Orte und Gruppen samt ihren Verknüpfungen
+// (Einteilungen, Gruppen, Startorte …), 30 Tage wiederherstellbar - mit der alten id. Rechte gelten in
+// der Veranstaltung, der es gehörte, bei Personen im Jahrgang.
+export const trash = snakeCase.table(
+	'trash',
+	{
+		id: id(),
+		editionId: integer()
+			.notNull()
+			.references(() => editions.id, { onDelete: 'cascade' }),
+		// Veranstaltung, der es gehört; bei Personen leer (sie gehören zum Jahrgang)
+		eventId: integer().references(() => events.id, { onDelete: 'cascade' }),
+		kind: text().$type<TrashKind>().notNull(),
+		entityId: integer().notNull(),
+		label: text().notNull(),
+		data: jsonb().$type<Record<string, unknown>>().notNull(),
+		deletedBy: text(),
+		deletedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('trash_edition').on(t.editionId, t.deletedAt)]
+);
+
+// Verlauf: wer hat wann was geändert, als kurzer Satz je Änderung. Bleibt nach dem Löschen stehen.
+export const history = snakeCase.table(
+	'history',
+	{
+		id: id(),
+		editionId: integer()
+			.notNull()
+			.references(() => editions.id, { onDelete: 'cascade' }),
+		// Veranstaltung, der es gehört; bei Personen leer (sie gehören zum Jahrgang)
+		eventId: integer().references(() => events.id, { onDelete: 'cascade' }),
+		kind: text().$type<TrashKind>().notNull(),
+		entityId: integer().notNull(),
+		text: text().notNull(),
+		by: text(),
+		at: timestamp({ withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('history_entity').on(t.kind, t.entityId, t.at)]
 );

@@ -617,6 +617,10 @@ export type Mutation = {
     id: Int,
     name: String
   }) => Boolean,
+  restoreFromTrash: (p: {
+    eventId: Int,
+    id: Int
+  }) => Boolean,
   revokeAiConnection: (p: {
     id: Int
   }) => Boolean,
@@ -956,6 +960,10 @@ export type Query = {
   groups: (p: {
     eventId: Int
   }) => Groups[],
+  history: (p: {
+    id: Int,
+    kind: String
+  }) => JSON,
   items: (p: {
     dayId: Int
   }) => Scheduleitems[],
@@ -989,6 +997,9 @@ export type Query = {
   }) => SlackUser[],
   transferDraft: (p: {
     itemId: Int
+  }) => JSON,
+  trash: (p: {
+    eventId: Int
   }) => JSON,
   vehicleTrips: (p: {
     eventId: Int

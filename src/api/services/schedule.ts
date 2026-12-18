@@ -23,6 +23,7 @@ import { sameState, type ItemConflict, type ItemState } from '$lib/itemState';
 import { parsePlan, planChanges, type PlanRow } from '$lib/planChanges';
 import { db, schema, type Executor } from '$api/db/db';
 import { listPeople } from './people';
+import { describeItem, itemSnapshot, record, trashItem } from './trash';
 
 const { locations, sentPlans, scheduleAssignments, scheduleDays, scheduleItems, vehicles } = schema;
 
@@ -263,6 +264,7 @@ export async function createItemOnDays(
 			const id = await createItem(day, input, tx);
 			await setItemPeople(id, persons, tx);
 			await touchItem(id, by, tx);
+			await record(tx, { kind: 'item', entityId: id, text: 'Angelegt', by, eventId: day.eventId });
 			ids.push(id);
 		}
 		return ids;
@@ -323,6 +325,7 @@ export async function updateItem(
 				return { current, by: name ?? row.updatedBy, at: row.updatedAt };
 			}
 		}
+		const before = (await itemSnapshot(id, tx))!;
 		// Die gemeldete Verspätung galt der alten Uhrzeit.
 		const sameTime =
 			hhmm(row.time) === values.time && hhmm(row.endTime) === values.endTime && row.dayId === dayId;
@@ -332,6 +335,13 @@ export async function updateItem(
 			.where(eq(scheduleItems.id, id));
 		if (opts.persons) await setItemPeople(id, opts.persons, tx);
 		await touchItem(id, opts.by, tx);
+		await record(tx, {
+			kind: 'item',
+			entityId: id,
+			text: await describeItem(before, (await itemSnapshot(id, tx))!, tx),
+			by: opts.by,
+			eventId: row.eventId
+		});
 		return null;
 	});
 }
@@ -354,8 +364,26 @@ export async function renumberSplit(splitId: number, q: Executor = db): Promise<
 }
 
 // wholeSplit: bei einer aufgeteilten Fahrt alle Teilfahrten löschen; sonst die übrigen neu nummerieren
-export async function deleteItem(id: number, wholeSplit = false): Promise<void> {
+export async function deleteItem(
+	id: number,
+	wholeSplit = false,
+	by: string | null = null
+): Promise<void> {
 	await db.transaction(async (tx) => {
+		const [part] = await tx
+			.select({ splitId: scheduleItems.splitId })
+			.from(scheduleItems)
+			.where(eq(scheduleItems.id, id));
+		const ids =
+			wholeSplit && part?.splitId != null
+				? (
+						await tx
+							.select({ id: scheduleItems.id })
+							.from(scheduleItems)
+							.where(eq(scheduleItems.splitId, part.splitId))
+					).map((r) => r.id)
+				: [id];
+		for (const i of ids) await trashItem(i, by, tx);
 		const [row] = await tx
 			.delete(scheduleItems)
 			.where(eq(scheduleItems.id, id))

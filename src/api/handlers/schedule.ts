@@ -233,7 +233,7 @@ schemaBuilder.mutationFields((t) => {
 			args: { id: t.arg.int({ required: true }), all: t.arg.boolean() },
 			resolve: async (_root, { id, all }, ctx) => {
 				await requireOn(ctx.access, 'schedule.edit', 'item', id);
-				await deleteItem(id, all ?? false);
+				await deleteItem(id, all ?? false, ctx.email);
 				return true;
 			}
 		}),

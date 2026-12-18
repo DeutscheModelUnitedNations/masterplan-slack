@@ -1,7 +1,8 @@
 // Shuttles: Startorte pro Tag, Status, Lagebild.
 import { error } from '@sveltejs/kit';
 import { can } from '$lib/permissions';
-import { db } from '$api/db/db';
+import { eq } from 'drizzle-orm';
+import { db, schema } from '$api/db/db';
 import { schemaBuilder, type ApiContext } from '$api/rumble';
 import { mcpTool } from '$api/mcp/mcpTool';
 import { requireOn, requirePermission, requireSameEvent } from '$api/services/guard';
@@ -29,6 +30,7 @@ import {
 } from '$api/services/shuttles';
 import { sendTest, setShuttleSlack, tripChanged } from '$api/services/shuttleBot';
 import { changes } from '$api/services/live';
+import { record } from '$api/services/trash';
 import { sendAlertTest, setAlertChannel } from '$api/services/shuttleAlerts';
 import { DayStartRef, VehicleRef } from './objects';
 
@@ -320,6 +322,17 @@ schemaBuilder.mutationFields((t) => {
 				if (assigned) await addPassengerLive(itemId, personId);
 				else await setAssignment(itemId, personId, false);
 				await touchItem(itemId, ctx.email);
+				const [p] = await db
+					.select({ name: schema.people.name })
+					.from(schema.people)
+					.where(eq(schema.people.id, personId));
+				await record(db, {
+					kind: 'item',
+					entityId: itemId,
+					text: `Personen: ${assigned ? '+' : '−'} ${p?.name ?? '?'} (unterwegs)`,
+					by: ctx.email,
+					eventId: a.item.eventId
+				});
 				tripChanged(itemId);
 				return true;
 			}

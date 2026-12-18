@@ -4,6 +4,7 @@ import { readPresences } from '$lib/presence';
 import type { Event, Person } from '$lib/types';
 import { db, schema, type Executor } from '$api/db/db';
 import { getEvent, listEvents } from './events';
+import { describe, record, trashPerson } from './trash';
 
 const { calendarLinks, groupMembers, people, personDayStarts, scheduleAssignments } = schema;
 
@@ -41,7 +42,8 @@ export async function createPerson(
 	eventId: number,
 	name: unknown,
 	email: unknown,
-	noDriving = false
+	noDriving = false,
+	by: string | null = null
 ): Promise<Person> {
 	const { editionId } = await getEvent(eventId);
 	try {
@@ -49,6 +51,14 @@ export async function createPerson(
 			.insert(people)
 			.values({ editionId, name: requireName(name), email: normalizeEmail(email), noDriving })
 			.returning();
+		await record(db, {
+			kind: 'person',
+			entityId: row.id,
+			text: 'Angelegt',
+			by,
+			eventId: null,
+			editionId
+		});
 		return { ...row, presences: [] };
 	} catch (e) {
 		rethrowDuplicate(e);
@@ -60,11 +70,13 @@ export async function updatePerson(
 	id: number,
 	name: unknown,
 	email: unknown,
-	noDriving?: boolean | null
+	noDriving?: boolean | null,
+	by: string | null = null
 ): Promise<void> {
 	try {
 		const next = normalizeEmail(email);
 		await db.transaction(async (tx) => {
+			const [before] = await tx.select().from(people).where(eq(people.id, id));
 			// Andere E-Mail: das bestätigte Slack-Konto wurde vielleicht über die alte Adresse gefunden.
 			await tx
 				.update(people)
@@ -78,6 +90,31 @@ export async function updatePerson(
 			await tx
 				.delete(calendarLinks)
 				.where(and(eq(calendarLinks.personId, id), ne(calendarLinks.email, next ?? '')));
+			if (before) {
+				// Die E-Mail selbst steht nicht im Verlauf, nur dass sie sich geändert hat.
+				const flat = (p: { name: string; email: string | null; noDriving: boolean }) => ({
+					name: p.name,
+					noDriving: p.noDriving ? 'ja' : 'nein'
+				});
+				const after = flat({
+					name: requireName(name),
+					email: next,
+					noDriving: noDriving ?? before.noDriving
+				});
+				let text = describe(flat(before), after, {
+					name: 'Name',
+					noDriving: 'Kann/Will nicht fahren'
+				});
+				if (before.email !== next) text = [text, 'E-Mail geändert'].filter(Boolean).join('; ');
+				await record(tx, {
+					kind: 'person',
+					entityId: id,
+					text,
+					by,
+					eventId: null,
+					editionId: before.editionId
+				});
+			}
 		});
 	} catch (e) {
 		rethrowDuplicate(e);
@@ -89,16 +126,31 @@ export async function setPresences(
 	personIds: number[],
 	eventId: number,
 	value: unknown,
-	q: Executor = db
+	q: Executor = db,
+	by: string | null = null
 ): Promise<void> {
 	const presences = readPresences(value);
 	if (!presences) error(400, 'Ungültige Anwesenheit: Das Ende muss nach dem Beginn liegen.');
 	if (!personIds.length) return;
 	const key = String(eventId);
+	const before = await q
+		.select({ id: people.id, editionId: people.editionId, presences: people.presences })
+		.from(people)
+		.where(inArray(people.id, personIds));
 	const next = presences.length
 		? sql`${people.presences} || jsonb_build_object(${key}::text, ${JSON.stringify(presences)}::jsonb)`
 		: sql`${people.presences} - ${key}::text`;
 	await q.update(people).set({ presences: next }).where(inArray(people.id, personIds));
+	for (const p of before)
+		if (JSON.stringify(p.presences[key] ?? []) !== JSON.stringify(presences))
+			await record(q, {
+				kind: 'person',
+				entityId: p.id,
+				text: 'Anwesenheit geändert',
+				by,
+				eventId: null,
+				editionId: p.editionId
+			});
 }
 
 // Steht genau diese E-Mail bei der Person? (Eigene Angaben ohne Rolle, wie „Mein Plan“.)
@@ -111,8 +163,11 @@ export async function isOwnPerson(email: string | null, personId: number): Promi
 	return row?.email != null && row.email === email.trim().toLowerCase();
 }
 
-export async function deletePerson(id: number): Promise<void> {
-	await db.delete(people).where(eq(people.id, id));
+export async function deletePerson(id: number, by: string | null = null): Promise<void> {
+	await db.transaction(async (tx) => {
+		await trashPerson(id, by, tx);
+		await tx.delete(people).where(eq(people.id, id));
+	});
 }
 
 // Einteilungen und Gruppen von source auf target umhängen, source löschen, E-Mail (falls
@@ -170,9 +225,25 @@ export async function setPersonSlack(
 
 // Doppelt angelegte Person (z.B. Tippfehler im Import) in eine andere desselben Jahrgangs
 // überführen - alles in einer Transaktion.
-export async function mergePerson(sourceId: number, targetId: number): Promise<void> {
+export async function mergePerson(
+	sourceId: number,
+	targetId: number,
+	by: string | null = null
+): Promise<void> {
 	if (sourceId === targetId) error(400, 'Bitte eine andere Person als Ziel wählen.');
-	await db.transaction((tx) => movePerson(tx, sourceId, targetId));
+	await db.transaction(async (tx) => {
+		const [source] = await tx.select().from(people).where(eq(people.id, sourceId));
+		await movePerson(tx, sourceId, targetId);
+		if (source)
+			await record(tx, {
+				kind: 'person',
+				entityId: targetId,
+				text: `„${source.name}“ hierher zusammengeführt`,
+				by,
+				eventId: null,
+				editionId: source.editionId
+			});
+	});
 }
 
 // Alle Veranstaltungen, in deren Jahrgang eine Person mit genau dieser, explizit hinterlegten
