@@ -49,7 +49,7 @@ Package manager: **bun**.
 
 **Stack:** SvelteKit 2 / Svelte 5 (runes forced via `vite.config.ts`), Tailwind 4 +
 daisyUI, PostgreSQL via Drizzle (1.0 rc, relational queries v2), GraphQL via **rumble**
-(Drizzle + Pothos, pinned to 0.35.0) served by graphql-yoga at `/api/graphql`, urql
+(Drizzle + Pothos, pinned to 0.36.3) served by graphql-yoga at `/api/graphql`, urql
 client, Auth.js, `@slack/web-api`, `exceljs`, Leaflet, adapter-node (Dockerfile).
 Alias `$api` = `src/api`.
 

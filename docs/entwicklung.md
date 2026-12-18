@@ -46,7 +46,7 @@ nur gegen eine App, die mit dem Fake-Slack spricht (`bun scripts/fakeSlack.ts`, 
 
 **CI:** Jeder Push führt `check:all` aus (`.github/workflows/publish-image.yml`); das Image entsteht
 nur, wenn alles durchläuft. Dependabot schlägt wöchentlich Updates vor (`rumble` bleibt fest auf
-0.35.0).
+0.36.3).
 
 ## Fake-Slack
 

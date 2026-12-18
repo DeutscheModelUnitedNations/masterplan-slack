@@ -1,4 +1,4 @@
-# Wöchentlich gesammelte Updates als Pull Requests. rumble bleibt bewusst auf 0.35.0 (siehe CLAUDE.md).
+# Wöchentlich gesammelte Updates als Pull Requests. rumble (vor 1.0, Brüche in Minor-Versionen) bleibt fest auf 0.36.3 und wird von Hand mit check:all aktualisiert.
 version: 2
 updates:
   - package-ecosystem: bun
