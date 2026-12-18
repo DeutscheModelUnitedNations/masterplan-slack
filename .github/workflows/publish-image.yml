@@ -7,7 +7,24 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
+  # Alle Prüfungen (bun run check:all) - das Image entsteht nur, wenn sie durchlaufen.
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright-core install --with-deps chromium-headless-shell
+      - run: bun run check:all
+
   build:
+    needs: checks
     runs-on: ubuntu-latest
     permissions:
       packages: write
