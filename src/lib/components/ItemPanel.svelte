@@ -17,9 +17,10 @@
 	import { navigate } from '$lib/utils/url.svelte';
 	import { availability } from '$lib/presence';
 	import { parseMinutes, formatMinutes } from '$lib/utils/dates';
-	import { indexLocations, locationCoords, locationPath, sameOrNested } from '$lib/locations';
-	import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, momentLabel, outsideRental, overlaps, splitBase, vehicleBefore, type ShuttleDetail, type VehicleTrip } from '$lib/shuttles';
-	import { doubleBooked, plannedFrom } from '$lib/positions';
+	import { indexLocations, locationCoords, locationPath } from '$lib/locations';
+	import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, momentLabel, overlaps, type ShuttleDetail, type VehicleTrip } from '$lib/shuttles';
+	import { doubleBooked } from '$lib/positions';
+	import { placesAt, splitChanges, splitSiblings, suggestVehicle, vehicleNote, type TripDraft } from '$lib/itemPanel';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
 	import { fetchRoute, type Route } from '$lib/api/places';
@@ -83,48 +84,12 @@
 		ask<VehicleTrip[]>('vehicleTrips', { eventId }).then((t) => (vehicleTrips = t));
 	});
 	let vehicleTrips = $state<VehicleTrip[]>([]);
-	// Je Fahrzeug: zeitgleich anders verplant? Laut Plan woanders als am Start dieser Fahrt?
-	// atStart: laut Plan am Start dieser Fahrt (nicht nur „unbekannt“)
-	function vehicleNote(id: number): { busy: VehicleTrip | null; at: number | null; atStart: boolean; out: 'from' | 'until' | null } {
-		const date = day?.date;
-		if (!date) return { busy: null, at: null, atStart: false, out: null };
-		const v = vehicles.find((x) => x.id === id);
-		const out = v ? outsideRental(v, date, itemTime || null, itemEndTime || null) : null;
-		const { busy, last } = vehicleBefore(vehicleTrips, id, { id: item?.id ?? null, date, time: itemTime || null, endTime: itemEndTime || null });
-		const known = last?.locationId != null && itemFromLocationId != null;
-		const here = known && sameOrNested(last!.locationId!, itemFromLocationId!, locationIndex);
-		return { busy, at: known && !here ? last!.locationId : null, atStart: here, out };
-	}
-	// Vorschlag: frei, nicht woanders, genug Plätze; am Start bekannt vor unbekannt, dann das kleinste passende
-	const suggestion = $derived.by(() => {
-		if (!itemShuttle || !itemTime || !day?.date) return null;
-		const fits = vehicles
-			.map((v) => ({ v, n: vehicleNote(v.id) }))
-			.filter(({ v, n }) => !n.busy && n.at == null && !n.out && v.seats >= itemPersonIds.size)
-			.sort((a, b) => Number(b.n.atStart) - Number(a.n.atStart) || a.v.seats - b.v.seats);
-		const best = fits[0];
-		if (!best || best.v.id === itemVehicleId) return null;
-		// Nur zeigen, wenn noch keins gewählt ist oder das gewählte ein Problem hat
-		if (vehicle) {
-			const n = vehicleNote(vehicle.id);
-			if (!n.busy && n.at == null && !n.out && itemPersonIds.size <= vehicle.seats) return null;
-		}
-		return best;
-	});
-	// Fahrt aufteilen: Teilfahrten derselben Aufteilung (gleicher Tag), wer welches Fahrzeug zuletzt fuhr
+	// Fahrt aufteilen: Teilfahrten derselben Aufteilung (gleicher Tag)
 	let splitting = $state(false);
 	let splitItem = $state<ScheduleItem | null>(null);
-	const siblings = $derived(item?.splitId ? dayItems.filter((i) => i.splitId === item.splitId && i.id !== item.id).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? '') || a.id - b.id) : []);
-	const splitNo = $derived(item ? [...siblings, item].sort((a, b) => (a.time ?? '').localeCompare(b.time ?? '') || a.id - b.id).findIndex((i) => i.id === item.id) + 1 : 0);
-	const lastDrivers = $derived(
-		new Map(
-			vehicles.map((v) => {
-				const date = day?.date;
-				const last = date ? vehicleBefore(vehicleTrips, v.id, { id: item?.id ?? null, date, time: itemTime || null, endTime: itemEndTime || null }).last : null;
-				return [v.id, last?.driverIds ?? []];
-			})
-		)
-	);
+	const split = $derived(splitSiblings(dayItems, item));
+	const siblings = $derived(split.siblings);
+	const splitNo = $derived(split.no);
 	async function openSibling(id: number) {
 		if (dirty && !(await confirmDialog({ title: 'Änderungen verwerfen?', text: 'Diese Teilfahrt ist noch nicht gespeichert.', confirmLabel: 'Verwerfen', danger: true }))) return;
 		saved = true;
@@ -135,7 +100,7 @@
 	const span = (t: VehicleTrip) => (t.endTime ? `${t.time}–${t.endTime}` : `ab ${t.time}`);
 	const placeName = (id: number) => locationIndex.get(id)?.name ?? '?';
 	function vehicleHint(id: number): string {
-		const { busy, at, out } = vehicleNote(id);
+		const { busy, at, out } = vehicleNoteOf(id);
 		return [out && 'nicht verfügbar', busy && `belegt ${span(busy)}`, at != null && `steht in ${placeName(at)}`].filter(Boolean).join(', ');
 	}
 	const vehicle = $derived(vehicles.find((v) => v.id === itemVehicleId) ?? null);
@@ -210,35 +175,18 @@
 		}
 		return out;
 	});
-	// Wer ist laut Shuttles zu Beginn dieses Punkts nicht am Ort (beim Shuttle: nicht am Start)?
+	// Wer ist laut Plan zu Beginn am Ort (beim Shuttle: am Start), wer woanders? Für alle, nicht nur
+	// Ausgewählte: der Hinweis hilft schon beim Auswählen; „Alle an diesem Ort“ hakt die einen an.
 	const locationIndex = $derived(indexLocations(locations));
-	const elsewhere = $derived.by(() => {
-		const out = new Map<number, number>();
-		const target = itemShuttle ? itemFromLocationId : itemLocationId;
-		const minutes = parseMinutes(itemTime || null);
-		if (!plan || target == null || minutes == null) return out;
-		const others = plan.shuttles.filter((s) => s.id !== item?.id);
-		// Für alle, nicht nur Ausgewählte: der Hinweis hilft schon beim Auswählen
-		for (const { id: p } of people) {
-			const pos = plannedFrom(plan.starts.get(p) ?? null, others, p, minutes, itemShuttle);
-			if (pos != null && !sameOrNested(pos, target, locationIndex)) out.set(p, pos);
-		}
-		return out;
-	});
-	// Knopf „Alle an diesem Ort“: wer laut Plan zu Beginn am Ort ist (beim Shuttle: am Start)
-	const hereGroup = $derived.by((): Group[] => {
-		const target = itemShuttle ? itemFromLocationId : itemLocationId;
-		const minutes = parseMinutes(itemTime || null);
-		if (!plan || target == null || minutes == null) return [];
-		const others = plan.shuttles.filter((s) => s.id !== item?.id);
-		const personIds = people
-			.filter((p) => {
-				const pos = plannedFrom(plan!.starts.get(p.id) ?? null, others, p.id, minutes, itemShuttle);
-				return pos != null && sameOrNested(pos, target, locationIndex);
-			})
-			.map((p) => p.id);
-		return [{ id: -1, eventId: days[0]?.eventId ?? 0, name: 'Alle an diesem Ort', scope: 'event', personIds }];
-	});
+	const places = $derived(
+		placesAt(plan, people.map((p) => p.id), { itemId: item?.id ?? null, target: itemShuttle ? itemFromLocationId : itemLocationId, time: itemTime || null, shuttle: itemShuttle }, locationIndex)
+	);
+	const elsewhere = $derived(places.elsewhere);
+	const hereGroup = $derived<Group[]>(
+		plan && parseMinutes(itemTime || null) != null && (itemShuttle ? itemFromLocationId : itemLocationId) != null
+			? [{ id: -1, eventId: days[0]?.eventId ?? 0, name: 'Alle an diesem Ort', scope: 'event', personIds: places.here }]
+			: []
+	);
 	const driverCount = $derived([...itemDriverIds].filter((id) => itemPersonIds.has(id)).length);
 
 	// Ohne eigene Koordinate die des Eltern-Orts (Plenarsaal -> Landtag).
@@ -361,23 +309,16 @@
 
 	// Teilfahrt geändert: dieselbe Änderung für die anderen Teilfahrten übernehmen? (Zeit: um dieselbe Differenz)
 	async function offerSync(id: number, was: ItemState, now: ItemState) {
-		const old = parseMinutes(was.time);
-		const neu = parseMinutes(now.time);
-		const shift = old != null && neu != null ? neu - old : 0;
-		const changes: [string, string][] = [];
-		if (now.fromLocationId !== was.fromLocationId || now.locationId !== was.locationId) changes.push(['route', 'Strecke']);
-		if (splitBase(now.title) !== splitBase(was.title)) changes.push(['title', 'Titel']);
-		if (shift) changes.push(['time', `Uhrzeit (${shift > 0 ? '+' : '−'}${Math.abs(shift)} Min.)`]);
-		if (now.teamInfo !== was.teamInfo || now.shuttleDetail !== was.shuttleDetail || now.timeNote !== was.timeNote) changes.push(['more', 'weitere Angaben']);
-		if (!changes.length) return;
+		const { fields, labels, shift } = splitChanges(was, now);
+		if (!fields.length) return;
 		const n = siblings.length;
 		const ok = await confirmDialog({
 			title: `Auch für ${n === 1 ? 'die andere Teilfahrt' : `die anderen ${n} Teilfahrten`} übernehmen?`,
-			text: `Geändert: ${changes.map(([, label]) => label).join(', ')}.`,
+			text: `Geändert: ${labels.join(', ')}.`,
 			confirmLabel: 'Für alle übernehmen',
 			cancelLabel: 'Nur diese Fahrt'
 		});
-		if (ok) await act(() => client.mutate.syncSplit({ __args: { itemId: id, fields: changes.map(([f]) => f), shift } }));
+		if (ok) await act(() => client.mutate.syncSplit({ __args: { itemId: id, fields, shift } }));
 	}
 
 	const merge = $derived(conflict && base ? mergeStates(base, mine(), conflict.current, names) : null);
@@ -407,6 +348,12 @@
 					: ''
 	);
 	const day = $derived(days.find((d) => d.id === (base?.dayId ?? dayId)));
+	// Fahrzeug-Hinweise, Vorschlag und wer welches Fahrzeug zuletzt fuhr ($lib/itemPanel)
+	const draftTrip = $derived<TripDraft>({ id: item?.id ?? null, date: day?.date ?? null, time: itemTime || null, endTime: itemEndTime || null, fromLocationId: itemFromLocationId });
+	const notes = $derived(new Map(vehicles.map((v) => [v.id, vehicleNote(v, vehicleTrips, draftTrip, locationIndex)])));
+	const vehicleNoteOf = (id: number) => notes.get(id) ?? { busy: null, at: null, atStart: false, out: null, last: null };
+	const suggestion = $derived(itemShuttle ? suggestVehicle(vehicles, vehicleTrips, draftTrip, itemPersonIds.size, itemVehicleId, locationIndex) : null);
+	const lastDrivers = $derived(new Map(vehicles.map((v) => [v.id, vehicleNoteOf(v.id).last?.driverIds ?? []])));
 	const dayLabel = $derived(day?.label ?? '');
 	const availabilityOf = (p: Person) => availability(p.presences, day?.date ?? null, itemTime || null, itemEndTime || null);
 	// Selten Gebrauchtes ist zugeklappt, außer es ist schon etwas eingetragen.
@@ -534,7 +481,7 @@
 				</div>
 			{/if}
 			{#if vehicle}
-				{@const note = vehicleNote(vehicle.id)}
+				{@const note = vehicleNoteOf(vehicle.id)}
 				{#if note.busy}<span class="text-caution text-sm" role="status"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {vehicle.name} ist zur gleichen Zeit verplant: {span(note.busy)} „{note.busy.title}“.</span>{/if}
 				{#if note.out}<span class="text-caution text-sm" role="status"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {vehicle.name} ist {note.out === 'from' ? `erst ab ${momentLabel(vehicle.availableFrom!)}` : `nur bis ${momentLabel(vehicle.availableUntil!)}`} verfügbar.</span>{/if}
 				{#if note.at != null}<span class="text-caution text-sm" role="status"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {vehicle.name} steht laut Plan in {placeName(note.at)}, nicht am Start.</span>{/if}

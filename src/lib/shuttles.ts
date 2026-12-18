@@ -97,6 +97,8 @@ export const splitTitle = (title: string, n: number, of: number) => (of > 1 ? `$
 
 // Gleichmäßig (nach Anteil belegter Plätze), kleine Fahrzeuge zuerst füllen oder große zuerst
 export type SplitMode = 'even' | 'small' | 'large';
+// Was beim Ändern einer Teilfahrt für die anderen übernommen werden kann
+export type SplitField = 'route' | 'title' | 'time' | 'more';
 export interface SplitPart {
 	vehicleId: number;
 	personIds: number[];

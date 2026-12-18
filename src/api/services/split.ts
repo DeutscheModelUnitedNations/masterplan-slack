@@ -3,7 +3,7 @@
 // Dialog an, Änderungen für alle zu übernehmen, und die Nummern stimmen nach dem Löschen wieder.
 import { error } from '@sveltejs/kit';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
-import { splitBase, type SplitPart } from '$lib/shuttles';
+import { splitBase, type SplitField, type SplitPart } from '$lib/shuttles';
 import { parseMinutes, formatMinutes } from '$lib/utils/dates';
 import { db, schema } from '$api/db/db';
 import { renumberSplit, touchItem } from './schedule';
@@ -50,7 +50,6 @@ export async function splitTrip(itemId: number, parts: SplitPart[], by: string |
 }
 
 // Änderungen einer Teilfahrt für die anderen übernehmen. shift: Minuten, um die sich deren Zeiten verschieben.
-export type SplitField = 'route' | 'title' | 'time' | 'more';
 export async function syncSplit(itemId: number, fields: SplitField[], shift: number, by: string | null): Promise<void> {
 	await db.transaction(async (tx) => {
 		const [row] = await tx.select().from(scheduleItems).where(eq(scheduleItems.id, itemId));
