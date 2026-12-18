@@ -113,6 +113,7 @@ export async function listItems(dayIds: number[], q: Executor = db): Promise<Sch
 		fromLocationId: item.fromLocationId,
 		shuttleDetail: item.shuttleDetail,
 		vehicleId: item.vehicleId,
+		splitId: item.splitId,
 		vehicle,
 		locationLabel: itemLocationLabel(item, index),
 		teamInfo: item.teamInfo,
@@ -233,7 +234,9 @@ export async function updateItem(id: number, dayId: number, input: ItemInput, op
 }
 
 export async function deleteItem(id: number): Promise<void> {
-	await db.delete(scheduleItems).where(eq(scheduleItems.id, id));
+	const [row] = await db.delete(scheduleItems).where(eq(scheduleItems.id, id)).returning({ splitId: scheduleItems.splitId });
+	// Teilfahrt gelöscht: die übrigen neu nummerieren (dynamisch, sonst Import-Kreis split ↔ schedule)
+	if (row?.splitId != null) await (await import('./split')).renumberSplit(row.splitId);
 }
 
 // driver weggelassen: bestehende Markierung bleibt (bzw. neu: keine Fahrer*in).

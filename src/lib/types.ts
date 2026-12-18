@@ -157,6 +157,8 @@ export interface ScheduleItem {
 	shuttleDetail: 'line' | 'driver' | 'roles' | 'all';
 	// Nur bei Shuttles
 	vehicleId: number | null;
+	// Teilfahrten einer aufgeteilten Fahrt teilen diese Nummer
+	splitId: number | null;
 	vehicle: Vehicle | null;
 	// Voller Pfad "Landtag › Plenarsaal" bzw. bei Shuttles "Hotel → Landtag", für Anzeige und Slack
 	locationLabel: string | null;

@@ -1,6 +1,6 @@
 // Selbsttest für die Slack-Nachrichten zu Fahrten: bun scripts/check-shuttle-slack.ts
 import assert from 'node:assert/strict';
-import { delayText, vehicleBefore } from '../src/lib/shuttles';
+import { delayText, planSplit, splitBase, splitTitle, vehicleBefore } from '../src/lib/shuttles';
 import { absoluteMinutes, canTest, dueAlerts, dueKinds, peopleChanges, peopleModal, renderAlerts, renderTrip } from '../src/lib/shuttleSlack';
 
 type Trip = Parameters<typeof dueKinds>[0];
@@ -93,4 +93,24 @@ assert.equal(vb('2091-03-13', '07:00').busy, null);
 assert.equal(vb('2091-03-13', '08:10', '08:30').busy?.id, 2, 'zeitgleich');
 assert.equal(vb('2091-03-13', '09:00').last?.id, 2, 'ohne Uhrzeit und anderes Fahrzeug zählen nicht');
 assert.equal(vb('2091-03-13', '08:00', '08:20', 2).busy, null, 'sich selbst nicht');
+// Fahrt aufteilen
+assert.equal(splitTitle('Hin (1/3)', 2, 2), 'Hin (2/2)');
+assert.equal(splitTitle('Hin (2/3)', 1, 1), 'Hin');
+assert.equal(splitBase('Shuttle (C) (1/2)'), 'Shuttle (C)');
+{
+	const ids = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+	const groups = [
+		{ id: 100, personIds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+		{ id: 101, personIds: [2, 3, 4, 5] },
+		{ id: 102, personIds: [6, 7, 8] }
+	];
+	const parts = planSplit(ids, [{ id: 1, seats: 5 }, { id: 2, seats: 5 }], { drivers: [9], lastDrivers: new Map([[2, [10, 1]]]), noDriving: new Set([10]), groups });
+	assert.deepEqual(parts.map((p) => p.driverIds), [[9], [1]], 'bisherige Fahrer*in, dann letzte Fahrer*in ohne „kann/will nicht“');
+	const where = (p: number) => parts.findIndex((x) => x.personIds.includes(p));
+	assert.ok([2, 3, 4, 5].every((p) => where(p) === where(2)) && [6, 7, 8].every((p) => where(p) === where(6)), JSON.stringify(parts));
+	assert.deepEqual(parts.map((p) => p.personIds.length).sort(), [5, 5]);
+	assert.equal(new Set(parts.flatMap((p) => p.personIds)).size, 10, 'alle genau einmal');
+	const over = planSplit(ids, [{ id: 1, seats: 3 }, { id: 2, seats: 4 }]);
+	assert.equal(over.reduce((n, p) => n + p.personIds.length, 0), 10, 'zu wenig Plätze: trotzdem alle verteilt');
+}
 console.log('shuttle-slack ok');

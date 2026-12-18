@@ -274,6 +274,17 @@ seiner letzten Fahrt davor, auch vom Vortag; Fahrten ohne Uhrzeit zählen nicht)
 gewählte ein Problem, steht darunter ein **Vorschlag** (frei, nicht woanders, genug Plätze; am Start
 vor unbekanntem Standort, dann das kleinste) mit „Übernehmen“; gesetzt wird nichts automatisch.
 
+**Fahrt aufteilen**: Im Programmpunkt-Dialog einer Shuttle-Fahrt „Auf Fahrzeuge aufteilen“, Fahrzeuge
+wählen. Vorschlag: je Fahrzeug fährt, wer in der Fahrt schon fährt, sonst wer das Fahrzeug zuletzt
+gefahren hat (nie „Kann/Will nicht fahren“); Gruppen bleiben zusammen (je Person die kleinste Gruppe
+der Fahrt). Personen lassen sich umsetzen, Fahrer*innen ändern. Reichen die Plätze nicht, wird trotzdem
+aufgeteilt (Warnung „überbucht“). Die ursprüngliche Fahrt wird Teil 1, die übrigen sind Kopien;
+Titel „Titel (1/3)“ … Die Teilfahrten fahren einzeln (Abfahrt, Abhaken, Slack, Verspätung) und
+teilen nur `split_id`: Der Dialog zeigt „Teil 2 von 3“ mit Links, beim Speichern fragt er, ob
+Strecke, Titel, Uhrzeit (um dieselbe Differenz) und weitere Angaben auch für die anderen gelten.
+Löschen nummeriert neu, bleibt eine übrig, ist sie wieder eine normale Fahrt. Slack und „Mein Plan“
+erwähnen die anderen Fahrzeuge nicht.
+
 **Leerfahrt fehlt** (Planungswarnung): Ein Fahrzeug steht laut Plan, also am Ziel seiner letzten Fahrt
 (auch vom Vortag), nicht am Start seiner nächsten. „Leerfahrt anlegen“ (Ablaufplan und Lagebild) legt
 eine Fahrt „Leerfahrt“ ohne Mitfahrende an: vom Standort zum Start, Ankunft = Abfahrt der nächsten

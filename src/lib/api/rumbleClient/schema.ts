@@ -5683,6 +5683,99 @@ export const schema = {
             ]
           },
           {
+            "name": "splitTrip",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "kind": "LIST",
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "args": [
+              {
+                "name": "itemId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "parts",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "JSON",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "name": "syncSplit",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "fields",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "kind": "LIST",
+                    "ofType": {
+                      "kind": "NON_NULL",
+                      "ofType": {
+                        "name": "String",
+                        "kind": "SCALAR",
+                        "ofType": null
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "name": "itemId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "shift",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
             "name": "updateDay",
             "type": {
               "kind": "NON_NULL",
@@ -9191,6 +9284,15 @@ export const schema = {
             "args": []
           },
           {
+            "name": "splitId",
+            "type": {
+              "kind": "SCALAR",
+              "name": "Int",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
             "name": "teamInfo",
             "type": {
               "kind": "NON_NULL",
@@ -9398,6 +9500,14 @@ export const schema = {
           },
           {
             "name": "sortOrder",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "splitId",
             "type": {
               "kind": "ENUM",
               "name": "SortingParameter",
@@ -9648,6 +9758,14 @@ export const schema = {
           },
           {
             "name": "sortOrder",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IntWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "splitId",
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "IntWhereInputArgument",

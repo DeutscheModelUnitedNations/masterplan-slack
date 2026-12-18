@@ -705,6 +705,15 @@ export type Mutation = {
     leadMinutes: Int,
     mode: String
   }) => Boolean,
+  splitTrip: (p: {
+    itemId: Int,
+    parts: JSON
+  }) => Int[],
+  syncSplit: (p: {
+    fields: String[],
+    itemId: Int,
+    shift: Int
+  }) => Boolean,
   updateDay: (p: {
     date?: String | null | undefined,
     id: Int,
@@ -1151,6 +1160,7 @@ export type Scheduleitems = {
   locationId: Int | null,
   shuttleDetail: ShuttledetailEnum,
   sortOrder: Int,
+  splitId: Int | null,
   teamInfo: Boolean,
   time: String | null,
   timeNote: String | null,
@@ -1179,6 +1189,7 @@ export type ScheduleitemsOrderInputArgument = {
   locationId?: SortingParameter | null | undefined,
   shuttleDetail?: SortingParameter | null | undefined,
   sortOrder?: SortingParameter | null | undefined,
+  splitId?: SortingParameter | null | undefined,
   teamInfo?: SortingParameter | null | undefined,
   time?: SortingParameter | null | undefined,
   timeNote?: SortingParameter | null | undefined,
@@ -1211,6 +1222,7 @@ export type ScheduleitemsWhereInputArgument = {
   locationId?: IntWhereInputArgument | null | undefined,
   shuttleDetail?: ShuttledetailEnum | null | undefined,
   sortOrder?: IntWhereInputArgument | null | undefined,
+  splitId?: IntWhereInputArgument | null | undefined,
   teamInfo?: BooleanWhereInputArgument | null | undefined,
   time?: StringWhereInputArgument | null | undefined,
   timeNote?: StringWhereInputArgument | null | undefined,

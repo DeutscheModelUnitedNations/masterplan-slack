@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c66b3b75-b22d-489f-914a-23d2d83b5c5f",
+  "prevIds": [
+    "6ccf3cf6-d7b2-4f2c-8b2a-72fcd6257748"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "schedule_items",
+        "split_id"
+      ],
+      "writes": [
+        "s|col|public.schedule_items.split_id",
+        "n|col|public.schedule_items.split_id",
+        "e|col|public.schedule_items.split_id"
+      ],
+      "reads": [
+        "n|tbl|public.schedule_items",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "schedule_items",
+        "name": "split_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

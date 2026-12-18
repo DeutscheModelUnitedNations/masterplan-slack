@@ -76,6 +76,7 @@ export interface VehicleTrip extends Timed {
 	fromLocationId: number | null;
 	locationId: number | null;
 	title: string;
+	driverIds?: number[];
 }
 
 // Wo steht das Fahrzeug vor dieser Fahrt (Ziel seiner letzten Fahrt davor, auch an Vortagen), und
@@ -87,4 +88,57 @@ export function vehicleBefore(trips: VehicleTrip[], vehicleId: number, self: { i
 	const key = (t: { date: string; time: string | null }) => `${t.date} ${t.time}`;
 	const last = start == null ? null : (own.filter((t) => key(t) < key({ date: self.date, time: self.time })).sort((a, b) => key(a).localeCompare(key(b))).at(-1) ?? null);
 	return { busy, last };
+}
+
+// ---- Fahrt aufteilen ----
+// Titel ohne „ (2/3)“ am Ende; mit Nummer, wenn es mehr als eine Teilfahrt gibt.
+export const splitBase = (title: string) => title.replace(/\s*\(\d+\/\d+\)$/, '');
+export const splitTitle = (title: string, n: number, of: number) => (of > 1 ? `${splitBase(title)} (${n}/${of})` : splitBase(title));
+
+export interface SplitPart {
+	vehicleId: number;
+	personIds: number[];
+	driverIds: number[];
+}
+
+// Verteilt die Personen einer Fahrt auf Fahrzeuge (Reihenfolge = Auswahl). Je Fahrzeug eine Fahrer*in:
+// wer in der Fahrt schon fährt, sonst wer das Fahrzeug zuletzt gefahren hat und mitfährt - nie wer
+// nicht fahren kann/will. Dann bleiben Gruppen zusammen (je Person ihre kleinste Gruppe): die größten
+// zuerst, jeweils ins Fahrzeug mit den meisten freien Plätzen, eine zu große Gruppe wird geteilt.
+// Reichen die Plätze nicht, landen die Übrigen im Fahrzeug mit dem meisten Platz (überbucht).
+export function planSplit(
+	personIds: number[],
+	vehicles: { id: number; seats: number }[],
+	opts: { drivers?: number[]; lastDrivers?: Map<number, number[]>; noDriving?: Set<number>; groups?: { id: number; personIds: number[] }[] } = {}
+): SplitPart[] {
+	const parts = vehicles.map((v) => ({ v, personIds: [] as number[], driverIds: [] as number[] }));
+	const placed = new Set<number>();
+	const canDrive = (p: number) => personIds.includes(p) && !placed.has(p) && !opts.noDriving?.has(p);
+	for (const part of parts) {
+		const d = (opts.drivers ?? []).find(canDrive) ?? (opts.lastDrivers?.get(part.v.id) ?? []).find(canDrive);
+		if (d == null) continue;
+		part.personIds.push(d);
+		part.driverIds.push(d);
+		placed.add(d);
+	}
+	// Kleinste Gruppe je Person (Gleichstand: kleinere id); ohne Gruppe allein
+	const groups = [...(opts.groups ?? [])].sort((a, b) => a.personIds.length - b.personIds.length || a.id - b.id);
+	const chunks = new Map<string, number[]>();
+	for (const p of personIds) {
+		if (placed.has(p)) continue;
+		const key = String(groups.find((g) => g.personIds.includes(p))?.id ?? `p${p}`);
+		chunks.set(key, [...(chunks.get(key) ?? []), p]);
+	}
+	const free = (part: (typeof parts)[number]) => part.v.seats - part.personIds.length;
+	const roomiest = () => parts.reduce((a, b) => (free(b) > free(a) ? b : a));
+	for (const chunk of [...chunks.values()].sort((a, b) => b.length - a.length)) {
+		let rest = chunk;
+		while (rest.length) {
+			const part = roomiest();
+			const take = free(part) > 0 ? rest.slice(0, free(part)) : rest;
+			part.personIds.push(...take);
+			rest = rest.slice(take.length);
+		}
+	}
+	return parts.map((p) => ({ vehicleId: p.v.id, personIds: p.personIds, driverIds: p.driverIds }));
 }

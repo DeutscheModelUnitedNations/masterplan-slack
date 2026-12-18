@@ -272,7 +272,17 @@ export async function vehicleTrips(eventId: number): Promise<VehicleTrip[]> {
 	const i = schema.scheduleItems;
 	const d = schema.scheduleDays;
 	const rows = await db
-		.select({ id: i.id, vehicleId: i.vehicleId, date: d.date, time: i.time, endTime: i.endTime, fromLocationId: i.fromLocationId, locationId: i.locationId, title: i.title })
+		.select({
+			id: i.id,
+			vehicleId: i.vehicleId,
+			date: d.date,
+			time: i.time,
+			endTime: i.endTime,
+			fromLocationId: i.fromLocationId,
+			locationId: i.locationId,
+			title: i.title,
+			driverIds: sql<number[]>`coalesce((select array_agg(a.person_id) from ${schema.scheduleAssignments} a where a.item_id = ${i.id} and a.driver), '{}')`
+		})
 		.from(i)
 		.innerJoin(d, eq(d.id, i.dayId))
 		.where(and(eq(d.eventId, eventId), eq(d.planning, false), sql`${i.vehicleId} is not null`, sql`${d.date} is not null`));

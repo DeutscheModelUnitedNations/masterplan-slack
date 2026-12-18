@@ -3,6 +3,7 @@ import { assertFindFirstExists } from '@m1212e/rumble';
 import { db } from '$api/db/db';
 import { schemaBuilder } from '$api/rumble';
 import { requireOn, requirePermission, requireSameEvent } from '$api/services/guard';
+import { splitTrip, syncSplit, type SplitField } from '$api/services/split';
 import { createDay, createItemOnDays, deleteDay, deleteItem, getDay, setAssignment, setDayPlanning, touchItem, updateDay, updateItem } from '$api/services/schedule';
 import { requirePeopleOfEvent } from '$api/services/shuttles';
 import type { ItemState } from '$lib/itemState';
@@ -135,6 +136,28 @@ schemaBuilder.mutationFields((t) => {
 			resolve: async (_root, { id }, ctx) => {
 				await requireOn(ctx.access, 'schedule.edit', 'item', id);
 				await deleteItem(id);
+				return true;
+			}
+		}),
+		// Shuttle-Fahrt auf Fahrzeuge aufteilen. parts: [{ vehicleId, personIds, driverIds }] (services/split.ts)
+		splitTrip: t.field({
+			type: ['Int'],
+			args: { itemId: t.arg.int({ required: true }), parts: t.arg({ type: 'JSON', required: true }) },
+			resolve: async (_root, { itemId, parts }, ctx) => {
+				await requireOn(ctx.access, 'schedule.edit', 'item', itemId);
+				const ints = (v: unknown) => Array.isArray(v) && v.every((x) => Number.isInteger(x));
+				if (!Array.isArray(parts) || !parts.every((p) => p && Number.isInteger(p.vehicleId) && ints(p.personIds) && ints(p.driverIds))) throw new Error('Ungültige Aufteilung.');
+				return splitTrip(itemId, parts, ctx.email);
+			}
+		}),
+		// Änderung einer Teilfahrt für die anderen übernehmen (fields: route, title, time, more)
+		syncSplit: t.field({
+			type: 'Boolean',
+			args: { itemId: t.arg.int({ required: true }), fields: t.arg.stringList({ required: true }), shift: t.arg.int({ required: true }) },
+			resolve: async (_root, { itemId, fields, shift }, ctx) => {
+				await requireOn(ctx.access, 'schedule.edit', 'item', itemId);
+				if (!fields.every((f) => ['route', 'title', 'time', 'more'].includes(f)) || Math.abs(shift) > 1440) throw new Error('Ungültige Übernahme.');
+				await syncSplit(itemId, fields as SplitField[], shift, ctx.email);
 				return true;
 			}
 		}),

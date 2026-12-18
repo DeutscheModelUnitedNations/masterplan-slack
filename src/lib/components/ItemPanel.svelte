@@ -11,10 +11,13 @@
 	import PeoplePicker from './PeoplePicker.svelte';
 	import Segmented from './Segmented.svelte';
 	import SidePanel from './SidePanel.svelte';
+	import SplitTrip from './SplitTrip.svelte';
+	import { confirmDialog } from '$lib/utils/dialogs.svelte';
+	import { navigate } from '$lib/utils/url.svelte';
 	import { availability } from '$lib/presence';
 	import { parseMinutes } from '$lib/utils/dates';
 	import { indexLocations, locationCoords, locationPath, sameOrNested } from '$lib/locations';
-	import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, overlaps, vehicleBefore, type ShuttleDetail, type VehicleTrip } from '$lib/shuttles';
+	import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, overlaps, splitBase, vehicleBefore, type ShuttleDetail, type VehicleTrip } from '$lib/shuttles';
 	import { doubleBooked, plannedFrom } from '$lib/positions';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
@@ -101,6 +104,26 @@
 		}
 		return best;
 	});
+	// Fahrt aufteilen: Teilfahrten derselben Aufteilung (gleicher Tag), wer welches Fahrzeug zuletzt fuhr
+	let splitting = $state(false);
+	const siblings = $derived(item?.splitId ? dayItems.filter((i) => i.splitId === item.splitId && i.id !== item.id).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? '') || a.id - b.id) : []);
+	const splitNo = $derived(item ? [...siblings, item].sort((a, b) => (a.time ?? '').localeCompare(b.time ?? '') || a.id - b.id).findIndex((i) => i.id === item.id) + 1 : 0);
+	const lastDrivers = $derived(
+		new Map(
+			vehicles.map((v) => {
+				const date = day?.date;
+				const last = date ? vehicleBefore(vehicleTrips, v.id, { id: item?.id ?? null, date, time: itemTime || null, endTime: itemEndTime || null }).last : null;
+				return [v.id, last?.driverIds ?? []];
+			})
+		)
+	);
+	async function openSibling(id: number) {
+		if (dirty && !(await confirmDialog({ title: 'Änderungen verwerfen?', text: 'Diese Teilfahrt ist noch nicht gespeichert.', confirmLabel: 'Verwerfen', danger: true }))) return;
+		saved = true;
+		onClose();
+		await tick();
+		navigate({ offen: id });
+	}
 	const span = (t: VehicleTrip) => (t.endTime ? `${t.time}–${t.endTime}` : `ab ${t.time}`);
 	const placeName = (id: number) => locationIndex.get(id)?.name ?? '?';
 	function vehicleHint(id: number): string {
@@ -287,6 +310,7 @@
 		if (saving) return;
 		saving = true;
 		const state = mine();
+		const before = base;
 		const { dayId: onDay, ...input } = state;
 		let result: ItemConflict | null = null;
 		const ok = await act(async () => {
@@ -298,8 +322,30 @@
 		conflict = result;
 		if (conflict) return;
 		saved = true;
+		if (item && siblings.length && before) await offerSync(item.id, before, state);
 		onSaved();
 		onClose();
+	}
+
+	// Teilfahrt geändert: dieselbe Änderung für die anderen Teilfahrten übernehmen? (Zeit: um dieselbe Differenz)
+	async function offerSync(id: number, was: ItemState, now: ItemState) {
+		const old = parseMinutes(was.time);
+		const neu = parseMinutes(now.time);
+		const shift = old != null && neu != null ? neu - old : 0;
+		const changes: [string, string][] = [];
+		if (now.fromLocationId !== was.fromLocationId || now.locationId !== was.locationId) changes.push(['route', 'Strecke']);
+		if (splitBase(now.title) !== splitBase(was.title)) changes.push(['title', 'Titel']);
+		if (shift) changes.push(['time', `Uhrzeit (${shift > 0 ? '+' : '−'}${Math.abs(shift)} Min.)`]);
+		if (now.teamInfo !== was.teamInfo || now.shuttleDetail !== was.shuttleDetail || now.timeNote !== was.timeNote) changes.push(['more', 'weitere Angaben']);
+		if (!changes.length) return;
+		const n = siblings.length;
+		const ok = await confirmDialog({
+			title: `Auch für ${n === 1 ? 'die andere Teilfahrt' : `die anderen ${n} Teilfahrten`} übernehmen?`,
+			text: `Geändert: ${changes.map(([, label]) => label).join(', ')}.`,
+			confirmLabel: 'Für alle übernehmen',
+			cancelLabel: 'Nur diese Fahrt'
+		});
+		if (ok) await act(() => client.mutate.syncSplit({ __args: { itemId: id, fields: changes.map(([f]) => f), shift } }));
 	}
 
 	const merge = $derived(conflict && base ? mergeStates(base, mine(), conflict.current, names) : null);
@@ -335,6 +381,9 @@
 </script>
 
 <SidePanel title={item ? 'Programmpunkt bearbeiten' : 'Neuer Programmpunkt'} subtitle={dayLabel} {dirty} {onClose}>
+	{#if splitting && item}
+		<SplitTrip {item} {people} {groups} {vehicles} hint={vehicleHint} {lastDrivers} onCancel={() => (splitting = false)} onDone={() => ((saved = true), onSaved(), onClose())} />
+	{:else}
 	{#if conflict && base && merge}
 			<div role="alert" class="bg-warning/15 flex flex-col gap-2 px-4 py-3 text-sm">
 				<p class="font-semibold">
@@ -465,6 +514,25 @@
 					<button type="button" class="btn btn-outline btn-xs" aria-label="{v.name} übernehmen" onclick={() => (itemVehicleId = v.id)}>Übernehmen</button>
 				</p>
 			{/if}
+			{#if item && siblings.length}
+				<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+					<span class="text-base-content/75">Teil {splitNo} von {siblings.length + 1}, die anderen:</span>
+					{#each siblings as o (o.id)}<button type="button" class="link link-primary" onclick={() => openSibling(o.id)}>{o.time ?? ''} {o.vehicle?.name ?? o.title}</button>{/each}
+				</p>
+			{/if}
+			{#if item && itemPersonIds.size > 1}
+				<div class="flex flex-wrap items-center gap-2">
+					<button
+						type="button"
+						class="btn btn-sm {vehicle && itemPersonIds.size > vehicle.seats ? 'btn-primary' : 'btn-outline'}"
+						onclick={() => (splitting = true)}
+						disabled={dirty}
+					>
+						<i class="fa-solid fa-code-branch" aria-hidden="true"></i> Auf Fahrzeuge aufteilen
+					</button>
+					{#if dirty}<span class="text-base-content/70 text-xs">Erst speichern, dann aufteilen.</span>{/if}
+				</div>
+			{/if}
 		</div>
 	{/if}
 
@@ -547,8 +615,10 @@
 			{/snippet}
 		</PeoplePicker>
 	</div>
+	{/if}
 
 	{#snippet footer()}
+		{#if splitting}{:else}
 		{#if item && onDelete}
 			<button type="button" class="btn btn-ghost btn-sm text-danger" onclick={() => onDelete(item.id)}>Löschen</button>
 		{/if}
@@ -557,5 +627,6 @@
 			{#if saving}<span class="loading loading-spinner loading-sm"></span>{/if}
 			{item ? 'Speichern' : 'Anlegen'}
 		</button>
+		{/if}
 	{/snippet}
 </SidePanel>

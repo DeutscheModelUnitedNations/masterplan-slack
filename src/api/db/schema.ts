@@ -156,6 +156,9 @@ export const scheduleItems = snakeCase.table(
 		fromLocationId: integer().references(() => locations.id, { onDelete: 'set null' }),
 		// Nur bei Shuttles: welches Fahrzeug fährt (Sitzplätze, Kennzeichen)
 		vehicleId: integer().references((): AnyPgColumn => vehicles.id, { onDelete: 'set null' }),
+		// Aufgeteilte Fahrt: alle Teilfahrten tragen dieselbe Nummer (id der ursprünglichen Fahrt, ohne
+		// Fremdschlüssel, weil die gelöscht werden darf). Locker verbunden, siehe services/split.ts.
+		splitId: integer(),
 		shuttleDetail: shuttleDetail().notNull().default('all'),
 		// Shuttle-Status mit Login-E-Mail, wer getippt hat (zum Nachvollziehen und Zurücknehmen).
 		departedAt: timestamp({ withTimezone: true }),
