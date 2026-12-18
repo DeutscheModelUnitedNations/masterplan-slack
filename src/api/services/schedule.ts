@@ -500,6 +500,20 @@ export async function rememberSentPlan(
 		});
 }
 
+// Kopf der Plan-Nachricht in der Stimme von Agenda (dem Pinguin, Absender aller Pläne). Nur der Kopf
+// spricht, der Plan darunter bleibt sachlich. Vorname = erstes Wort des Namens.
+export function agendaHead(
+	name: string,
+	day: { label: string; date: string | null },
+	changed: boolean
+): string {
+	const first = name.trim().split(/\s+/)[0];
+	const when = `${day.label}${day.date ? ` (${formatDateDE(day.date)})` : ''}`;
+	return changed
+		? `Hallo ${first}, hier ist Agenda 🐧 An deinem Plan für ${when} hat sich etwas geändert:`
+		: `Hallo ${first}, hier ist Agenda 🐧 Das steht für dich an – ${when}:`;
+}
+
 // changesSince: nur Personen, deren Plan sich seit dem letzten (Test- bzw. echten) Versand geändert hat.
 export async function buildMessagesForDay(
 	dayId: number,
@@ -543,7 +557,7 @@ export async function buildMessagesForDay(
 			nItems: relevantItems.length,
 			// Unsichere Treffer erst nach Prüfung: sonst geht der Plan womöglich an jemand anderen.
 			include: !!match.user && match.quality === 'good',
-			messageHead: `${before ? 'Änderungen im Zeitplan' : 'Zeitplan'} für ${person.name}\nTag: ${day.label}${day.date ? ` (${formatDateDE(day.date)})` : ''}`,
+			messageHead: agendaHead(person.name, day, !!before),
 			messageBody: before
 				? changes
 				: formatMessageBody(relevantItems, people, showTeamColumn, person.id)

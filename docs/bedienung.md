@@ -200,6 +200,10 @@ haben getrennte Stände: Ein Test ändert nichts daran, was die Personen selbst 
 Tagespläne kommen von **Agenda (TMK-Bot)**, dem Pinguin. Nachrichten zu Fahrten, Erinnerungen und
 Meldungen an den Orga-Channel bringt **Ping (TMK-Bot)**, die Taube.
 
+Den Kopf jedes Tagesplans spricht Agenda selbst: „Hallo Alma, hier ist Agenda 🐧 Das steht für dich an –
+Anreise (09.03.2089):“, bei Änderungen „… An deinem Plan für … hat sich etwas geändert:“. Der Plan
+darunter bleibt sachlich. Ping bleibt neutral, seine Nachrichten sind kurz und dringend.
+
 ### Veraltete Pläne
 
 Ändert sich nach einem echten Versand etwas am Plan einer Person (Uhrzeit, Ort, neuer oder entfallener
