@@ -10,6 +10,7 @@
 	import ItemDetails from './ItemDetails.svelte';
 	import Menu from './Menu.svelte';
 	import PersonFilter from './PersonFilter.svelte';
+	import TrashMenu from './TrashMenu.svelte';
 	import PageHead from './PageHead.svelte';
 	import ScheduleCalendar from './ScheduleCalendar.svelte';
 	import ScheduleList from './ScheduleList.svelte';
@@ -331,6 +332,7 @@
 				navigate({ ansicht: v === 'calendar' ? 'kalender' : 'liste' });
 			}}
 		/>
+		{#if canEdit && eventId}<TrashMenu kind="item" {eventId} onRestored={loadItems} />{/if}
 		{#if canEdit}
 			<button class="btn btn-primary btn-sm" onclick={() => openItem(null)}>
 				<i class="fa-solid fa-plus" aria-hidden="true"></i> Programmpunkt

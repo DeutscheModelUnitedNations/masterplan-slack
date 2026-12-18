@@ -9,6 +9,8 @@
 	import { navigate, useOpen } from '$lib/utils/url.svelte';
 	import LocationMap from './LocationMap.svelte';
 	import LocationPicker from './LocationPicker.svelte';
+	import History from './History.svelte';
+	import TrashMenu from './TrashMenu.svelte';
 	import PageHead from './PageHead.svelte';
 	import SidePanel from './SidePanel.svelte';
 
@@ -159,6 +161,7 @@
 	title="Orte"
 	text="Räume und Treffpunkte. Mit Kartenposition gibt es Karte, Route und Fahrtzeit."
 >
+	{#if canEdit && eventId}<TrashMenu kind="location" {eventId} onRestored={reload} />{/if}
 	{#if canEdit}
 		<button class="btn btn-primary btn-sm" onclick={() => open(null)} disabled={!eventId}>
 			<i class="fa-solid fa-plus" aria-hidden="true"></i> Ort
@@ -332,6 +335,7 @@
 					</select>
 				</label>
 			</fieldset>
+			{#if form.loc}<History kind="location" id={form.loc.id} />{/if}
 			{#snippet footer()}
 				{#if canEdit}
 					{#if form?.loc}<button

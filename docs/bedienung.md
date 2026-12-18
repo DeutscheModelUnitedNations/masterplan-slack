@@ -174,6 +174,18 @@ einfach darübergeschrieben: Die Leiste zeigt, wer wann was geändert hat. **„
 trotzdem speichern“** übernimmt nur, was du geändert hast; **„Deren Stand laden“** verwirft deine
 Eingaben. Gespeichert wird nur die letzte Änderung je Punkt, es gibt keinen Verlauf.
 
+### Papierkorb und Verlauf
+
+Gelöschte Programmpunkte, Personen, Orte und Gruppen bleiben 30 Tage im **Papierkorb** (Knopf oben in
+Ablaufplan, Personen, Orte und Gruppen). „Wiederherstellen“ holt sie mit ihrer alten ID zurück, samt
+Einteilungen, Gruppen-Mitgliedschaften, Tagesstarts und Unterorten – soweit es die verknüpften Dinge
+noch gibt. Den Papierkorb sieht, wer die jeweilige Art bearbeiten darf; Personen gelten für den ganzen
+Jahrgang.
+
+Unten in jedem Bearbeiten-Fenster steht der **Verlauf**: wer wann was geändert hat (z. B. „Uhrzeit:
+09:00 → 09:30“, „Personen: + Alma Ahorn“). Bei Personen steht nur „E-Mail geändert“, nie die Adresse.
+Der Verlauf beginnt mit dieser Version; ältere Änderungen sind nicht aufgezeichnet.
+
 ### Nur Änderungen versenden
 
 Die App merkt sich pro Person und Tag, welcher Plan zuletzt verschickt wurde. Mit

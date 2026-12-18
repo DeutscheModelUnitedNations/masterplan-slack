@@ -19,6 +19,7 @@
 	import LocationPicker from './LocationPicker.svelte';
 	import PeoplePicker from './PeoplePicker.svelte';
 	import Segmented from './Segmented.svelte';
+	import History from './History.svelte';
 	import SidePanel from './SidePanel.svelte';
 	import SplitTrip from './SplitTrip.svelte';
 	import { confirmDialog } from '$lib/utils/dialogs.svelte';
@@ -946,6 +947,7 @@
 				{/snippet}
 			</PeoplePicker>
 		</div>
+		{#if item}<History kind="item" id={item.id} />{/if}
 	{/if}
 
 	{#snippet footer()}

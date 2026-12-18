@@ -9,6 +9,8 @@
 	import { confirmDialog } from '$lib/utils/dialogs.svelte';
 	import { leavePanel } from '$lib/utils/panel';
 	import { navigate, param, useOpen } from '$lib/utils/url.svelte';
+	import History from './History.svelte';
+	import TrashMenu from './TrashMenu.svelte';
 	import PageHead from './PageHead.svelte';
 	import PeoplePicker from './PeoplePicker.svelte';
 	import PresenceEditor from './PresenceEditor.svelte';
@@ -221,6 +223,7 @@
 	title="Personen"
 	text="Das Team dieses Jahrgangs. Nur mit hinterlegter E-Mail sieht jemand nach dem Login den eigenen Plan."
 >
+	{#if canEdit && eventId}<TrashMenu kind="person" {eventId} onRestored={reload} />{/if}
 	{#if canEdit}
 		<button class="btn btn-outline btn-sm" onclick={openBulk} disabled={!people.length}>
 			Anwesenheit festlegen
@@ -416,6 +419,7 @@
 					</details>
 				{/if}
 			{/if}
+			{#if form?.person}<History kind="person" id={form.person.id} />{/if}
 
 			{#snippet footer()}
 				{#if form?.person}<button

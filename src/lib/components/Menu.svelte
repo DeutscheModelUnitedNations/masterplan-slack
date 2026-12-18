@@ -7,13 +7,16 @@
 		trigger,
 		children,
 		end = true,
-		class: cls = 'btn btn-outline btn-sm'
+		class: cls = 'btn btn-outline btn-sm',
+		onopen
 	}: {
 		label: string;
 		trigger: Snippet;
 		children: Snippet;
 		end?: boolean;
 		class?: string;
+		// Beim Aufklappen, z.B. um den Inhalt frisch zu laden
+		onopen?: () => void;
 	} = $props();
 	let open = $state(false);
 	let root: HTMLDetailsElement;
@@ -28,6 +31,7 @@
 <details
 	bind:this={root}
 	bind:open
+	ontoggle={(e) => e.currentTarget.open && onopen?.()}
 	class="dropdown {end ? 'dropdown-end' : ''}"
 	onkeydown={(e) => {
 		if (e.key !== 'Escape' || !open) return;

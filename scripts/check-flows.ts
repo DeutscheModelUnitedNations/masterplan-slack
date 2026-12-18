@@ -202,6 +202,52 @@ try {
 	);
 	await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: extra });
 
+	// ---- Papierkorb und Verlauf ----
+	await page.goto(`${BASE}/ablauf?event=${demo}`);
+	await page.locator('summary[aria-label="Papierkorb"]').click();
+	const bin = page.locator('details.dropdown[open]');
+	await bin.getByText('Zusatztermin').waitFor();
+	await bin.getByRole('button', { name: 'Wiederherstellen' }).first().click();
+	await page.getByText('„Zusatztermin (Anreise)“ wiederhergestellt.').waitFor();
+	await page.getByText('Zusatztermin').first().click();
+	await page.getByText('Verlauf').click();
+	await page.getByText('Wiederhergestellt').waitFor();
+	const log = await page
+		.locator('details', { has: page.locator('summary', { hasText: 'Verlauf' }) })
+		.last()
+		.locator('ol')
+		.innerText();
+	check(
+		'Papierkorb: Programmpunkt zurück, Verlauf mit Anlegen, Löschen, Wiederherstellen',
+		['Angelegt', 'Gelöscht', 'Wiederhergestellt'].every((t) => log.includes(t)),
+		log
+	);
+	await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: extra });
+	// Person samt Einteilungen: löschen und wiederherstellen (über die API)
+	const bruno = DEMO_PEOPLE[1];
+	const personRow = async () =>
+		(
+			await must(admin, `query($e: Int!) { people(eventId: $e) { id name assignments { id } } }`, {
+				e: demo
+			})
+		).people.find((p: { name: string }) => p.name === bruno.name);
+	const brunoBefore = await personRow();
+	await must(admin, `mutation($i: Int!) { deletePerson(id: $i) }`, { i: brunoBefore.id });
+	const { trash } = await must(admin, `query($e: Int!) { trash(eventId: $e) }`, { e: demo });
+	const binEntry = trash.find((t: { label: string }) => t.label === bruno.name);
+	await must(admin, `mutation($i: Int!, $e: Int!) { restoreFromTrash(id: $i, eventId: $e) }`, {
+		i: binEntry.id,
+		e: demo
+	});
+	const brunoAfter = await personRow();
+	check(
+		'Papierkorb: Person mit allen Einteilungen zurück',
+		brunoAfter?.id === brunoBefore.id &&
+			brunoAfter.assignments.length === brunoBefore.assignments.length &&
+			brunoBefore.assignments.length > 0,
+		{ before: brunoBefore?.assignments.length, after: brunoAfter?.assignments.length }
+	);
+
 	// ---- Fahrt-Nachricht: kommt von Ping (Testmodus, von Hand ausgelöst) ----
 	const { days } = await must(admin, `query($e: Int!) { days(eventId: $e) { id } }`, { e: demo });
 	const trips = (

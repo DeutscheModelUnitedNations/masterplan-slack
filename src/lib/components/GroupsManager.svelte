@@ -6,6 +6,8 @@
 	import { confirmDialog } from '$lib/utils/dialogs.svelte';
 	import { leavePanel } from '$lib/utils/panel';
 	import { navigate, useOpen } from '$lib/utils/url.svelte';
+	import History from './History.svelte';
+	import TrashMenu from './TrashMenu.svelte';
 	import PageHead from './PageHead.svelte';
 	import PeoplePicker from './PeoplePicker.svelte';
 	import SidePanel from './SidePanel.svelte';
@@ -130,6 +132,7 @@
 	title="Gruppen"
 	text="Teams, die du im Ablaufplan mit einem Klick gemeinsam einteilst."
 >
+	{#if canEdit && eventId}<TrashMenu kind="group" {eventId} onRestored={reload} />{/if}
 	{#if canEdit}
 		<button class="btn btn-primary btn-sm" onclick={() => open(null)} disabled={!eventId}>
 			<i class="fa-solid fa-plus" aria-hidden="true"></i> Gruppe
@@ -201,6 +204,7 @@
 				</select>
 			</label>
 			<PeoplePicker {people} selected={form.members} onToggle={toggle} disabled={!canEdit} />
+			{#if form.group}<History kind="group" id={form.group.id} />{/if}
 			{#snippet footer()}
 				{#if canEdit}
 					{#if form?.group}<button
