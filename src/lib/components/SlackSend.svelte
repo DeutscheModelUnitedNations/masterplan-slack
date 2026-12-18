@@ -2,7 +2,7 @@
 	// Slack-Versand: Nachrichten eines Tages erstellen, prüfen und an Test-Channel oder Personen schicken.
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { change } from '$lib/api/raw';
+	import { ask, change } from '$lib/api/raw';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { fetchDays } from '$lib/api/schedule';
 	import { errorMessage } from '$lib/api/call';
@@ -138,8 +138,39 @@
 			messages = null;
 			sendStatus = null;
 			reviewFilter = 'all';
+			if (autoBuildDay != null && autoBuildDay === selectedDayId) {
+				autoBuildDay = null;
+				build();
+			}
 		});
 	});
+
+	// ---- Veraltete Pläne: seit dem letzten echten Versand geändert -------------
+	let outdated = $state<{ dayId: number; count: number }[]>([]);
+	let autoBuildDay = $state<number | null>(null);
+	async function loadOutdated() {
+		const id = eventId;
+		try {
+			const rows = await ask<{ dayId: number; count: number }[]>('outdatedPlans', { eventId: id });
+			if (id === eventId) outdated = rows;
+		} catch {
+			outdated = [];
+		}
+	}
+	$effect(() => {
+		eventId;
+		untrack(loadOutdated);
+	});
+	// Ein Klick: Tag wählen, „Nur Änderungen“ an die Personen, Liste erstellen. Senden bleibt ein eigener Schritt.
+	function showChanges(dayId: number) {
+		changesOnly = true;
+		if (canSendLive) testMode = false;
+		if (dayId === selectedDayId) build();
+		else {
+			autoBuildDay = dayId;
+			navigate({ tag: dayId });
+		}
+	}
 
 	// Auswahl je Person (personId), damit sie beim Entfernen gesendeter Nachrichten nicht verrutscht.
 	const recipientOf = (entry: MessageEntry) => picks[entry.personId] ?? entry.nameSlack ?? '';
@@ -275,6 +306,7 @@
 		} finally {
 			sending = false;
 		}
+		loadOutdated();
 		if (!changesOnly) return;
 		await build().catch(() => {
 			sendStatus +=
@@ -348,6 +380,33 @@
 {#if !days.length}
 	<p class="bg-base-200 p-6">Noch keine Tage. Lege sie zuerst im Ablaufplan an.</p>
 {:else}
+	{#if outdated.length}
+		<section
+			class="border-caution bg-base-100 flex flex-col gap-2 border-l-4 py-2 pl-4"
+			aria-label="Veraltete Pläne"
+		>
+			{#each outdated as o (o.dayId)}
+				{@const day = days.find((d) => d.id === o.dayId)}
+				{#if day}
+					<p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+						<span>
+							<strong>{day.label}{day.date ? `, ${formatDayShort(day.date)}` : ''}:</strong>
+							{o.count}
+							{o.count === 1 ? 'Person hat' : 'Personen haben'} einen veralteten Plan, seit dem letzten
+							Versand hat sich etwas geändert.
+						</span>
+						<button
+							class="btn btn-sm btn-outline"
+							onclick={() => showChanges(o.dayId)}
+							disabled={building || sending}
+						>
+							Änderungen erstellen
+						</button>
+					</p>
+				{/if}
+			{/each}
+		</section>
+	{/if}
 	<section class="flex flex-col gap-4" aria-label="Nachrichten erstellen">
 		<DayTabs {days} bind:selectedId={() => selectedDayId, (id) => navigate({ tag: id })} />
 		<div class="flex flex-wrap items-center gap-x-4 gap-y-3">

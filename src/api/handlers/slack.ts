@@ -13,7 +13,12 @@ import {
 	requireSomewhere
 } from '$api/services/guard';
 import { setPersonSlack } from '$api/services/people';
-import { buildMessagesForDay, getDay, rememberSentPlan } from '$api/services/schedule';
+import {
+	buildMessagesForDay,
+	getDay,
+	outdatedPlans,
+	rememberSentPlan
+} from '$api/services/schedule';
 import { requirePeopleOfEvent } from '$api/services/shuttles';
 import {
 	getStatus,
@@ -88,6 +93,15 @@ schemaBuilder.queryFields((t) => ({
 		resolve: (_root, { workspace }, ctx) => {
 			requireSomewhere(ctx.access, 'slack.send_test');
 			return getUsers(ws(workspace));
+		}
+	}),
+	// Tage, an denen Personen seit dem letzten echten Versand einen anderen Plan haben.
+	outdatedPlans: t.field({
+		type: 'JSON',
+		args: { eventId: t.arg.int({ required: true }) },
+		resolve: (_root, { eventId }, ctx) => {
+			requirePermission(ctx.access, 'slack.send_test', eventId);
+			return outdatedPlans(eventId);
 		}
 	}),
 	// Pro Person der Auszug für einen Tag, mit dem besten Slack-Treffer zum Namen.

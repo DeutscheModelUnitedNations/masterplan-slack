@@ -188,6 +188,14 @@ haben getrennte Stände: Ein Test ändert nichts daran, was die Personen selbst 
 Tagespläne kommen von **Agenda (TMK-Bot)**, dem Pinguin. Nachrichten zu Fahrten, Erinnerungen und
 Meldungen an den Orga-Channel bringt **Ping (TMK-Bot)**, die Taube.
 
+### Veraltete Pläne
+
+Ändert sich nach einem echten Versand etwas am Plan einer Person (Uhrzeit, Ort, neuer oder entfallener
+Punkt …), zeigt „Slack-Versand“ oben je Tag, wie viele Personen einen veralteten Plan haben. „Änderungen
+erstellen“ wählt den Tag, „Nur Änderungen“ und „Direktnachrichten“ und erstellt die Liste; verschickt
+wird wie immer erst nach Prüfung und Rückfrage. Wer noch nie etwas bekommen hat, zählt nicht als
+veraltet. Tage im Planungsmodus erscheinen nicht.
+
 ### Sicherheitsabfrage vor echtem Versand
 
 Das Ziel steht unten neben dem Senden-Knopf. Voreingestellt ist **„Test-Channel“**; bei

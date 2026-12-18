@@ -970,6 +970,9 @@ export type Query = {
   mySchedule: (p?: {
     eventId?: Int | null | undefined
   }) => JSON,
+  outdatedPlans: (p: {
+    eventId: Int
+  }) => JSON,
   people: (p: {
     eventId: Int
   }) => People[],

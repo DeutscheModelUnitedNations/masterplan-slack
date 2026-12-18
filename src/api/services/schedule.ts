@@ -523,6 +523,49 @@ export async function buildMessagesForDay(
 	});
 }
 
+// Je Tag (außer im Planungsmodus): wie viele Personen seit dem letzten echten Versand einen anderen
+// Plan haben. Wer noch nie etwas bekommen hat, zählt nicht: das ist kein veralteter Plan.
+export async function outdatedPlans(eventId: number): Promise<{ dayId: number; count: number }[]> {
+	const days = (await listDays(eventId)).filter((d) => !d.planning);
+	if (!days.length) return [];
+	const [items, people, sent] = await Promise.all([
+		listItems(days.map((d) => d.id)),
+		listPeople(eventId),
+		db
+			.select()
+			.from(sentPlans)
+			.where(
+				and(
+					inArray(
+						sentPlans.dayId,
+						days.map((d) => d.id)
+					),
+					eq(sentPlans.test, false)
+				)
+			)
+	]);
+	const nameOf = new Map(people.map((p) => [p.id, p.name]));
+	return days
+		.map((day) => {
+			const dayItems = items.filter((i) => i.dayId === day.id);
+			const count = sent.filter(
+				(s) =>
+					s.dayId === day.id &&
+					nameOf.has(s.personId) &&
+					planChanges(
+						s.rows,
+						planRows(
+							dayItems.filter((i) => i.personIds.includes(s.personId)),
+							s.personId,
+							nameOf
+						)
+					) !== ''
+			).length;
+			return { dayId: day.id, count };
+		})
+		.filter((d) => d.count > 0);
+}
+
 // ---- „Mein Plan“ --------------------------------------------------------------
 
 export interface PersonalScheduleDay {

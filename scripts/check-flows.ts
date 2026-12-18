@@ -174,6 +174,34 @@ try {
 	await setEmail(alma.email);
 	check('Slack-Konten: neue E-Mail löst die Bestätigung', afterChange.get(alma.name) == null);
 
+	// ---- Veraltete Pläne: nach dem echten Versand ändert sich etwas für Alma ----
+	const { days: sendDays } = await must(admin, `query($e: Int!) { days(eventId: $e) { id } }`, {
+		e: demo
+	});
+	const [extra] = (
+		await must(
+			admin,
+			`mutation($d: [Int!]!, $p: [ItemPerson!]) { createItem(dayIds: $d, people: $p, title: "Zusatztermin", time: "21:00") }`,
+			{ d: [sendDays[0].id], p: [{ id: almaId }] }
+		)
+	).createItem;
+	await page.goto(`${BASE}/versand?event=${demo}`);
+	const notice = page.getByRole('region', { name: 'Veraltete Pläne' });
+	await notice.waitFor();
+	check(
+		'Veraltete Pläne: genau Alma am ersten Tag',
+		/1 Person hat einen veralteten Plan/.test(await notice.innerText()),
+		await notice.innerText()
+	);
+	await notice.getByRole('button', { name: 'Änderungen erstellen' }).click();
+	await page.getByText('1 mit Änderungen').waitFor();
+	check(
+		'Veraltete Pläne: ein Klick erstellt nur die Änderung, an die Personen',
+		(await page.getByRole('checkbox', { name: 'An Alma Ahorn senden' }).isChecked()) &&
+			(await page.getByRole('button', { name: /^1 Nachricht senden/ }).count()) === 1
+	);
+	await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: extra });
+
 	// ---- Fahrt-Nachricht: kommt von Ping (Testmodus, von Hand ausgelöst) ----
 	const { days } = await must(admin, `query($e: Int!) { days(eventId: $e) { id } }`, { e: demo });
 	const trips = (
