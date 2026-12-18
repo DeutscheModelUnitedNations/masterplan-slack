@@ -12,8 +12,14 @@ export const EventRef = object({
 	table: 'events',
 	// Projekt und Jahr flach am Event, wie im Client-Typ `Event` (pothos leitet `select.with` nicht her).
 	adjust: (t) => ({
-		project: t.string({ select: { with: { edition: { columns: { project: true } } } }, resolve: (e) => (e as unknown as WithEdition).edition.project }),
-		year: t.int({ select: { with: { edition: { columns: { year: true } } } }, resolve: (e) => (e as unknown as WithEdition).edition.year })
+		project: t.string({
+			select: { with: { edition: { columns: { project: true } } } },
+			resolve: (e) => (e as unknown as WithEdition).edition.project
+		}),
+		year: t.int({
+			select: { with: { edition: { columns: { year: true } } } },
+			resolve: (e) => (e as unknown as WithEdition).edition.year
+		})
 	})
 });
 export const DayRef = object({ table: 'scheduleDays' });

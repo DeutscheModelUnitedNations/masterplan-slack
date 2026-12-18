@@ -7,7 +7,15 @@
 <script lang="ts">
 	import { client } from '$lib/api/rumbleClient/client';
 	import { errorMessage } from '$lib/api/call';
-	import { EVENT_KINDS, PROJECTS, editionLabel, eventLabel, type Event, type EventKind, type Project } from '$lib/types';
+	import {
+		EVENT_KINDS,
+		PROJECTS,
+		editionLabel,
+		eventLabel,
+		type Event,
+		type EventKind,
+		type Project
+	} from '$lib/types';
 	import { confirmDialog } from '$lib/utils/dialogs.svelte';
 	import { leavePanel } from '$lib/utils/panel';
 	import { navigate, useOpen } from '$lib/utils/url.svelte';
@@ -32,7 +40,13 @@
 	const kindName = (e: Event) => EVENT_KINDS.find((k) => k.id === e.kind)?.long ?? e.kind;
 
 	// ---- Seitenpanel: event null = neu --------------------------------------------
-	type Form = { event: Event | null; name: string; project: Project; kind: EventKind; year: string };
+	type Form = {
+		event: Event | null;
+		name: string;
+		project: Project;
+		kind: EventKind;
+		year: string;
+	};
 	let form = $state<Form | null>(null);
 	let clean = '';
 	let saving = $state(false);
@@ -44,8 +58,20 @@
 		if (!(await leavePanel())) return;
 		const current = events.find((e) => e.id === selectedId);
 		form = event
-			? { event, name: event.name ?? '', project: event.project, kind: event.kind, year: String(event.year) }
-			: { event: null, name: '', project: current?.project ?? 'dmun', kind: 'konferenz', year: String(current?.year ?? new Date().getFullYear() + 1) };
+			? {
+					event,
+					name: event.name ?? '',
+					project: event.project,
+					kind: event.kind,
+					year: String(event.year)
+				}
+			: {
+					event: null,
+					name: '',
+					project: current?.project ?? 'dmun',
+					kind: 'konferenz',
+					year: String(current?.year ?? new Date().getFullYear() + 1)
+				};
 		clean = snapshot(form);
 		navigate({ offen: event?.id ?? null });
 		error = '';
@@ -55,7 +81,11 @@
 		form = null;
 		navigate({ offen: null });
 	}
-	useOpen(() => events.filter((e) => canEdit(e.id)), () => form?.event?.id, open);
+	useOpen(
+		() => events.filter((e) => canEdit(e.id)),
+		() => form?.event?.id,
+		open
+	);
 
 	// Führt eine Änderung aus; bei einem Fehler steht die Meldung des Servers im Panel.
 	async function run<T>(action: () => Promise<T>): Promise<T | null> {
@@ -74,7 +104,12 @@
 	async function save() {
 		if (!form || saving) return;
 		const { event } = form;
-		const args = { name: form.name.trim() || null, project: form.project, kind: form.kind, year: Number(form.year) };
+		const args = {
+			name: form.name.trim() || null,
+			project: form.project,
+			kind: form.kind,
+			year: Number(form.year)
+		};
 		const id = await run(async () => {
 			if (!event) return (await client.mutate.createEvent({ __args: args, id: true })).id;
 			await client.mutate.updateEvent({ __args: { id: event.id, ...args } });
@@ -87,8 +122,21 @@
 	}
 
 	async function remove(event: Event) {
-		if (!(await confirmDialog({ title: `„${eventLabel(event)}“ mit allen Tagen, Orten und Gruppen löschen?`, text: 'Ist sie die letzte ihres Jahrgangs, verschwinden auch dessen Personen.', confirmLabel: 'Löschen', danger: true }))) return;
-		if (!(await run(async () => (await client.mutate.deleteEvent({ __args: { id: event.id } }), true)))) return;
+		if (
+			!(await confirmDialog({
+				title: `„${eventLabel(event)}“ mit allen Tagen, Orten und Gruppen löschen?`,
+				text: 'Ist sie die letzte ihres Jahrgangs, verschwinden auch dessen Personen.',
+				confirmLabel: 'Löschen',
+				danger: true
+			}))
+		)
+			return;
+		if (
+			!(await run(
+				async () => (await client.mutate.deleteEvent({ __args: { id: event.id } }), true)
+			))
+		)
+			return;
 		close();
 		if (selectedId === event.id) selectedId = null;
 		await reload();
@@ -99,26 +147,56 @@
 	<div class="border-base-300 flex items-center justify-between gap-4 border-b pb-3">
 		<h2 class="text-primary text-xl leading-none font-light">Veranstaltungen</h2>
 		{#if canCreate}
-			<button class="btn btn-sm {events.length ? 'btn-outline' : 'btn-primary'}" onclick={() => open(null)}><i class="fa-solid fa-plus" aria-hidden="true"></i> Veranstaltung</button>
+			<button
+				class="btn btn-sm {events.length ? 'btn-outline' : 'btn-primary'}"
+				onclick={() => open(null)}
+			>
+				<i class="fa-solid fa-plus" aria-hidden="true"></i> Veranstaltung
+			</button>
 		{/if}
 	</div>
 	{#if !events.length}
-		<p class="bg-base-200 p-6">Noch keine Veranstaltung. {canCreate ? 'Lege die erste an, danach kannst du einen Masterplan importieren.' : ''}</p>
+		<p class="bg-base-200 p-6">
+			Noch keine Veranstaltung. {canCreate
+				? 'Lege die erste an, danach kannst du einen Masterplan importieren.'
+				: ''}
+		</p>
 	{/if}
 	<div class="grid gap-x-10 gap-y-5 sm:grid-cols-2 2xl:grid-cols-3">
 		{#each editions as list (list[0].editionId)}
 			<div data-project={list[0].project} class="flex flex-col">
-				<h3 class="mb-1 flex items-center gap-2 font-bold"><span aria-hidden="true" class="bg-accent h-2 w-7 rounded-full"></span>{editionLabel(list[0])}</h3>
+				<h3 class="mb-1 flex items-center gap-2 font-bold">
+					<span aria-hidden="true" class="bg-accent h-2 w-7 rounded-full"></span>{editionLabel(
+						list[0]
+					)}
+				</h3>
 				<ul>
 					{#each list as e (e.id)}
-						<li class="border-base-300/70 flex min-h-10 items-center gap-3 border-b {form?.event?.id === e.id ? 'bg-base-200' : ''}">
+						<li
+							class="border-base-300/70 flex min-h-10 items-center gap-3 border-b {form?.event
+								?.id === e.id
+								? 'bg-base-200'
+								: ''}"
+						>
 							<span class="min-w-0 flex-1 truncate">{e.name?.trim() || kindName(e)}</span>
 							{#if e.id === selectedId}
 								<span class="text-base-content/70 text-sm">ausgewählt</span>
 							{:else}
-								<button class="btn btn-ghost btn-xs" onclick={async () => (await leavePanel()) && (selectedId = e.id)} aria-label="{eventLabel(e)} auswählen">Auswählen</button>
+								<button
+									class="btn btn-ghost btn-xs"
+									onclick={async () => (await leavePanel()) && (selectedId = e.id)}
+									aria-label="{eventLabel(e)} auswählen"
+								>
+									Auswählen
+								</button>
 							{/if}
-							{#if canEdit(e.id)}<button class="btn btn-ghost btn-xs" onclick={() => open(e)} aria-label="{eventLabel(e)} bearbeiten">Bearbeiten</button>{/if}
+							{#if canEdit(e.id)}<button
+									class="btn btn-ghost btn-xs"
+									onclick={() => open(e)}
+									aria-label="{eventLabel(e)} bearbeiten"
+								>
+									Bearbeiten
+								</button>{/if}
 						</li>
 					{/each}
 				</ul>
@@ -129,7 +207,11 @@
 
 {#if form}
 	{#key form.event?.id}
-		<SidePanel title={form.event ? eventLabel(form.event) : 'Neue Veranstaltung'} {dirty} onClose={close}>
+		<SidePanel
+			title={form.event ? eventLabel(form.event) : 'Neue Veranstaltung'}
+			{dirty}
+			onClose={close}
+		>
 			{#if error}<p class="bg-error/15 px-4 py-3 text-sm" role="alert">{error}</p>{/if}
 			<label class="flex flex-col gap-1">
 				<span class="text-sm font-bold">Projekt</span>
@@ -151,15 +233,37 @@
 				</label>
 			</div>
 			<label class="flex flex-col gap-1">
-				<span class="text-sm font-bold">Eigener Name <span class="text-base-content/70 font-normal">(optional)</span></span>
-				<input class="input w-full" placeholder={eventLabel({ project: form.project, kind: form.kind, year: Number(form.year) || 0, name: null })} bind:value={form.name} />
+				<span class="text-sm font-bold">
+					Eigener Name <span class="text-base-content/70 font-normal">(optional)</span>
+				</span>
+				<input
+					class="input w-full"
+					placeholder={eventLabel({
+						project: form.project,
+						kind: form.kind,
+						year: Number(form.year) || 0,
+						name: null
+					})}
+					bind:value={form.name}
+				/>
 			</label>
 			{#if form.event}
-				<p class="text-base-content/70 text-sm">Projekt und Jahrgang lassen sich nur ändern, solange die Veranstaltung die einzige ihres Jahrgangs ist.</p>
+				<p class="text-base-content/70 text-sm">
+					Projekt und Jahrgang lassen sich nur ändern, solange die Veranstaltung die einzige ihres
+					Jahrgangs ist.
+				</p>
 			{/if}
 			{#snippet footer()}
-				{#if form?.event}<button class="btn btn-ghost btn-sm text-danger" onclick={() => remove(form!.event!)} disabled={saving}>Löschen</button>{/if}
-				<button class="btn btn-primary ml-auto" onclick={save} disabled={saving}>{form?.event ? 'Speichern' : 'Anlegen'}</button>
+				{#if form?.event}<button
+						class="btn btn-ghost btn-sm text-danger"
+						onclick={() => remove(form!.event!)}
+						disabled={saving}
+					>
+						Löschen
+					</button>{/if}
+				<button class="btn btn-primary ml-auto" onclick={save} disabled={saving}>
+					{form?.event ? 'Speichern' : 'Anlegen'}
+				</button>
 			{/snippet}
 		</SidePanel>
 	{/key}

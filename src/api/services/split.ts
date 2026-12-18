@@ -10,37 +10,74 @@ import { renumberSplit, touchItem } from './schedule';
 
 const { scheduleAssignments, scheduleItems, vehicles } = schema;
 
-export async function splitTrip(itemId: number, parts: SplitPart[], by: string | null): Promise<number[]> {
-	if (!Array.isArray(parts) || parts.length < 2) error(400, 'Zum Aufteilen braucht es mindestens zwei Fahrzeuge.');
+export async function splitTrip(
+	itemId: number,
+	parts: SplitPart[],
+	by: string | null
+): Promise<number[]> {
+	if (!Array.isArray(parts) || parts.length < 2)
+		error(400, 'Zum Aufteilen braucht es mindestens zwei Fahrzeuge.');
 	return db.transaction(async (tx) => {
-		const [row] = await tx.select().from(scheduleItems).where(eq(scheduleItems.id, itemId)).for('update');
+		const [row] = await tx
+			.select()
+			.from(scheduleItems)
+			.where(eq(scheduleItems.id, itemId))
+			.for('update');
 		if (!row?.fromLocationId) error(400, 'Nur Shuttle-Fahrten lassen sich aufteilen.');
-		const assigned = await tx.select().from(scheduleAssignments).where(eq(scheduleAssignments.itemId, itemId));
+		const assigned = await tx
+			.select()
+			.from(scheduleAssignments)
+			.where(eq(scheduleAssignments.itemId, itemId));
 		// Jede eingeteilte Person genau einmal, Fahrer*innen fahren mit, Fahrzeuge aus derselben Veranstaltung
 		const all = parts.flatMap((p) => p.personIds);
-		if (all.length !== assigned.length || new Set(all).size !== all.length || !assigned.every((a) => all.includes(a.personId)))
+		if (
+			all.length !== assigned.length ||
+			new Set(all).size !== all.length ||
+			!assigned.every((a) => all.includes(a.personId))
+		)
 			error(409, 'Die Einteilung hat sich inzwischen geändert. Bitte neu öffnen.');
-		if (parts.some((p) => p.driverIds.some((d) => !p.personIds.includes(d)))) error(400, 'Wer fährt, muss im Fahrzeug sitzen.');
+		if (parts.some((p) => p.driverIds.some((d) => !p.personIds.includes(d))))
+			error(400, 'Wer fährt, muss im Fahrzeug sitzen.');
 		const vehicleIds = parts.map((p) => p.vehicleId);
 		if (new Set(vehicleIds).size !== vehicleIds.length) error(400, 'Jedes Fahrzeug nur einmal.');
-		const own = await tx.select({ id: vehicles.id }).from(vehicles).where(and(inArray(vehicles.id, vehicleIds), eq(vehicles.eventId, row.eventId)));
+		const own = await tx
+			.select({ id: vehicles.id })
+			.from(vehicles)
+			.where(and(inArray(vehicles.id, vehicleIds), eq(vehicles.eventId, row.eventId)));
 		if (own.length !== vehicleIds.length) error(400, 'Fahrzeug nicht in dieser Veranstaltung.');
 
 		const splitId = row.splitId ?? row.id;
 		const ids: number[] = [];
 		for (const [n, part] of parts.entries()) {
 			let id = row.id;
-			if (n === 0) await tx.update(scheduleItems).set({ vehicleId: part.vehicleId, splitId }).where(eq(scheduleItems.id, id));
+			if (n === 0)
+				await tx
+					.update(scheduleItems)
+					.set({ vehicleId: part.vehicleId, splitId })
+					.where(eq(scheduleItems.id, id));
 			else {
 				// Kopie ohne Status: die neue Teilfahrt ist noch nicht losgefahren
 				const { id: _id, ...copy } = row;
 				[{ id }] = await tx
 					.insert(scheduleItems)
-					.values({ ...copy, title: splitBase(row.title), vehicleId: part.vehicleId, splitId, departedAt: null, departedBy: null, arrivedAt: null, arrivedBy: null, delayMinutes: 0 })
+					.values({
+						...copy,
+						title: splitBase(row.title),
+						vehicleId: part.vehicleId,
+						splitId,
+						departedAt: null,
+						departedBy: null,
+						arrivedAt: null,
+						arrivedBy: null,
+						delayMinutes: 0
+					})
 					.returning({ id: scheduleItems.id });
 			}
 			for (const p of part.personIds)
-				await tx.update(scheduleAssignments).set({ itemId: id, driver: part.driverIds.includes(p) }).where(and(eq(scheduleAssignments.itemId, row.id), eq(scheduleAssignments.personId, p)));
+				await tx
+					.update(scheduleAssignments)
+					.set({ itemId: id, driver: part.driverIds.includes(p) })
+					.where(and(eq(scheduleAssignments.itemId, row.id), eq(scheduleAssignments.personId, p)));
 			await touchItem(id, by, tx);
 			ids.push(id);
 		}
@@ -50,26 +87,45 @@ export async function splitTrip(itemId: number, parts: SplitPart[], by: string |
 }
 
 // Änderungen einer Teilfahrt für die anderen übernehmen. shift: Minuten, um die sich deren Zeiten verschieben.
-export async function syncSplit(itemId: number, fields: SplitField[], shift: number, by: string | null): Promise<void> {
+export async function syncSplit(
+	itemId: number,
+	fields: SplitField[],
+	shift: number,
+	by: string | null
+): Promise<void> {
 	await db.transaction(async (tx) => {
 		const [row] = await tx.select().from(scheduleItems).where(eq(scheduleItems.id, itemId));
 		if (!row?.splitId) error(400, 'Diese Fahrt ist nicht aufgeteilt.');
-		const others = await tx.select().from(scheduleItems).where(and(eq(scheduleItems.splitId, row.splitId), sql`${scheduleItems.id} <> ${itemId}`));
+		const others = await tx
+			.select()
+			.from(scheduleItems)
+			.where(and(eq(scheduleItems.splitId, row.splitId), sql`${scheduleItems.id} <> ${itemId}`));
 		// Verschieben bleibt am selben Tag: über Mitternacht wird abgelehnt statt still umgebrochen
 		const move = (t: string | null) => {
 			const m = parseMinutes(t);
 			if (m == null) return null;
-			if (m + shift < 0 || m + shift >= 1440) error(400, 'Die Verschiebung ginge bei einer Teilfahrt über Mitternacht. Bitte dort von Hand ändern.');
+			if (m + shift < 0 || m + shift >= 1440)
+				error(
+					400,
+					'Die Verschiebung ginge bei einer Teilfahrt über Mitternacht. Bitte dort von Hand ändern.'
+				);
 			return formatMinutes(m + shift);
 		};
 		for (const o of others) {
 			await tx
 				.update(scheduleItems)
 				.set({
-					...(fields.includes('route') && { fromLocationId: row.fromLocationId, locationId: row.locationId }),
+					...(fields.includes('route') && {
+						fromLocationId: row.fromLocationId,
+						locationId: row.locationId
+					}),
 					...(fields.includes('title') && { title: splitBase(row.title) }),
 					...(fields.includes('time') && shift && { time: move(o.time), endTime: move(o.endTime) }),
-					...(fields.includes('more') && { teamInfo: row.teamInfo, shuttleDetail: row.shuttleDetail, timeNote: row.timeNote })
+					...(fields.includes('more') && {
+						teamInfo: row.teamInfo,
+						shuttleDetail: row.shuttleDetail,
+						timeNote: row.timeNote
+					})
 				})
 				.where(eq(scheduleItems.id, o.id));
 			await touchItem(o.id, by, tx);

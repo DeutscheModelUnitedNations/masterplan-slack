@@ -102,7 +102,7 @@ anklicken; `admin@dev.test` ist Global Admin, die übrigen über die Ansicht
   gilt dann für VBT, Konferenz und EPL-WE gleichermaßen). `….edit` schließt `….read` ein,
   `slack.send_live` schließt `slack.send_test` ein, `shuttles.edit` schließt
   `shuttles.read` ein. Beim ersten Start werden die
-  Startrollen *Planung*, *Versand* und *Lesen* angelegt; danach frei editierbar.
+  Startrollen _Planung_, _Versand_ und _Lesen_ angelegt; danach frei editierbar.
 - Rollen ändern darf nur, wer `roles.manage` für alle Veranstaltungen hat;
   zuweisen auch, wer es nur für einen Jahrgang hat – und niemand kann Berechtigungen
   vergeben, die er/sie im jeweiligen Geltungsbereich nicht selbst hat.
@@ -131,6 +131,7 @@ per Klick übernimmt. Der Filter „Ohne E-Mail“ zeigt, wem noch eine Adresse 
 ## Funktionen im Detail
 
 ### Zuordnung zu Slack
+
 Ist bei einer Person eine E-Mail hinterlegt und gibt es dazu ein Slack-Konto, geht die Nachricht
 **immer dorthin** (braucht den Scope `users:read.email`). Weicht der Slack-Name stark ab (< 75 %
 Ähnlichkeit), erscheint eine Warnung, weil dann vermutlich die falsche Adresse hinterlegt ist.
@@ -138,6 +139,7 @@ Nur ohne Treffer per E-Mail zählt der Name. Gesendet wird an die Slack-ID; habe
 denselben Namen, steht in der Auswahl die E-Mail dahinter.
 
 ### Intelligenter Namens-Abgleich (Slack)
+
 Die Zuordnung Personen-Name → Slack-Konto läuft über einen normalisierten,
 token-sortierten **Jaro-Winkler-Vergleich** kombiniert mit einer
 Token-Überschneidung. Damit werden zuverlässig erkannt: vertauschte
@@ -155,6 +157,7 @@ Das Slack-Konto lässt sich pro Person über ein durchsuchbares Feld
 manuell korrigieren.
 
 ### Nachrichten prüfen
+
 Jede Person ist eine Zeile mit Slack-Konto und Treffergüte; aufgeklappt zeigt sie die
 Nachricht als Klartext und das Feld für das Slack-Konto. Das Häkchen schließt sie vom Versand aus.
 Filter zeigen nur, was Aufmerksamkeit braucht: **Zuordnung prüfen**, **Leerer Tag**,
@@ -162,18 +165,21 @@ Filter zeigen nur, was Aufmerksamkeit braucht: **Zuordnung prüfen**, **Leerer T
 einem Wechsel verworfen.
 
 ### Umgang mit leeren Zeitplänen
+
 Personen ohne einen einzigen Programmpunkt werden mit dem Hinweis
 **„Leerer Tag“** markiert, aber nicht automatisch entfernt. Über den
 Button **„Leere Tage ausschließen“** lassen sich alle leeren mit einem
 Klick vom Versand ausnehmen.
 
 ### Planungsmodus pro Tag
+
 Im Ablaufplan lässt sich jeder Tag in den **Planungsmodus** schalten (`schedule.edit`). Dann sieht
 ihn nur das Orga-Team (alle mit Rolle für den Ablaufplan), in **„Mein Plan“** fehlt er für alle.
 Außerdem gibt es für ihn keinen echten Slack-Versand, keine automatischen Fahrt-Nachrichten und
 keine Meldungen an den Orga-Channel; der Test-Channel geht weiter. Ein Import, der den Tag ersetzt, behält den Modus.
 
 ### Termine und Hinweise
+
 Ein Programmpunkt ist ein **Termin** (man muss da sein) oder ein **Hinweis** (nur zur Info, z.B.
 „Ballkleidung einpacken“). Hinweise lösen keine Warnungen aus, „Jetzt / Als Nächstes“ überspringt
 sie, und in der Slack-Nachricht steht „Hinweis:“ davor. Shuttles sind immer Termine. In Excel
@@ -183,17 +189,20 @@ Sind Personen zur gleichen Zeit für zwei Termine eingeteilt, melden Lagebild un
 **Doppelbelegung**, eine Meldung pro Paar von Terminen. Gewollte Überschneidungen lassen sich stummschalten.
 
 ### Team-Info
+
 Ist bei einem Programmpunkt **Team-Info** eingeschaltet, sehen alle Eingeteilten, wer noch dabei
 ist: in der Slack-Nachricht und in „Mein Plan“. Ohne Team-Info liefert der Server dort keine Namen;
 nur bei Shuttles steht immer dabei, wer fährt.
 
 ### Gleichzeitig bearbeiten
+
 Hat jemand einen Programmpunkt gespeichert, während er bei dir offen war, wird deine Version nicht
 einfach darübergeschrieben: Die Leiste zeigt, wer wann was geändert hat. **„Meine Änderungen
 trotzdem speichern“** übernimmt nur, was du geändert hast; **„Deren Stand laden“** verwirft deine
 Eingaben. Gespeichert wird nur die letzte Änderung je Punkt, es gibt keinen Verlauf.
 
 ### Nur Änderungen versenden
+
 Die App merkt sich pro Person und Tag, welcher Plan zuletzt verschickt wurde. Mit
 **„Nur Änderungen“** entstehen nur Nachrichten für Personen,
 deren Plan sich seitdem geändert hat (Uhrzeit, Programmpunkt, Ort, Fahrer\*innen, neu,
@@ -202,11 +211,13 @@ Wer noch nie etwas bekommen hat, bekommt den ganzen Plan. Test-Channel und echte
 haben getrennte Stände: Ein Test ändert nichts daran, was die Personen selbst noch bekommen.
 
 ### Sicherheitsabfrage vor echtem Versand
+
 Das Ziel steht unten neben dem Senden-Knopf. Voreingestellt ist **„Test-Channel“**; bei
 **„Direktnachrichten“** erscheint vor dem Versand eine **Bestätigungsabfrage** mit Übersicht (Anzahl sicherer,
 unsicherer, schlechter Treffer und leerer Zeitpläne).
 
 ### Mehrere Workspaces
+
 Die App kennt drei Slack-Workspaces: **MUNBW**, **MUN-SH** und **DMUN**, jeweils
 mit eigenem Token und Test-Channel. Welcher gilt, folgt dem Projekt der
 gewählten Veranstaltung – pro Anfrage, es gibt keinen serverweiten „aktuellen“
@@ -215,6 +226,7 @@ zum nächsten Wechsel der Veranstaltung. Die Slack-Funktionen brauchen
 `slack.send_test`, echter Versand `slack.send_live` für die Veranstaltung.
 
 ### Locations mit Karte
+
 Locations haben einen Namen und optional eine Koordinate (Adresse suchen oder Klick
 auf die Karte, auch nachträglich). Ist ein Programmpunkt mit einer Location verknüpft,
 sehen sowohl Admins (im Editor) als auch die betroffenen Personen (im
@@ -228,6 +240,7 @@ sichtbar (Reichweite) als der Ort, in dem er liegt. Im Excel-Blatt „Orte“ st
 der übergeordnete Ort in der Spalte „Übergeordnet“.
 
 ### Shuttles & Lagebild
+
 Ein **Shuttle** ist ein Programmpunkt mit Startort (Art „Shuttle“ beim
 Bearbeiten: Start und Ziel). Eingeteilt werden Mitfahrende und ein oder mehrere
 **Fahrer\*innen** (Lenkrad-Symbol); der Editor zählt live mit und markiert
@@ -243,6 +256,7 @@ Fahrer\*innen ziehen mit um wie Mitfahrende (Leerfahrten als eigenes Shuttle).
 Das **Lagebild** (`shuttles.read`) aktualisiert sich bei jeder Änderung sofort (bei getrennter Verbindung
 einmal pro Minute). Die Personensuche (mehrere auswählbar, zeigt gleich den Ort) und die Gruppe filtern alle
 Ansichten und ergänzen sich:
+
 - **Jetzt** – oben ein Bildfahrplan wie bei der Bahn: jeder Ort eine Linie, so dick wie Personen dort sind, jede
   Fahrt eine Schräge. Ziehen zeigt, wer laut Plan zu einer anderen Uhrzeit wo ist. Darunter wer wo ist (mit
   Unterorten), die nächsten Fahrten zum Abhaken und die Warnungen. Andere Tage als heute beginnen im Plan.
@@ -256,6 +270,7 @@ Auch **Ablaufplan** und **„Mein Plan“** laden Änderungen von selbst nach, s
 Verspätungsschwelle, Slack-Nachrichten und Orga-Channel stehen unter „Einstellungen“.
 
 Dazu **Warnungen** (gleiche Ursache bei mehreren Personen = eine Zeile):
+
 - Termin woanders, als die Shuttles die Person hinbringen (geplant, und live
   z.B. nach einem verpassten Shuttle). Ein Ort, der den anderen enthält, zählt
   als gleich.
@@ -316,9 +331,11 @@ der Ablaufplan-Editor. Pro Shuttle legt „Namen in der Slack-Nachricht“ fest,
 Nachricht Fahrer\*innen und Mitfahrende nennt (Standard: beide für alle).
 
 #### Slack-Nachrichten zu Fahrten
+
 Im Lagebild einschaltbar (braucht `shuttles.edit` **und** `slack.send_live`, pro
 Veranstaltung, Standard: aus; „nur Test-Channel“ schickt je Fahrt eine Nachricht
 dorthin). Die Buttons ändern auch im Testbetrieb den echten Masterplan.
+
 - 10 Minuten (einstellbar) vor der Abfahrt bekommen alle Eingeteilten eine
   Direktnachricht mit **Losgefahren**, danach wird daraus **Angekommen**. Beides lässt sich dort auch
   zurücknehmen. Es bleibt
@@ -345,6 +362,7 @@ dorthin). Die Buttons ändern auch im Testbetrieb den echten Masterplan.
 - Fahrten ohne Uhrzeit und Tage ohne Datum lösen nichts aus.
 
 ### Anwesenheit
+
 Jede Person kann beliebig viele Zeiträume haben, in denen sie da ist (von Datum/Uhrzeit bis
 Datum/Uhrzeit, ohne Uhrzeit zählt der ganze Tag). Ohne Eintrag gilt sie als immer da. Pflegen kann
 das, wer `people.edit` hat (im Seitenpanel der Person oder unter „Anwesenheit festlegen“ für mehrere
@@ -365,12 +383,14 @@ importierten Veranstaltung. Punkte an Tagen ohne Datum werden nicht geprüft.
   Beim Import bleibt schon Eingetragenes stehen.
 
 ### Gruppen
+
 Gruppen sind nur ein Zuordnungs-Werkzeug: eine benannte Menge von Personen,
 die sich beim Bearbeiten eines Programmpunkts mit einem Klick komplett
 hinzufügen lässt, statt jede Person einzeln anzuhaken. Einzelne Personen
 lassen sich danach trotzdem noch abwählen.
 
 ### Tage mit Datum
+
 Tage werden als Tabs angezeigt und können optional ein Datum haben. Ist
 ein Tag heute, wird er markiert und beim Öffnen vorausgewählt.
 
@@ -418,6 +438,7 @@ http://localhost:8888/mcp`, dann in Claude Code `/mcp` und über den Mock anmeld
 Dev-Server, `bun run check:redact` die Schwärzung ohne Server.
 
 ### Import & Export (Excel / Google Sheets)
+
 Bestehende Masterpläne lassen sich übernehmen, statt sie abzutippen – im
 gleichen Format wie die bisherigen Google Sheets:
 
@@ -459,7 +480,7 @@ also z.B. als Vorlage für eine neue Veranstaltung wieder importieren
 Mit dem Service-Account geht der Export auch **direkt in ein vorhandenes Google Sheet**: das Sheet
 für `GOOGLEAUTH_EMAIL` mit Bearbeitungszugriff freigeben und den Link einfügen. Nach einer Rückfrage wird
 der **ganze Inhalt ersetzt**. Im Google-Cloud-Projekt des Service-Accounts muss dafür die
-*Google Drive API* eingeschaltet sein.
+_Google Drive API_ eingeschaltet sein.
 
 **Bewusst so:** Es gibt nur einen Service-Account für alle Projekte. Wer `data.import` bzw.
 `data.export` für irgendeine Veranstaltung hat, kann jedes Sheet lesen bzw. überschreiben, das für
@@ -473,11 +494,11 @@ Leute vergeben, Sheets nur so lange wie nötig freigeben und Links nicht herumre
 
 Die App benötigt pro Workspace ein **Bot-Token** (beginnt mit `xoxb-`).
 
-1. **App anlegen** – auf <https://api.slack.com/apps> einloggen, *„Create New
-   App" → „From scratch"*, Namen vergeben, Ziel-Workspace wählen.
+1. **App anlegen** – auf <https://api.slack.com/apps> einloggen, _„Create New
+   App" → „From scratch"_, Namen vergeben, Ziel-Workspace wählen.
 2. **Bot Token Scopes** hinzufügen: `chat:write`, `users:read`,
    `channels:read`, `groups:read`, `im:read`, `mpim:read`, `im:write`.
-3. **App installieren** – *„Install to Workspace"* → *„Allow"*.
+3. **App installieren** – _„Install to Workspace"_ → _„Allow"_.
 4. **Token kopieren** – das **Bot User OAuth Token** in die passende
    Umgebungsvariable eintragen (`SLACK_TOKEN_MUNBW`, `_MUNSH` oder `_DMUN`).
 5. **Bot in den Test-Channel einladen** – `/invite @DeinAppName`, die
@@ -486,16 +507,17 @@ Die App benötigt pro Workspace ein **Bot-Token** (beginnt mit `xoxb-`).
 Für die **Nachrichten zu Fahrten** zusätzlich, je Workspace:
 
 6. Scope `users:read.email` hinzufügen und die App neu installieren.
-7. *Interactivity & Shortcuts* einschalten, Request URL
+7. _Interactivity & Shortcuts_ einschalten, Request URL
    `https://<app>/api/slack/munbw` (bzw. `/munsh`, `/dmun`).
-8. *Basic Information → Signing Secret* als `SLACK_SIGNING_SECRET_MUNBW`
+8. _Basic Information → Signing Secret_ als `SLACK_SIGNING_SECRET_MUNBW`
    (bzw. `_MUNSH`, `_DMUN`) setzen.
 
 **Buttons lokal testen (Socket Mode):** Slack erreicht `localhost` nicht, deshalb
 baut die App die Verbindung selbst auf. Dafür eine **eigene Slack-App** anlegen, nicht
 die produktive: Socket Mode schaltet bei ihr die Request URL ab.
-1. App mit denselben Scopes wie oben anlegen (inkl. `users:read.email`), *Interactivity* einschalten.
-2. *Socket Mode* einschalten, App-Level-Token mit Scope `connections:write` erzeugen (`xapp-…`).
+
+1. App mit denselben Scopes wie oben anlegen (inkl. `users:read.email`), _Interactivity_ einschalten.
+2. _Socket Mode_ einschalten, App-Level-Token mit Scope `connections:write` erzeugen (`xapp-…`).
 3. App installieren und in einen Test-Channel einladen.
 4. In `.env.oidc.local` (nicht im Git) für den passenden Workspace `SLACK_TOKEN_…`,
    `SLACK_APP_TOKEN_…` und `TEST_CHANNEL_…` setzen, dann `bun run dev:oidc` neu starten.
@@ -511,21 +533,21 @@ ausschließlich als Umgebungsvariable setzen.
 
 ## Konfiguration (Umgebungsvariablen)
 
-| Variable | Zweck |
-|----------|-------|
-| `SLACK_TOKEN_MUNBW` / `_MUNSH` / `_DMUN` | Slack-Bot-Token je Workspace |
-| `SLACK_SIGNING_SECRET_MUNBW` / `_MUNSH` / `_DMUN` | Signing Secret je Workspace, für die Buttons in den Nachrichten zu Fahrten |
-| `TEST_CHANNEL_MUNBW` / `_MUNSH` / `_DMUN` | Channel-ID für Testversand je Workspace |
-| `AUTH_PROVIDER` | `oidc` (Standard) oder `google` |
-| `AUTH_OIDC_ISSUER` / `AUTH_OIDC_ID` / `AUTH_OIDC_SECRET` | OIDC-Anbieter |
-| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` / `AUTH_GOOGLE_HOSTED_DOMAIN` | Google-Login, optional auf eine Domain beschränkt |
-| `AUTH_SECRET` | Verschlüsselt das Session-Cookie (z.B. `openssl rand -base64 48`) |
-| `MCP_SECRET` | Schaltet den MCP-Server für KI-Assistenten ein und signiert dessen Tokens (≥ 32 Zeichen; leer = aus) |
-| `ORIGIN` | Öffentliche Adresse der App (hinter einem Proxy wichtig) |
-| `ADMIN_EMAILS` | Kommagetrennte Liste der Global Admins (haben immer alle Berechtigungen) |
-| `DATABASE_URL` | PostgreSQL-Verbindung (`postgres://user:pass@host:port/db`); in `docker-compose.yaml` aus `POSTGRES_PASSWORD` gebaut |
-| `GOOGLEAUTH_EMAIL` / `GOOGLEAUTH_SECRET` | Optional: Service-Account für den Sheets-Import |
-| `TZ` | Zeitzone des Containers (`Europe/Berlin`) |
+| Variable                                                              | Zweck                                                                                                                |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `SLACK_TOKEN_MUNBW` / `_MUNSH` / `_DMUN`                              | Slack-Bot-Token je Workspace                                                                                         |
+| `SLACK_SIGNING_SECRET_MUNBW` / `_MUNSH` / `_DMUN`                     | Signing Secret je Workspace, für die Buttons in den Nachrichten zu Fahrten                                           |
+| `TEST_CHANNEL_MUNBW` / `_MUNSH` / `_DMUN`                             | Channel-ID für Testversand je Workspace                                                                              |
+| `AUTH_PROVIDER`                                                       | `oidc` (Standard) oder `google`                                                                                      |
+| `AUTH_OIDC_ISSUER` / `AUTH_OIDC_ID` / `AUTH_OIDC_SECRET`              | OIDC-Anbieter                                                                                                        |
+| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` / `AUTH_GOOGLE_HOSTED_DOMAIN` | Google-Login, optional auf eine Domain beschränkt                                                                    |
+| `AUTH_SECRET`                                                         | Verschlüsselt das Session-Cookie (z.B. `openssl rand -base64 48`)                                                    |
+| `MCP_SECRET`                                                          | Schaltet den MCP-Server für KI-Assistenten ein und signiert dessen Tokens (≥ 32 Zeichen; leer = aus)                 |
+| `ORIGIN`                                                              | Öffentliche Adresse der App (hinter einem Proxy wichtig)                                                             |
+| `ADMIN_EMAILS`                                                        | Kommagetrennte Liste der Global Admins (haben immer alle Berechtigungen)                                             |
+| `DATABASE_URL`                                                        | PostgreSQL-Verbindung (`postgres://user:pass@host:port/db`); in `docker-compose.yaml` aus `POSTGRES_PASSWORD` gebaut |
+| `GOOGLEAUTH_EMAIL` / `GOOGLEAUTH_SECRET`                              | Optional: Service-Account für den Sheets-Import                                                                      |
+| `TZ`                                                                  | Zeitzone des Containers (`Europe/Berlin`)                                                                            |
 
 ---
 
@@ -593,5 +615,5 @@ xlsx-Export (`/api/export`) sind normale HTTP-Routen.
 
 ---
 
-*Ursprünglich als R-/Shiny-Anwendung von Maximilian Ilzhöfer für DMUN e.V.,
-seither auf SvelteKit/PostgreSQL portiert.*
+_Ursprünglich als R-/Shiny-Anwendung von Maximilian Ilzhöfer für DMUN e.V.,
+seither auf SvelteKit/PostgreSQL portiert._

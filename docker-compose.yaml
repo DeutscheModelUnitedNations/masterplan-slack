@@ -40,7 +40,7 @@ services:
       - POSTGRES_USER=masterplan
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U masterplan"]
+      test: ['CMD-SHELL', 'pg_isready -U masterplan']
       interval: 5s
       retries: 10
     volumes:

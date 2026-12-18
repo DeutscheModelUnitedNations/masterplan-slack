@@ -11,7 +11,19 @@ export interface RawSheet {
 
 export type SheetRole = 'day' | 'groups' | 'locations' | 'people' | 'ignore';
 
-export const HEAD_FIELDS = ['time', 'endTime', 'timeNote', 'title', 'from', 'location', 'shuttleDetail', 'teamInfo', 'date', 'dayLabel', 'group'] as const;
+export const HEAD_FIELDS = [
+	'time',
+	'endTime',
+	'timeNote',
+	'title',
+	'from',
+	'location',
+	'shuttleDetail',
+	'teamInfo',
+	'date',
+	'dayLabel',
+	'group'
+] as const;
 export type HeadField = (typeof HEAD_FIELDS)[number];
 
 export const HEAD_FIELD_LABELS: Record<HeadField, string> = {
@@ -130,9 +142,15 @@ export function guessHeaderRow(rows: string[][]): number {
 	return Math.max(0, idx);
 }
 
-export function guessDayMapping(sheet: RawSheet, headerRow = guessHeaderRow(sheet.rows)): DaySheetMapping {
+export function guessDayMapping(
+	sheet: RawSheet,
+	headerRow = guessHeaderRow(sheet.rows)
+): DaySheetMapping {
 	const header = sheet.rows[headerRow] ?? [];
-	const columns = Object.fromEntries(HEAD_FIELDS.map((f) => [f, null])) as Record<HeadField, number | null>;
+	const columns = Object.fromEntries(HEAD_FIELDS.map((f) => [f, null])) as Record<
+		HeadField,
+		number | null
+	>;
 	header.forEach((cell, i) => {
 		const n = norm(cell);
 		if (!n) return;
@@ -165,7 +183,13 @@ export function guessDayMapping(sheet: RawSheet, headerRow = guessHeaderRow(shee
 		headerRow,
 		columns,
 		firstPersonCol,
-		label: (columns.dayLabel != null && sheet.rows.slice(headerRow + 1).map((r) => (r[columns.dayLabel!] ?? '').trim()).find(Boolean)) || sheet.name,
+		label:
+			(columns.dayLabel != null &&
+				sheet.rows
+					.slice(headerRow + 1)
+					.map((r) => (r[columns.dayLabel!] ?? '').trim())
+					.find(Boolean)) ||
+			sheet.name,
 		date: parseDate(sheet.name) ?? firstDateInColumn(sheet, headerRow, columns.date) ?? ''
 	};
 }
@@ -203,7 +227,11 @@ function hhmm(h: number, m: number): string | null {
 
 // "09:00", "9.00 Uhr", "15,45", "09:00 - 10:30", "9-10 Uhr", 0.375 (Tagesbruchteil).
 // "-", "–", "." heißen "keine Zeit"; anderer Text ("danach", "open end") wird zum Hinweis.
-export function parseTimeRange(raw: string): { time: string | null; endTime: string | null; note: string | null } {
+export function parseTimeRange(raw: string): {
+	time: string | null;
+	endTime: string | null;
+	note: string | null;
+} {
 	const s = raw.trim().replace(/^\d{4}-\d{2}-\d{2}\s*/, '');
 	if (!s || /^[-–.]+$/.test(s)) return { time: null, endTime: null, note: null };
 
@@ -214,13 +242,21 @@ export function parseTimeRange(raw: string): { time: string | null; endTime: str
 		return time ? { time, endTime: null, note: null } : { time: null, endTime: null, note: s };
 	}
 
-	const times = [...s.matchAll(/(\d{1,2})[:.,](\d{2})(?!\d)/g)].map((m) => hhmm(Number(m[1]), Number(m[2])));
+	const times = [...s.matchAll(/(\d{1,2})[:.,](\d{2})(?!\d)/g)].map((m) =>
+		hhmm(Number(m[1]), Number(m[2]))
+	);
 	// Eine ungültige Angabe ("22:00 - 24:30") bleibt als Hinweis stehen, statt still zu verschwinden.
-	if (times.length > 0) return { time: times[0], endTime: times[1] ?? null, note: times.slice(0, 2).includes(null) ? s : null };
+	if (times.length > 0)
+		return {
+			time: times[0],
+			endTime: times[1] ?? null,
+			note: times.slice(0, 2).includes(null) ? s : null
+		};
 
 	const hours = /^(\d{1,2})\s*(?:uhr)?\s*(?:(?:-|–|bis)\s*(\d{1,2})\s*(?:uhr)?)?$/i.exec(s);
 	const start = hours && hhmm(Number(hours[1]), 0);
-	if (start) return { time: start, endTime: hours[2] ? hhmm(Number(hours[2]), 0) : null, note: null };
+	if (start)
+		return { time: start, endTime: hours[2] ? hhmm(Number(hours[2]), 0) : null, note: null };
 	// Nicht erkannt: als Hinweis behalten, der Kalender zeigt den Punkt dann "ohne Zeit".
 	return { time: null, endTime: null, note: s };
 }
@@ -250,7 +286,10 @@ function emptyish(raw: string | undefined): boolean {
 
 // ---- Blaetter -> Payload ---------------------------------------------------
 
-export function personColumns(sheet: RawSheet, mapping: DaySheetMapping): { col: number; name: string }[] {
+export function personColumns(
+	sheet: RawSheet,
+	mapping: DaySheetMapping
+): { col: number; name: string }[] {
 	if (mapping.firstPersonCol == null) return [];
 	const header = sheet.rows[mapping.headerRow] ?? [];
 	const result: { col: number; name: string }[] = [];
@@ -278,7 +317,12 @@ export function parseLocationsSheet(sheet: RawSheet): ImportPayload['locations']
 	return sheet.rows
 		.slice(headerRow + 1)
 		.filter((r) => (r[0] ?? '').trim())
-		.map((r) => ({ name: r[0].trim(), lat: coord(r[1]), lng: coord(r[2]), parent: (r[3] ?? '').trim() || null }));
+		.map((r) => ({
+			name: r[0].trim(),
+			lat: coord(r[1]),
+			lng: coord(r[2]),
+			parent: (r[3] ?? '').trim() || null
+		}));
 }
 
 export function parsePeopleSheet(sheet: RawSheet): ImportPayload['people'] {
@@ -287,7 +331,11 @@ export function parsePeopleSheet(sheet: RawSheet): ImportPayload['people'] {
 	return sheet.rows
 		.slice(headerRow + 1)
 		.filter((r) => (r[0] ?? '').trim())
-		.map((r) => ({ name: r[0].trim(), email: (r[1] ?? '').trim().toLowerCase() || null, presence: (r[presenceCol] ?? '').trim() || null }));
+		.map((r) => ({
+			name: r[0].trim(),
+			email: (r[1] ?? '').trim().toLowerCase() || null,
+			presence: (r[presenceCol] ?? '').trim() || null
+		}));
 }
 
 export function parseDaySheet(
@@ -314,11 +362,19 @@ export function parseDaySheet(
 		const endRaw = cell(row, columns.endTime);
 		const end = endRaw ? parseTimeRange(endRaw) : { time: range.endTime, note: null };
 		const lateStart = range.time === '24:00';
-		const timeNote = [range.note, lateStart ? '24:00' : null, end.note, cell(row, columns.timeNote)].filter(Boolean).join(' · ') || null;
+		const timeNote =
+			[range.note, lateStart ? '24:00' : null, end.note, cell(row, columns.timeNote)]
+				.filter(Boolean)
+				.join(' · ') || null;
 
 		const from = emptyish(cell(row, columns.from)) ? null : cell(row, columns.from);
-		const drivers = from ? persons.filter((p) => isDriver(row[p.col] ?? '')).map((p) => p.name) : [];
-		const people = new Set([...drivers, ...persons.filter((p) => isAssigned(row[p.col] ?? '')).map((p) => p.name)]);
+		const drivers = from
+			? persons.filter((p) => isDriver(row[p.col] ?? '')).map((p) => p.name)
+			: [];
+		const people = new Set([
+			...drivers,
+			...persons.filter((p) => isAssigned(row[p.col] ?? '')).map((p) => p.name)
+		]);
 		// Gruppen-Mapping-Spalte wie im alten Tool: "Vorstand;Presse" oder "Alle".
 		for (const g of splitList(cell(row, columns.group))) {
 			if (norm(g) === 'alle') persons.forEach((p) => people.add(p.name));
@@ -339,5 +395,13 @@ export function parseDaySheet(
 		});
 	}
 
-	return { day: { label: mapping.label.trim() || sheet.name, date: mapping.date || null, hasFrom: columns.from != null, items }, skippedRows };
+	return {
+		day: {
+			label: mapping.label.trim() || sheet.name,
+			date: mapping.date || null,
+			hasFrom: columns.from != null,
+			items
+		},
+		skippedRows
+	};
 }

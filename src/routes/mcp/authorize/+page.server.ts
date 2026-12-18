@@ -16,7 +16,8 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 	const checked = await check(url);
 	if ('fatal' in checked) return { fatal: checked.fatal };
 	const editions = new Map<number, { label: string; project: string }>();
-	for (const e of await usableEvents(locals.access)) editions.set(e.editionId, { label: editionLabel(e), project: e.project });
+	for (const e of await usableEvents(locals.access))
+		editions.set(e.editionId, { label: editionLabel(e), project: e.project });
 	return {
 		client: checked.client.name,
 		returnHost: new URL(checked.request.redirectUri).host || checked.request.redirectUri,
@@ -32,7 +33,15 @@ export const actions: Actions = {
 		const { request: auth } = checked;
 		const allow = (await request.formData()).get('decision') === 'allow';
 		if (!allow || !locals.email || (await usableEvents(locals.access)).length === 0)
-			redirect(303, errorRedirect(auth.redirectUri, auth.state, 'access_denied', 'The user did not connect the assistant.'));
+			redirect(
+				303,
+				errorRedirect(
+					auth.redirectUri,
+					auth.state,
+					'access_denied',
+					'The user did not connect the assistant.'
+				)
+			);
 		redirect(303, issueCode(auth, locals.email));
 	}
 };

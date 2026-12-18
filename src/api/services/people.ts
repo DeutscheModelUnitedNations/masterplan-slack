@@ -23,7 +23,9 @@ export function requireName(name: unknown): string {
 }
 
 function rethrowDuplicate(e: unknown): never {
-	const code = (e as { cause?: { code?: string }; code?: string }).cause?.code ?? (e as { code?: string }).code;
+	const code =
+		(e as { cause?: { code?: string }; code?: string }).cause?.code ??
+		(e as { code?: string }).code;
 	if (code === '23505') error(400, 'Name oder E-Mail gibt es in diesem Jahrgang schon.');
 	throw e;
 }
@@ -35,10 +37,18 @@ export async function listPeople(eventId: number): Promise<Person[]> {
 	return rows.map((p) => ({ ...p, presences: p.presences[eventId] ?? [] }));
 }
 
-export async function createPerson(eventId: number, name: unknown, email: unknown, noDriving = false): Promise<Person> {
+export async function createPerson(
+	eventId: number,
+	name: unknown,
+	email: unknown,
+	noDriving = false
+): Promise<Person> {
 	const { editionId } = await getEvent(eventId);
 	try {
-		const [row] = await db.insert(people).values({ editionId, name: requireName(name), email: normalizeEmail(email), noDriving }).returning();
+		const [row] = await db
+			.insert(people)
+			.values({ editionId, name: requireName(name), email: normalizeEmail(email), noDriving })
+			.returning();
 		return { ...row, presences: [] };
 	} catch (e) {
 		rethrowDuplicate(e);
@@ -46,13 +56,23 @@ export async function createPerson(eventId: number, name: unknown, email: unknow
 }
 
 // noDriving weggelassen: bleibt, wie es ist
-export async function updatePerson(id: number, name: unknown, email: unknown, noDriving?: boolean | null): Promise<void> {
+export async function updatePerson(
+	id: number,
+	name: unknown,
+	email: unknown,
+	noDriving?: boolean | null
+): Promise<void> {
 	try {
 		const next = normalizeEmail(email);
 		await db.transaction(async (tx) => {
-			await tx.update(people).set({ name: requireName(name), email: next, ...(noDriving == null ? {} : { noDriving }) }).where(eq(people.id, id));
+			await tx
+				.update(people)
+				.set({ name: requireName(name), email: next, ...(noDriving == null ? {} : { noDriving }) })
+				.where(eq(people.id, id));
 			// Andere E-Mail = vielleicht eine andere Person: das Kalender-Abo endet, auch wenn die alte zurückkommt.
-			await tx.delete(calendarLinks).where(and(eq(calendarLinks.personId, id), ne(calendarLinks.email, next ?? '')));
+			await tx
+				.delete(calendarLinks)
+				.where(and(eq(calendarLinks.personId, id), ne(calendarLinks.email, next ?? '')));
 		});
 	} catch (e) {
 		rethrowDuplicate(e);
@@ -60,19 +80,29 @@ export async function updatePerson(id: number, name: unknown, email: unknown, no
 }
 
 // Ersetzt die Anwesenheiten aller genannten Personen in einer Veranstaltung; leere Liste = immer da.
-export async function setPresences(personIds: number[], eventId: number, value: unknown, q: Executor = db): Promise<void> {
+export async function setPresences(
+	personIds: number[],
+	eventId: number,
+	value: unknown,
+	q: Executor = db
+): Promise<void> {
 	const presences = readPresences(value);
 	if (!presences) error(400, 'Ungültige Anwesenheit: Das Ende muss nach dem Beginn liegen.');
 	if (!personIds.length) return;
 	const key = String(eventId);
-	const next = presences.length ? sql`${people.presences} || jsonb_build_object(${key}::text, ${JSON.stringify(presences)}::jsonb)` : sql`${people.presences} - ${key}::text`;
+	const next = presences.length
+		? sql`${people.presences} || jsonb_build_object(${key}::text, ${JSON.stringify(presences)}::jsonb)`
+		: sql`${people.presences} - ${key}::text`;
 	await q.update(people).set({ presences: next }).where(inArray(people.id, personIds));
 }
 
 // Steht genau diese E-Mail bei der Person? (Eigene Angaben ohne Rolle, wie „Mein Plan“.)
 export async function isOwnPerson(email: string | null, personId: number): Promise<boolean> {
 	if (!email) return false;
-	const [row] = await db.select({ email: people.email }).from(people).where(eq(people.id, personId));
+	const [row] = await db
+		.select({ email: people.email })
+		.from(people)
+		.where(eq(people.id, personId));
 	return row?.email != null && row.email === email.trim().toLowerCase();
 }
 
@@ -83,7 +113,11 @@ export async function deletePerson(id: number): Promise<void> {
 // Einteilungen und Gruppen von source auf target umhängen, source löschen, E-Mail (falls
 // target keine hat) und Anwesenheiten (je Veranstaltung, die target noch nicht hat) übernehmen.
 async function movePerson(q: Executor, sourceId: number, targetId: number): Promise<void> {
-	const rows = await q.select().from(people).where(inArray(people.id, [sourceId, targetId])).for('update');
+	const rows = await q
+		.select()
+		.from(people)
+		.where(inArray(people.id, [sourceId, targetId]))
+		.for('update');
 	const source = rows.find((r) => r.id === sourceId);
 	const target = rows.find((r) => r.id === targetId);
 	if (!source || !target) error(404, 'Person nicht gefunden.');
@@ -104,8 +138,12 @@ async function movePerson(q: Executor, sourceId: number, targetId: number): Prom
 	// Erst löschen, dann die E-Mail übernehmen - sonst kollidiert sie mit dem Unique-Key.
 	await q.delete(people).where(eq(people.id, sourceId));
 	// Je Veranstaltung: was die Zielperson schon hat, bleibt.
-	await q.update(people).set({ presences: { ...source.presences, ...target.presences } }).where(eq(people.id, targetId));
-	if (!target.email && source.email) await q.update(people).set({ email: source.email }).where(eq(people.id, targetId));
+	await q
+		.update(people)
+		.set({ presences: { ...source.presences, ...target.presences } })
+		.where(eq(people.id, targetId));
+	if (!target.email && source.email)
+		await q.update(people).set({ email: source.email }).where(eq(people.id, targetId));
 }
 
 // Doppelt angelegte Person (z.B. Tippfehler im Import) in eine andere desselben Jahrgangs
@@ -118,13 +156,17 @@ export async function mergePerson(sourceId: number, targetId: number): Promise<v
 // Alle Veranstaltungen, in deren Jahrgang eine Person mit genau dieser, explizit hinterlegten
 // E-Mail steht - neuester Jahrgang zuerst. Bewusst kein Raten über das Namensschema: ein falscher
 // Treffer würde fremde Zeitpläne aller Jahrgänge offenlegen. Ohne hinterlegte E-Mail kein Zugriff.
-export async function findPeopleForEmail(email: string): Promise<{ person: Person; event: Event }[]> {
+export async function findPeopleForEmail(
+	email: string
+): Promise<{ person: Person; event: Event }[]> {
 	const normalized = email.trim().toLowerCase();
 	const persons = await db.query.people.findMany({ where: { email: normalized } });
 	if (persons.length === 0) return [];
 	const byEdition = new Map(persons.map((p) => [p.editionId, p]));
-	return (await listEvents()).filter((e) => byEdition.has(e.editionId)).map((event) => {
-		const person = byEdition.get(event.editionId)!;
-		return { person: { ...person, presences: person.presences[event.id] ?? [] }, event };
-	});
+	return (await listEvents())
+		.filter((e) => byEdition.has(e.editionId))
+		.map((event) => {
+			const person = byEdition.get(event.editionId)!;
+			return { person: { ...person, presences: person.presences[event.id] ?? [] }, event };
+		});
 }

@@ -5,9 +5,21 @@ import { schemaBuilder, type ApiContext } from '$api/rumble';
 import { mcpTool } from '$api/mcp/mcpTool';
 import { searchAddress, type GeocodeResult } from '$api/services/geocode';
 import { drivingRoute, validPoint } from '$api/services/routing';
-import { requireOn, requirePermission, requireSameEvent, requireSomewhere } from '$api/services/guard';
+import {
+	requireOn,
+	requirePermission,
+	requireSameEvent,
+	requireSomewhere
+} from '$api/services/guard';
 import { viewerOf } from '$api/services/ownership';
-import { createPerson, deletePerson, isOwnPerson, mergePerson, setPresences, updatePerson } from '$api/services/people';
+import {
+	createPerson,
+	deletePerson,
+	isOwnPerson,
+	mergePerson,
+	setPresences,
+	updatePerson
+} from '$api/services/people';
 import { requirePeopleOfEvent } from '$api/services/shuttles';
 import {
 	createGroup,
@@ -38,10 +50,15 @@ async function visibleIn(eventId: number) {
 }
 
 const byName = { name: 'asc' as const, id: 'asc' as const };
-const readPerson = async (ctx: ApiContext, id: number) => (await ctx.abilities.people.filter('read')).merge({ where: { id } }).query.single;
+const readPerson = async (ctx: ApiContext, id: number) =>
+	(await ctx.abilities.people.filter('read')).merge({ where: { id } }).query.single;
 
 const GeocodeRef = schemaBuilder.objectRef<GeocodeResult>('GeocodeResult').implement({
-	fields: (t) => ({ name: t.exposeString('name'), lat: t.exposeFloat('lat'), lng: t.exposeFloat('lng') })
+	fields: (t) => ({
+		name: t.exposeString('name'),
+		lat: t.exposeFloat('lat'),
+		lng: t.exposeFloat('lng')
+	})
 });
 
 schemaBuilder.queryFields((t) => ({
@@ -51,20 +68,38 @@ schemaBuilder.queryFields((t) => ({
 		args: { eventId: t.arg.int({ required: true }) },
 		resolve: async (query, _root, { eventId }, ctx) => {
 			const { editionId } = await viewerOf(eventId);
-			return db.query.people.findMany(query({ ...(await ctx.abilities.people.filter('read')).merge({ where: { editionId } }).query.many, orderBy: byName }));
+			return db.query.people.findMany(
+				query({
+					...(await ctx.abilities.people.filter('read')).merge({ where: { editionId } }).query.many,
+					orderBy: byName
+				})
+			);
 		}
 	}),
 	locations: t.drizzleField({
 		type: [LocationRef],
 		args: { eventId: t.arg.int({ required: true }) },
 		resolve: async (query, _root, { eventId }, ctx) =>
-			db.query.locations.findMany(query({ ...(await ctx.abilities.locations.filter('read')).merge({ where: await visibleIn(eventId) }).query.many, orderBy: byName }))
+			db.query.locations.findMany(
+				query({
+					...(await ctx.abilities.locations.filter('read')).merge({
+						where: await visibleIn(eventId)
+					}).query.many,
+					orderBy: byName
+				})
+			)
 	}),
 	groups: t.drizzleField({
 		type: [GroupRef],
 		args: { eventId: t.arg.int({ required: true }) },
 		resolve: async (query, _root, { eventId }, ctx) =>
-			db.query.groups.findMany(query({ ...(await ctx.abilities.groups.filter('read')).merge({ where: await visibleIn(eventId) }).query.many, orderBy: byName }))
+			db.query.groups.findMany(
+				query({
+					...(await ctx.abilities.groups.filter('read')).merge({ where: await visibleIn(eventId) })
+						.query.many,
+					orderBy: byName
+				})
+			)
 	}),
 	geocode: t.field({
 		type: [GeocodeRef],
@@ -103,16 +138,28 @@ schemaBuilder.mutationFields((t) => {
 		// ---- Personen ----
 		createPerson: t.drizzleField({
 			type: PersonRef,
-			args: { eventId: id(), name: t.arg.string({ required: true }), email: t.arg.string(), noDriving: t.arg.boolean() },
+			args: {
+				eventId: id(),
+				name: t.arg.string({ required: true }),
+				email: t.arg.string(),
+				noDriving: t.arg.boolean()
+			},
 			resolve: async (query, _root, { eventId, name, email, noDriving }, ctx) => {
 				requirePermission(ctx.access, 'people.edit', eventId);
 				const person = await createPerson(eventId, name, email, Boolean(noDriving));
-				return db.query.people.findFirst(query(await readPerson(ctx, person.id))).then(assertFindFirstExists);
+				return db.query.people
+					.findFirst(query(await readPerson(ctx, person.id)))
+					.then(assertFindFirstExists);
 			}
 		}),
 		updatePerson: t.field({
 			type: 'Boolean',
-			args: { id: id(), name: t.arg.string({ required: true }), email: t.arg.string(), noDriving: t.arg.boolean() },
+			args: {
+				id: id(),
+				name: t.arg.string({ required: true }),
+				email: t.arg.string(),
+				noDriving: t.arg.boolean()
+			},
 			resolve: async (_root, args, ctx) => {
 				await requireOn(ctx.access, 'people.edit', 'person', args.id);
 				return done(updatePerson(args.id, args.name, args.email, args.noDriving));
@@ -121,13 +168,22 @@ schemaBuilder.mutationFields((t) => {
 		// presences: Presence[] ($lib/presence), ersetzt die bisherigen in dieser Veranstaltung. Die eigenen
 		// darf jede Person selbst setzen.
 		setPresences: t.field({
-			extensions: mcpTool({ textArguments: ['presences'], description: 'Sets when the people are present at this event: presences is a list of { from: "YYYY-MM-DD HH:MM", to: "YYYY-MM-DD HH:MM" } (empty list = always present), replacing what was there.' }),
+			extensions: mcpTool({
+				textArguments: ['presences'],
+				description:
+					'Sets when the people are present at this event: presences is a list of { from: "YYYY-MM-DD HH:MM", to: "YYYY-MM-DD HH:MM" } (empty list = always present), replacing what was there.'
+			}),
 			type: 'Boolean',
-			args: { personIds: t.arg.intList({ required: true }), eventId: t.arg.int({ required: true }), presences: t.arg({ type: 'JSON', required: true }) },
+			args: {
+				personIds: t.arg.intList({ required: true }),
+				eventId: t.arg.int({ required: true }),
+				presences: t.arg({ type: 'JSON', required: true })
+			},
 			resolve: async (_root, { personIds, eventId, presences }, ctx) => {
 				const ids = [...new Set(personIds)];
 				if (!ids.length) return true;
-				if (ids.length > 1 || !(await isOwnPerson(ctx.email, ids[0]))) requirePermission(ctx.access, 'people.edit', eventId);
+				if (ids.length > 1 || !(await isOwnPerson(ctx.email, ids[0])))
+					requirePermission(ctx.access, 'people.edit', eventId);
 				await requirePeopleOfEvent(ids, eventId);
 				return done(setPresences(ids, eventId, presences));
 			}
@@ -155,19 +211,36 @@ schemaBuilder.mutationFields((t) => {
 		createLocation: t.drizzleField({
 			extensions: mcpTool({ textArguments: ['name', 'address'] }),
 			type: LocationRef,
-			args: { eventId: id(), name: t.arg.string({ required: true }), lat: t.arg.float(), lng: t.arg.float(), address: t.arg.string() },
+			args: {
+				eventId: id(),
+				name: t.arg.string({ required: true }),
+				lat: t.arg.float(),
+				lng: t.arg.float(),
+				address: t.arg.string()
+			},
 			resolve: async (query, _root, { eventId, ...input }, ctx) => {
 				requirePermission(ctx.access, 'locations.edit', eventId);
 				const location = await createLocation(eventId, input);
 				return db.query.locations
-					.findFirst(query((await ctx.abilities.locations.filter('read')).merge({ where: { id: location.id } }).query.single))
+					.findFirst(
+						query(
+							(await ctx.abilities.locations.filter('read')).merge({ where: { id: location.id } })
+								.query.single
+						)
+					)
 					.then(assertFindFirstExists);
 			}
 		}),
 		updateLocation: t.field({
 			extensions: mcpTool({ textArguments: ['name', 'address'] }),
 			type: 'Boolean',
-			args: { id: id(), name: t.arg.string({ required: true }), lat: t.arg.float(), lng: t.arg.float(), address: t.arg.string() },
+			args: {
+				id: id(),
+				name: t.arg.string({ required: true }),
+				lat: t.arg.float(),
+				lng: t.arg.float(),
+				address: t.arg.string()
+			},
 			resolve: async (_root, { id, ...input }, ctx) => {
 				await requireOn(ctx.access, 'locations.edit', 'location', id);
 				return done(updateLocation(id, input));
@@ -212,7 +285,14 @@ schemaBuilder.mutationFields((t) => {
 			resolve: async (query, _root, { eventId, name }, ctx) => {
 				requirePermission(ctx.access, 'groups.edit', eventId);
 				const group = await createGroup(eventId, name);
-				return db.query.groups.findFirst(query((await ctx.abilities.groups.filter('read')).merge({ where: { id: group.id } }).query.single)).then(assertFindFirstExists);
+				return db.query.groups
+					.findFirst(
+						query(
+							(await ctx.abilities.groups.filter('read')).merge({ where: { id: group.id } }).query
+								.single
+						)
+					)
+					.then(assertFindFirstExists);
 			}
 		}),
 		renameGroup: t.field({

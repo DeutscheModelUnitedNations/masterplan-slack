@@ -17,7 +17,10 @@ export default ts.config(
 	},
 	{
 		rules: {
-			'@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+			'@typescript-eslint/no-unused-vars': [
+				'error',
+				{ argsIgnorePattern: '^_', varsIgnorePattern: '^_' }
+			],
 			// Lokale Map/Set/Date in Funktionen und $derived sollen nicht reaktiv sein.
 			'svelte/prefer-svelte-reactivity': 'off',
 			// Die App läuft ohne paths.base, resolve() brächte nichts.

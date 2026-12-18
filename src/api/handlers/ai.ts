@@ -18,7 +18,13 @@ schemaBuilder.queryFields((t) => ({
 		resolve: async (_root, _args, ctx) => {
 			if (!ctx.email) return [];
 			return db
-				.select({ id: mcpGrants.id, client: mcpClients.name, createdAt: mcpGrants.createdAt, lastUsedAt: mcpGrants.lastUsedAt, expiresAt: mcpGrants.expiresAt })
+				.select({
+					id: mcpGrants.id,
+					client: mcpClients.name,
+					createdAt: mcpGrants.createdAt,
+					lastUsedAt: mcpGrants.lastUsedAt,
+					expiresAt: mcpGrants.expiresAt
+				})
 				.from(mcpGrants)
 				.innerJoin(mcpClients, eq(mcpClients.id, mcpGrants.clientId))
 				.where(and(eq(mcpGrants.email, ctx.email), gt(mcpGrants.expiresAt, new Date())))
@@ -31,12 +37,28 @@ schemaBuilder.queryFields((t) => ({
 		args: { eventId: t.arg.int({ required: true }), all: t.arg.boolean() },
 		resolve: async (_root, { eventId, all }, ctx) => {
 			if (all) requirePermission(ctx.access, 'ai.log', eventId);
-			else if (!can(ctx.access, 'ai.use', eventId) && !can(ctx.access, 'ai.log', eventId)) error(403, 'Dafür fehlt dir die Berechtigung.');
+			else if (!can(ctx.access, 'ai.use', eventId) && !can(ctx.access, 'ai.log', eventId))
+				error(403, 'Dafür fehlt dir die Berechtigung.');
 			const { editionId } = await getEvent(eventId);
 			const rows = await db
-				.select({ id: mcpCalls.id, at: mcpCalls.at, email: mcpCalls.email, client: mcpCalls.client, tool: mcpCalls.tool, arguments: mcpCalls.arguments, outcome: mcpCalls.outcome, message: mcpCalls.message, eventId: mcpCalls.eventId })
+				.select({
+					id: mcpCalls.id,
+					at: mcpCalls.at,
+					email: mcpCalls.email,
+					client: mcpCalls.client,
+					tool: mcpCalls.tool,
+					arguments: mcpCalls.arguments,
+					outcome: mcpCalls.outcome,
+					message: mcpCalls.message,
+					eventId: mcpCalls.eventId
+				})
 				.from(mcpCalls)
-				.where(and(eq(mcpCalls.editionId, editionId), all ? undefined : eq(mcpCalls.email, ctx.email ?? '')))
+				.where(
+					and(
+						eq(mcpCalls.editionId, editionId),
+						all ? undefined : eq(mcpCalls.email, ctx.email ?? '')
+					)
+				)
 				.orderBy(desc(mcpCalls.at))
 				.limit(LOG_LIMIT);
 			return all ? rows : rows.map(({ email: _, ...r }) => r);
@@ -50,7 +72,10 @@ schemaBuilder.mutationFields((t) => ({
 		type: 'Boolean',
 		args: { id: t.arg.int({ required: true }) },
 		resolve: async (_root, { id }, ctx) => {
-			const gone = await db.delete(mcpGrants).where(and(eq(mcpGrants.id, id), eq(mcpGrants.email, ctx.email ?? ''))).returning({ id: mcpGrants.id });
+			const gone = await db
+				.delete(mcpGrants)
+				.where(and(eq(mcpGrants.id, id), eq(mcpGrants.email, ctx.email ?? '')))
+				.returning({ id: mcpGrants.id });
 			if (!gone.length) error(404, 'Diese Verbindung gibt es nicht (mehr).');
 			return true;
 		}

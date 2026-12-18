@@ -20,7 +20,11 @@ export function parsePlan(json: string): PlanRow[] | null {
 		const rows: unknown = JSON.parse(json);
 		if (!Array.isArray(rows) || rows.length > 500) return null;
 		return rows.map((r) => {
-			if (!Number.isInteger(r?.id) || TEXT.some((k) => typeof r[k] !== 'string' || r[k].length > 2000)) throw 0;
+			if (
+				!Number.isInteger(r?.id) ||
+				TEXT.some((k) => typeof r[k] !== 'string' || r[k].length > 2000)
+			)
+				throw 0;
 			return { id: r.id, time: r.time, title: r.title, location: r.location, drivers: r.drivers };
 		});
 	} catch {
@@ -53,7 +57,13 @@ export function planChanges(before: PlanRow[], after: PlanRow[]): string {
 			continue;
 		}
 		const diff = TEXT.filter((k) => prev[k] !== row[k]);
-		if (diff.length) out.push([`Geändert: ${line(row)}`, ...diff.map((k) => `    ${LABEL[k]}: ${row[k] || '–'} statt ${prev[k] || '–'}`)].join('\n'));
+		if (diff.length)
+			out.push(
+				[
+					`Geändert: ${line(row)}`,
+					...diff.map((k) => `    ${LABEL[k]}: ${row[k] || '–'} statt ${prev[k] || '–'}`)
+				].join('\n')
+			);
 	}
 	for (const r of old) out.push(`Entfällt: ${line(r)}`);
 	return out.join('\n');

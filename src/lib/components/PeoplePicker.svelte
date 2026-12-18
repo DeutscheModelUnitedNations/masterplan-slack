@@ -37,8 +37,15 @@
 	// Abwesende immer ganz unten
 	const shown = $derived(
 		people
-			.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()) && (!onlySelected || selected.has(p.id)))
-			.sort((a, b) => Number(availability.get(a.id) === 'away') - Number(availability.get(b.id) === 'away'))
+			.filter(
+				(p) =>
+					p.name.toLowerCase().includes(query.trim().toLowerCase()) &&
+					(!onlySelected || selected.has(p.id))
+			)
+			.sort(
+				(a, b) =>
+					Number(availability.get(a.id) === 'away') - Number(availability.get(b.id) === 'away')
+			)
 	);
 	// Was „Alle“ und die Gruppen anhaken: alle, die nicht die ganze Zeit fehlen.
 	const sets = $derived(
@@ -46,7 +53,12 @@
 			.filter((g) => g.personIds.length)
 			.map((g) => {
 				const there = g.personIds.filter((id) => availability.get(id) !== 'away');
-				return { ...g, there, away: g.personIds.length - there.length, missing: there.filter((id) => !selected.has(id)).length };
+				return {
+					...g,
+					there,
+					away: g.personIds.length - there.length,
+					missing: there.filter((id) => !selected.has(id)).length
+				};
 			})
 	);
 	const setTitle = (s: (typeof sets)[number]) => {
@@ -65,16 +77,29 @@
 
 <div class="flex flex-col gap-3">
 	<div class="flex items-baseline justify-between gap-2">
-		<span class="text-sm font-bold">Personen <span class="text-base-content/70 font-normal" aria-live="polite">{summary ?? `${selected.size} ausgewählt`}</span></span>
+		<span class="text-sm font-bold">
+			Personen <span class="text-base-content/70 font-normal" aria-live="polite">
+				{summary ?? `${selected.size} ausgewählt`}
+			</span>
+		</span>
 		{#if selected.size || onlySelected}
-			<button type="button" class="link link-hover text-primary text-sm" aria-pressed={onlySelected} onclick={() => (onlySelected = !onlySelected)}>
+			<button
+				type="button"
+				class="link link-hover text-primary text-sm"
+				aria-pressed={onlySelected}
+				onclick={() => (onlySelected = !onlySelected)}
+			>
 				{onlySelected ? 'Alle zeigen' : 'Nur ausgewählte'}
 			</button>
 		{/if}
 	</div>
 
 	{#if onSet && !disabled && people.length}
-		<div class="flex flex-wrap gap-1.5" role="group" aria-label="Alle oder eine ganze Gruppe an- oder abwählen">
+		<div
+			class="flex flex-wrap gap-1.5"
+			role="group"
+			aria-label="Alle oder eine ganze Gruppe an- oder abwählen"
+		>
 			{#each sets as s (s.id)}
 				{@const full = s.there.length > 0 && !s.missing}
 				<button
@@ -120,17 +145,34 @@
 			{@const a = availability.get(p.id)}
 			<li class="flex min-w-0 items-center gap-1">
 				<label class="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 text-sm">
-					<input type="checkbox" class="checkbox checkbox-sm checkbox-primary" checked={selected.has(p.id)} {disabled} onchange={() => onToggle(p.id)} />
-					<span class="truncate {a === 'away' ? 'text-base-content/60' : ''}" title={a === 'here' ? p.name : `${p.name}, da: ${presencesLabel(p.presences)}`}>{p.name}</span>
+					<input
+						type="checkbox"
+						class="checkbox checkbox-sm checkbox-primary"
+						checked={selected.has(p.id)}
+						{disabled}
+						onchange={() => onToggle(p.id)}
+					/>
+					<span
+						class="truncate {a === 'away' ? 'text-base-content/60' : ''}"
+						title={a === 'here' ? p.name : `${p.name}, da: ${presencesLabel(p.presences)}`}
+					>
+						{p.name}
+					</span>
 					{#if a === 'away'}<span class="text-base-content/60 text-xs">abwesend</span>{/if}
 					{#if a === 'partly'}
-						<i class="fa-solid fa-clock text-caution text-sm" title="Nur teilweise anwesend: {presencesLabel(p.presences)}" aria-label="Nur teilweise anwesend: {presencesLabel(p.presences)}"></i>
+						<i
+							class="fa-solid fa-clock text-caution text-sm"
+							title="Nur teilweise anwesend: {presencesLabel(p.presences)}"
+							aria-label="Nur teilweise anwesend: {presencesLabel(p.presences)}"
+						></i>
 					{/if}
 				</label>
 				{@render extra?.(p)}
 			</li>
 		{:else}
-			<li class="text-base-content/70 col-span-full py-2 text-sm">{query ? `Niemand heißt „${query}“.` : 'Noch keine Personen.'}</li>
+			<li class="text-base-content/70 col-span-full py-2 text-sm">
+				{query ? `Niemand heißt „${query}“.` : 'Noch keine Personen.'}
+			</li>
 		{/each}
 	</ul>
 </div>

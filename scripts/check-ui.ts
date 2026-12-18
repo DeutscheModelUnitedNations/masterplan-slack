@@ -15,7 +15,11 @@ const wait = (ms = 900) => page.waitForTimeout(ms);
 let failures = 0;
 function check(name: string, ok: boolean, detail?: unknown) {
 	if (!ok) failures++;
-	console.log(ok ? 'ok  ' : 'FEHLER', name, ok || detail === undefined ? '' : String(detail).slice(0, 600));
+	console.log(
+		ok ? 'ok  ' : 'FEHLER',
+		name,
+		ok || detail === undefined ? '' : String(detail).slice(0, 600)
+	);
 }
 
 // Rückfragen der App (dialog.modal) beantworten: true = letzter Knopf, false = erster, Zahl = dieser Knopf
@@ -24,7 +28,10 @@ const questions: string[] = [];
 await page.exposeFunction('__answer', () => answer);
 await page.exposeFunction('__asked', (t: string) => questions.push(t));
 const autoAnswer = () => {
-	const w = window as unknown as { __answer: () => Promise<boolean | number>; __asked: (t: string) => void };
+	const w = window as unknown as {
+		__answer: () => Promise<boolean | number>;
+		__asked: (t: string) => void;
+	};
 	new MutationObserver(() => {
 		const d = document.querySelector<HTMLDialogElement & { done?: boolean }>('dialog.modal[open]');
 		if (!d || d.done) return;
@@ -79,8 +86,15 @@ try {
 
 	const days: Record<string, string> = {};
 	await go('ablauf', `event=${ev}`);
-	for (const [label, date] of [['Aufteilen', '2091-03-13'], ['Leerfahrt', '2091-03-14'], ['Miete', '2091-03-15']]) {
-		await main.getByRole('button', { name: /^(Tag anlegen|Tag)$/ }).first().click();
+	for (const [label, date] of [
+		['Aufteilen', '2091-03-13'],
+		['Leerfahrt', '2091-03-14'],
+		['Miete', '2091-03-15']
+	]) {
+		await main
+			.getByRole('button', { name: /^(Tag anlegen|Tag)$/ })
+			.first()
+			.click();
 		await panel.locator('input').first().fill(label);
 		await panel.locator('input[type=date]').fill(date);
 		await panel.getByRole('button', { name: 'Tag anlegen' }).click();
@@ -95,7 +109,10 @@ try {
 		await panel.getByLabel('Programmpunkt', { exact: true }).last().fill(title);
 		await panel.locator('input[type=time]').first().fill(time);
 		if (end) await panel.locator('input[type=time]').nth(1).fill(end);
-		for (const [l, v] of [['Start', 'hotel'], ['Ziel', 'halle']]) {
+		for (const [l, v] of [
+			['Start', 'hotel'],
+			['Ziel', 'halle']
+		]) {
 			await panel.getByRole('combobox', { name: l }).fill(v);
 			await page.keyboard.press('Enter');
 		}
@@ -119,7 +136,9 @@ try {
 		await wait(1500);
 		for (const n of vans) await panel.getByRole('checkbox', { name: new RegExp(n) }).check();
 		await wait(500);
-		await panel.getByRole('button', { name: new RegExp(`In ${vans.length} Fahrten aufteilen`) }).click();
+		await panel
+			.getByRole('button', { name: new RegExp(`In ${vans.length} Fahrten aufteilen`) })
+			.click();
 		await wait(1800);
 	};
 	const remove = async (title: string, a: boolean | number) => {
@@ -136,16 +155,29 @@ try {
 	for (const n of ['Van A', 'Van B', 'Van C']) await newVehicle(n, 2);
 	await panel.getByRole('button', { name: 'Anlegen und aufteilen' }).click();
 	await wait(1500);
-	check('Aufteilen öffnet sich nach dem Anlegen', (await panel.innerText()).includes('mit 4 Personen'), await panel.innerText());
-	for (const n of ['Van A', 'Van B', 'Van C']) await panel.getByRole('checkbox', { name: new RegExp(n) }).check();
+	check(
+		'Aufteilen öffnet sich nach dem Anlegen',
+		(await panel.innerText()).includes('mit 4 Personen'),
+		await panel.innerText()
+	);
+	for (const n of ['Van A', 'Van B', 'Van C'])
+		await panel.getByRole('checkbox', { name: new RegExp(n) }).check();
 	await wait(500);
 	await panel.getByRole('button', { name: /In 3 Fahrten aufteilen/ }).click();
 	await wait(1800);
 	let text = await main.innerText();
-	check('in drei Teilfahrten aufgeteilt', ['Hin (1/3)', 'Hin (2/3)', 'Hin (3/3)'].every((t) => text.includes(t)), text);
+	check(
+		'in drei Teilfahrten aufgeteilt',
+		['Hin (1/3)', 'Hin (2/3)', 'Hin (3/3)'].every((t) => text.includes(t)),
+		text
+	);
 	await remove('Hin (2/3)', 1);
 	text = await main.innerText();
-	check('„Nur diese“ löscht eine und nummeriert neu', text.includes('Hin (1/2)') && text.includes('Hin (2/2)') && !text.includes('/3)'), text);
+	check(
+		'„Nur diese“ löscht eine und nummeriert neu',
+		text.includes('Hin (1/2)') && text.includes('Hin (2/2)') && !text.includes('/3)'),
+		text
+	);
 	check('Rückfrage beim Löschen', questions.at(-1) === 'Aufgeteilte Fahrt löschen', questions);
 	await remove('Hin (1/2)', false);
 	check('Abbrechen löscht nichts', (await main.innerText()).includes('Hin (1/2)'));
@@ -156,7 +188,10 @@ try {
 
 	// Leerfahrt: Van L steht nach der ersten Fahrt in der Testhalle, die zweite startet im Testhotel
 	await go('ablauf', `event=${ev}&tag=${days.Leerfahrt}`);
-	for (const [title, time, end] of [['Hin 1', '08:00', '08:20'], ['Hin 2', '10:00', '10:20']]) {
+	for (const [title, time, end] of [
+		['Hin 1', '08:00', '08:20'],
+		['Hin 2', '10:00', '10:20']
+	]) {
 		await trip(title, time, end);
 		if (title === 'Hin 1') await newVehicle('Van L');
 		else {
@@ -169,19 +204,28 @@ try {
 	const warnings = main.locator('details').filter({ hasText: 'Warnung' });
 	await warnings.locator('summary').click();
 	await wait(300);
-	check('Warnung „Leerfahrt fehlt“', (await warnings.innerText()).includes('Leerfahrt fehlt: Van L steht laut Plan in Testhalle'), await warnings.innerText());
+	check(
+		'Warnung „Leerfahrt fehlt“',
+		(await warnings.innerText()).includes('Leerfahrt fehlt: Van L steht laut Plan in Testhalle'),
+		await warnings.innerText()
+	);
 	await warnings.getByRole('button', { name: 'Leerfahrt anlegen' }).click();
 	await wait(1500);
 	check(
 		'Leerfahrt-Dialog vorausgefüllt, noch nicht angelegt',
-		(await panel.getByLabel('Programmpunkt', { exact: true }).last().inputValue()) === 'Leerfahrt' &&
+		(await panel.getByLabel('Programmpunkt', { exact: true }).last().inputValue()) ===
+			'Leerfahrt' &&
 			(await panel.locator('input[type=time]').first().inputValue()) === '09:30' &&
 			!(await main.innerText()).includes('09:30'),
 		await panel.innerText()
 	);
 	await save();
 	text = await main.innerText();
-	check('Leerfahrt angelegt, Warnung weg', /09:30[\s\S]*Leerfahrt/.test(text) && !text.includes('Leerfahrt fehlt'), text);
+	check(
+		'Leerfahrt angelegt, Warnung weg',
+		/09:30[\s\S]*Leerfahrt/.test(text) && !text.includes('Leerfahrt fehlt'),
+		text
+	);
 
 	// Mietzeitraum: Mietbus erst ab 10 Uhr, Fahrt um 8 Uhr
 	await go('ablauf', `event=${ev}&tag=${days.Miete}`);
@@ -200,18 +244,29 @@ try {
 	await wait(1200);
 	text = await main.innerText();
 	check('Mietzeitraum unter dem Namen', text.includes('ab Do 15.03. 10:00'), text);
-	check('Fahrt außerhalb rot markiert', (await main.locator('li.text-error').innerText()).includes('außerhalb des Mietzeitraums'));
+	check(
+		'Fahrt außerhalb rot markiert',
+		(await main.locator('li.text-error').innerText()).includes('außerhalb des Mietzeitraums')
+	);
 	await go('ablauf', `event=${ev}&tag=${days.Miete}`);
 	await main.getByText('Früh', { exact: true }).first().click();
 	await wait(1000);
-	check('Hinweis im Dialog', (await panel.innerText()).includes('Mietbus ist erst ab Do 15.03. 10:00 verfügbar'), await panel.innerText());
+	check(
+		'Hinweis im Dialog',
+		(await panel.innerText()).includes('Mietbus ist erst ab Do 15.03. 10:00 verfügbar'),
+		await panel.innerText()
+	);
 } catch (e) {
 	failures++;
 	console.log('FEHLER Ablauf abgebrochen:', String(e).slice(0, 700));
 } finally {
 	answer = true;
 	await go('daten', `event=${ev}`);
-	await main.locator('[data-project=dmun] li').filter({ hasText: 'ausgewählt' }).getByRole('button', { name: /bearbeiten/ }).click();
+	await main
+		.locator('[data-project=dmun] li')
+		.filter({ hasText: 'ausgewählt' })
+		.getByRole('button', { name: /bearbeiten/ })
+		.click();
 	await panel.getByRole('button', { name: 'Löschen' }).click();
 	await wait(1800);
 	await browser.close();

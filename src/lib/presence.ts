@@ -13,12 +13,15 @@ export type Availability = 'here' | 'partly' | 'away';
 
 const DAY = 1440;
 const dayMinutes = (date: string) => Date.parse(`${date}T00:00:00Z`) / 60_000;
-const absolute = (stamp: string) => dayMinutes(stamp.slice(0, 10)) + (parseMinutes(stamp.slice(11)) ?? 0);
+const absolute = (stamp: string) =>
+	dayMinutes(stamp.slice(0, 10)) + (parseMinutes(stamp.slice(11)) ?? 0);
 
 // Sortiert; was sich überschneidet oder nahtlos anschließt, ist ein Zeitraum.
 function spans(presences: Presence[]): [number, number][] {
 	const out: [number, number][] = [];
-	for (const [a, b] of presences.map((p): [number, number] => [absolute(p.from), absolute(p.to)]).sort((x, y) => x[0] - y[0])) {
+	for (const [a, b] of presences
+		.map((p): [number, number] => [absolute(p.from), absolute(p.to)])
+		.sort((x, y) => x[0] - y[0])) {
 		const last = out.at(-1);
 		if (last && a <= last[1]) last[1] = Math.max(last[1], b);
 		else out.push([a, b]);
@@ -28,11 +31,17 @@ function spans(presences: Presence[]): [number, number][] {
 
 // Ist jemand bei einem Programmpunkt da? Ohne Datum lässt es sich nicht sagen (= da). Ohne Uhrzeit zählt
 // nur, ob die Person an dem Tag überhaupt da ist; ohne Ende zählt der Beginn.
-export function availability(presences: Presence[] | undefined, date: string | null, time: string | null, endTime: string | null): Availability {
+export function availability(
+	presences: Presence[] | undefined,
+	date: string | null,
+	time: string | null,
+	endTime: string | null
+): Availability {
 	if (!presences?.length || !date) return 'here';
 	const day = dayMinutes(date);
 	const start = parseMinutes(time);
-	const overlap = (a: number, b: number) => spans(presences).reduce((sum, [x, y]) => sum + Math.max(0, Math.min(b, y) - Math.max(a, x)), 0);
+	const overlap = (a: number, b: number) =>
+		spans(presences).reduce((sum, [x, y]) => sum + Math.max(0, Math.min(b, y) - Math.max(a, x)), 0);
 	if (start == null) return overlap(day, day + DAY) > 0 ? 'here' : 'away';
 	const a = day + start;
 	let end = parseMinutes(endTime) ?? start;
@@ -42,10 +51,15 @@ export function availability(presences: Presence[] | undefined, date: string | n
 	return covered === 0 ? 'away' : covered < end - start ? 'partly' : 'here';
 }
 
-export const presentOn = (presences: Presence[] | undefined, date: string | null) => availability(presences, date, null, null) !== 'away';
+export const presentOn = (presences: Presence[] | undefined, date: string | null) =>
+	availability(presences, date, null, null) !== 'away';
 
 // Zu einer Uhrzeit (Minuten seit Mitternacht) da?
-export function presentAt(presences: Presence[] | undefined, date: string | null, minutes: number): boolean {
+export function presentAt(
+	presences: Presence[] | undefined,
+	date: string | null,
+	minutes: number
+): boolean {
 	if (!presences?.length || !date) return true;
 	const t = dayMinutes(date) + minutes;
 	return spans(presences).some(([a, b]) => a <= t && t < b);
@@ -78,7 +92,8 @@ export interface PresenceRow {
 	toTime: string;
 }
 
-const shift = (date: string, days: number) => new Date((dayMinutes(date) + days * DAY) * 60_000).toISOString().slice(0, 10);
+const shift = (date: string, days: number) =>
+	new Date((dayMinutes(date) + days * DAY) * 60_000).toISOString().slice(0, 10);
 
 export function toRow({ from, to }: Presence): PresenceRow {
 	const wholeDay = to.endsWith(' 00:00');
@@ -106,7 +121,10 @@ export function rowError(r: PresenceRow): string {
 export function presenceLabel(p: Presence): string {
 	const r = toRow(p);
 	const end = (date: string, time: string) => `${formatDayShort(date)}${time ? ` ${time}` : ''}`;
-	if (r.fromDate === r.toDate) return r.fromTime || r.toTime ? `${end(r.fromDate, r.fromTime || '00:00')} bis ${r.toTime || '24:00'}` : end(r.fromDate, '');
+	if (r.fromDate === r.toDate)
+		return r.fromTime || r.toTime
+			? `${end(r.fromDate, r.fromTime || '00:00')} bis ${r.toTime || '24:00'}`
+			: end(r.fromDate, '');
 	return `${end(r.fromDate, r.fromTime)} bis ${end(r.toDate, r.toTime)}`;
 }
 export const presencesLabel = (list: Presence[]) => list.map(presenceLabel).join(', ');
@@ -121,7 +139,9 @@ export function readPresences(value: unknown): Presence[] | null {
 	if (!Array.isArray(value) || value.length > 50) return null;
 	const out: Presence[] = [];
 	for (const p of value as Partial<Presence>[]) {
-		const ok = [p?.from, p?.to].every((s) => typeof s === 'string' && STAMP.test(s) && realDate(s.slice(0, 10)));
+		const ok = [p?.from, p?.to].every(
+			(s) => typeof s === 'string' && STAMP.test(s) && realDate(s.slice(0, 10))
+		);
 		if (!ok || p.to! <= p.from!) return null;
 		out.push({ from: p.from!, to: p.to! });
 	}
@@ -138,9 +158,14 @@ export const presencesToText = (list: Presence[]) =>
 // Auch deutsche Daten (13.03.2026). null = nicht lesbar.
 export function presencesFromText(text: string): Presence[] | null {
 	const end = (s: string) => {
-		const m = /^(?:(\d{4})-(\d{2})-(\d{2})|(\d{1,2})\.(\d{1,2})\.(\d{4}))(?:[ ,]+(\d{1,2}):(\d{2}))?$/.exec(s.trim());
+		const m =
+			/^(?:(\d{4})-(\d{2})-(\d{2})|(\d{1,2})\.(\d{1,2})\.(\d{4}))(?:[ ,]+(\d{1,2}):(\d{2}))?$/.exec(
+				s.trim()
+			);
 		if (!m) return null;
-		const date = m[1] ? `${m[1]}-${m[2]}-${m[3]}` : `${m[6]}-${m[5].padStart(2, '0')}-${m[4].padStart(2, '0')}`;
+		const date = m[1]
+			? `${m[1]}-${m[2]}-${m[3]}`
+			: `${m[6]}-${m[5].padStart(2, '0')}-${m[4].padStart(2, '0')}`;
 		return realDate(date) ? { date, time: m[7] ? `${m[7].padStart(2, '0')}:${m[8]}` : '' } : null;
 	};
 	const rows: Presence[] = [];
@@ -148,7 +173,9 @@ export function presencesFromText(text: string): Presence[] | null {
 		const [a, b, ...rest] = part.split(/\s+bis\s+|\s*–\s*|\s+-\s+/).map(end);
 		if (!a || b === null || rest.length) return null;
 		const to = b ?? a;
-		rows.push(fromRow({ fromDate: a.date, fromTime: a.time, toDate: to.date, toTime: b ? b.time : '' }));
+		rows.push(
+			fromRow({ fromDate: a.date, fromTime: a.time, toDate: to.date, toTime: b ? b.time : '' })
+		);
 	}
 	return readPresences(rows);
 }

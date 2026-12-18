@@ -82,19 +82,26 @@
 	);
 
 	const carried = $derived.by(() => {
-		const keep = new URLSearchParams([...page.url.searchParams].filter(([k]) => k === 'event' || k === 'tag')).toString();
+		const keep = new URLSearchParams(
+			[...page.url.searchParams].filter(([k]) => k === 'event' || k === 'tag')
+		).toString();
 		return keep && `?${keep}`;
 	});
 </script>
 
-<aside data-theme="dark" class="bg-base-100 text-base-content flex min-h-full w-72 flex-col gap-4 pt-5 pb-4">
+<aside
+	data-theme="dark"
+	class="bg-base-100 text-base-content flex min-h-full w-72 flex-col gap-4 pt-5 pb-4"
+>
 	<div class="flex items-center gap-3 px-5">
 		<img
 			src="https://cdn.dmun.de/cdn/logos/{LOGO[project]}-darkmode.svg"
 			alt={projectLabel(project)}
 			class="h-14 w-auto"
 		/>
-		<span class="leading-tight"><strong class="block">TMK-Bot</strong><span class="text-sm opacity-75">Masterplan</span></span>
+		<span class="leading-tight">
+			<strong class="block">TMK-Bot</strong><span class="text-sm opacity-75">Masterplan</span>
+		</span>
 	</div>
 
 	{#if events.length === 1}
@@ -102,7 +109,9 @@
 	{:else if events.length > 1}
 		<EventSwitcher {events} selectedId={selectedEventId} onSelect={onSelectEvent} />
 	{:else if canCreateEvent}
-		<p class="mx-6 text-sm opacity-70">Noch keine Veranstaltung – unter „Veranstaltungen &amp; Daten“ anlegen.</p>
+		<p class="mx-6 text-sm opacity-70">
+			Noch keine Veranstaltung – unter „Veranstaltungen &amp; Daten“ anlegen.
+		</p>
 	{/if}
 
 	<nav aria-label="Navigation">
@@ -122,7 +131,10 @@
 						>
 							{#if active}
 								<!-- Akzentstreifen als aktive Markierung – die einzige runde Form neben dem Radio. -->
-								<span aria-hidden="true" class="bg-accent absolute top-1/2 -left-3 h-6 w-2 -translate-y-1/2 rounded-full"></span>
+								<span
+									aria-hidden="true"
+									class="bg-accent absolute top-1/2 -left-3 h-6 w-2 -translate-y-1/2 rounded-full"
+								></span>
 							{/if}
 							<i class="fa-duotone fa-fw {item.icon}" aria-hidden="true"></i>
 							{item.label}
@@ -136,7 +148,10 @@
 	<div class="flex-1"></div>
 
 	<div class="border-base-content/20 mx-5 flex items-center gap-2 border-t pt-4 text-sm">
-		<span class="bg-accent text-accent-content flex size-9 shrink-0 items-center justify-center rounded-full font-bold" aria-hidden="true">
+		<span
+			class="bg-accent text-accent-content flex size-9 shrink-0 items-center justify-center rounded-full font-bold"
+			aria-hidden="true"
+		>
 			{initials}
 		</span>
 		<span class="flex min-w-0 flex-1 flex-col leading-tight">
@@ -151,7 +166,13 @@
 		>
 			<i class="fa-solid {theme.resolved === 'dark' ? 'fa-sun' : 'fa-moon'}" aria-hidden="true"></i>
 		</button>
-		<a class="btn btn-ghost btn-sm btn-square" href="/logout" data-sveltekit-reload aria-label="Abmelden" title="Abmelden">
+		<a
+			class="btn btn-ghost btn-sm btn-square"
+			href="/logout"
+			data-sveltekit-reload
+			aria-label="Abmelden"
+			title="Abmelden"
+		>
 			<i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
 		</a>
 	</div>

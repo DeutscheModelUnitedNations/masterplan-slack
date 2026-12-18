@@ -4,7 +4,11 @@
 const URL_LIVE = `/api/graphql?query=${encodeURIComponent('subscription { dataChanged }')}`;
 
 // spreadMs verteilt das Nachladen zufällig, wenn viele Geräte dasselbe Signal bekommen.
-export function liveReload(load: () => Promise<unknown>, onState: (live: boolean) => void, spreadMs = 0): () => void {
+export function liveReload(
+	load: () => Promise<unknown>,
+	onState: (live: boolean) => void,
+	spreadMs = 0
+): () => void {
 	let source: EventSource | null = null;
 	let retry: ReturnType<typeof setTimeout> | undefined;
 	let stopped = false;
@@ -44,7 +48,8 @@ export function liveReload(load: () => Promise<unknown>, onState: (live: boolean
 		es.addEventListener('error', () => {
 			onState(false);
 			// Nach einer Fehlerantwort (z.B. 502 während eines Deployments) gibt der Browser auf.
-			if (es.readyState === EventSource.CLOSED) retry = setTimeout(connect, 5000 + Math.random() * 5000);
+			if (es.readyState === EventSource.CLOSED)
+				retry = setTimeout(connect, 5000 + Math.random() * 5000);
 		});
 	}
 

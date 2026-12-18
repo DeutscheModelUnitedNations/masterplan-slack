@@ -78,7 +78,8 @@ export function editionLabel(e: Pick<Event, 'project' | 'year'>): string {
 // Anzeigename: eigener Name oder "MUNBW 2027" / "MUNBW 2027 VBT".
 export function eventLabel(e: Pick<Event, 'project' | 'year' | 'kind' | 'name'>): string {
 	if (e.name?.trim()) return e.name.trim();
-	const kind = e.kind === 'konferenz' ? '' : ` ${EVENT_KINDS.find((k) => k.id === e.kind)?.label ?? ''}`;
+	const kind =
+		e.kind === 'konferenz' ? '' : ` ${EVENT_KINDS.find((k) => k.id === e.kind)?.label ?? ''}`;
 	return `${editionLabel(e)}${kind}`;
 }
 
@@ -107,7 +108,8 @@ export interface Vehicle {
 	availableUntil: string | null;
 }
 
-export const vehicleLabel = (v: Pick<Vehicle, 'name' | 'plate'>) => (v.plate ? `${v.name} (${v.plate})` : v.name);
+export const vehicleLabel = (v: Pick<Vehicle, 'name' | 'plate'>) =>
+	v.plate ? `${v.name} (${v.plate})` : v.name;
 
 export interface ScheduleDay {
 	id: number;
@@ -202,5 +204,16 @@ export interface Group {
 }
 
 // Ansichten der Seite; jede hat ihren eigenen Pfad (/ablauf, /personen, ...), siehe src/params/view.ts.
-export const VIEW_IDS = ['plan', 'ablauf', 'lage', 'personen', 'gruppen', 'orte', 'versand', 'daten', 'rollen', 'ki-zugang'] as const;
+export const VIEW_IDS = [
+	'plan',
+	'ablauf',
+	'lage',
+	'personen',
+	'gruppen',
+	'orte',
+	'versand',
+	'daten',
+	'rollen',
+	'ki-zugang'
+] as const;
 export type View = (typeof VIEW_IDS)[number];

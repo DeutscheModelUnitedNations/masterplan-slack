@@ -40,7 +40,11 @@ export async function listEvents(): Promise<Event[]> {
 }
 
 export async function getEvent(id: number): Promise<Event> {
-	const [row] = await db.select(eventColumns).from(events).innerJoin(editions, eq(editions.id, events.editionId)).where(eq(events.id, id));
+	const [row] = await db
+		.select(eventColumns)
+		.from(events)
+		.innerJoin(editions, eq(editions.id, events.editionId))
+		.where(eq(events.id, id));
 	if (!row) error(404, 'Veranstaltung nicht gefunden.');
 	return row;
 }
@@ -48,14 +52,20 @@ export async function getEvent(id: number): Promise<Event> {
 // Jahrgang zu Projekt + Jahr, bei Bedarf neu angelegt.
 async function editionFor(q: Executor, project: Project, year: number): Promise<number> {
 	await q.insert(editions).values({ project, year }).onConflictDoNothing();
-	const [row] = await q.select({ id: editions.id }).from(editions).where(and(eq(editions.project, project), eq(editions.year, year)));
+	const [row] = await q
+		.select({ id: editions.id })
+		.from(editions)
+		.where(and(eq(editions.project, project), eq(editions.year, year)));
 	return row.id;
 }
 
 export async function createEvent(fields: EventFields): Promise<Event> {
 	const id = await db.transaction(async (tx) => {
 		const editionId = await editionFor(tx, fields.project, fields.year);
-		const [row] = await tx.insert(events).values({ editionId, kind: fields.kind, name: fields.name }).returning({ id: events.id });
+		const [row] = await tx
+			.insert(events)
+			.values({ editionId, kind: fields.kind, name: fields.name })
+			.returning({ id: events.id });
 		return row.id;
 	});
 	return getEvent(id);
@@ -73,14 +83,24 @@ export async function updateEvent(id: number, fields: EventFields): Promise<void
 				.from(events)
 				.where(and(eq(events.editionId, before.editionId), ne(events.id, id)));
 			if (others > 0) {
-				error(409, 'Der Jahrgang hat noch weitere Veranstaltungen – Projekt/Jahr kann nur geändert werden, solange es die einzige ist.');
+				error(
+					409,
+					'Der Jahrgang hat noch weitere Veranstaltungen – Projekt/Jahr kann nur geändert werden, solange es die einzige ist.'
+				);
 			}
 			const [taken] = await tx
 				.select({ id: editions.id })
 				.from(editions)
 				.where(and(eq(editions.project, fields.project), eq(editions.year, fields.year)));
-			if (taken) error(409, 'Diesen Jahrgang gibt es schon – zwei Jahrgänge lassen sich nicht zusammenlegen.');
-			await tx.update(editions).set({ project: fields.project, year: fields.year }).where(eq(editions.id, before.editionId));
+			if (taken)
+				error(
+					409,
+					'Diesen Jahrgang gibt es schon – zwei Jahrgänge lassen sich nicht zusammenlegen.'
+				);
+			await tx
+				.update(editions)
+				.set({ project: fields.project, year: fields.year })
+				.where(eq(editions.id, before.editionId));
 		}
 		await tx.update(events).set({ kind: fields.kind, name: fields.name }).where(eq(events.id, id));
 	});
@@ -99,14 +119,22 @@ export async function deleteEvent(id: number): Promise<void> {
 			.orderBy(events.id)
 			.limit(1);
 		if (next) {
-			const rows = await tx.select().from(groups).where(inArray(groups.eventId, [id, next.id]));
+			const rows = await tx
+				.select()
+				.from(groups)
+				.where(inArray(groups.eventId, [id, next.id]));
 			const taken = new Set(rows.map((g) => g.name));
 			const theirs = new Set(rows.filter((g) => g.eventId === next.id).map((g) => g.name));
-			for (const g of rows.filter((g) => g.eventId === id && g.scope !== 'event' && theirs.has(g.name))) {
+			for (const g of rows.filter(
+				(g) => g.eventId === id && g.scope !== 'event' && theirs.has(g.name)
+			)) {
 				let n = 2;
 				while (taken.has(`${g.name} (${n})`)) n++;
 				taken.add(`${g.name} (${n})`);
-				await tx.update(groups).set({ name: `${g.name} (${n})` }).where(eq(groups.id, g.id));
+				await tx
+					.update(groups)
+					.set({ name: `${g.name} (${n})` })
+					.where(eq(groups.id, g.id));
 			}
 		}
 		for (const table of [locations, groups]) {
@@ -120,7 +148,10 @@ export async function deleteEvent(id: number): Promise<void> {
 				where r.event_id = ${id} and r.scope <> 'event'`);
 		}
 		await tx.delete(events).where(eq(events.id, id));
-		const [{ left }] = await tx.select({ left: sql<number>`count(*)::int` }).from(events).where(eq(events.editionId, v.editionId));
+		const [{ left }] = await tx
+			.select({ left: sql<number>`count(*)::int` })
+			.from(events)
+			.where(eq(events.editionId, v.editionId));
 		if (left === 0) await tx.delete(editions).where(eq(editions.id, v.editionId));
 	});
 }

@@ -2,7 +2,12 @@
 // den Assistenten verbunden hat. Jedes Tool außer whoami nennt die Veranstaltung, um die es geht; der
 // Aufruf läuft nur, wenn die Person dort ai.use hat, und dann mit Rechten, die auf den Jahrgang dieser
 // Veranstaltung beschränkt sind (narrowAccess). Jeder solche Aufruf landet im Protokoll des Jahrgangs.
-import { fromJsonSchema, McpServer, type CallToolResult, type JsonSchemaType } from '@modelcontextprotocol/server';
+import {
+	fromJsonSchema,
+	McpServer,
+	type CallToolResult,
+	type JsonSchemaType
+} from '@modelcontextprotocol/server';
 import type { RequestEvent } from '@sveltejs/kit';
 import { z } from 'zod';
 import { can, narrowAccess, PERMISSIONS, type Access } from '$lib/permissions';
@@ -26,7 +31,6 @@ Changes that reach people outside the team (live Slack messages, making a planne
 
 Answer the user in their language (usually German).`;
 
-
 export interface ToolCall {
 	event: RequestEvent;
 	principal: McpPrincipal;
@@ -34,8 +38,13 @@ export interface ToolCall {
 	access: Access;
 }
 
-export const text = (value: unknown): CallToolResult => ({ content: [{ type: 'text', text: JSON.stringify(value, null, 1) }] });
-export const refusal = (message: string): CallToolResult => ({ content: [{ type: 'text', text: message }], isError: true });
+export const text = (value: unknown): CallToolResult => ({
+	content: [{ type: 'text', text: JSON.stringify(value, null, 1) }]
+});
+export const refusal = (message: string): CallToolResult => ({
+	content: [{ type: 'text', text: message }],
+	isError: true
+});
 
 // SvelteKits error() wirft { status, body: { message } } - die Meldung ist für Menschen formuliert und passt.
 function failureOf(e: unknown): { outcome: 'refused' | 'error'; message: string } {
@@ -59,15 +68,27 @@ export async function usableEvents(access: Access) {
  */
 // fn bekommt eine eigene Kopie des Requests mit den auf den Jahrgang beschränkten Rechten: Aufrufe
 // eines JSON-RPC-Batches laufen parallel, das gemeinsame event.locals darf keiner umschreiben.
-export async function aboutEvent(call: ToolCall, tool: string, eventId: number, args: Record<string, unknown>, fn: (event: RequestEvent) => Promise<unknown>): Promise<CallToolResult> {
+export async function aboutEvent(
+	call: ToolCall,
+	tool: string,
+	eventId: number,
+	args: Record<string, unknown>,
+	fn: (event: RequestEvent) => Promise<unknown>
+): Promise<CallToolResult> {
 	const events = await usableEvents(call.access);
 	const target = events.find((e) => e.id === eventId);
-	if (!target) return refusal('This event is not available: it does not exist or you may not use AI assistants there. Call whoami for the events you can work in.');
+	if (!target)
+		return refusal(
+			'This event is not available: it does not exist or you may not use AI assistants there. Call whoami for the events you can work in.'
+		);
 	const access = narrowAccess(
 		call.access,
 		events.filter((e) => e.editionId === target.editionId).map((e) => e.id)
 	);
-	const event: RequestEvent = { ...call.event, locals: { ...call.event.locals, access, email: call.principal.email } };
+	const event: RequestEvent = {
+		...call.event,
+		locals: { ...call.event.locals, access, email: call.principal.email }
+	};
 	let result: CallToolResult;
 	let outcome: 'ok' | 'refused' | 'error' = 'ok';
 	let message: string | null = null;
@@ -79,7 +100,16 @@ export async function aboutEvent(call: ToolCall, tool: string, eventId: number, 
 	}
 	await db
 		.insert(schema.mcpCalls)
-		.values({ editionId: target.editionId, eventId, email: call.principal.email, client: call.principal.clientName, tool, arguments: args, outcome, message })
+		.values({
+			editionId: target.editionId,
+			eventId,
+			email: call.principal.email,
+			client: call.principal.clientName,
+			tool,
+			arguments: args,
+			outcome,
+			message
+		})
 		.catch((e) => console.error('Writing the MCP log failed', e));
 	return result;
 }
@@ -88,12 +118,16 @@ export const eventIdSchema = z.number().int().positive().describe('The event (se
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false };
 
 export function createMcpServer(call: ToolCall) {
-	const server = new McpServer({ name: 'tmk-bot', version: '1.0.0' }, { instructions: INSTRUCTIONS });
+	const server = new McpServer(
+		{ name: 'tmk-bot', version: '1.0.0' },
+		{ instructions: INSTRUCTIONS }
+	);
 
 	server.registerTool(
 		'whoami',
 		{
-			description: "The events you can work in (newest first), each with its edition and the connected person's permissions there.",
+			description:
+				"The events you can work in (newest first), each with its edition and the connected person's permissions there.",
 			inputSchema: z.object({}),
 			annotations: READ_ONLY
 		},
@@ -109,7 +143,9 @@ export function createMcpServer(call: ToolCall) {
 					editionId: e.editionId,
 					permissions: PERMISSIONS.filter((p) => can(call.access, p, e.id))
 				})),
-				note: events.length ? undefined : 'No events: the person holds the permission "KI-Assistent nutzen" nowhere. A role manager assigns it in the app (Rollen).'
+				note: events.length
+					? undefined
+					: 'No events: the person holds the permission "KI-Assistent nutzen" nowhere. A role manager assigns it in the app (Rollen).'
 			});
 		}
 	);
@@ -118,7 +154,7 @@ export function createMcpServer(call: ToolCall) {
 		'graphql_query',
 		{
 			description:
-				'Runs one read-only GraphQL query in the edition of eventId, with the person\'s rights. Root queries take ids (eventId, dayId, itemId …): see graphql_schema. Text and names come back redacted or shortened as described in the instructions; filtering or sorting by them is refused. Lagebild (shuttle situation) needs dayId, date (YYYY-MM-DD) and minutes since midnight.',
+				"Runs one read-only GraphQL query in the edition of eventId, with the person's rights. Root queries take ids (eventId, dayId, itemId …): see graphql_schema. Text and names come back redacted or shortened as described in the instructions; filtering or sorting by them is refused. Lagebild (shuttle situation) needs dayId, date (YYYY-MM-DD) and minutes since midnight.",
 			inputSchema: z.object({
 				eventId: eventIdSchema,
 				query: z.string().min(1).max(20_000).describe('The GraphQL query.'),
@@ -126,15 +162,20 @@ export function createMcpServer(call: ToolCall) {
 			}),
 			annotations: READ_ONLY
 		},
-		({ eventId, query, variables }) => aboutEvent(call, 'graphql_query', eventId, { query, variables }, (event) => runQuery(event, query, variables ?? {}))
+		({ eventId, query, variables }) =>
+			aboutEvent(call, 'graphql_query', eventId, { query, variables }, (event) =>
+				runQuery(event, query, variables ?? {})
+			)
 	);
 
 	server.registerTool(
 		'graphql_schema',
 		{
 			description:
-				'Describes the GraphQL API for graphql_query. Without a type: the root queries with their arguments. With a type name: its fields (marked when redacted or shortened), an input type\'s fields or an enum\'s values.',
-			inputSchema: z.object({ type: z.string().min(1).optional().describe('A type name, e.g. Scheduleitems.') }),
+				"Describes the GraphQL API for graphql_query. Without a type: the root queries with their arguments. With a type name: its fields (marked when redacted or shortened), an input type's fields or an enum's values.",
+			inputSchema: z.object({
+				type: z.string().min(1).optional().describe('A type name, e.g. Scheduleitems.')
+			}),
 			annotations: READ_ONLY
 		},
 		async ({ type }) => {
@@ -154,16 +195,35 @@ export function createMcpServer(call: ToolCall) {
 			{
 				description: tool.description,
 				inputSchema: fromJsonSchema<Record<string, unknown>>(tool.inputSchema as JsonSchemaType),
-				annotations: { readOnlyHint: false, destructiveHint: tool.name.startsWith('delete'), openWorldHint: !!tool.options.outward }
+				annotations: {
+					readOnlyHint: false,
+					destructiveHint: tool.name.startsWith('delete'),
+					openWorldHint: !!tool.options.outward
+				}
 			},
 			(input) => {
-				const { eventId, confirm, ...args } = input as { eventId: number; confirm?: boolean } & Record<string, unknown>;
-				return aboutEvent(call, tool.name, eventId, { ...args, ...(confirm ? { confirm } : {}) }, async (event) => {
-					if (needsConfirm(tool, args) && confirm !== true)
-						return { preview: true, message: 'Nothing changed yet. This reaches people outside the team. Tell the user exactly what will change and call again with confirm: true once they agreed.', tool: tool.name, arguments: args };
-					const { document, variables } = mutationDocument(tool, args, eventId);
-					return (await run(event, document, variables, 'mutation'))[tool.name];
-				});
+				const { eventId, confirm, ...args } = input as {
+					eventId: number;
+					confirm?: boolean;
+				} & Record<string, unknown>;
+				return aboutEvent(
+					call,
+					tool.name,
+					eventId,
+					{ ...args, ...(confirm ? { confirm } : {}) },
+					async (event) => {
+						if (needsConfirm(tool, args) && confirm !== true)
+							return {
+								preview: true,
+								message:
+									'Nothing changed yet. This reaches people outside the team. Tell the user exactly what will change and call again with confirm: true once they agreed.',
+								tool: tool.name,
+								arguments: args
+							};
+						const { document, variables } = mutationDocument(tool, args, eventId);
+						return (await run(event, document, variables, 'mutation'))[tool.name];
+					}
+				);
 			}
 		);
 	}
@@ -183,7 +243,10 @@ export function createMcpServer(call: ToolCall) {
 			}),
 			annotations: { readOnlyHint: false, openWorldHint: true }
 		},
-		({ eventId, ...input }) => aboutEvent(call, 'send_day_plans', eventId, input, (event) => sendDayPlans(event.locals.access, eventId, input))
+		({ eventId, ...input }) =>
+			aboutEvent(call, 'send_day_plans', eventId, input, (event) =>
+				sendDayPlans(event.locals.access, eventId, input)
+			)
 	);
 
 	return server;

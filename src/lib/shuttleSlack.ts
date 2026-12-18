@@ -20,18 +20,40 @@ export const ACTIONS = {
 
 type Trip = Pick<
 	ScheduleItem,
-	'id' | 'time' | 'endTime' | 'timeNote' | 'title' | 'locationLabel' | 'location' | 'shuttleDetail' | 'vehicle' | 'personIds' | 'driverIds' | 'missedIds' | 'addedIds' | 'departedAt' | 'arrivedAt' | 'delayMinutes'
+	| 'id'
+	| 'time'
+	| 'endTime'
+	| 'timeNote'
+	| 'title'
+	| 'locationLabel'
+	| 'location'
+	| 'shuttleDetail'
+	| 'vehicle'
+	| 'personIds'
+	| 'driverIds'
+	| 'missedIds'
+	| 'addedIds'
+	| 'departedAt'
+	| 'arrivedAt'
+	| 'delayMinutes'
 >;
 
 // Danach wird nicht mehr erinnert: sonst löste das Einschalten alte Fahrten des Tages aus.
 const REMIND_FOR = 60;
 
 // Minuten seit 1970 in Ortszeit, damit Fahrten über Mitternacht normal vergleichbar sind.
-export const absoluteMinutes = (date: string, minutes: number) => Date.parse(`${date}T00:00:00Z`) / 60_000 + minutes;
+export const absoluteMinutes = (date: string, minutes: number) =>
+	Date.parse(`${date}T00:00:00Z`) / 60_000 + minutes;
 
 // `now` wie absoluteMinutes. Die Fahrt-Nachricht kommt ab `lead` Minuten vorher, die Erinnerungen
 // ab `late` Minuten nach der geplanten Abfahrt bzw. Ankunft - beides um die gemeldete Verspätung später.
-export function dueKinds(trip: Trip, date: string, now: number, lead: number, late: number): MessageKind[] {
+export function dueKinds(
+	trip: Trip,
+	date: string,
+	now: number,
+	lead: number,
+	late: number
+): MessageKind[] {
 	const start = parseMinutes(trip.time);
 	if (start == null) return [];
 	const from = absoluteMinutes(date, start) + trip.delayMinutes;
@@ -49,7 +71,8 @@ export function dueKinds(trip: Trip, date: string, now: number, lead: number, la
 
 // Von Hand im Testmodus: Erinnerungen ergeben nur vor der Abfahrt bzw. während der Fahrt Sinn.
 export const canTest = (trip: Pick<Trip, 'departedAt' | 'arrivedAt'>, kind: MessageKind) =>
-	kind === 'trip' || (kind === 'late_departure' ? !trip.departedAt : !!trip.departedAt && !trip.arrivedAt);
+	kind === 'trip' ||
+	(kind === 'late_departure' ? !trip.departedAt : !!trip.departedAt && !trip.arrivedAt);
 
 // Slack deutet &, < und > als Steuerzeichen (<!channel>, <@U…>, Links).
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -77,7 +100,10 @@ export function renderTrip(
 	const { personId, kind, nameOf, clock } = opts;
 	const names = (ids: number[]) => ids.map(nameOf).filter(Boolean).join(', ');
 	const route = `${timeLabel(trip)} ${trip.locationLabel ?? trip.title}`.trim();
-	const section = (text: string) => ({ type: 'section', text: { type: 'mrkdwn', text: cut(text, 2900) } });
+	const section = (text: string) => ({
+		type: 'section',
+		text: { type: 'mrkdwn', text: cut(text, 2900) }
+	});
 	const by = (name?: string | null) => (name ? `, bestätigt von ${esc(name)}` : '');
 
 	if (personId != null && !trip.personIds.includes(personId)) {
@@ -99,22 +125,54 @@ export function renderTrip(
 
 	// Wer fehlt, steht nur unter „fehlt“.
 	const present = (ids: number[]) => ids.filter((id) => !trip.missedIds.includes(id));
-	const detail = shuttleDetailText({ personIds: present(trip.personIds), driverIds: present(trip.driverIds) }, personId ?? -1, personId == null ? 'all' : trip.shuttleDetail, nameOf);
+	const detail = shuttleDetailText(
+		{ personIds: present(trip.personIds), driverIds: present(trip.driverIds) },
+		personId ?? -1,
+		personId == null ? 'all' : trip.shuttleDetail,
+		nameOf
+	);
 	const changes = [
 		trip.missedIds.length ? `fehlt: ${names(trip.missedIds)}` : '',
 		trip.addedIds.length ? `zusätzlich: ${names(trip.addedIds)}` : ''
 	].filter(Boolean);
 
 	const blocks: Record<string, unknown>[] = [];
-	if (opts.note) blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: cut(`:test_tube: ${esc(opts.note)}`, 2900) }] });
+	if (opts.note)
+		blocks.push({
+			type: 'context',
+			elements: [{ type: 'mrkdwn', text: cut(`:test_tube: ${esc(opts.note)}`, 2900) }]
+		});
 	if (reminder) blocks.push(section(reminder));
 	const vehicle = trip.vehicle ? `Fahrzeug: ${vehicleLabel(trip.vehicle)}` : '';
-	blocks.push(section([`:minibus: *${esc(route)}*`, esc(trip.title), vehicle && esc(vehicle), detail ? esc(detail) : ''].filter(Boolean).join('\n')));
+	blocks.push(
+		section(
+			[
+				`:minibus: *${esc(route)}*`,
+				esc(trip.title),
+				vehicle && esc(vehicle),
+				detail ? esc(detail) : ''
+			]
+				.filter(Boolean)
+				.join('\n')
+		)
+	);
 	const links = trip.arrivedAt ? null : routeUrls(trip.location);
-	if (links) blocks.push(section(`:round_pushpin: Ziel: ${esc(trip.location!.address ?? trip.location!.name)}\nRoute starten: <${esc(links.google)}|Google Maps> · <${esc(links.apple)}|Apple Karten>`));
-	if (changes.length) blocks.push(section(`${trip.personIds.length - trip.missedIds.length} von ${trip.personIds.length} dabei · ${esc(changes.join(' · '))}`));
+	if (links)
+		blocks.push(
+			section(
+				`:round_pushpin: Ziel: ${esc(trip.location!.address ?? trip.location!.name)}\nRoute starten: <${esc(links.google)}|Google Maps> · <${esc(links.apple)}|Apple Karten>`
+			)
+		);
+	if (changes.length)
+		blocks.push(
+			section(
+				`${trip.personIds.length - trip.missedIds.length} von ${trip.personIds.length} dabei · ${esc(changes.join(' · '))}`
+			)
+		);
 	const delay = delayText(trip);
-	blocks.push(section(delay ? `:hourglass_flowing_sand: *Verspätung ${delay}*\n${status}` : status));
+	blocks.push(
+		section(delay ? `:hourglass_flowing_sand: *Verspätung ${delay}*\n${status}` : status)
+	);
 
 	const button = (text: string, action_id: string, primary = false) => ({
 		type: 'button',
@@ -123,14 +181,23 @@ export function renderTrip(
 		value: String(trip.id),
 		...(primary ? { style: 'primary' } : {})
 	});
-	if (trip.arrivedAt) blocks.push({ type: 'actions', elements: [button('Ankunft zurücknehmen', ACTIONS.undoArrived)] });
+	if (trip.arrivedAt)
+		blocks.push({
+			type: 'actions',
+			elements: [button('Ankunft zurücknehmen', ACTIONS.undoArrived)]
+		});
 	else {
 		const elements = [
-			trip.departedAt ? button('Angekommen', ACTIONS.arrived, true) : button('Losgefahren', ACTIONS.departed, true),
+			trip.departedAt
+				? button('Angekommen', ACTIONS.arrived, true)
+				: button('Losgefahren', ACTIONS.departed, true),
 			button('Mitfahrende ändern', ACTIONS.people),
 			...(trip.departedAt ? [button('Losgefahren zurücknehmen', ACTIONS.undoDeparted)] : [])
 		];
-		const option = (minutes: number) => ({ text: { type: 'plain_text', text: minutes ? `${minutes} Min. später` : 'Pünktlich' }, value: `${trip.id}:${minutes}` });
+		const option = (minutes: number) => ({
+			text: { type: 'plain_text', text: minutes ? `${minutes} Min. später` : 'Pünktlich' },
+			value: `${trip.id}:${minutes}`
+		});
 		const select = {
 			type: 'static_select',
 			action_id: ACTIONS.delay,
@@ -139,7 +206,11 @@ export function renderTrip(
 			...(DELAYS.includes(trip.delayMinutes) ? { initial_option: option(trip.delayMinutes) } : {})
 		};
 		// Neue block_id, sonst behält Slack die alte Auswahl in der Anzeige.
-		blocks.push({ type: 'actions', block_id: `trip-${trip.delayMinutes}`, elements: [...elements, select] });
+		blocks.push({
+			type: 'actions',
+			block_id: `trip-${trip.delayMinutes}`,
+			elements: [...elements, select]
+		});
 	}
 	// text = Vorschau in der Benachrichtigung
 	return { text: `${reminder ? 'Erinnerung: ' : ''}${esc(route)}`, blocks };
@@ -153,12 +224,26 @@ export interface PeopleState {
 	added: number[];
 }
 
-export function peopleModal(trip: Trip, roster: { id: number; name: string; busy: string | null; place: 'here' | 'away' | 'unknown'; absent: boolean }[]): Record<string, unknown> {
-	const option = (id: number, label: string) => ({ text: { type: 'plain_text', text: cut(label, 75) }, value: String(id) });
+export function peopleModal(
+	trip: Trip,
+	roster: {
+		id: number;
+		name: string;
+		busy: string | null;
+		place: 'here' | 'away' | 'unknown';
+		absent: boolean;
+	}[]
+): Record<string, unknown> {
+	const option = (id: number, label: string) => ({
+		text: { type: 'plain_text', text: cut(label, 75) },
+		value: String(id)
+	});
 	const names = new Map(roster.map((p) => [p.id, p.name]));
 	const planned = trip.personIds.map((id) => option(id, names.get(id) ?? `#${id}`));
 	// Schon Hinzugefügte bleiben wählbar, damit man sie wieder abwählen kann.
-	const others = roster.filter((p) => !trip.personIds.includes(p.id) || trip.addedIds.includes(p.id));
+	const others = roster.filter(
+		(p) => !trip.personIds.includes(p.id) || trip.addedIds.includes(p.id)
+	);
 	const groups: { label: object; options: ReturnType<typeof option>[] }[] = [];
 	for (const [title, list] of [
 		['An deinem Ort', others.filter((p) => !p.absent && !p.busy && p.place === 'here')],
@@ -167,9 +252,29 @@ export function peopleModal(trip: Trip, roster: { id: number; name: string; busy
 		['Abwesend', others.filter((p) => p.absent)]
 	] as const)
 		for (let i = 0; i < list.length; i += 100)
-			groups.push({ label: { type: 'plain_text', text: title }, options: list.slice(i, i + 100).map((p) => option(p.id, p.busy ? `${p.name} (${p.busy})` : p.place === 'unknown' && !p.absent ? `${p.name} (Ort unbekannt)` : p.name)) });
+			groups.push({
+				label: { type: 'plain_text', text: title },
+				options: list
+					.slice(i, i + 100)
+					.map((p) =>
+						option(
+							p.id,
+							p.busy
+								? `${p.name} (${p.busy})`
+								: p.place === 'unknown' && !p.absent
+									? `${p.name} (Ort unbekannt)`
+									: p.name
+						)
+					)
+			});
 
-	const pick = (block_id: string, text: string, placeholder: string, source: object, initial: object[]) => ({
+	const pick = (
+		block_id: string,
+		text: string,
+		placeholder: string,
+		source: object,
+		initial: object[]
+	) => ({
 		type: 'input',
 		block_id,
 		optional: true,
@@ -183,12 +288,40 @@ export function peopleModal(trip: Trip, roster: { id: number; name: string; busy
 		}
 	});
 	const state: PeopleState = { item: trip.id, missed: trip.missedIds, added: trip.addedIds };
-	const chosen = (ids: number[], all: ReturnType<typeof option>[]) => all.filter((o) => ids.includes(Number(o.value)));
+	const chosen = (ids: number[], all: ReturnType<typeof option>[]) =>
+		all.filter((o) => ids.includes(Number(o.value)));
 	const blocks: object[] = [
-		{ type: 'section', text: { type: 'mrkdwn', text: `*${esc(cut(`${timeLabel(trip)} ${trip.locationLabel ?? trip.title}`.trim(), 2000))}*` } }
+		{
+			type: 'section',
+			text: {
+				type: 'mrkdwn',
+				text: `*${esc(cut(`${timeLabel(trip)} ${trip.locationLabel ?? trip.title}`.trim(), 2000))}*`
+			}
+		}
 	];
-	if (planned.length) blocks.push(pick('missed', 'Wer fehlt?', 'Niemand', { options: planned.slice(0, 100) }, chosen(trip.missedIds, planned.slice(0, 100))));
-	if (groups.length) blocks.push(pick('added', 'Wer ist zusätzlich dabei?', 'Niemand', { option_groups: groups }, chosen(trip.addedIds, groups.flatMap((g) => g.options))));
+	if (planned.length)
+		blocks.push(
+			pick(
+				'missed',
+				'Wer fehlt?',
+				'Niemand',
+				{ options: planned.slice(0, 100) },
+				chosen(trip.missedIds, planned.slice(0, 100))
+			)
+		);
+	if (groups.length)
+		blocks.push(
+			pick(
+				'added',
+				'Wer ist zusätzlich dabei?',
+				'Niemand',
+				{ option_groups: groups },
+				chosen(
+					trip.addedIds,
+					groups.flatMap((g) => g.options)
+				)
+			)
+		);
 	return {
 		type: 'modal',
 		callback_id: ACTIONS.people,
@@ -222,13 +355,27 @@ export interface Alert {
 // gemeldet wird; `all` (Test von Hand) lässt die Zeitfenster weg.
 export function dueAlerts(
 	warnings: (Warning & { muted: boolean })[],
-	items: Pick<ScheduleItem, 'id' | 'time' | 'endTime' | 'title' | 'timeNote' | 'locationLabel' | 'fromLocationId' | 'missedIds' | 'delayMinutes' | 'departedAt' | 'arrivedAt'>[],
+	items: Pick<
+		ScheduleItem,
+		| 'id'
+		| 'time'
+		| 'endTime'
+		| 'title'
+		| 'timeNote'
+		| 'locationLabel'
+		| 'fromLocationId'
+		| 'missedIds'
+		| 'delayMinutes'
+		| 'departedAt'
+		| 'arrivedAt'
+	>[],
 	nameOf: (id: number) => string | undefined,
 	now: number,
 	all = false
 ): Alert[] {
 	const byId = new Map(items.map((i) => [i.id, i]));
-	const near = (minutes: number | null, before: number, after: number) => all || (minutes != null && now >= minutes - before && now <= minutes + after);
+	const near = (minutes: number | null, before: number, after: number) =>
+		all || (minutes != null && now >= minutes - before && now <= minutes + after);
 	const out = new Map<string, Alert>();
 	const add = (key: string, text: string) => void (out.has(key) || out.set(key, { key, text }));
 
@@ -237,16 +384,28 @@ export function dueAlerts(
 		const end = plannedEnd(i) ?? parseMinutes(i.time);
 		if (!near(end, 24 * 60, 120)) continue;
 		const delay = delayText(i);
-		if (delay) add(`delay:${i.id}:${i.delayMinutes}`, `:hourglass_flowing_sand: ${esc(name)}: Verspätung ${delay}`);
-		for (const p of i.missedIds) add(`missed:${i.id}:${p}`, `:bust_in_silhouette: ${esc(nameOf(p) ?? '?')} fehlt bei ${esc(name)}`);
+		if (delay)
+			add(
+				`delay:${i.id}:${i.delayMinutes}`,
+				`:hourglass_flowing_sand: ${esc(name)}: Verspätung ${delay}`
+			);
+		for (const p of i.missedIds)
+			add(
+				`missed:${i.id}:${p}`,
+				`:bust_in_silhouette: ${esc(nameOf(p) ?? '?')} fehlt bei ${esc(name)}`
+			);
 	}
 	for (const w of warnings) {
 		const item = byId.get(w.itemId);
 		if (w.muted || !item) continue;
 		const planned = w.kind === 'late_arrival' ? plannedEnd(item) : parseMinutes(item.time);
 		if (w.kind === 'late_departure' || w.kind === 'late_arrival') {
-			if (near(planned == null ? null : planned + item.delayMinutes, 0, 120)) add(w.key, `:alarm_clock: ${esc(w.text)}`);
-		} else if ((w.kind === 'plan_mismatch' || w.kind === 'live_mismatch' || w.kind === 'chain') && near(planned, 30, 30)) {
+			if (near(planned == null ? null : planned + item.delayMinutes, 0, 120))
+				add(w.key, `:alarm_clock: ${esc(w.text)}`);
+		} else if (
+			(w.kind === 'plan_mismatch' || w.kind === 'live_mismatch' || w.kind === 'chain') &&
+			near(planned, 30, 30)
+		) {
 			// Plan- und Live-Warnung zur selben Person und zum selben Punkt sind dieselbe Meldung.
 			add(`place:${w.personId}:${w.itemId}`, `:round_pushpin: ${esc(w.text)}`);
 		}
@@ -258,8 +417,23 @@ export function renderAlerts(alerts: Alert[], title: string, url: string | null)
 	const MAX = 30;
 	const lines = alerts.slice(0, MAX).map((a) => a.text);
 	if (alerts.length > MAX) lines.push(`… und ${alerts.length - MAX} weitere im Lagebild`);
-	const blocks: Record<string, unknown>[] = [{ type: 'section', text: { type: 'mrkdwn', text: `*${esc(title)}*${url ? ` · <${esc(url)}|Lagebild öffnen>` : ''}` } }];
+	const blocks: Record<string, unknown>[] = [
+		{
+			type: 'section',
+			text: {
+				type: 'mrkdwn',
+				text: `*${esc(title)}*${url ? ` · <${esc(url)}|Lagebild öffnen>` : ''}`
+			}
+		}
+	];
 	// Ein Abschnitt darf höchstens 3000 Zeichen haben.
-	for (let i = 0; i < lines.length; i += 10) blocks.push({ type: 'section', text: { type: 'mrkdwn', text: cut(lines.slice(i, i + 10).join('\n'), 2900) } });
-	return { text: `${esc(title)}: ${alerts.length} ${alerts.length === 1 ? 'Meldung' : 'Meldungen'}`, blocks };
+	for (let i = 0; i < lines.length; i += 10)
+		blocks.push({
+			type: 'section',
+			text: { type: 'mrkdwn', text: cut(lines.slice(i, i + 10).join('\n'), 2900) }
+		});
+	return {
+		text: `${esc(title)}: ${alerts.length} ${alerts.length === 1 ? 'Meldung' : 'Meldungen'}`,
+		blocks
+	};
 }

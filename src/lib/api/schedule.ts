@@ -5,14 +5,23 @@ import type { Location, ScheduleDay, ScheduleItem } from '$lib/types';
 import { client } from './rumbleClient/client';
 
 // Der Client ist auf Date getippt, geliefert wird "YYYY-MM-DD".
-export const isoDate = (d: Date | string | null): string | null => (d == null ? null : typeof d === 'string' ? d.slice(0, 10) : d.toISOString().slice(0, 10));
+export const isoDate = (d: Date | string | null): string | null =>
+	d == null ? null : typeof d === 'string' ? d.slice(0, 10) : d.toISOString().slice(0, 10);
 // Zeitstempel kommen als ISO-Text.
 const stamp = (v: Date | string | null) => (v == null ? null : new Date(v));
 // Postgres liefert "09:30:00", die App rechnet mit "09:30".
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : null);
 
 export async function fetchDays(eventId: number): Promise<ScheduleDay[]> {
-	const days = await client.query.days({ __args: { eventId }, id: true, eventId: true, label: true, date: true, sortOrder: true, planning: true });
+	const days = await client.query.days({
+		__args: { eventId },
+		id: true,
+		eventId: true,
+		label: true,
+		date: true,
+		sortOrder: true,
+		planning: true
+	});
 	return days.map((d) => ({ ...d, date: isoDate(d.date) }));
 }
 
@@ -32,14 +41,31 @@ export async function fetchItems(dayId: number, locations: Location[]): Promise<
 		shuttleDetail: true,
 		vehicleId: true,
 		splitId: true,
-		vehicle: { id: true, eventId: true, name: true, seats: true, plate: true, availableFrom: true, availableUntil: true },
+		vehicle: {
+			id: true,
+			eventId: true,
+			name: true,
+			seats: true,
+			plate: true,
+			availableFrom: true,
+			availableUntil: true
+		},
 		departedAt: true,
 		arrivedAt: true,
 		delayMinutes: true,
 		teamInfo: true,
 		info: true,
 		sortOrder: true,
-		location: { id: true, eventId: true, name: true, scope: true, lat: true, lng: true, address: true, parentId: true },
+		location: {
+			id: true,
+			eventId: true,
+			name: true,
+			scope: true,
+			lat: true,
+			lng: true,
+			address: true,
+			parentId: true
+		},
 		assignments: { personId: true, driver: true, missed: true, addedLive: true }
 	});
 	return items.map(({ assignments, ...i }) => ({
@@ -48,7 +74,13 @@ export async function fetchItems(dayId: number, locations: Location[]): Promise<
 		endTime: hhmm(i.endTime),
 		departedAt: stamp(i.departedAt),
 		arrivedAt: stamp(i.arrivedAt),
-		location: i.location ? { ...i.location, ...(locationCoords(i.location.id, index) ?? {}), address: locationAddress(i.location.id, index) ?? i.location.address } : null,
+		location: i.location
+			? {
+					...i.location,
+					...(locationCoords(i.location.id, index) ?? {}),
+					address: locationAddress(i.location.id, index) ?? i.location.address
+				}
+			: null,
 		locationLabel: itemLocationLabel(i, index) ?? i.location?.name ?? null,
 		personIds: assignments.map((a) => a.personId),
 		driverIds: assignments.filter((a) => a.driver).map((a) => a.personId),

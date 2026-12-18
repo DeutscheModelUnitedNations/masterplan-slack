@@ -14,7 +14,8 @@ import { isRejected, slackClient, testChannelOf } from './slack';
 
 const { events, scheduleDays, shuttleAlerts } = schema;
 
-const channelOf = (s: Settings) => (s.mode === 'test' ? testChannelOf(s.ws) : s.mode === 'live' ? s.alertChannel : null);
+const channelOf = (s: Settings) =>
+	s.mode === 'test' ? testChannelOf(s.ws) : s.mode === 'live' ? s.alertChannel : null;
 
 async function openAlerts(dayId: number, all: boolean): Promise<Alert[]> {
 	const now = berlinNow();
@@ -26,7 +27,12 @@ async function openAlerts(dayId: number, all: boolean): Promise<Alert[]> {
 async function post(s: Settings, channel: string, alerts: Alert[], test: boolean): Promise<void> {
 	const title = `${test ? 'Test: ' : ''}${eventLabel(await getEvent(s.eventId))}`;
 	const url = env.ORIGIN ? `${env.ORIGIN}/lage?event=${s.eventId}` : null;
-	await slackClient(s.ws).chat.postMessage({ channel, ...renderAlerts(alerts, title, url), unfurl_links: false, unfurl_media: false } as never);
+	await slackClient(s.ws).chat.postMessage({
+		channel,
+		...renderAlerts(alerts, title, url),
+		unfurl_links: false,
+		unfurl_media: false
+	} as never);
 }
 
 // Läuft im Takt des Shuttle-Bots. ponytail: nur der heutige Tag; eine Fahrt über Mitternacht wird
@@ -36,7 +42,13 @@ export async function alertTick(): Promise<void> {
 		.select({ id: scheduleDays.id, eventId: scheduleDays.eventId })
 		.from(scheduleDays)
 		.innerJoin(events, eq(events.id, scheduleDays.eventId))
-		.where(and(ne(events.shuttleSlack, 'off'), eq(scheduleDays.planning, false), eq(scheduleDays.date, berlinNow().date)));
+		.where(
+			and(
+				ne(events.shuttleSlack, 'off'),
+				eq(scheduleDays.planning, false),
+				eq(scheduleDays.date, berlinNow().date)
+			)
+		);
 	for (const day of days) {
 		const settings = await settingsOf(day.eventId);
 		const channel = channelOf(settings);
@@ -52,32 +64,51 @@ export async function alertTick(): Promise<void> {
 		if (rows.length === 0) continue;
 		const fresh = new Set(rows.map((r) => r.key));
 		try {
-			await post(settings, channel, open.filter((a) => fresh.has(a.key)), settings.mode === 'test');
+			await post(
+				settings,
+				channel,
+				open.filter((a) => fresh.has(a.key)),
+				settings.mode === 'test'
+			);
 		} catch (e) {
-			console.error('[shuttle-slack] Meldung ans Orga-Team nicht gesendet:', e instanceof Error ? e.message : e);
-			if (isRejected(e)) await db.delete(shuttleAlerts).where(inArray(shuttleAlerts.id, rows.map((r) => r.id)));
+			console.error(
+				'[shuttle-slack] Meldung ans Orga-Team nicht gesendet:',
+				e instanceof Error ? e.message : e
+			);
+			if (isRejected(e))
+				await db.delete(shuttleAlerts).where(
+					inArray(
+						shuttleAlerts.id,
+						rows.map((r) => r.id)
+					)
+				);
 		}
 	}
 }
 
 export async function sendAlertTest(dayId: number): Promise<number> {
 	const settings = await settingsOf((await getDay(dayId)).eventId);
-	if (settings.mode !== 'test') error(400, 'Testnachrichten gehen nur, wenn „Slack zu Fahrten“ auf „nur Test-Channel“ steht.');
+	if (settings.mode !== 'test')
+		error(400, 'Testnachrichten gehen nur, wenn „Slack zu Fahrten“ auf „nur Test-Channel“ steht.');
 	const open = await openAlerts(dayId, true);
 	if (open.length)
-		await post(settings, testChannelOf(settings.ws), open, true).catch((e) => error(502, `Slack hat die Nachricht nicht angenommen: ${e instanceof Error ? e.message : e}`));
+		await post(settings, testChannelOf(settings.ws), open, true).catch((e) =>
+			error(502, `Slack hat die Nachricht nicht angenommen: ${e instanceof Error ? e.message : e}`)
+		);
 	return open.length;
 }
 
 export async function setAlertChannel(eventId: number, value: string): Promise<void> {
 	const channel = value.trim() || null;
 	if (channel) {
-		if (!/^[CG][A-Z0-9]{6,}$/.test(channel)) error(400, 'Bitte die Channel-ID eintragen (beginnt mit C), nicht den Namen.');
+		if (!/^[CG][A-Z0-9]{6,}$/.test(channel))
+			error(400, 'Bitte die Channel-ID eintragen (beginnt mit C), nicht den Namen.');
 		const { ws } = await settingsOf(eventId);
 		const info = await slackClient(ws)
 			.conversations.info({ channel })
 			.catch(() => null);
-		if (!info?.channel?.is_member) error(400, 'Der Bot ist nicht in diesem Channel. Bitte dort mit /invite hinzufügen.');
+		if (!info?.channel?.is_member)
+			error(400, 'Der Bot ist nicht in diesem Channel. Bitte dort mit /invite hinzufügen.');
 	}
 	await db.update(events).set({ shuttleAlertChannel: channel }).where(eq(events.id, eventId));
 }

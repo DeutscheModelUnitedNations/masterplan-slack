@@ -8,7 +8,8 @@ export const POST: RequestHandler = async ({ request }) => {
 	try {
 		return oauthJson(await registerClient(await request.json().catch(() => null)), 201);
 	} catch (e) {
-		if (e instanceof OAuthFailure) return oauthJson({ error: e.code, error_description: e.message }, e.status);
+		if (e instanceof OAuthFailure)
+			return oauthJson({ error: e.code, error_description: e.message }, e.status);
 		throw e;
 	}
 };

@@ -75,10 +75,18 @@ export function validRedirect(uri: string): boolean {
 // (ohne Grant, älter als ein Tag) lohnt erst, wenn die Tabelle merklich wächst.
 export async function registerClient(body: unknown) {
 	const meta = (body ?? {}) as { redirect_uris?: unknown; client_name?: unknown };
-	const uris = Array.isArray(meta.redirect_uris) ? meta.redirect_uris.filter((u): u is string => typeof u === 'string') : [];
+	const uris = Array.isArray(meta.redirect_uris)
+		? meta.redirect_uris.filter((u): u is string => typeof u === 'string')
+		: [];
 	if (uris.length === 0 || uris.length > 5 || uris.some((u) => u.length > 500 || !validRedirect(u)))
-		throw new OAuthFailure('invalid_redirect_uri', 'redirect_uris: 1-5 https URLs (http only for localhost).');
-	const name = typeof meta.client_name === 'string' && meta.client_name.trim() ? meta.client_name.trim().slice(0, 100) : 'KI-Assistent';
+		throw new OAuthFailure(
+			'invalid_redirect_uri',
+			'redirect_uris: 1-5 https URLs (http only for localhost).'
+		);
+	const name =
+		typeof meta.client_name === 'string' && meta.client_name.trim()
+			? meta.client_name.trim().slice(0, 100)
+			: 'KI-Assistent';
 	const id = randomUUID();
 	await db.insert(mcpClients).values({ id, name, redirectUris: uris });
 	return {
@@ -111,21 +119,40 @@ export interface AuthorizeRequest {
 export async function checkAuthorize(params: URLSearchParams, origin: string) {
 	const clientId = params.get('client_id') ?? '';
 	const client = clientId ? await getClient(clientId) : undefined;
-	if (!client) return { fatal: 'Unbekannter Client. Bitte die Verbindung im KI-Assistenten neu einrichten.' } as const;
-	const redirectUri = params.get('redirect_uri') ?? (client.redirectUris.length === 1 ? client.redirectUris[0] : '');
-	if (!client.redirectUris.includes(redirectUri)) return { fatal: 'Die Rücksprungadresse passt nicht zum Client.' } as const;
+	if (!client)
+		return {
+			fatal: 'Unbekannter Client. Bitte die Verbindung im KI-Assistenten neu einrichten.'
+		} as const;
+	const redirectUri =
+		params.get('redirect_uri') ?? (client.redirectUris.length === 1 ? client.redirectUris[0] : '');
+	if (!client.redirectUris.includes(redirectUri))
+		return { fatal: 'Die Rücksprungadresse passt nicht zum Client.' } as const;
 	const state = params.get('state');
-	const fail = (code: string, description: string) => ({ redirect: errorRedirect(redirectUri, state, code, description) }) as const;
-	if (params.get('response_type') !== 'code') return fail('unsupported_response_type', 'Only response_type=code.');
+	const fail = (code: string, description: string) =>
+		({ redirect: errorRedirect(redirectUri, state, code, description) }) as const;
+	if (params.get('response_type') !== 'code')
+		return fail('unsupported_response_type', 'Only response_type=code.');
 	const codeChallenge = params.get('code_challenge') ?? '';
-	if (params.get('code_challenge_method') !== 'S256' || !/^[A-Za-z0-9_-]{43,128}$/.test(codeChallenge))
+	if (
+		params.get('code_challenge_method') !== 'S256' ||
+		!/^[A-Za-z0-9_-]{43,128}$/.test(codeChallenge)
+	)
 		return fail('invalid_request', 'PKCE with S256 is required.');
 	const resource = params.get('resource');
-	if (resource && resource.replace(/\/$/, '') !== resourceOf(origin)) return fail('invalid_target', 'Unknown resource.');
-	return { client, request: { clientId, redirectUri, codeChallenge, state } satisfies AuthorizeRequest } as const;
+	if (resource && resource.replace(/\/$/, '') !== resourceOf(origin))
+		return fail('invalid_target', 'Unknown resource.');
+	return {
+		client,
+		request: { clientId, redirectUri, codeChallenge, state } satisfies AuthorizeRequest
+	} as const;
 }
 
-export function errorRedirect(redirectUri: string, state: string | null, code: string, description?: string) {
+export function errorRedirect(
+	redirectUri: string,
+	state: string | null,
+	code: string,
+	description?: string
+) {
 	const url = new URL(redirectUri);
 	url.searchParams.set('error', code);
 	if (description) url.searchParams.set('error_description', description);
@@ -157,7 +184,11 @@ async function accessToken(origin: string, email: string, grantId: number, clien
 		.sign(secret());
 }
 
-async function tokens(origin: string, grant: { id: number; email: string; clientId: string; expiresAt: Date }, refresh: string) {
+async function tokens(
+	origin: string,
+	grant: { id: number; email: string; clientId: string; expiresAt: Date },
+	refresh: string
+) {
 	return {
 		access_token: await accessToken(origin, grant.email, grant.id, grant.clientId),
 		token_type: 'Bearer',
@@ -176,14 +207,23 @@ export async function exchange(form: URLSearchParams, origin: string) {
 		const code = form.get('code') ?? '';
 		const entry = codes.get(code);
 		codes.delete(code);
-		if (!entry || entry.expires < Date.now()) throw new OAuthFailure('invalid_grant', 'The code is invalid or expired.');
-		if (entry.clientId !== clientId) throw new OAuthFailure('invalid_grant', 'The code belongs to another client.');
-		if ((form.get('redirect_uri') ?? entry.redirectUri) !== entry.redirectUri) throw new OAuthFailure('invalid_grant', 'redirect_uri does not match.');
+		if (!entry || entry.expires < Date.now())
+			throw new OAuthFailure('invalid_grant', 'The code is invalid or expired.');
+		if (entry.clientId !== clientId)
+			throw new OAuthFailure('invalid_grant', 'The code belongs to another client.');
+		if ((form.get('redirect_uri') ?? entry.redirectUri) !== entry.redirectUri)
+			throw new OAuthFailure('invalid_grant', 'redirect_uri does not match.');
 		const verifier = form.get('code_verifier') ?? '';
-		if (createHash('sha256').update(verifier).digest('base64url') !== entry.codeChallenge) throw new OAuthFailure('invalid_grant', 'PKCE verification failed.');
+		if (createHash('sha256').update(verifier).digest('base64url') !== entry.codeChallenge)
+			throw new OAuthFailure('invalid_grant', 'PKCE verification failed.');
 		const [grant] = await db
 			.insert(mcpGrants)
-			.values({ clientId, email: entry.email, refreshHash: hash(refresh), expiresAt: new Date(Date.now() + GRANT_DAYS * 86_400_000) })
+			.values({
+				clientId,
+				email: entry.email,
+				refreshHash: hash(refresh),
+				expiresAt: new Date(Date.now() + GRANT_DAYS * 86_400_000)
+			})
 			.returning();
 		return tokens(origin, grant, refresh);
 	}
@@ -192,9 +232,16 @@ export async function exchange(form: URLSearchParams, origin: string) {
 		const [grant] = await db
 			.update(mcpGrants)
 			.set({ refreshHash: hash(refresh), lastUsedAt: new Date() })
-			.where(and(eq(mcpGrants.refreshHash, hash(form.get('refresh_token') ?? '')), eq(mcpGrants.clientId, clientId), gt(mcpGrants.expiresAt, new Date())))
+			.where(
+				and(
+					eq(mcpGrants.refreshHash, hash(form.get('refresh_token') ?? '')),
+					eq(mcpGrants.clientId, clientId),
+					gt(mcpGrants.expiresAt, new Date())
+				)
+			)
 			.returning();
-		if (!grant) throw new OAuthFailure('invalid_grant', 'The refresh token is invalid, expired or revoked.');
+		if (!grant)
+			throw new OAuthFailure('invalid_grant', 'The refresh token is invalid, expired or revoked.');
 		return tokens(origin, grant, refresh);
 	}
 
@@ -211,11 +258,18 @@ export interface McpPrincipal {
  * Prüft das Bearer-Token einer MCP-Anfrage; undefined = ungültig, abgelaufen oder widerrufen.
  * Der Grant wird bei jedem Aufruf nachgeschlagen, damit Widerrufen sofort wirkt.
  */
-export async function verifyAccess(header: string | null, origin: string): Promise<McpPrincipal | undefined> {
+export async function verifyAccess(
+	header: string | null,
+	origin: string
+): Promise<McpPrincipal | undefined> {
 	const token = header?.match(/^Bearer\s+(.+)$/i)?.[1];
 	if (!token) return undefined;
 	try {
-		const { payload } = await jwtVerify(token, secret(), { issuer: origin, audience: resourceOf(origin), algorithms: ['HS256'] });
+		const { payload } = await jwtVerify(token, secret(), {
+			issuer: origin,
+			audience: resourceOf(origin),
+			algorithms: ['HS256']
+		});
 		if (typeof payload.sub !== 'string' || typeof payload.gid !== 'number') return undefined;
 		const [grant] = await db
 			.select({ email: mcpGrants.email, clientId: mcpGrants.clientId, name: mcpClients.name })
@@ -232,15 +286,23 @@ export async function verifyAccess(header: string | null, origin: string): Promi
 export const CORS = {
 	'Access-Control-Allow-Origin': '*',
 	'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-	'Access-Control-Allow-Headers': 'Authorization, Content-Type, Accept, Mcp-Protocol-Version, Mcp-Session-Id, Last-Event-ID',
+	'Access-Control-Allow-Headers':
+		'Authorization, Content-Type, Accept, Mcp-Protocol-Version, Mcp-Session-Id, Last-Event-ID',
 	'Access-Control-Expose-Headers': 'WWW-Authenticate, Mcp-Session-Id'
 };
 
 export const cors = (response: Response) => {
 	const headers = new Headers(response.headers);
 	for (const [name, value] of Object.entries(CORS)) headers.set(name, value);
-	return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+	return new Response(response.body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers
+	});
 };
 
 export const oauthJson = (body: unknown, status = 200) =>
-	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...CORS } });
+	new Response(JSON.stringify(body), {
+		status,
+		headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...CORS }
+	});

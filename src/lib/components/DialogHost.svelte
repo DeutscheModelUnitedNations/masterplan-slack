@@ -28,13 +28,34 @@
 				<h2 id="{id}-title" class="text-lg font-bold break-words">{request.title}</h2>
 				{#if request.text}<p id="{id}-text" class="pt-2 break-words">{request.text}</p>{/if}
 				<div class="modal-action">
-					<button type="button" class="btn btn-ghost" onclick={() => dialogs.answer(false)}>{request.cancelLabel ?? 'Abbrechen'}</button>
-					{#if request.altLabel}<button type="button" class="btn btn-outline" onclick={() => dialogs.answer('alt')}>{request.altLabel}</button>{/if}
+					<button type="button" class="btn btn-ghost" onclick={() => dialogs.answer(false)}>
+						{request.cancelLabel ?? 'Abbrechen'}
+					</button>
+					{#if request.altLabel}<button
+							type="button"
+							class="btn btn-outline"
+							onclick={() => dialogs.answer('alt')}
+						>
+							{request.altLabel}
+						</button>{/if}
 					<!-- svelte-ignore a11y_autofocus -->
-					<button type="button" class="btn {request.danger ? 'btn-error' : 'btn-primary'}" autofocus onclick={() => dialogs.answer(true)}>{request.confirmLabel}</button>
+					<button
+						type="button"
+						class="btn {request.danger ? 'btn-error' : 'btn-primary'}"
+						autofocus
+						onclick={() => dialogs.answer(true)}
+					>
+						{request.confirmLabel}
+					</button>
 				</div>
 			</div>
-			<button type="button" class="modal-backdrop" tabindex="-1" aria-label="Abbrechen" onclick={() => dialogs.answer(false)}></button>
+			<button
+				type="button"
+				class="modal-backdrop"
+				tabindex="-1"
+				aria-label="Abbrechen"
+				onclick={() => dialogs.answer(false)}
+			></button>
 		</dialog>
 	{/key}
 {/if}

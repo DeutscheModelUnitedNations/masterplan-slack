@@ -41,10 +41,16 @@
 	let starts = $state<Map<number, number>>(new Map());
 	const index = $derived(indexLocations(locations));
 	const here = (p: Person) => presentOn(p.presences, day.date);
-	const inherited = $derived(days[0]?.id === day.id || !day.date ? 'Start der ersten Fahrt' : 'wie am Vortag');
+	const inherited = $derived(
+		days[0]?.id === day.id || !day.date ? 'Start der ersten Fahrt' : 'wie am Vortag'
+	);
 
 	async function load() {
-		const rows = await client.query.dayStarts({ __args: { dayId: day.id }, personId: true, locationId: true });
+		const rows = await client.query.dayStarts({
+			__args: { dayId: day.id },
+			personId: true,
+			locationId: true
+		});
 		starts = new Map(rows.map((r) => [r.personId, r.locationId]));
 	}
 	$effect(() => {
@@ -63,7 +69,9 @@
 			map.set(at, place);
 		}
 		const size = (p: { own: Person[]; rest: Person[] }) => p.own.length + p.rest.length;
-		return [...map].map(([id, p]) => ({ id, ...p, n: size(p) })).sort((a, b) => Number(b.id == null) - Number(a.id == null) || b.n - a.n);
+		return [...map]
+			.map(([id, p]) => ({ id, ...p, n: size(p) }))
+			.sort((a, b) => Number(b.id == null) - Number(a.id == null) || b.n - a.n);
 	});
 
 	let form = $state<{ ids: Set<number>; locationId: number | null } | null>(null);
@@ -89,7 +97,11 @@
 	async function save() {
 		if (!form) return;
 		saving = true;
-		const ok = await act(() => client.mutate.setDayStarts({ __args: { dayId: day.id, personIds: [...form!.ids], locationId: form!.locationId } }));
+		const ok = await act(() =>
+			client.mutate.setDayStarts({
+				__args: { dayId: day.id, personIds: [...form!.ids], locationId: form!.locationId }
+			})
+		);
 		saving = false;
 		if (!ok) return;
 		form = null;
@@ -100,8 +112,20 @@
 	async function copy(select: HTMLSelectElement) {
 		const from = days.find((d) => d.id === Number(select.value));
 		select.value = '';
-		if (!from || !(await confirmDialog({ title: `Alle Startorte dieses Tages durch die von „${from.label}“ ersetzen?`, confirmLabel: 'Ersetzen', danger: true }))) return;
-		if (await act(() => client.mutate.copyDayStarts({ __args: { fromDayId: from.id, toDayId: day.id } }))) {
+		if (
+			!from ||
+			!(await confirmDialog({
+				title: `Alle Startorte dieses Tages durch die von „${from.label}“ ersetzen?`,
+				confirmLabel: 'Ersetzen',
+				danger: true
+			}))
+		)
+			return;
+		if (
+			await act(() =>
+				client.mutate.copyDayStarts({ __args: { fromDayId: from.id, toDayId: day.id } })
+			)
+		) {
 			await load();
 			onChange?.();
 		}
@@ -113,7 +137,13 @@
 		{#each list as p (p.id)}
 			<li class="break-inside-avoid">
 				{#if canEdit}
-					<button class="hover:bg-base-300/60 w-full cursor-pointer truncate px-1.5 py-1 text-left text-sm" onclick={() => open([p.id])} title="Startort von {p.name} ändern">{p.name}</button>
+					<button
+						class="hover:bg-base-300/60 w-full cursor-pointer truncate px-1.5 py-1 text-left text-sm"
+						onclick={() => open([p.id])}
+						title="Startort von {p.name} ändern"
+					>
+						{p.name}
+					</button>
 				{:else}
 					<span class="block truncate px-1.5 py-1 text-sm">{p.name}</span>
 				{/if}
@@ -124,31 +154,52 @@
 
 <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
 	<p class="text-base-content/75 max-w-prose flex-1 basis-80 text-sm">
-		Wo jede Person den Tag beginnt. Wer keinen eigenen Startort hat, beginnt dort, wo der Vortag geendet hat, sonst am Start der ersten Fahrt.
+		Wo jede Person den Tag beginnt. Wer keinen eigenen Startort hat, beginnt dort, wo der Vortag
+		geendet hat, sonst am Start der ersten Fahrt.
 	</p>
 	{#if canEdit}
 		<div class="flex flex-wrap gap-2">
 			{#if days.length > 1}
-				<select class="select select-sm w-auto" onchange={(e) => copy(e.currentTarget)} aria-label="Startorte von einem anderen Tag übernehmen">
+				<select
+					class="select select-sm w-auto"
+					onchange={(e) => copy(e.currentTarget)}
+					aria-label="Startorte von einem anderen Tag übernehmen"
+				>
 					<option value="">Von anderem Tag übernehmen…</option>
-					{#each days.filter((d) => d.id !== day.id) as d (d.id)}<option value={d.id}>{d.label}</option>{/each}
+					{#each days.filter((d) => d.id !== day.id) as d (d.id)}<option value={d.id}>
+							{d.label}
+						</option>{/each}
 				</select>
 			{/if}
-			<button class="btn btn-primary btn-sm" onclick={() => open([])}><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Startort festlegen</button>
+			<button class="btn btn-primary btn-sm" onclick={() => open([])}>
+				<i class="fa-solid fa-location-dot" aria-hidden="true"></i> Startort festlegen
+			</button>
 		</div>
 	{/if}
 </div>
 
 <div class="flex flex-col">
 	{#each places as place (place.id)}
-		<section class="border-base-300 grid gap-x-8 gap-y-3 border-t py-4 sm:grid-cols-[14rem_minmax(0,1fr)]">
-			<div class="flex items-baseline justify-between gap-3 self-start sm:flex-col sm:justify-start sm:gap-0">
-				<h2 class="text-lg font-bold {place.id == null ? 'text-caution' : ''}">{locationPath(place.id, index) ?? 'Kein Startort bekannt'}</h2>
-				<span class="text-base-content/75 text-sm">{place.n} {place.n === 1 ? 'Person' : 'Personen'}</span>
+		<section
+			class="border-base-300 grid gap-x-8 gap-y-3 border-t py-4 sm:grid-cols-[14rem_minmax(0,1fr)]"
+		>
+			<div
+				class="flex items-baseline justify-between gap-3 self-start sm:flex-col sm:justify-start sm:gap-0"
+			>
+				<h2 class="text-lg font-bold {place.id == null ? 'text-caution' : ''}">
+					{locationPath(place.id, index) ?? 'Kein Startort bekannt'}
+				</h2>
+				<span class="text-base-content/75 text-sm">
+					{place.n}
+					{place.n === 1 ? 'Person' : 'Personen'}
+				</span>
 			</div>
 			<div class="flex min-w-0 flex-col gap-3">
 				{#if place.own.length}
-					<div><h3 class="text-sm font-bold">Für diesen Tag festgelegt</h3>{@render names(place.own)}</div>
+					<div>
+						<h3 class="text-sm font-bold">Für diesen Tag festgelegt</h3>
+						{@render names(place.own)}
+					</div>
 				{/if}
 				{#if place.rest.length}
 					<div>
@@ -164,15 +215,34 @@
 </div>
 
 {#if form}
-	<SidePanel title="Startort festlegen" subtitle={day.label} dirty={snapshot() !== clean} onClose={() => (form = null)}>
+	<SidePanel
+		title="Startort festlegen"
+		subtitle={day.label}
+		dirty={snapshot() !== clean}
+		onClose={() => (form = null)}
+	>
 		<div class="flex flex-col gap-1">
 			<span class="text-sm font-bold">Startort</span>
-			<LocationPicker {locations} bind:value={form.locationId} noneLabel="Kein eigener ({inherited})" label="Startort" />
+			<LocationPicker
+				{locations}
+				bind:value={form.locationId}
+				noneLabel="Kein eigener ({inherited})"
+				label="Startort"
+			/>
 		</div>
-		<PeoplePicker {people} {groups} selected={form.ids} onToggle={toggle} onSet={setPeople} availabilityOf={(p) => (here(p) ? 'here' : 'away')} />
+		<PeoplePicker
+			{people}
+			{groups}
+			selected={form.ids}
+			onToggle={toggle}
+			onSet={setPeople}
+			availabilityOf={(p) => (here(p) ? 'here' : 'away')}
+		/>
 		{#snippet footer()}
 			<button class="btn btn-primary" onclick={save} disabled={!form?.ids.size || saving}>
-				{form?.ids.size ? `Für ${form.ids.size} ${form.ids.size === 1 ? 'Person' : 'Personen'} speichern` : 'Speichern'}
+				{form?.ids.size
+					? `Für ${form.ids.size} ${form.ids.size === 1 ? 'Person' : 'Personen'} speichern`
+					: 'Speichern'}
 			</button>
 			<button class="btn btn-ghost" onclick={leavePanel}>Abbrechen</button>
 		{/snippet}

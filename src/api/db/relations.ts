@@ -34,14 +34,34 @@ export const relations = defineRelations(schema, (r) => ({
 	},
 	personDayStarts: {
 		person: r.one.people({ from: r.personDayStarts.personId, to: r.people.id, optional: false }),
-		day: r.one.scheduleDays({ from: r.personDayStarts.dayId, to: r.scheduleDays.id, optional: false }),
-		location: r.one.locations({ from: r.personDayStarts.locationId, to: r.locations.id, optional: false })
+		day: r.one.scheduleDays({
+			from: r.personDayStarts.dayId,
+			to: r.scheduleDays.id,
+			optional: false
+		}),
+		location: r.one.locations({
+			from: r.personDayStarts.locationId,
+			to: r.locations.id,
+			optional: false
+		})
 	},
 	scheduleItems: {
-		day: r.one.scheduleDays({ from: r.scheduleItems.dayId, to: r.scheduleDays.id, optional: false }),
+		day: r.one.scheduleDays({
+			from: r.scheduleItems.dayId,
+			to: r.scheduleDays.id,
+			optional: false
+		}),
 		event: r.one.events({ from: r.scheduleItems.eventId, to: r.events.id, optional: false }),
-		location: r.one.locations({ from: r.scheduleItems.locationId, to: r.locations.id, alias: 'item_location' }),
-		fromLocation: r.one.locations({ from: r.scheduleItems.fromLocationId, to: r.locations.id, alias: 'item_from_location' }),
+		location: r.one.locations({
+			from: r.scheduleItems.locationId,
+			to: r.locations.id,
+			alias: 'item_location'
+		}),
+		fromLocation: r.one.locations({
+			from: r.scheduleItems.fromLocationId,
+			to: r.locations.id,
+			alias: 'item_from_location'
+		}),
 		vehicle: r.one.vehicles({ from: r.scheduleItems.vehicleId, to: r.vehicles.id }),
 		assignments: r.many.scheduleAssignments()
 	},
@@ -50,12 +70,20 @@ export const relations = defineRelations(schema, (r) => ({
 		items: r.many.scheduleItems()
 	},
 	scheduleAssignments: {
-		item: r.one.scheduleItems({ from: r.scheduleAssignments.itemId, to: r.scheduleItems.id, optional: false }),
+		item: r.one.scheduleItems({
+			from: r.scheduleAssignments.itemId,
+			to: r.scheduleItems.id,
+			optional: false
+		}),
 		person: r.one.people({ from: r.scheduleAssignments.personId, to: r.people.id, optional: false })
 	},
 	locations: {
 		event: r.one.events({ from: r.locations.eventId, to: r.events.id, optional: false }),
-		parent: r.one.locations({ from: r.locations.parentId, to: r.locations.id, alias: 'location_parent' }),
+		parent: r.one.locations({
+			from: r.locations.parentId,
+			to: r.locations.id,
+			alias: 'location_parent'
+		}),
 		children: r.many.locations({ alias: 'location_parent' }),
 		items: r.many.scheduleItems({ alias: 'item_location' }),
 		shuttlesFrom: r.many.scheduleItems({ alias: 'item_from_location' }),

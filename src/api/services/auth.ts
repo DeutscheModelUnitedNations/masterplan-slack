@@ -19,7 +19,12 @@ function provider(): SvelteKitAuthConfig['providers'][number] {
 			clientId: env.AUTH_GOOGLE_ID,
 			clientSecret: env.AUTH_GOOGLE_SECRET,
 			// Nur ein Hinweis an Googles Kontoauswahl; geprüft wird im signIn-Callback.
-			authorization: { params: { prompt: 'select_account', ...(env.AUTH_GOOGLE_HOSTED_DOMAIN ? { hd: env.AUTH_GOOGLE_HOSTED_DOMAIN } : {}) } }
+			authorization: {
+				params: {
+					prompt: 'select_account',
+					...(env.AUTH_GOOGLE_HOSTED_DOMAIN ? { hd: env.AUTH_GOOGLE_HOSTED_DOMAIN } : {})
+				}
+			}
 		});
 	}
 	return {
@@ -49,7 +54,8 @@ function config(): SvelteKitAuthConfig {
 				if (!profile?.email) return '/login?fehler=keine-email';
 				if (profile.email_verified === false) return '/login?fehler=nicht-bestaetigt';
 				const domain = env.AUTH_GOOGLE_HOSTED_DOMAIN;
-				if (providerId() === 'google' && domain && profile.hd !== domain) return '/login?fehler=domain';
+				if (providerId() === 'google' && domain && profile.hd !== domain)
+					return '/login?fehler=domain';
 				return true;
 			},
 			jwt({ token, profile }) {
@@ -77,13 +83,20 @@ export async function sessionEmail(event: RequestEvent): Promise<string | null> 
 
 // Auth.js startet An- und Abmeldung nur per POST mit Formular. Diese Helfer rufen die Aktion
 // serverseitig auf, damit /login und /logout einfache Links bleiben (wie im Mitgliederhub).
-async function runAction(event: RequestEvent, path: string, body: URLSearchParams): Promise<string> {
+async function runAction(
+	event: RequestEvent,
+	path: string,
+	body: URLSearchParams
+): Promise<string> {
 	const cfg = getConfig();
 	const headers = new Headers(event.request.headers);
 	headers.set('Content-Type', 'application/x-www-form-urlencoded');
 	const [action, ...rest] = path.split('/') as ['signin' | 'signout', ...string[]];
 	const base = createActionURL(action, event.url.protocol, headers, env, cfg);
-	const res = await Auth(new Request([base.toString(), ...rest].join('/'), { method: 'POST', headers, body }), { ...cfg, raw });
+	const res = await Auth(
+		new Request([base.toString(), ...rest].join('/'), { method: 'POST', headers, body }),
+		{ ...cfg, raw }
+	);
 	for (const cookie of (res.cookies ?? []) as (CookieOption & { value: string })[]) {
 		event.cookies.set(cookie.name, cookie.value, { path: '/', ...cookie.options });
 	}
@@ -92,11 +105,20 @@ async function runAction(event: RequestEvent, path: string, body: URLSearchParam
 
 // Nur Pfade dieser App - sonst wäre /login?returnTo=https://böse.example ein offener Redirect.
 function safeReturnTo(value: string | null): string {
-	return value && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\') ? value : '/';
+	return value && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\')
+		? value
+		: '/';
 }
 
 export async function startSignIn(event: RequestEvent, returnTo: string): Promise<never> {
-	redirect(302, await runAction(event, `signin/${providerId()}`, new URLSearchParams({ callbackUrl: safeReturnTo(returnTo) })));
+	redirect(
+		302,
+		await runAction(
+			event,
+			`signin/${providerId()}`,
+			new URLSearchParams({ callbackUrl: safeReturnTo(returnTo) })
+		)
+	);
 }
 
 export async function signOut(event: RequestEvent): Promise<never> {

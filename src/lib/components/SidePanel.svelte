@@ -6,7 +6,13 @@
 <script lang="ts">
 	import { onMount, untrack, type Snippet } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
-	import { closePanel, leavePanel, mayLeavePanel, panelDirty, registerPanel } from '$lib/utils/panel';
+	import {
+		closePanel,
+		leavePanel,
+		mayLeavePanel,
+		panelDirty,
+		registerPanel
+	} from '$lib/utils/panel';
 	import { isOwnNavigation, whileLeaving } from '$lib/utils/url.svelte';
 
 	let {
@@ -35,7 +41,11 @@
 		return () => {
 			unregister();
 			// Nur zurückgeben, wenn der Fokus im Panel lag - nicht, wenn gerade etwas anderes angeklickt wurde.
-			if ((panel.contains(document.activeElement) || document.activeElement === document.body) && opener?.isConnected) opener.focus({ preventScroll: true });
+			if (
+				(panel.contains(document.activeElement) || document.activeElement === document.body) &&
+				opener?.isConnected
+			)
+				opener.focus({ preventScroll: true });
 		};
 	});
 
@@ -60,7 +70,12 @@
 
 <svelte:window
 	onkeydown={(e) => {
-		if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.modal-open, dialog[open]')) return;
+		if (
+			e.key !== 'Escape' ||
+			e.defaultPrevented ||
+			document.querySelector('.modal-open, dialog[open]')
+		)
+			return;
 		// Sonst schließt dasselbe Esc die Rückfrage gleich wieder.
 		e.preventDefault();
 		leavePanel();
@@ -80,12 +95,19 @@
 			<h2 id={titleId} class="text-primary text-xl leading-7 font-bold break-words">{title}</h2>
 			{#if subtitle}<p class="text-base-content/70 text-sm">{subtitle}</p>{/if}
 		</div>
-		<button type="button" class="btn btn-ghost btn-sm btn-square" onclick={leavePanel} aria-label="Schließen">
+		<button
+			type="button"
+			class="btn btn-ghost btn-sm btn-square"
+			onclick={leavePanel}
+			aria-label="Schließen"
+		>
 			<i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i>
 		</button>
 	</header>
 	<div class="flex flex-1 flex-col gap-5 overflow-y-auto px-5 py-5">{@render children()}</div>
 	{#if footer}
-		<footer class="border-base-300 bg-base-100 flex items-center gap-2 border-t px-5 py-3">{@render footer()}</footer>
+		<footer class="border-base-300 bg-base-100 flex items-center gap-2 border-t px-5 py-3">
+			{@render footer()}
+		</footer>
 	{/if}
 </div>

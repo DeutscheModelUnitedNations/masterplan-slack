@@ -45,20 +45,32 @@ schemaBuilder.queryFields((t) => ({
 		type: [DayStartRef],
 		args: { dayId: t.arg.int({ required: true }) },
 		resolve: async (query, _root, { dayId }, ctx) =>
-			db.query.personDayStarts.findMany(query({ ...(await ctx.abilities.personDayStarts.filter('read')).merge({ where: { dayId } }).query.many, orderBy: { id: 'asc' } }))
+			db.query.personDayStarts.findMany(
+				query({
+					...(await ctx.abilities.personDayStarts.filter('read')).merge({ where: { dayId } }).query
+						.many,
+					orderBy: { id: 'asc' }
+				})
+			)
 	}),
 	vehicles: t.drizzleField({
 		type: [VehicleRef],
 		args: { eventId: t.arg.int({ required: true }) },
 		resolve: async (query, _root, { eventId }, ctx) =>
-			db.query.vehicles.findMany(query({ ...(await ctx.abilities.vehicles.filter('read')).merge({ where: { eventId } }).query.many, orderBy: { name: 'asc', id: 'asc' } }))
+			db.query.vehicles.findMany(
+				query({
+					...(await ctx.abilities.vehicles.filter('read')).merge({ where: { eventId } }).query.many,
+					orderBy: { name: 'asc', id: 'asc' }
+				})
+			)
 	}),
 	// Fahrten mit Fahrzeug der Veranstaltung (JSON, VehicleTrip[]): für den Programmpunkt-Dialog
 	vehicleTrips: t.field({
 		type: 'JSON',
 		args: { eventId: t.arg.int({ required: true }) },
 		resolve: async (_root, { eventId }, ctx) => {
-			if (!can(ctx.access, 'schedule.read', eventId)) requirePermission(ctx.access, 'shuttles.read', eventId);
+			if (!can(ctx.access, 'schedule.read', eventId))
+				requirePermission(ctx.access, 'shuttles.read', eventId);
 			return vehicleTrips(eventId);
 		}
 	}),
@@ -75,7 +87,11 @@ schemaBuilder.queryFields((t) => ({
 	// JSON: Lagebild (services/shuttles.ts).
 	lagebild: t.field({
 		type: 'JSON',
-		args: { dayId: t.arg.int({ required: true }), today: t.arg.string({ required: true }), minutes: t.arg.int({ required: true }) },
+		args: {
+			dayId: t.arg.int({ required: true }),
+			today: t.arg.string({ required: true }),
+			minutes: t.arg.int({ required: true })
+		},
 		resolve: async (_root, { dayId, today, minutes }, ctx) => {
 			await requireOn(ctx.access, 'shuttles.read', 'day', dayId);
 			return lagebild(dayId, parseNow(today, minutes));
@@ -86,7 +102,8 @@ schemaBuilder.queryFields((t) => ({
 	shuttlePeople: t.field({
 		type: 'JSON',
 		args: { itemId: t.arg.int({ required: true }) },
-		resolve: async (_root, { itemId }, ctx) => shuttlePeople((await requirePassengerOrEditor(ctx, itemId)).item)
+		resolve: async (_root, { itemId }, ctx) =>
+			shuttlePeople((await requirePassengerOrEditor(ctx, itemId)).item)
 	})
 }));
 
@@ -115,10 +132,16 @@ schemaBuilder.mutationFields((t) => {
 		createVehicle: t.field({
 			extensions: mcpTool({ textArguments: ['name', 'plate'] }),
 			type: 'Int',
-			args: { eventId: id(), name: t.arg.string({ required: true }), seats: id(), plate: t.arg.string() },
+			args: {
+				eventId: id(),
+				name: t.arg.string({ required: true }),
+				seats: id(),
+				plate: t.arg.string()
+			},
 			resolve: async (_root, { eventId, ...input }, ctx) => {
 				// Auch wer Fahrten plant, legt im Programmpunkt ein neues Fahrzeug an
-				if (!can(ctx.access, 'schedule.edit', eventId)) requirePermission(ctx.access, 'shuttles.edit', eventId);
+				if (!can(ctx.access, 'schedule.edit', eventId))
+					requirePermission(ctx.access, 'shuttles.edit', eventId);
 				return createVehicle(eventId, input);
 			}
 		}),
@@ -126,7 +149,14 @@ schemaBuilder.mutationFields((t) => {
 			extensions: mcpTool({ textArguments: ['name', 'plate', 'availableFrom', 'availableUntil'] }),
 			type: 'Boolean',
 			// availableFrom/-Until: „2026-03-09T10:00“, leer = unbegrenzt, weggelassen = unverändert
-			args: { id: id(), name: t.arg.string({ required: true }), seats: id(), plate: t.arg.string(), availableFrom: t.arg.string(), availableUntil: t.arg.string() },
+			args: {
+				id: id(),
+				name: t.arg.string({ required: true }),
+				seats: id(),
+				plate: t.arg.string(),
+				availableFrom: t.arg.string(),
+				availableUntil: t.arg.string()
+			},
 			resolve: async (_root, { id, ...input }, ctx) => {
 				await requireOn(ctx.access, 'shuttles.edit', 'vehicle', id);
 				await updateVehicle(id, input);
@@ -203,7 +233,11 @@ schemaBuilder.mutationFields((t) => {
 		muteWarning: t.field({
 			extensions: mcpTool({ textArguments: ['key'] }),
 			type: 'Boolean',
-			args: { eventId: id(), key: t.arg.string({ required: true }), muted: t.arg.boolean({ required: true }) },
+			args: {
+				eventId: id(),
+				key: t.arg.string({ required: true }),
+				muted: t.arg.boolean({ required: true })
+			},
 			resolve: async (_root, { eventId, key, muted }, ctx) => {
 				requirePermission(ctx.access, 'shuttles.edit', eventId);
 				await muteWarning(eventId, key, muted, ctx.email);
@@ -223,7 +257,12 @@ schemaBuilder.mutationFields((t) => {
 		// Automatische Slack-Nachrichten: einschalten braucht beide Rechte, weil danach ohne weiteren
 		// Klick gesendet wird. Ausschalten darf, wer Shuttles bearbeitet.
 		setShuttleSlack: t.field({
-			extensions: mcpTool({ textArguments: ['mode'], outward: (a) => a.mode === 'live', description: 'Automatic Slack messages about shuttles: mode off, test (test channel) or live (direct messages to the people in each shuttle, leadMinutes before departure).' }),
+			extensions: mcpTool({
+				textArguments: ['mode'],
+				outward: (a) => a.mode === 'live',
+				description:
+					'Automatic Slack messages about shuttles: mode off, test (test channel) or live (direct messages to the people in each shuttle, leadMinutes before departure).'
+			}),
 			type: 'Boolean',
 			args: { eventId: id(), mode: t.arg.string({ required: true }), leadMinutes: id() },
 			resolve: async (_root, { eventId, mode, leadMinutes }, ctx) => {

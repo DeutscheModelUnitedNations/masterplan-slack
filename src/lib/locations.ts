@@ -12,7 +12,11 @@ export const indexLocations = (list: Loc[]): LocationIndex => new Map(list.map((
 export function ancestry(id: number, index: LocationIndex): Loc[] {
 	const chain: Loc[] = [];
 	const seen = new Set<number>();
-	for (let cur = index.get(id); cur && !seen.has(cur.id); cur = cur.parentId != null ? index.get(cur.parentId) : undefined) {
+	for (
+		let cur = index.get(id);
+		cur && !seen.has(cur.id);
+		cur = cur.parentId != null ? index.get(cur.parentId) : undefined
+	) {
 		seen.add(cur.id);
 		chain.unshift(cur);
 	}
@@ -27,7 +31,10 @@ export function locationPath(id: number | null | undefined, index: LocationIndex
 }
 
 // Eigene Koordinate, sonst die des nächsten Eltern-Orts mit Koordinate.
-export function locationCoords(id: number, index: LocationIndex): { lat: number; lng: number } | null {
+export function locationCoords(
+	id: number,
+	index: LocationIndex
+): { lat: number; lng: number } | null {
 	const withCoords = ancestry(id, index)
 		.reverse()
 		.find((l) => l.lat != null && l.lng != null);
@@ -36,13 +43,29 @@ export function locationCoords(id: number, index: LocationIndex): { lat: number;
 
 // Eigene Adresse, sonst die des nächsten Eltern-Orts mit Adresse.
 export function locationAddress(id: number, index: LocationIndex): string | null {
-	return ancestry(id, index).reverse().find((l) => l.address)?.address ?? null;
+	return (
+		ancestry(id, index)
+			.reverse()
+			.find((l) => l.address)?.address ?? null
+	);
 }
 
 // Links, die die Navigation zum Ort öffnen; ohne Koordinate über die Adresse, ohne beides null.
-export function routeUrls(loc: { lat: number | null; lng: number | null; address: string | null } | null): { google: string; apple: string } | null {
-	const dest = loc?.lat != null && loc.lng != null ? `${loc.lat},${loc.lng}` : loc?.address ? encodeURIComponent(loc.address) : null;
-	return dest ? { google: `https://www.google.com/maps/dir/?api=1&destination=${dest}`, apple: `https://maps.apple.com/?daddr=${dest}&dirflg=d` } : null;
+export function routeUrls(
+	loc: { lat: number | null; lng: number | null; address: string | null } | null
+): { google: string; apple: string } | null {
+	const dest =
+		loc?.lat != null && loc.lng != null
+			? `${loc.lat},${loc.lng}`
+			: loc?.address
+				? encodeURIComponent(loc.address)
+				: null;
+	return dest
+		? {
+				google: `https://www.google.com/maps/dir/?api=1&destination=${dest}`,
+				apple: `https://maps.apple.com/?daddr=${dest}&dirflg=d`
+			}
+		: null;
 }
 
 // Liegt `a` in `b`, `b` in `a`, oder sind beide gleich? Dann gilt der Ort als derselbe (keine Warnung).
@@ -63,7 +86,9 @@ export function locationTree<T extends Loc>(list: T[]): { loc: T; depth: number 
 	const out: { loc: T; depth: number }[] = [];
 	const seen = new Set<number>();
 	const walk = (parent: number | null, depth: number) => {
-		for (const loc of (children.get(parent) ?? []).sort((a, b) => a.name.localeCompare(b.name, 'de'))) {
+		for (const loc of (children.get(parent) ?? []).sort((a, b) =>
+			a.name.localeCompare(b.name, 'de')
+		)) {
 			if (seen.has(loc.id)) continue;
 			seen.add(loc.id);
 			out.push({ loc, depth });
@@ -93,11 +118,7 @@ export function descendantsOf(id: number, list: Loc[]): Set<number> {
 // Unscharfe Suche für die Ortsauswahl: Treffer im Namen zählen mehr als im Pfad, zusammenhängende
 // Treffer mehr als verstreute Buchstaben ("plsaal" findet "Plenarsaal"). null = kein Treffer.
 const fold = (s: string) =>
-	s
-		.toLowerCase()
-		.normalize('NFD')
-		.replace(/[̀-ͯ]/g, '')
-		.replace(/ß/g, 'ss');
+	s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss');
 
 export function fuzzyScore(query: string, text: string): number | null {
 	const q = fold(query).replace(/\s+/g, '');
@@ -116,7 +137,11 @@ export function fuzzyScore(query: string, text: string): number | null {
 	return 500 - gaps;
 }
 
-export function searchLocations<T extends Loc>(list: T[], query: string, index: LocationIndex): { loc: T; path: string; score: number }[] {
+export function searchLocations<T extends Loc>(
+	list: T[],
+	query: string,
+	index: LocationIndex
+): { loc: T; path: string; score: number }[] {
 	return list
 		.map((loc) => {
 			const path = locationPath(loc.id, index) ?? loc.name;

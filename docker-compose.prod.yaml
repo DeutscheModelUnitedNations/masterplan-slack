@@ -8,11 +8,11 @@ services:
   masterplan-slack:
     restart: unless-stopped
     labels:
-      - "traefik.enable=true"
-      - "traefik.docker.network=traefik"
-      - "traefik.http.routers.masterplan-slack.rule=Host(`masterplan-slack.dmun.de`)"
-      - "traefik.http.routers.masterplan-slack.entrypoints=websecure"
-      - "traefik.http.routers.masterplan-slack.tls.certresolver=myresolver"
+      - 'traefik.enable=true'
+      - 'traefik.docker.network=traefik'
+      - 'traefik.http.routers.masterplan-slack.rule=Host(`masterplan-slack.dmun.de`)'
+      - 'traefik.http.routers.masterplan-slack.entrypoints=websecure'
+      - 'traefik.http.routers.masterplan-slack.tls.certresolver=myresolver'
     networks:
       - default
       - traefik

@@ -17,22 +17,22 @@ wo ist, Shuttles koordinieren (wer ist schon gefahren?) und Orte verschachteln k
 
 ## Datenmodell
 
-| Änderung | Zweck |
-|---|---|
-| `locations.parent_id` | Orte beliebig tief verschachteln; keine Zyklen; ein Kind ist nie weiter sichtbar (`scope`) als sein Eltern-Ort |
-| `schedule_items.from_location_id` | gesetzt ⇒ Punkt ist ein Shuttle (von → nach `location_id`) |
-| `schedule_items.departed_at/_by`, `arrived_at/_by` | Status des ganzen Shuttles, mit wer getippt hat |
-| `schedule_assignments.driver` | ein oder mehrere Fahrer:innen pro Shuttle |
-| `schedule_assignments.missed` | „nicht mitgefahren“ |
-| `person_day_starts` (Person, Tag, Ort) | Startort pro Person und Tag |
-| `muted_warnings` (Veranstaltung, Schlüssel) | stummgeschaltete Warnungen |
-| `events.shuttle_late_minutes` (Standard 10) | Schwelle für Verspätungswarnungen |
-| Berechtigungen `shuttles.read` / `shuttles.edit` | read: Lagebild + Warnungen; edit: Shuttles, Startorte, alles abhaken, Warnungen stummschalten |
+| Änderung                                           | Zweck                                                                                                          |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `locations.parent_id`                              | Orte beliebig tief verschachteln; keine Zyklen; ein Kind ist nie weiter sichtbar (`scope`) als sein Eltern-Ort |
+| `schedule_items.from_location_id`                  | gesetzt ⇒ Punkt ist ein Shuttle (von → nach `location_id`)                                                     |
+| `schedule_items.departed_at/_by`, `arrived_at/_by` | Status des ganzen Shuttles, mit wer getippt hat                                                                |
+| `schedule_assignments.driver`                      | ein oder mehrere Fahrer:innen pro Shuttle                                                                      |
+| `schedule_assignments.missed`                      | „nicht mitgefahren“                                                                                            |
+| `person_day_starts` (Person, Tag, Ort)             | Startort pro Person und Tag                                                                                    |
+| `muted_warnings` (Veranstaltung, Schlüssel)        | stummgeschaltete Warnungen                                                                                     |
+| `events.shuttle_late_minutes` (Standard 10)        | Schwelle für Verspätungswarnungen                                                                              |
+| Berechtigungen `shuttles.read` / `shuttles.edit`   | read: Lagebild + Warnungen; edit: Shuttles, Startorte, alles abhaken, Warnungen stummschalten                  |
 
 ## Rechte
 
 - `shuttles.edit` (⇒ `shuttles.read`): alles rund um Shuttles für alle Shuttles.
-- **Fahrer:innen** (über die exakt gespeicherte E-Mail erkannt, wie „Mein Plan“) dürfen bei *ihren*
+- **Fahrer:innen** (über die exakt gespeicherte E-Mail erkannt, wie „Mein Plan“) dürfen bei _ihren_
   Shuttles: losgefahren / angekommen / nicht mitgefahren setzen und zurücknehmen, und Personen
   **hinzufügen** (nicht entfernen). Dafür sehen sie alle Namen des Jahrgangs – nur Namen, keine E-Mails.
 - **Mitfahrende** dürfen ihr Shuttle in „Mein Plan“ als **losgefahren** und **angekommen** markieren (nicht zurücknehmen)

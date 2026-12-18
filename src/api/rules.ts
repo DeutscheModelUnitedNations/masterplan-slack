@@ -18,8 +18,10 @@ function anyOf(ctx: Ctx, perms: Permission[]): Reach {
 	};
 }
 
-const inEvents = (r: Reach) => (r === 'all' ? ('allow' as const) : { where: { eventId: { in: r.events } } });
-const inEditions = (r: Reach) => (r === 'all' ? ('allow' as const) : { where: { editionId: { in: r.editions } } });
+const inEvents = (r: Reach) =>
+	r === 'all' ? ('allow' as const) : { where: { eventId: { in: r.events } } };
+const inEditions = (r: Reach) =>
+	r === 'all' ? ('allow' as const) : { where: { editionId: { in: r.editions } } };
 
 // Orte/Gruppen sind über `scope` auch im Jahrgang bzw. (nur Orte) im ganzen Projekt sichtbar.
 const visible = (r: Reach) =>
@@ -39,7 +41,17 @@ const visible = (r: Reach) =>
 abilityBuilder.editions.allow('read');
 
 abilityBuilder.events.allow('read').when(({ access }) =>
-	access.globalAdmin || access.global.length > 0 ? 'allow' : { where: { id: { in: Object.keys(access.byEvent).map(Number).filter((id) => canSeeEvent(access, id)) } } }
+	access.globalAdmin || access.global.length > 0
+		? 'allow'
+		: {
+				where: {
+					id: {
+						in: Object.keys(access.byEvent)
+							.map(Number)
+							.filter((id) => canSeeEvent(access, id))
+					}
+				}
+			}
 );
 abilityBuilder.events.allow(['update', 'delete']).when((ctx) => {
 	const r = ctx.reach('events.manage');
@@ -47,10 +59,16 @@ abilityBuilder.events.allow(['update', 'delete']).when((ctx) => {
 });
 
 // Der Slack-Versand und das Lagebild wählen auch einen Tag.
-abilityBuilder.scheduleDays.allow('read').when((ctx) => inEvents(anyOf(ctx, ['schedule.read', 'slack.send_test', 'shuttles.read'])));
-abilityBuilder.scheduleDays.allow(['update', 'delete']).when((ctx) => inEvents(ctx.reach('schedule.edit')));
+abilityBuilder.scheduleDays
+	.allow('read')
+	.when((ctx) => inEvents(anyOf(ctx, ['schedule.read', 'slack.send_test', 'shuttles.read'])));
+abilityBuilder.scheduleDays
+	.allow(['update', 'delete'])
+	.when((ctx) => inEvents(ctx.reach('schedule.edit')));
 abilityBuilder.scheduleItems.allow('read').when((ctx) => inEvents(ctx.reach('schedule.read')));
-abilityBuilder.scheduleItems.allow(['update', 'delete']).when((ctx) => inEvents(ctx.reach('schedule.edit')));
+abilityBuilder.scheduleItems
+	.allow(['update', 'delete'])
+	.when((ctx) => inEvents(ctx.reach('schedule.edit')));
 abilityBuilder.scheduleAssignments.allow('read').when((ctx) => {
 	const r = ctx.reach('schedule.read');
 	return r === 'all' ? 'allow' : { where: { item: { eventId: { in: r.events } } } };
@@ -62,19 +80,35 @@ abilityBuilder.personDayStarts.allow('read').when((ctx) => {
 });
 
 // Fahrzeuge: im Ablaufplan auswählbar, im Lagebild gepflegt.
-abilityBuilder.vehicles.allow('read').when((ctx) => inEvents(anyOf(ctx, ['schedule.read', 'shuttles.read'])));
-abilityBuilder.vehicles.allow(['update', 'delete']).when((ctx) => inEvents(ctx.reach('shuttles.edit')));
+abilityBuilder.vehicles
+	.allow('read')
+	.when((ctx) => inEvents(anyOf(ctx, ['schedule.read', 'shuttles.read'])));
+abilityBuilder.vehicles
+	.allow(['update', 'delete'])
+	.when((ctx) => inEvents(ctx.reach('shuttles.edit')));
 
 abilityBuilder.mutedWarnings.allow('read').when((ctx) => inEvents(ctx.reach('shuttles.read')));
 
 // Ablaufplan und Gruppen brauchen die Personenliste zum Einteilen.
-abilityBuilder.people.allow('read').when((ctx) => inEditions(anyOf(ctx, ['people.read', 'schedule.read', 'groups.read', 'shuttles.read'])));
-abilityBuilder.people.allow(['update', 'delete']).when((ctx) => inEditions(ctx.reach('people.edit')));
+abilityBuilder.people
+	.allow('read')
+	.when((ctx) =>
+		inEditions(anyOf(ctx, ['people.read', 'schedule.read', 'groups.read', 'shuttles.read']))
+	);
+abilityBuilder.people
+	.allow(['update', 'delete'])
+	.when((ctx) => inEditions(ctx.reach('people.edit')));
 
 // Der Ablaufplan zeigt und wählt Orte und teilt ganze Gruppen ein.
-abilityBuilder.locations.allow('read').when((ctx) => visible(anyOf(ctx, ['locations.read', 'schedule.read', 'shuttles.read'])));
-abilityBuilder.locations.allow(['update', 'delete']).when((ctx) => visible(ctx.reach('locations.edit')));
-abilityBuilder.groups.allow('read').when((ctx) => visible(anyOf(ctx, ['groups.read', 'schedule.read', 'shuttles.read'])));
+abilityBuilder.locations
+	.allow('read')
+	.when((ctx) => visible(anyOf(ctx, ['locations.read', 'schedule.read', 'shuttles.read'])));
+abilityBuilder.locations
+	.allow(['update', 'delete'])
+	.when((ctx) => visible(ctx.reach('locations.edit')));
+abilityBuilder.groups
+	.allow('read')
+	.when((ctx) => visible(anyOf(ctx, ['groups.read', 'schedule.read', 'shuttles.read'])));
 abilityBuilder.groups.allow(['update', 'delete']).when((ctx) => visible(ctx.reach('groups.edit')));
 abilityBuilder.groupMembers.allow('read').when((ctx) => {
 	const v = visible(anyOf(ctx, ['groups.read', 'schedule.read', 'shuttles.read']));
@@ -82,7 +116,9 @@ abilityBuilder.groupMembers.allow('read').when((ctx) => {
 });
 
 // Rollen gelten für alle; Zuweisungen sieht man nur aus Geltungsbereichen mit roles.manage.
-abilityBuilder.roles.allow('read').when(({ access }) => (canSomewhere(access, 'roles.manage') ? 'allow' : undefined));
+abilityBuilder.roles
+	.allow('read')
+	.when(({ access }) => (canSomewhere(access, 'roles.manage') ? 'allow' : undefined));
 abilityBuilder.roleAssignments.allow('read').when((ctx) => {
 	const r = ctx.reach('roles.manage');
 	return r === 'all' ? 'allow' : { where: { editionId: { in: r.editions } } };

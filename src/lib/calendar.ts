@@ -5,7 +5,19 @@ import { vehicleLabel, type ScheduleItem } from './types';
 
 export interface CalendarDay {
 	date: string | null;
-	items: Pick<ScheduleItem, 'id' | 'time' | 'endTime' | 'timeNote' | 'title' | 'info' | 'location' | 'locationLabel' | 'fromLocationId' | 'vehicle'>[];
+	items: Pick<
+		ScheduleItem,
+		| 'id'
+		| 'time'
+		| 'endTime'
+		| 'timeNote'
+		| 'title'
+		| 'info'
+		| 'location'
+		| 'locationLabel'
+		| 'fromLocationId'
+		| 'vehicle'
+	>[];
 }
 
 // Ortszeit der Veranstaltungen
@@ -29,9 +41,11 @@ const TZ = [
 	'END:VTIMEZONE'
 ];
 
-const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+const esc = (s: string) =>
+	s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 const ymd = (date: string) => date.replaceAll('-', '');
-const nextDay = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+const nextDay = (date: string) =>
+	new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 const stamp = (date: string, time: string) => `${ymd(date)}T${time.replace(':', '')}00`;
 
 // Zeilen höchstens 75 Bytes, Fortsetzung mit Leerzeichen; nie mitten in einem UTF-8-Zeichen.
@@ -59,12 +73,24 @@ export function toIcs(name: string, days: CalendarDay[], now = new Date()): stri
 			? []
 			: items.map((i) => {
 					const when = i.time
-						? [`DTSTART;TZID=Europe/Berlin:${stamp(date, i.time)}`, ...(i.endTime ? [`DTEND;TZID=Europe/Berlin:${stamp(i.endTime < i.time ? nextDay(date) : date, i.endTime)}`] : [])]
+						? [
+								`DTSTART;TZID=Europe/Berlin:${stamp(date, i.time)}`,
+								...(i.endTime
+									? [
+											`DTEND;TZID=Europe/Berlin:${stamp(i.endTime < i.time ? nextDay(date) : date, i.endTime)}`
+										]
+									: [])
+							]
 						: [`DTSTART;VALUE=DATE:${ymd(date)}`, `DTEND;VALUE=DATE:${ymd(nextDay(date))}`];
 					const trip = isShuttle(i);
 					const summary = trip ? `Shuttle ${i.locationLabel ?? ''}: ${i.title}` : i.title;
 					const place = trip ? null : (i.location?.address ?? i.locationLabel);
-					const notes = [i.timeNote, trip && i.vehicle ? `Fahrzeug: ${vehicleLabel(i.vehicle)}` : null].filter(Boolean).join('\n');
+					const notes = [
+						i.timeNote,
+						trip && i.vehicle ? `Fahrzeug: ${vehicleLabel(i.vehicle)}` : null
+					]
+						.filter(Boolean)
+						.join('\n');
 					return [
 						'BEGIN:VEVENT',
 						`UID:item-${i.id}@tmk-bot`,

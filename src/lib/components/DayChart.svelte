@@ -55,7 +55,16 @@
 			const b = rootOf(s.locationId);
 			const n = s.personIds.filter((id) => counted.has(id)).length;
 			if (from == null || a == null || b == null || !n) return [];
-			return [{ from, to: plannedEnd(s) ?? from, a, b, n, status: s.arrivedAt ? 'done' : s.departedAt ? 'moving' : 'planned' }];
+			return [
+				{
+					from,
+					to: plannedEnd(s) ?? from,
+					a,
+					b,
+					n,
+					status: s.arrivedAt ? 'done' : s.departedAt ? 'moving' : 'planned'
+				}
+			];
 		});
 	});
 	// Mehrere Fahrzeuge mit gleicher Zeit und Strecke: ein Band.
@@ -68,7 +77,11 @@
 		}
 		return [...map.values()];
 	});
-	const COLOR: Record<string, string> = { done: 'fill-success stroke-success', moving: 'fill-warning stroke-warning', planned: 'fill-primary stroke-primary' };
+	const COLOR: Record<string, string> = {
+		done: 'fill-success stroke-success',
+		moving: 'fill-warning stroke-warning',
+		planned: 'fill-primary stroke-primary'
+	};
 
 	const departures = $derived([...new Set(trips.map((t) => t.from))].sort((a, b) => a - b));
 	const marks = $derived([...departures, ...trips.map((t) => t.to), ...(now == null ? [] : [now])]);
@@ -88,7 +101,9 @@
 
 	// Wie viele wo sind, ändert sich nur an Abfahrten, Ankünften und wenn jemand kommt oder geht.
 	const spans = $derived.by(() => {
-		const cuts = [...new Set([min, ...trips.flatMap((t) => [t.from, t.to]), ...changes])].filter((m) => m >= min && m < max).sort((a, b) => a - b);
+		const cuts = [...new Set([min, ...trips.flatMap((t) => [t.from, t.to]), ...changes])]
+			.filter((m) => m >= min && m < max)
+			.sort((a, b) => a - b);
 		return cuts.map((from, i) => {
 			const at = new Map<number, number>();
 			for (const p of personIds) {
@@ -125,50 +140,120 @@
 	<section class="bg-base-200 flex flex-col gap-3 px-4 py-4" aria-label="Bildfahrplan">
 		<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
 			<p class="flex flex-wrap items-baseline gap-x-3">
-				<strong class="text-primary text-2xl font-bold tabular-nums">{value == null ? live : hhmm(value)}</strong>
-				<span class="text-base-content/75 text-sm">{value != null ? 'laut Plan, ' : now == null ? 'nur Fahrten, die als losgefahren oder angekommen markiert sind, ' : ''}{summary}</span>
+				<strong class="text-primary text-2xl font-bold tabular-nums">
+					{value == null ? live : hhmm(value)}
+				</strong>
+				<span class="text-base-content/75 text-sm">
+					{value != null
+						? 'laut Plan, '
+						: now == null
+							? 'nur Fahrten, die als losgefahren oder angekommen markiert sind, '
+							: ''}{summary}
+				</span>
 			</p>
 			<div class="ml-auto flex items-center gap-1">
-				<button class="btn btn-ghost btn-sm btn-square" disabled={prev == null} onclick={() => (value = prev!)} aria-label="Vorherige Abfahrt" title="Vorherige Abfahrt">
+				<button
+					class="btn btn-ghost btn-sm btn-square"
+					disabled={prev == null}
+					onclick={() => (value = prev!)}
+					aria-label="Vorherige Abfahrt"
+					title="Vorherige Abfahrt"
+				>
 					<i class="fa-solid fa-backward-step" aria-hidden="true"></i>
 				</button>
-				<button class="btn btn-ghost btn-sm btn-square" disabled={next == null} onclick={() => (value = next!)} aria-label="Nächste Abfahrt" title="Nächste Abfahrt">
+				<button
+					class="btn btn-ghost btn-sm btn-square"
+					disabled={next == null}
+					onclick={() => (value = next!)}
+					aria-label="Nächste Abfahrt"
+					title="Nächste Abfahrt"
+				>
 					<i class="fa-solid fa-forward-step" aria-hidden="true"></i>
 				</button>
-				{#if value != null}<button class="btn btn-primary btn-sm" onclick={() => (value = null)}>{now == null ? 'Nur bestätigte Fahrten zählen' : 'Zurück zu live'}</button>
-				{:else if now == null}<button class="btn btn-primary btn-sm" onclick={() => (value = min)}>Zurück zum Plan</button>{/if}
+				{#if value != null}<button class="btn btn-primary btn-sm" onclick={() => (value = null)}>
+						{now == null ? 'Nur bestätigte Fahrten zählen' : 'Zurück zu live'}
+					</button>
+				{:else if now == null}<button class="btn btn-primary btn-sm" onclick={() => (value = min)}>
+						Zurück zum Plan
+					</button>{/if}
 			</div>
 		</div>
 
 		<div class="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3 sm:grid-cols-[13rem_minmax(0,1fr)]">
 			<ul>
 				{#each lanes as id (id)}
-					<li class="flex items-center justify-between gap-2 text-xs sm:text-sm" lang="de" style:height="{LANE}px">
-						<span class="line-clamp-3 min-w-0 leading-tight font-semibold hyphens-auto break-words">{index.get(id)?.name}</span>
+					<li
+						class="flex items-center justify-between gap-2 text-xs sm:text-sm"
+						lang="de"
+						style:height="{LANE}px"
+					>
+						<span class="line-clamp-3 min-w-0 leading-tight font-semibold hyphens-auto break-words">
+							{index.get(id)?.name}
+						</span>
 						<span class="text-lg">{counts.get(id) ?? 0}</span>
 					</li>
 				{/each}
 			</ul>
-			<div class="has-[:focus-visible]:outline-primary relative outline-offset-4 has-[:focus-visible]:outline-2">
-				<svg viewBox="0 0 100 {lanes.length * LANE}" preserveAspectRatio="none" class="block w-full" style:height="{lanes.length * LANE}px" aria-hidden="true">
-					{#each hours as h (h)}<line x1={pct(h)} x2={pct(h)} y1="0" y2={lanes.length * LANE} class="stroke-base-300" vector-effect="non-scaling-stroke" />{/each}
+			<div
+				class="has-[:focus-visible]:outline-primary relative outline-offset-4 has-[:focus-visible]:outline-2"
+			>
+				<svg
+					viewBox="0 0 100 {lanes.length * LANE}"
+					preserveAspectRatio="none"
+					class="block w-full"
+					style:height="{lanes.length * LANE}px"
+					aria-hidden="true"
+				>
+					{#each hours as h (h)}<line
+							x1={pct(h)}
+							x2={pct(h)}
+							y1="0"
+							y2={lanes.length * LANE}
+							class="stroke-base-300"
+							vector-effect="non-scaling-stroke"
+						/>{/each}
 					{#each lanes as id (id)}
-						<line x1="0" x2="100" y1={y(id)} y2={y(id)} class="stroke-base-content/20" vector-effect="non-scaling-stroke" />
+						<line
+							x1="0"
+							x2="100"
+							y1={y(id)}
+							y2={y(id)}
+							class="stroke-base-content/20"
+							vector-effect="non-scaling-stroke"
+						/>
 						{#each spans as s (s.from)}
 							{@const n = s.at.get(id) ?? 0}
-							{#if n}<rect x={pct(s.from)} width={pct(s.to) - pct(s.from)} y={y(id) - thick(n) / 2} height={thick(n)} class="fill-primary/35" />{/if}
+							{#if n}<rect
+									x={pct(s.from)}
+									width={pct(s.to) - pct(s.from)}
+									y={y(id) - thick(n) / 2}
+									height={thick(n)}
+									class="fill-primary/35"
+								/>{/if}
 						{/each}
 					{/each}
 					{#each bands as t, i (i)}
 						{@const h = thick(t.n) / 2}
 						{@const x1 = pct(t.from)}
 						{@const x2 = pct(t.to)}
-						<polygon points="{x1},{y(t.a) - h} {x2},{y(t.b) - h} {x2},{y(t.b) + h} {x1},{y(t.a) + h}" class={COLOR[t.status]} vector-effect="non-scaling-stroke" />
+						<polygon
+							points="{x1},{y(t.a) - h} {x2},{y(t.b) - h} {x2},{y(t.b) + h} {x1},{y(t.a) + h}"
+							class={COLOR[t.status]}
+							vector-effect="non-scaling-stroke"
+						/>
 					{/each}
 				</svg>
-				{#if now != null}<span class="bg-error pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2" style:left="{pct(now)}%" aria-hidden="true"></span>{/if}
+				{#if now != null}<span
+						class="bg-error pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2"
+						style:left="{pct(now)}%"
+						aria-hidden="true"
+					></span>{/if}
 				{#if value != null}
-					<span class="bg-base-content pointer-events-none absolute -inset-y-1 w-0.5 -translate-x-1/2" style:left="{pct(value)}%" aria-hidden="true"></span>
+					<span
+						class="bg-base-content pointer-events-none absolute -inset-y-1 w-0.5 -translate-x-1/2"
+						style:left="{pct(value)}%"
+						aria-hidden="true"
+					></span>
 				{/if}
 				<!-- Unsichtbarer Schieberegler über dem ganzen Bild: ziehen, tippen und Pfeiltasten -->
 				<input
@@ -180,12 +265,23 @@
 					value={pos}
 					oninput={(e) => (value = e.currentTarget.valueAsNumber)}
 					aria-label="Uhrzeit"
-					aria-valuetext="{value == null ? live : `${hhmm(pos)} Uhr laut Plan`}: {lanes.map((id) => `${index.get(id)?.name} ${counts.get(id) ?? 0}`).join(', ')}"
+					aria-valuetext="{value == null ? live : `${hhmm(pos)} Uhr laut Plan`}: {lanes
+						.map((id) => `${index.get(id)?.name} ${counts.get(id) ?? 0}`)
+						.join(', ')}"
 				/>
 			</div>
 			<span></span>
 			<div class="text-base-content/70 relative mt-1 h-4 text-xs tabular-nums" aria-hidden="true">
-				{#each hours as h (h)}<span class="absolute {pct(h) < 4 ? '' : pct(h) > 96 ? '-translate-x-full' : '-translate-x-1/2'}" style:left="{pct(h)}%">{hhmm(h)}</span>{/each}
+				{#each hours as h (h)}<span
+						class="absolute {pct(h) < 4
+							? ''
+							: pct(h) > 96
+								? '-translate-x-full'
+								: '-translate-x-1/2'}"
+						style:left="{pct(h)}%"
+					>
+						{hhmm(h)}
+					</span>{/each}
 			</div>
 		</div>
 	</section>

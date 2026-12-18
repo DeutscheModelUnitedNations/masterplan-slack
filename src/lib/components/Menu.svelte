@@ -2,7 +2,19 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	let { label, trigger, children, end = true, class: cls = 'btn btn-outline btn-sm' }: { label: string; trigger: Snippet; children: Snippet; end?: boolean; class?: string } = $props();
+	let {
+		label,
+		trigger,
+		children,
+		end = true,
+		class: cls = 'btn btn-outline btn-sm'
+	}: {
+		label: string;
+		trigger: Snippet;
+		children: Snippet;
+		end?: boolean;
+		class?: string;
+	} = $props();
 	let open = $state(false);
 	let root: HTMLDetailsElement;
 </script>
@@ -27,7 +39,10 @@
 	<summary class="{cls} list-none" aria-label={label}>{@render trigger()}</summary>
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-	<ul class="menu dropdown-content bg-base-100 border-base-300 z-30 mt-1 w-64 border p-1 shadow-lg" onclick={(e) => (e.target as HTMLElement).closest('button,a') && (open = false)}>
+	<ul
+		class="menu dropdown-content bg-base-100 border-base-300 z-30 mt-1 w-64 border p-1 shadow-lg"
+		onclick={(e) => (e.target as HTMLElement).closest('button,a') && (open = false)}
+	>
 		{@render children()}
 	</ul>
 </details>

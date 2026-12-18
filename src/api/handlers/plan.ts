@@ -23,7 +23,12 @@ schemaBuilder.queryFields((t) => ({
 			if (entries.length === 0) return empty;
 			const entry = entries.find((e) => e.event.id === eventId) ?? entries[0];
 			return {
-				match: { name: entry.person.name, personId: entry.person.id, eventId: entry.event.id, presences: entry.person.presences },
+				match: {
+					name: entry.person.name,
+					personId: entry.person.id,
+					eventId: entry.event.id,
+					presences: entry.person.presences
+				},
 				events: entries.map((e) => e.event),
 				days: await getPersonalSchedule(entry.person.id, entry.event.id),
 				// Kalender-Abo: seit wann, gültig bis (das Token selbst steht nirgends)
@@ -35,7 +40,9 @@ schemaBuilder.queryFields((t) => ({
 
 // Die eigene Person in der Veranstaltung (wie „Mein Plan“), sonst Fehler.
 async function myPerson(email: string | null, eventId: number) {
-	const entry = email ? (await findPeopleForEmail(email)).find((e) => e.event.id === eventId) : null;
+	const entry = email
+		? (await findPeopleForEmail(email)).find((e) => e.event.id === eventId)
+		: null;
 	if (!entry) error(403, 'Für dich gibt es in dieser Veranstaltung keinen Plan.');
 	return entry.person;
 }
@@ -45,17 +52,24 @@ schemaBuilder.mutationFields((t) => ({
 	createCalendarLink: t.field({
 		type: 'String',
 		args: { eventId: t.arg.int({ required: true }) },
-		resolve: async (_root, { eventId }, ctx) => `/kalender/${await createCalendarLink(await myPerson(ctx.email, eventId))}.ics`
+		resolve: async (_root, { eventId }, ctx) =>
+			`/kalender/${await createCalendarLink(await myPerson(ctx.email, eventId))}.ics`
 	}),
 	deleteCalendarLink: t.field({
 		type: 'Boolean',
 		args: { eventId: t.arg.int({ required: true }) },
-		resolve: async (_root, { eventId }, ctx) => (await deleteCalendarLink((await myPerson(ctx.email, eventId)).id), true)
+		resolve: async (_root, { eventId }, ctx) => (
+			await deleteCalendarLink((await myPerson(ctx.email, eventId)).id),
+			true
+		)
 	}),
 	// payload: das im Browser zugeordnete ImportPayload (src/lib/import.ts). Liefert die Zusammenfassung.
 	importMasterplan: t.field({
 		type: 'JSON',
-		args: { eventId: t.arg.int({ required: true }), payload: t.arg({ type: 'JSON', required: true }) },
+		args: {
+			eventId: t.arg.int({ required: true }),
+			payload: t.arg({ type: 'JSON', required: true })
+		},
 		resolve: async (_root, { eventId, payload }, ctx) => {
 			requirePermission(ctx.access, 'data.import', eventId);
 			return importIntoEvent(eventId, payload as ImportPayload);

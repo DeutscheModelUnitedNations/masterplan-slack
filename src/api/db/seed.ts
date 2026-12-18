@@ -4,7 +4,17 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { roles } from './schema';
 
 const STARTER_ROLES: { name: string; permissions: string[] }[] = [
-	{ name: 'Planung', permissions: ['schedule.edit', 'people.edit', 'groups.edit', 'locations.edit', 'data.import', 'data.export'] },
+	{
+		name: 'Planung',
+		permissions: [
+			'schedule.edit',
+			'people.edit',
+			'groups.edit',
+			'locations.edit',
+			'data.import',
+			'data.export'
+		]
+	},
 	{ name: 'Versand', permissions: ['schedule.read', 'people.read', 'slack.send_live'] },
 	{ name: 'Lesen', permissions: ['schedule.read', 'people.read', 'groups.read', 'locations.read'] }
 ];

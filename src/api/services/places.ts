@@ -11,7 +11,8 @@ import { requireName } from './people';
 const { editions, events, groupMembers, groups, locations } = schema;
 
 function parseScope(kind: 'location' | 'group', scope: unknown): Scope {
-	if (scope === 'event' || scope === 'year' || (scope === 'project' && kind === 'location')) return scope;
+	if (scope === 'event' || scope === 'year' || (scope === 'project' && kind === 'location'))
+		return scope;
 	error(400, 'Ungültige Reichweite.');
 }
 
@@ -50,21 +51,39 @@ export async function listLocations(eventId: number, q: Executor = db): Promise<
 		.orderBy(asc(locations.name));
 }
 
-const addressOf = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 300) : null);
+const addressOf = (v: unknown) =>
+	typeof v === 'string' && v.trim() ? v.trim().slice(0, 300) : null;
 
-export async function createLocation(eventId: number, input: { name: unknown; lat?: unknown; lng?: unknown; address?: unknown }): Promise<Location> {
+export async function createLocation(
+	eventId: number,
+	input: { name: unknown; lat?: unknown; lng?: unknown; address?: unknown }
+): Promise<Location> {
 	const [row] = await db
 		.insert(locations)
-		.values({ eventId, name: requireName(input.name), lat: coordinate(input.lat, 90), lng: coordinate(input.lng, 180), address: addressOf(input.address) })
+		.values({
+			eventId,
+			name: requireName(input.name),
+			lat: coordinate(input.lat, 90),
+			lng: coordinate(input.lng, 180),
+			address: addressOf(input.address)
+		})
 		.returning();
 	return row;
 }
 
 // Ohne `address` bleibt die gespeicherte Adresse stehen.
-export async function updateLocation(id: number, input: { name: unknown; lat?: unknown; lng?: unknown; address?: unknown }): Promise<void> {
+export async function updateLocation(
+	id: number,
+	input: { name: unknown; lat?: unknown; lng?: unknown; address?: unknown }
+): Promise<void> {
 	await db
 		.update(locations)
-		.set({ name: requireName(input.name), lat: coordinate(input.lat, 90), lng: coordinate(input.lng, 180), ...(input.address === undefined ? {} : { address: addressOf(input.address) }) })
+		.set({
+			name: requireName(input.name),
+			lat: coordinate(input.lat, 90),
+			lng: coordinate(input.lng, 180),
+			...(input.address === undefined ? {} : { address: addressOf(input.address) })
+		})
 		.where(eq(locations.id, id));
 }
 
@@ -106,7 +125,8 @@ function checkNesting(child: LocInfo, parent: LocInfo): void {
 		(parent.scope === 'year' && parent.editionId === child.editionId) ||
 		(parent.scope === 'project' && parent.project === child.project);
 	if (!visible) error(400, 'Der übergeordnete Ort ist in dieser Veranstaltung nicht sichtbar.');
-	if (SCOPE_RANK[child.scope] > SCOPE_RANK[parent.scope]) error(400, 'Ein Ort kann nicht weiter sichtbar sein als der Ort, in dem er liegt.');
+	if (SCOPE_RANK[child.scope] > SCOPE_RANK[parent.scope])
+		error(400, 'Ein Ort kann nicht weiter sichtbar sein als der Ort, in dem er liegt.');
 }
 
 export async function setLocationParent(id: number, parentId: number | null): Promise<void> {
@@ -116,9 +136,13 @@ export async function setLocationParent(id: number, parentId: number | null): Pr
 		if (!child || !parent) error(404, 'Ort nicht gefunden.');
 		checkNesting(child, parent);
 		// Vom neuen Eltern-Ort nach oben laufen: kommt `id` vor, entstünde ein Zyklus.
-		for (let cur: number | null = parentId; cur != null; ) {
-			if (cur === id) error(400, 'Ein Ort kann nicht in sich selbst oder einem seiner Unterorte liegen.');
-			const [row]: { parentId: number | null }[] = await db.select({ parentId: locations.parentId }).from(locations).where(eq(locations.id, cur));
+		for (let cur: number | null = parentId; cur != null;) {
+			if (cur === id)
+				error(400, 'Ein Ort kann nicht in sich selbst oder einem seiner Unterorte liegen.');
+			const [row]: { parentId: number | null }[] = await db
+				.select({ parentId: locations.parentId })
+				.from(locations)
+				.where(eq(locations.id, cur));
 			cur = row?.parentId ?? null;
 		}
 	}
@@ -154,18 +178,27 @@ export async function listGroups(eventId: number, q: Executor = db): Promise<Gro
 		.where(visibleTo(groups, v))
 		.orderBy(asc(groups.name));
 	if (rows.length === 0) return [];
-	const members = await q.select().from(groupMembers).where(
-		inArray(
-			groupMembers.groupId,
-			rows.map((g) => g.id)
-		)
-	);
-	return rows.map((g) => ({ ...g, personIds: members.filter((m) => m.groupId === g.id).map((m) => m.personId) }));
+	const members = await q
+		.select()
+		.from(groupMembers)
+		.where(
+			inArray(
+				groupMembers.groupId,
+				rows.map((g) => g.id)
+			)
+		);
+	return rows.map((g) => ({
+		...g,
+		personIds: members.filter((m) => m.groupId === g.id).map((m) => m.personId)
+	}));
 }
 
 export async function createGroup(eventId: number, name: unknown): Promise<Group> {
 	try {
-		const [row] = await db.insert(groups).values({ eventId, name: requireName(name) }).returning();
+		const [row] = await db
+			.insert(groups)
+			.values({ eventId, name: requireName(name) })
+			.returning();
 		return { ...row, personIds: [] };
 	} catch (e) {
 		rethrowDuplicate(e);
@@ -174,21 +207,34 @@ export async function createGroup(eventId: number, name: unknown): Promise<Group
 
 export async function renameGroup(id: number, name: unknown): Promise<void> {
 	try {
-		await db.update(groups).set({ name: requireName(name) }).where(eq(groups.id, id));
+		await db
+			.update(groups)
+			.set({ name: requireName(name) })
+			.where(eq(groups.id, id));
 	} catch (e) {
 		rethrowDuplicate(e);
 	}
 }
 
 export async function setGroupScope(id: number, scope: unknown): Promise<void> {
-	await db.update(groups).set({ scope: parseScope('group', scope) }).where(eq(groups.id, id));
+	await db
+		.update(groups)
+		.set({ scope: parseScope('group', scope) })
+		.where(eq(groups.id, id));
 }
 
 export async function deleteGroup(id: number): Promise<void> {
 	await db.delete(groups).where(eq(groups.id, id));
 }
 
-export async function setGroupMember(groupId: number, personId: number, member: boolean): Promise<void> {
+export async function setGroupMember(
+	groupId: number,
+	personId: number,
+	member: boolean
+): Promise<void> {
 	if (member) await db.insert(groupMembers).values({ groupId, personId }).onConflictDoNothing();
-	else await db.delete(groupMembers).where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.personId, personId)));
+	else
+		await db
+			.delete(groupMembers)
+			.where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.personId, personId)));
 }

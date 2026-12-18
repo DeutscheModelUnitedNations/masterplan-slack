@@ -17,7 +17,10 @@ export const changes = () =>
 	new Repeater<true>(async (push, stop) => {
 		if (closing) return stop();
 		// Hängt eine Verbindung so weit zurück, dass der Puffer voll ist, reicht das schon Wartende.
-		const stream = { push: () => void Promise.resolve(push(true)).catch(() => {}), stop: () => stop() };
+		const stream = {
+			push: () => void Promise.resolve(push(true)).catch(() => {}),
+			stop: () => stop()
+		};
 		streams.add(stream);
 		await stop;
 		streams.delete(stream);

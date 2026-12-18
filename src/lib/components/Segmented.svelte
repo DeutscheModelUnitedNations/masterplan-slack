@@ -15,11 +15,16 @@
 	} = $props();
 </script>
 
-<div class="bg-base-200 inline-flex max-w-full shrink-0 gap-0.5 overflow-x-auto p-0.5" role="group" aria-label={label}>
+<div
+	class="bg-base-200 inline-flex max-w-full shrink-0 gap-0.5 overflow-x-auto p-0.5"
+	role="group"
+	aria-label={label}
+>
 	{#each options as o (o.id)}
 		<button
 			type="button"
-			class="min-h-8 shrink-0 cursor-pointer px-3 text-sm whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45 {value === o.id
+			class="min-h-8 shrink-0 cursor-pointer px-3 text-sm whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45 {value ===
+			o.id
 				? 'bg-primary text-primary-content font-bold'
 				: 'hover:bg-base-300/60'}"
 			aria-pressed={value === o.id}

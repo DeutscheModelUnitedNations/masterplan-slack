@@ -62,18 +62,24 @@ function formatAge(date: Date) {
 async function refreshUsers(state: WorkspaceState) {
 	state.teamId = (await state.client.auth.test()).team_id ?? '';
 	const members: NonNullable<UsersListResponse['members']> = [];
-	for await (const page of state.client.paginate('users.list', { limit: 1000 })) members.push(...((page as UsersListResponse).members ?? []));
+	for await (const page of state.client.paginate('users.list', { limit: 1000 }))
+		members.push(...((page as UsersListResponse).members ?? []));
 	const named = members.filter((m) => !m.deleted && m.real_name);
 	const count = new Map<string, number>();
 	for (const m of named) count.set(m.real_name!, (count.get(m.real_name!) ?? 0) + 1);
 	state.users = named.map((m) => ({
 		id: m.id!,
 		realName: m.real_name!,
-		label: count.get(m.real_name!)! > 1 ? `${m.real_name} (${m.profile?.email ?? m.id})` : m.real_name!
+		label:
+			count.get(m.real_name!)! > 1 ? `${m.real_name} (${m.profile?.email ?? m.id})` : m.real_name!
 	}));
 	state.byEmail = new Map(
 		// team_id: Gäste aus verbundenen Workspaces bestimmen ihre E-Mail selbst und zählen nicht.
-		members.flatMap((m) => (m.id && !m.deleted && !m.is_bot && m.team_id === state.teamId && m.profile?.email ? [[m.profile.email.toLowerCase(), m.id] as const] : []))
+		members.flatMap((m) =>
+			m.id && !m.deleted && !m.is_bot && m.team_id === state.teamId && m.profile?.email
+				? [[m.profile.email.toLowerCase(), m.id] as const]
+				: []
+		)
 	);
 	state.loadedAt = Date.now();
 	state.refreshed = formatAge(new Date());
@@ -93,7 +99,13 @@ export async function getStatus(ws: Workspace): Promise<SlackStatus> {
 	await ensureLoaded(state);
 	try {
 		const auth = await state.client.auth.test();
-		return { connected: true, team: (auth.team as string) ?? null, user: (auth.user as string) ?? null, age: state.refreshed, workspace: ws };
+		return {
+			connected: true,
+			team: (auth.team as string) ?? null,
+			user: (auth.user as string) ?? null,
+			age: state.refreshed,
+			workspace: ws
+		};
 	} catch {
 		return { connected: false, team: null, user: null, age: state.refreshed, workspace: ws };
 	}
@@ -115,22 +127,32 @@ export async function getUsers(ws: Workspace): Promise<SlackUser[]> {
 
 export const slackClient = (ws: Workspace): WebClient => stateOf(ws).client;
 export const testChannelOf = (ws: Workspace): string => stateOf(ws).testChannel;
-export const signingSecret = (ws: Workspace): string => env[`SLACK_SIGNING_SECRET_${ENV_SUFFIX[ws]}`] ?? '';
+export const signingSecret = (ws: Workspace): string =>
+	env[`SLACK_SIGNING_SECRET_${ENV_SUFFIX[ws]}`] ?? '';
 // Nur für Socket Mode (slackSocket.ts)
 export const appToken = (ws: Workspace): string => env[`SLACK_APP_TOKEN_${ENV_SUFFIX[ws]}`] ?? '';
 export const workspaceBySuffix = (suffix: string): Workspace | null =>
-	(Object.keys(ENV_SUFFIX) as Workspace[]).find((ws) => ENV_SUFFIX[ws].toLowerCase() === suffix.toLowerCase()) ?? null;
+	(Object.keys(ENV_SUFFIX) as Workspace[]).find(
+		(ws) => ENV_SUFFIX[ws].toLowerCase() === suffix.toLowerCase()
+	) ?? null;
 
 // Was für die automatischen Nachrichten in der Konfiguration fehlt.
 export function missingConfig(ws: Workspace, mode: 'test' | 'live'): string[] {
 	const suffix = ENV_SUFFIX[ws];
-	const names = [`SLACK_TOKEN_${suffix}`, ...(appToken(ws) ? [] : [`SLACK_SIGNING_SECRET_${suffix}`]), ...(mode === 'test' ? [`TEST_CHANNEL_${suffix}`] : [])];
+	const names = [
+		`SLACK_TOKEN_${suffix}`,
+		...(appToken(ws) ? [] : [`SLACK_SIGNING_SECRET_${suffix}`]),
+		...(mode === 'test' ? [`TEST_CHANNEL_${suffix}`] : [])
+	];
 	return names.filter((n) => !env[n]);
 }
 
 // E-Mail -> Slack-ID. Fehlt eine der gesuchten Adressen, wird die Nutzerliste höchstens alle zehn
 // Minuten neu geladen (neue Mitglieder, oder Slack war beim ersten Laden nicht erreichbar).
-export async function slackIdsByEmail(ws: Workspace, wanted: string[] = []): Promise<Map<string, string>> {
+export async function slackIdsByEmail(
+	ws: Workspace,
+	wanted: string[] = []
+): Promise<Map<string, string>> {
 	const state = stateOf(ws);
 	await ensureLoaded(state);
 	if (Date.now() - state.loadedAt > 600_000 && wanted.some((e) => !state.byEmail.has(e))) {
@@ -141,14 +163,17 @@ export async function slackIdsByEmail(ws: Workspace, wanted: string[] = []): Pro
 }
 
 // Slack hat die Anfrage sicher abgelehnt (im Gegensatz zu: keine Antwort erhalten).
-export const isRejected = (e: unknown) => (e as { code?: string } | null)?.code === ErrorCode.PlatformError;
+export const isRejected = (e: unknown) =>
+	(e as { code?: string } | null)?.code === ErrorCode.PlatformError;
 
 // Wer hat geklickt? Nur die im Workspace hinterlegte E-Mail zählt, nie der Name.
 export async function emailOfSlackUser(ws: Workspace, userId: string): Promise<string | null> {
 	const known = [...(await slackIdsByEmail(ws))].find(([, id]) => id === userId)?.[0];
 	if (known) return known;
 	const { user } = await slackClient(ws).users.info({ user: userId });
-	return user && !user.deleted && !user.is_bot && user.team_id === stateOf(ws).teamId ? (user.profile?.email?.toLowerCase() ?? null) : null;
+	return user && !user.deleted && !user.is_bot && user.team_id === stateOf(ws).teamId
+		? (user.profile?.email?.toLowerCase() ?? null)
+		: null;
 }
 
 export interface SendResult {
@@ -158,7 +183,14 @@ export interface SendResult {
 }
 
 // onSent läuft nach jeder angenommenen Nachricht, damit ein Abbruch mittendrin nichts Falsches vermerkt.
-export async function sendMessages<E extends { recipient: string; slackId?: string | null; text: string; personId?: number | null }>(ws: Workspace, entries: E[], test: boolean, onSent: (entry: E) => Promise<void> = async () => {}): Promise<SendResult[]> {
+export async function sendMessages<
+	E extends { recipient: string; slackId?: string | null; text: string; personId?: number | null }
+>(
+	ws: Workspace,
+	entries: E[],
+	test: boolean,
+	onSent: (entry: E) => Promise<void> = async () => {}
+): Promise<SendResult[]> {
 	const state = stateOf(ws);
 	await ensureLoaded(state);
 	const results: SendResult[] = [];
@@ -171,7 +203,10 @@ export async function sendMessages<E extends { recipient: string; slackId?: stri
 		try {
 			const res = await state.client.chat.postMessage({ channel, text: entry.text });
 			results.push({ personId: entry.personId, recipient: entry.recipient, ok: Boolean(res.ok) });
-			if (res.ok) await onSent(entry).catch((e) => console.error('[slack] Stand nicht vermerkt:', e instanceof Error ? e.message : e));
+			if (res.ok)
+				await onSent(entry).catch((e) =>
+					console.error('[slack] Stand nicht vermerkt:', e instanceof Error ? e.message : e)
+				);
 		} catch {
 			results.push({ personId: entry.personId, recipient: entry.recipient, ok: false });
 		}

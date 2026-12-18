@@ -50,11 +50,11 @@
 		openTrip?: number | null;
 	} = $props();
 
-
 	const index = $derived(indexLocations(locations));
 	const path = (id: number | null) => locationPath(id, index) ?? '?';
 	const nameOf = $derived(new Map(people.map((p) => [p.id, p.name])));
-	const byName = (a: number, b: number) => (nameOf.get(a) ?? '').localeCompare(nameOf.get(b) ?? '', 'de');
+	const byName = (a: number, b: number) =>
+		(nameOf.get(a) ?? '').localeCompare(nameOf.get(b) ?? '', 'de');
 	const clock = (d: Date) => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 	const hhmm = formatMinutes;
 	const mins = (s: ScheduleItem) => parseMinutes(s.time);
@@ -62,10 +62,19 @@
 	const trips = $derived(
 		shuttles
 			.filter((s) => s.personIds.some(filter))
-			.sort((a, b) => (mins(a) ?? 1e9) - (mins(b) ?? 1e9) || a.sortOrder - b.sortOrder || a.id - b.id)
+			.sort(
+				(a, b) => (mins(a) ?? 1e9) - (mins(b) ?? 1e9) || a.sortOrder - b.sortOrder || a.id - b.id
+			)
 	);
 	const startOf = $derived(new Map(starts.map((s) => [s.personId, s.locationId])));
-	const travellers = $derived(people.filter((p) => filter(p.id) && presentOn(p.presences, date) && (startOf.get(p.id) != null || trips.some((s) => s.personIds.includes(p.id)))));
+	const travellers = $derived(
+		people.filter(
+			(p) =>
+				filter(p.id) &&
+				presentOn(p.presences, date) &&
+				(startOf.get(p.id) != null || trips.some((s) => s.personIds.includes(p.id)))
+		)
+	);
 
 	// Was zusammen abfährt (gleiche Zeit, gleiche Strecke), steht unter einer Überschrift.
 	const departures = $derived.by(() => {
@@ -74,7 +83,12 @@
 			const key = [s.time, s.endTime, s.fromLocationId, s.locationId].join();
 			map.set(key, [...(map.get(key) ?? []), s]);
 		}
-		return [...map].map(([key, list]) => ({ key, first: list[0], list, n: new Set(list.flatMap((s) => s.personIds.filter(filter))).size }));
+		return [...map].map(([key, list]) => ({
+			key,
+			first: list[0],
+			list,
+			n: new Set(list.flatMap((s) => s.personIds.filter(filter))).size
+		}));
 	});
 	// Wo die „Jetzt“-Linie steht: vor der ersten Abfahrt, die später beginnt.
 	const nowAt = $derived.by(() => {
@@ -86,7 +100,9 @@
 	// Belegung: Tagesbeginn und jede Abfahrtszeit; je Spalte Ort -> Personen (inkl. Unterorten).
 	const columns = $derived([
 		{ label: 'Beginn', minutes: null as number | null },
-		...[...new Set(trips.map(mins).filter((m): m is number => m != null))].sort((a, b) => a - b).map((m) => ({ label: hhmm(m), minutes: m }))
+		...[...new Set(trips.map(mins).filter((m): m is number => m != null))]
+			.sort((a, b) => a - b)
+			.map((m) => ({ label: hhmm(m), minutes: m }))
 	]);
 	const load = $derived(
 		columns.map((c) => {
@@ -101,21 +117,41 @@
 			return at;
 		})
 	);
-	const loadRows = $derived(locationTree(locations).filter(({ loc }) => load.some((m) => m.has(loc.id))));
-	const loadMax = $derived(Math.max(1, ...load.flatMap((m) => [...m.values()].map((ids) => ids.length))));
-	const nowColumn = $derived(now == null ? -1 : columns.findLastIndex((c) => c.minutes == null || c.minutes <= now));
+	const loadRows = $derived(
+		locationTree(locations).filter(({ loc }) => load.some((m) => m.has(loc.id)))
+	);
+	const loadMax = $derived(
+		Math.max(1, ...load.flatMap((m) => [...m.values()].map((ids) => ids.length)))
+	);
+	const nowColumn = $derived(
+		now == null ? -1 : columns.findLastIndex((c) => c.minutes == null || c.minutes <= now)
+	);
 
 	// Angetippte Zelle: ihre Namen stehen unter der Tabelle.
 	let cell = $state<{ loc: number; col: string } | null>(null);
-	const cellIds = $derived(cell ? (load[columns.findIndex((c) => c.label === cell!.col)]?.get(cell.loc) ?? []) : []);
+	const cellIds = $derived(
+		cell ? (load[columns.findIndex((c) => c.label === cell!.col)]?.get(cell.loc) ?? []) : []
+	);
 
 	// Wege: gleicher Tagesbeginn und gleiche Fahrten (inkl. verpasst/fährt) = eine Gruppe.
 	const routes = $derived.by(() => {
-		const groups = new Map<string, { start: number | null; legs: { s: ScheduleItem; missed: boolean; driver: boolean; added: boolean }[]; ids: number[] }>();
+		const groups = new Map<
+			string,
+			{
+				start: number | null;
+				legs: { s: ScheduleItem; missed: boolean; driver: boolean; added: boolean }[];
+				ids: number[];
+			}
+		>();
 		for (const p of travellers) {
 			const legs = trips
 				.filter((s) => s.personIds.includes(p.id))
-				.map((s) => ({ s, missed: s.missedIds.includes(p.id), driver: s.driverIds.includes(p.id), added: s.addedIds.includes(p.id) }));
+				.map((s) => ({
+					s,
+					missed: s.missedIds.includes(p.id),
+					driver: s.driverIds.includes(p.id),
+					added: s.addedIds.includes(p.id)
+				}));
 			const start = startOf.get(p.id) ?? null;
 			const key = `${start}|${legs.map((l) => `${l.s.id}${l.missed ? 'x' : ''}${l.driver ? 'd' : ''}${l.added ? 'a' : ''}`).join(',')}`;
 			const g = groups.get(key) ?? { start, legs, ids: [] };
@@ -129,17 +165,33 @@
 </script>
 
 {#snippet who(s: ScheduleItem, ids: number[])}
-	{#each ids as id, i (id)}{@const missed = s.missedIds.includes(id)}{#if i}{', '}{/if}<span class={missed ? 'line-through opacity-60' : ''} title={missed ? 'nicht mitgefahren' : s.addedIds.includes(id) ? 'nachträglich hinzugefügt' : undefined}
-			>{#if s.addedIds.includes(id)}<i class="fa-solid fa-plus mr-0.5 text-xs" aria-label="nachträglich hinzugefügt"></i>{/if}{nameOf.get(id) ?? `#${id}`}{#if missed}<span class="sr-only"> (nicht mitgefahren)</span>{/if}</span
-		>{/each}
+	{#each ids as id, i (id)}{@const missed = s.missedIds.includes(id)}{#if i}{', '}{/if}<span
+			class={missed ? 'line-through opacity-60' : ''}
+			title={missed
+				? 'nicht mitgefahren'
+				: s.addedIds.includes(id)
+					? 'nachträglich hinzugefügt'
+					: undefined}
+		>
+			{#if s.addedIds.includes(id)}<i
+					class="fa-solid fa-plus mr-0.5 text-xs"
+					aria-label="nachträglich hinzugefügt"
+				></i>{/if}{nameOf.get(id) ?? `#${id}`}{#if missed}<span class="sr-only">
+					(nicht mitgefahren)
+				</span>{/if}
+		</span>{/each}
 {/snippet}
 
 {#if trips.length === 0}
-	<p class="text-base-content/70 text-sm">Keine Fahrten gefunden. Shuttles werden im Ablaufplan angelegt.</p>
+	<p class="text-base-content/70 text-sm">
+		Keine Fahrten gefunden. Shuttles werden im Ablaufplan angelegt.
+	</p>
 {:else if view === 'fahrplan'}
 	{#snippet nowLine()}
 		<li class="flex items-center gap-3 py-1" aria-label="Jetzt, {hhmm(now ?? 0)}">
-			<span class="text-danger w-14 shrink-0 text-right text-sm font-bold tabular-nums">{hhmm(now ?? 0)}</span>
+			<span class="text-danger w-14 shrink-0 text-right text-sm font-bold tabular-nums">
+				{hhmm(now ?? 0)}
+			</span>
 			<span class="bg-error h-0.5 w-full rounded-full" aria-hidden="true"></span>
 		</li>
 	{/snippet}
@@ -149,18 +201,25 @@
 			<li class="border-base-300 grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-3 border-t py-4">
 				<div class="text-right">
 					<strong class="text-lg leading-6 tabular-nums">{d.first.time ?? '–'}</strong>
-					{#if d.first.endTime}<span class="text-base-content/75 block text-xs">bis {d.first.endTime}</span>{/if}
+					{#if d.first.endTime}<span class="text-base-content/75 block text-xs">
+							bis {d.first.endTime}
+						</span>{/if}
 				</div>
 				<div class="flex min-w-0 flex-col gap-1">
 					<h3 class="flex flex-wrap items-baseline gap-x-2 text-lg leading-6 font-bold">
 						{path(d.first.fromLocationId)}
 						<i class="fa-solid fa-arrow-right-long text-primary text-sm" aria-label="nach"></i>
 						{path(d.first.locationId)}
-						{#if d.list.length > 1}<span class="text-base-content/75 ml-auto text-sm font-normal">{d.n} {d.n === 1 ? 'Person' : 'Personen'} in {d.list.length} Fahrzeugen</span>{/if}
+						{#if d.list.length > 1}<span class="text-base-content/75 ml-auto text-sm font-normal">
+								{d.n}
+								{d.n === 1 ? 'Person' : 'Personen'} in {d.list.length} Fahrzeugen
+							</span>{/if}
 					</h3>
 					{#each d.list as s (s.id)}
 						{@const open = openTrip === s.id}
-						{@const riders = s.personIds.filter((id) => filter(id) && !s.driverIds.includes(id)).sort(byName)}
+						{@const riders = s.personIds
+							.filter((id) => filter(id) && !s.driverIds.includes(id))
+							.sort(byName)}
 						{@const drivers = s.driverIds.filter(filter).sort(byName)}
 						<div class="flex items-start gap-1">
 							<button
@@ -170,31 +229,65 @@
 								aria-controls="trip-{s.id}"
 								onclick={() => (openTrip = open ? null : s.id)}
 							>
-								<span class="w-1.5 shrink-0 rounded-full {s.arrivedAt ? 'bg-success' : s.departedAt ? 'bg-warning' : 'bg-primary/35'}" aria-hidden="true"></span>
+								<span
+									class="w-1.5 shrink-0 rounded-full {s.arrivedAt
+										? 'bg-success'
+										: s.departedAt
+											? 'bg-warning'
+											: 'bg-primary/35'}"
+									aria-hidden="true"
+								></span>
 								<span class="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
 									<span class="flex flex-wrap gap-x-3">
 										<span class="font-semibold">{s.title || 'Shuttle'}</span>
-										{#if s.vehicle}<span class="text-base-content/75"><i class="fa-solid fa-van-shuttle mr-1" aria-hidden="true"></i>{vehicleLabel(s.vehicle)}</span>{/if}
-										{#if s.arrivedAt}<span class="text-success-content/80 dark:text-success">angekommen {clock(s.arrivedAt)}</span>
-										{:else if s.departedAt}<span class="text-caution">unterwegs seit {clock(s.departedAt)}</span>{/if}
-										{#if late.has(s.id)}<span class="text-caution font-semibold"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> nicht abgehakt</span>{/if}
+										{#if s.vehicle}<span class="text-base-content/75">
+												<i class="fa-solid fa-van-shuttle mr-1" aria-hidden="true"
+												></i>{vehicleLabel(s.vehicle)}
+											</span>{/if}
+										{#if s.arrivedAt}<span class="text-success-content/80 dark:text-success">
+												angekommen {clock(s.arrivedAt)}
+											</span>
+										{:else if s.departedAt}<span class="text-caution">
+												unterwegs seit {clock(s.departedAt)}
+											</span>{/if}
+										{#if late.has(s.id)}<span class="text-caution font-semibold">
+												<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> nicht abgehakt
+											</span>{/if}
 									</span>
 									<span class="text-base-content/75 {open ? '' : 'line-clamp-2'}">
-										{#if drivers.length}<i class="fa-solid fa-steering-wheel mr-1" aria-label="Fährt"></i><strong class="text-base-content">{@render who(s, drivers)}</strong>{riders.length ? ', ' : ''}{/if}{@render who(s, riders)}
+										{#if drivers.length}<i
+												class="fa-solid fa-steering-wheel mr-1"
+												aria-label="Fährt"
+											></i><strong class="text-base-content">
+												{@render who(s, drivers)}
+											</strong>{riders.length ? ', ' : ''}{/if}{@render who(s, riders)}
 									</span>
 								</span>
-								<span class="w-8 shrink-0 text-right font-bold" title="Personen">{s.personIds.length}</span>
-								<i class="fa-solid fa-chevron-{open ? 'up' : 'down'} mt-1 text-xs opacity-60" aria-hidden="true"></i>
+								<span class="w-8 shrink-0 text-right font-bold" title="Personen">
+									{s.personIds.length}
+								</span>
+								<i
+									class="fa-solid fa-chevron-{open ? 'up' : 'down'} mt-1 text-xs opacity-60"
+									aria-hidden="true"
+								></i>
 								<span class="sr-only">Details {open ? 'ausblenden' : 'anzeigen'}</span>
 							</button>
 							{#if onEditItem}
-								<button type="button" class="btn btn-ghost btn-sm btn-square mt-1 shrink-0" title="Bearbeiten" aria-label="{s.title || 'Fahrt'} um {s.time ?? '–'} bearbeiten" onclick={() => onEditItem(s)}>
+								<button
+									type="button"
+									class="btn btn-ghost btn-sm btn-square mt-1 shrink-0"
+									title="Bearbeiten"
+									aria-label="{s.title || 'Fahrt'} um {s.time ?? '–'} bearbeiten"
+									onclick={() => onEditItem(s)}
+								>
 									<i class="fa-solid fa-pen" aria-hidden="true"></i>
 								</button>
 							{/if}
 						</div>
 						{#if open}
-							<div id="trip-{s.id}" class="bg-base-200 p-4"><ShuttleCard item={s} editor={canEdit} {onChange} {slackTest} compact /></div>
+							<div id="trip-{s.id}" class="bg-base-200 p-4">
+								<ShuttleCard item={s} editor={canEdit} {onChange} {slackTest} compact />
+							</div>
 						{/if}
 					{/each}
 				</div>
@@ -203,14 +296,21 @@
 		{#if nowAt === departures.length}{@render nowLine()}{/if}
 	</ol>
 {:else if view === 'belegung'}
-	<p class="text-base-content/75 text-sm">Personen je Ort laut Plan, jeweils nach der Abfahrt. Unterorte zählen mit. Tippe auf eine Zahl, um die Namen zu sehen.</p>
+	<p class="text-base-content/75 text-sm">
+		Personen je Ort laut Plan, jeweils nach der Abfahrt. Unterorte zählen mit. Tippe auf eine Zahl,
+		um die Namen zu sehen.
+	</p>
 	<div class="overflow-x-auto">
 		<table class="table-sm table" aria-label="Belegung im Tagesverlauf">
 			<thead>
 				<tr>
 					<th class="bg-base-100 sticky left-0">Ort</th>
 					{#each columns as c, ci (c.label)}
-						<th class="text-center tabular-nums" class:text-danger={ci === nowColumn} aria-current={ci === nowColumn ? 'time' : undefined}>
+						<th
+							class="text-center tabular-nums"
+							class:text-danger={ci === nowColumn}
+							aria-current={ci === nowColumn ? 'time' : undefined}
+						>
 							{c.label}{#if ci === nowColumn}<span class="block text-xs">jetzt</span>{/if}
 						</th>
 					{/each}
@@ -219,26 +319,42 @@
 			<tbody>
 				{#each loadRows as { loc, depth } (loc.id)}
 					<tr>
-						<th class="bg-base-100 sticky left-0 font-normal whitespace-nowrap" style:padding-left="{0.75 + depth * 1.25}rem">
-							{#if depth > 0}<span class="border-base-content/30 mr-1 inline-block h-2.5 w-2 border-b border-l align-top" aria-hidden="true"></span>{/if}
+						<th
+							class="bg-base-100 sticky left-0 font-normal whitespace-nowrap"
+							style:padding-left="{0.75 + depth * 1.25}rem"
+						>
+							{#if depth > 0}<span
+									class="border-base-content/30 mr-1 inline-block h-2.5 w-2 border-b border-l align-top"
+									aria-hidden="true"
+								></span>{/if}
 							<span class:font-semibold={depth === 0}>{loc.name}</span>
 						</th>
 						{#each load as at, ci (ci)}
 							{@const ids = at.get(loc.id) ?? []}
 							{@const share = ids.length / loadMax}
 							<td
-								class="p-0 text-center tabular-nums {share > 0.55 ? 'text-primary-content font-semibold' : ''}"
+								class="p-0 text-center tabular-nums {share > 0.55
+									? 'text-primary-content font-semibold'
+									: ''}"
 								class:outline-error={ci === nowColumn}
-								style:background-color={ids.length ? `color-mix(in oklab, var(--color-primary) ${Math.round(12 + 78 * share)}%, transparent)` : undefined}
+								style:background-color={ids.length
+									? `color-mix(in oklab, var(--color-primary) ${Math.round(12 + 78 * share)}%, transparent)`
+									: undefined}
 							>
 								{#if ids.length}
 									{@const picked = cell?.loc === loc.id && cell.col === columns[ci].label}
 									<button
-										class="h-9 w-full cursor-pointer {picked ? 'outline-base-content outline-2 -outline-offset-2' : ''}"
+										class="h-9 w-full cursor-pointer {picked
+											? 'outline-base-content outline-2 -outline-offset-2'
+											: ''}"
 										aria-pressed={picked}
-										aria-label="{loc.name}, {columns[ci].label}: {ids.length} {ids.length === 1 ? 'Person' : 'Personen'}"
-										onclick={() => (cell = picked ? null : { loc: loc.id, col: columns[ci].label })}>{ids.length}</button
+										aria-label="{loc.name}, {columns[ci].label}: {ids.length} {ids.length === 1
+											? 'Person'
+											: 'Personen'}"
+										onclick={() => (cell = picked ? null : { loc: loc.id, col: columns[ci].label })}
 									>
+										{ids.length}
+									</button>
 								{/if}
 							</td>
 						{/each}
@@ -249,28 +365,57 @@
 	</div>
 	{#if cell && cellIds.length}
 		<section class="bg-base-200 flex flex-col gap-2 p-4" aria-live="polite">
-			<h3 class="font-bold">{path(cell.loc)}, {cell.col === 'Beginn' ? 'zu Beginn des Tages' : `nach der Abfahrt um ${cell.col}`}</h3>
+			<h3 class="font-bold">
+				{path(cell.loc)}, {cell.col === 'Beginn'
+					? 'zu Beginn des Tages'
+					: `nach der Abfahrt um ${cell.col}`}
+			</h3>
 			<ul class="gap-x-4 text-sm leading-6 [column-width:11rem]">
-				{#each [...cellIds].sort(byName) as id (id)}<li class="truncate">{nameOf.get(id)}</li>{/each}
+				{#each [...cellIds].sort(byName) as id (id)}<li class="truncate">
+						{nameOf.get(id)}
+					</li>{/each}
 			</ul>
 		</section>
 	{/if}
 {:else}
 	<ul class="flex flex-col">
 		{#each routes as g (g.ids[0])}
-			<li class="border-base-300 grid gap-x-8 gap-y-1 border-t py-3 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+			<li
+				class="border-base-300 grid gap-x-8 gap-y-1 border-t py-3 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+			>
 				<p class="font-semibold">{g.ids.map((id) => nameOf.get(id) ?? `#${id}`).join(', ')}</p>
 				<p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
 					<span>{g.start != null ? path(g.start) : 'Start unbekannt'}</span>
 					{#each g.legs as l (l.s.id)}
-						<span class="flex items-baseline gap-x-2 {l.missed ? 'line-through opacity-60' : ''}" title={l.missed ? 'nicht mitgefahren' : l.s.arrivedAt ? 'angekommen' : l.s.departedAt ? 'unterwegs' : 'geplant'}>
+						<span
+							class="flex items-baseline gap-x-2 {l.missed ? 'line-through opacity-60' : ''}"
+							title={l.missed
+								? 'nicht mitgefahren'
+								: l.s.arrivedAt
+									? 'angekommen'
+									: l.s.departedAt
+										? 'unterwegs'
+										: 'geplant'}
+						>
 							<span class="text-base-content/75 tabular-nums">
-								{#if l.driver}<i class="fa-solid fa-steering-wheel" title="fährt" aria-label="fährt"></i>{/if}
-								{#if l.added}<i class="fa-solid fa-plus" title="nachträglich hinzugefügt" aria-label="nachträglich hinzugefügt"></i>{/if}
+								{#if l.driver}<i class="fa-solid fa-steering-wheel" title="fährt" aria-label="fährt"
+									></i>{/if}
+								{#if l.added}<i
+										class="fa-solid fa-plus"
+										title="nachträglich hinzugefügt"
+										aria-label="nachträglich hinzugefügt"
+									></i>{/if}
 								{l.s.time ?? '?'}
 								<i class="fa-solid fa-arrow-right-long text-primary" aria-label="nach"></i>
 							</span>
-							<span>{path(l.s.locationId)}{#if l.missed}<span class="sr-only"> (nicht mitgefahren)</span>{:else if l.s.arrivedAt}<i class="fa-solid fa-check ml-1 text-xs" aria-label="angekommen"></i>{/if}</span>
+							<span>
+								{path(l.s.locationId)}{#if l.missed}<span class="sr-only">
+										(nicht mitgefahren)
+									</span>{:else if l.s.arrivedAt}<i
+										class="fa-solid fa-check ml-1 text-xs"
+										aria-label="angekommen"
+									></i>{/if}
+							</span>
 						</span>
 					{/each}
 				</p>

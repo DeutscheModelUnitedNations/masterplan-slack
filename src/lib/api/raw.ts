@@ -4,5 +4,7 @@
 import { client } from './rumbleClient/client';
 
 type Call = (selection: { __args: object }) => PromiseLike<unknown>;
-export const ask = <T>(name: keyof typeof client.query, args: object) => (client.query[name] as unknown as Call)({ __args: args }) as Promise<T>;
-export const change = <T = unknown>(name: keyof typeof client.mutate, args: object) => (client.mutate[name] as unknown as Call)({ __args: args }) as Promise<T>;
+export const ask = <T>(name: keyof typeof client.query, args: object) =>
+	(client.query[name] as unknown as Call)({ __args: args }) as Promise<T>;
+export const change = <T = unknown>(name: keyof typeof client.mutate, args: object) =>
+	(client.mutate[name] as unknown as Call)({ __args: args }) as Promise<T>;

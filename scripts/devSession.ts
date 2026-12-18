@@ -28,12 +28,16 @@ export async function login(email: string): Promise<Session> {
 			? await request(s, url, {
 					method: 'POST',
 					headers: { 'content-type': 'application/x-www-form-urlencoded' },
-					body: new URLSearchParams({ username: email, claims: JSON.stringify({ email, email_verified: true }) })
+					body: new URLSearchParams({
+						username: email,
+						claims: JSON.stringify({ email, email_verified: true })
+					})
 				})
 			: await request(s, url);
 		const next = res.headers.get('location');
 		if (!next) {
-			if (res.status !== 200) throw new Error(`Login für ${email} endete mit ${res.status} bei ${url}`);
+			if (res.status !== 200)
+				throw new Error(`Login für ${email} endete mit ${res.status} bei ${url}`);
 			return s;
 		}
 		url = new URL(next, url).toString();
@@ -41,7 +45,11 @@ export async function login(email: string): Promise<Session> {
 	throw new Error(`Login für ${email}: zu viele Weiterleitungen`);
 }
 
-export async function gql(s: Session, query: string, variables: Record<string, unknown> = {}): Promise<Result> {
+export async function gql(
+	s: Session,
+	query: string,
+	variables: Record<string, unknown> = {}
+): Promise<Result> {
 	const res = await request(s, `${BASE}/api/graphql`, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
@@ -60,6 +68,8 @@ export async function must(s: Session, query: string, variables: Record<string, 
 let failures = 0;
 export const failed = () => failures;
 export function check(name: string, ok: boolean, detail?: unknown) {
-	console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok || detail === undefined ? '' : `  -> ${JSON.stringify(detail)}`}`);
+	console.log(
+		`${ok ? 'ok  ' : 'FAIL'} ${name}${ok || detail === undefined ? '' : `  -> ${JSON.stringify(detail)}`}`
+	);
 	if (!ok) failures++;
 }

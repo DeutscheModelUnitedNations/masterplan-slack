@@ -5,7 +5,14 @@
 <script lang="ts">
 	import { setWorkerUrl } from 'maplibre-gl';
 	import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-	import { DefaultMarker, GeoJSON, LineLayer, MapLibre, Marker, NavigationControl } from 'svelte-maplibre';
+	import {
+		DefaultMarker,
+		GeoJSON,
+		LineLayer,
+		MapLibre,
+		Marker,
+		NavigationControl
+	} from 'svelte-maplibre';
 	import { theme } from '$lib/utils/theme.svelte';
 
 	// MapLibre sucht seinen Worker neben dem eigenen Modul; das kopiert Vite nicht mit (sonst bleibt die Karte grau).
@@ -30,9 +37,17 @@
 	} = $props();
 
 	// Frankfurt als neutraler Mittelpunkt, solange keine Koordinate gesetzt ist.
-	const has = $derived(lat != null && lng != null && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90);
+	const has = $derived(
+		lat != null &&
+			lng != null &&
+			Number.isFinite(lat) &&
+			Number.isFinite(lng) &&
+			Math.abs(lat) <= 90
+	);
 	const center = $derived<[number, number]>(has ? [lng!, lat!] : [8.6821, 50.1109]);
-	const points = $derived<[number, number][]>(line?.length ? line : from && has ? [[from.lng, from.lat], center] : []);
+	const points = $derived<[number, number][]>(
+		line?.length ? line : from && has ? [[from.lng, from.lat], center] : []
+	);
 	const bounds = $derived.by<[[number, number], [number, number]] | undefined>(() => {
 		if (points.length < 2) return undefined;
 		const lngs = points.map((p) => p[0]);
@@ -43,7 +58,9 @@
 		];
 	});
 	const style = $derived(
-		theme.resolved === 'dark' ? 'https://tiles.openfreemap.org/styles/dark' : 'https://tiles.openfreemap.org/styles/positron'
+		theme.resolved === 'dark'
+			? 'https://tiles.openfreemap.org/styles/dark'
+			: 'https://tiles.openfreemap.org/styles/positron'
 	);
 </script>
 
@@ -64,13 +81,25 @@
 >
 	<NavigationControl showCompass={false} />
 	{#if line?.length}
-		<GeoJSON data={{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } }}>
-			<LineLayer layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': '#2563eb', 'line-width': 5, 'line-opacity': 0.8 }} />
+		<GeoJSON
+			data={{
+				type: 'Feature',
+				properties: {},
+				geometry: { type: 'LineString', coordinates: line }
+			}}
+		>
+			<LineLayer
+				layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+				paint={{ 'line-color': '#2563eb', 'line-width': 5, 'line-opacity': 0.8 }}
+			/>
 		</GeoJSON>
 	{/if}
 	{#if from}
 		<Marker lngLat={[from.lng, from.lat]}>
-			<span class="block h-4 w-4 rounded-full border-[3px] border-white bg-blue-600 shadow" title="Start"></span>
+			<span
+				class="block h-4 w-4 rounded-full border-[3px] border-white bg-blue-600 shadow"
+				title="Start"
+			></span>
 		</Marker>
 	{/if}
 	{#if has}<DefaultMarker lngLat={center} />{/if}

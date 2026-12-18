@@ -9,7 +9,7 @@ services:
       - POSTGRES_USER=masterplan
       - POSTGRES_PASSWORD=masterplan
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U masterplan"]
+      test: ['CMD-SHELL', 'pg_isready -U masterplan']
       interval: 2s
       retries: 15
     ports:

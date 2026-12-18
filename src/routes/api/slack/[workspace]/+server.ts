@@ -7,7 +7,16 @@ import { signingSecret, workspaceBySuffix } from '$api/services/slack';
 export const POST = async ({ params, request }) => {
 	const ws = workspaceBySuffix(params.workspace);
 	const body = await request.text();
-	if (!ws || !validSignature(signingSecret(ws), request.headers.get('x-slack-request-timestamp'), request.headers.get('x-slack-signature'), body)) error(401, 'Ungültige Signatur.');
+	if (
+		!ws ||
+		!validSignature(
+			signingSecret(ws),
+			request.headers.get('x-slack-request-timestamp'),
+			request.headers.get('x-slack-signature'),
+			body
+		)
+	)
+		error(401, 'Ungültige Signatur.');
 	let payload;
 	try {
 		payload = JSON.parse(new URLSearchParams(body).get('payload') ?? '');

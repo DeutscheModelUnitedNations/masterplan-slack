@@ -21,21 +21,45 @@ export class McpRefusal extends Error {}
 export const schemaOf = (event: RequestEvent): GraphQLSchema => yoga.getEnveloped(event).schema;
 
 /** Führt ein Dokument mit den Rechten des Aufrufs aus und liefert das geschwärzte Ergebnis. */
-export async function run(event: RequestEvent, document: DocumentNode, variables: Record<string, unknown>, allowed: 'query' | 'mutation') {
+export async function run(
+	event: RequestEvent,
+	document: DocumentNode,
+	variables: Record<string, unknown>,
+	allowed: 'query' | 'mutation'
+) {
 	const envelop = yoga.getEnveloped(event);
-	const operations = document.definitions.filter((d): d is OperationDefinitionNode => d.kind === 'OperationDefinition');
+	const operations = document.definitions.filter(
+		(d): d is OperationDefinitionNode => d.kind === 'OperationDefinition'
+	);
 	if (operations.length !== 1) throw new McpRefusal('Send exactly one operation.');
 	const [operation] = operations;
-	if (operation.operation !== allowed) throw new McpRefusal(allowed === 'query' ? 'Only queries. Changes go through the dedicated tools.' : 'Only mutations.');
+	if (operation.operation !== allowed)
+		throw new McpRefusal(
+			allowed === 'query'
+				? 'Only queries. Changes go through the dedicated tools.'
+				: 'Only mutations.'
+		);
 	const problems = envelop.validate(envelop.schema, document);
-	if (problems.length) throw new McpRefusal(problems.map((p: { message: string }) => p.message).join('\n'));
+	if (problems.length)
+		throw new McpRefusal(problems.map((p: { message: string }) => p.message).join('\n'));
 	const fragments = fragmentsOf(document);
 	const forbidden = forbiddenFilter(operation, fragments, variables);
 	if (forbidden) throw new McpRefusal(forbidden);
-	const result = await envelop.execute({ schema: envelop.schema, document, variableValues: variables, contextValue: await envelop.contextFactory() });
+	const result = await envelop.execute({
+		schema: envelop.schema,
+		document,
+		variableValues: variables,
+		contextValue: await envelop.contextFactory()
+	});
 	if (Symbol.asyncIterator in result) throw new McpRefusal('Streaming results are not supported.');
-	if (result.errors?.length) throw new McpRefusal(result.errors.map((e: { message: string }) => e.message).join('\n'));
-	return redactResult(envelop.schema, operation, fragments, (result.data ?? {}) as Record<string, unknown>);
+	if (result.errors?.length)
+		throw new McpRefusal(result.errors.map((e: { message: string }) => e.message).join('\n'));
+	return redactResult(
+		envelop.schema,
+		operation,
+		fragments,
+		(result.data ?? {}) as Record<string, unknown>
+	);
 }
 
 export function runQuery(event: RequestEvent, source: string, variables: Record<string, unknown>) {
@@ -65,12 +89,21 @@ export function describe(schema: GraphQLSchema, typeName?: string) {
 	if (isObjectType(type))
 		return Object.values(type.getFields())
 			.map((f) => {
-				const args = f.args.length ? `(${f.args.map((a) => `${a.name}: ${typeString(a.type)}`).join(', ')})` : '';
+				const args = f.args.length
+					? `(${f.args.map((a) => `${a.name}: ${typeString(a.type)}`).join(', ')})`
+					: '';
 				const note = f.description ? `  # ${f.description.replace(/\s+/g, ' ')}` : '';
 				return `${f.name}${args}: ${typeString(f.type)}${mark(type.name, f.name, getNamedType(f.type).name)}${note}`;
 			})
 			.join('\n');
-	if (isInputObjectType(type)) return Object.values(type.getFields()).map((f) => `${f.name}: ${typeString(f.type)}`).join('\n');
-	if (isEnumType(type)) return type.getValues().map((v) => v.name).join(', ');
+	if (isInputObjectType(type))
+		return Object.values(type.getFields())
+			.map((f) => `${f.name}: ${typeString(f.type)}`)
+			.join('\n');
+	if (isEnumType(type))
+		return type
+			.getValues()
+			.map((v) => v.name)
+			.join(', ');
 	return `${name} is a scalar.`;
 }

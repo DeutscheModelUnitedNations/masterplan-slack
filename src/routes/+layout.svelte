@@ -14,4 +14,12 @@
 
 {@render children()}
 <DialogHost />
-<Toaster style="font-family: inherit" theme={theme.resolved} richColors closeButton position="top-center" duration={8000} containerAriaLabel="Meldungen" />
+<Toaster
+	style="font-family: inherit"
+	theme={theme.resolved}
+	richColors
+	closeButton
+	position="top-center"
+	duration={8000}
+	containerAriaLabel="Meldungen"
+/>

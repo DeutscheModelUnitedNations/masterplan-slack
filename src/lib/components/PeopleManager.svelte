@@ -24,7 +24,13 @@
 		eventId,
 		canEdit,
 		reload
-	}: { people: Person[]; groups?: Group[]; eventId: number | null; canEdit: boolean; reload: () => void } = $props();
+	}: {
+		people: Person[];
+		groups?: Group[];
+		eventId: number | null;
+		canEdit: boolean;
+		reload: () => void;
+	} = $props();
 
 	let query = $state('');
 	// Liste oder Anwesenheitsübersicht (steht in der URL)
@@ -39,7 +45,11 @@
 	const onlyMissing = $derived(filter === 'no_email' && withoutEmail > 0);
 	const shown = $derived.by(() => {
 		const q = query.trim().toLowerCase();
-		return people.filter((p) => (!onlyMissing || !p.email) && (!q || p.name.toLowerCase().includes(q) || p.email?.includes(q)));
+		return people.filter(
+			(p) =>
+				(!onlyMissing || !p.email) &&
+				(!q || p.name.toLowerCase().includes(q) || p.email?.includes(q))
+		);
 	});
 	const groupsOf = (id: number) =>
 		groups
@@ -48,15 +58,30 @@
 			.join(', ');
 
 	// ---- Seitenpanel: person null = neu ----------------------------------------
-	let form = $state<{ person: Person | null; name: string; email: string; noDriving: boolean; presences: PresenceRow[] } | null>(null);
+	let form = $state<{
+		person: Person | null;
+		name: string;
+		email: string;
+		noDriving: boolean;
+		presences: PresenceRow[];
+	} | null>(null);
 	let saving = $state(false);
 	// Nur ein Vorschlag auf Knopfdruck - die Adresse entscheidet, wer den Plan sieht.
 	const suggestion = $derived.by(() => {
 		const local = form ? expectedLocalPart(form.name) : '';
 		return local && !form?.email.trim() ? `${local}@dmun.de` : '';
 	});
-	const presencesChanged = () => form != null && JSON.stringify(form.presences) !== JSON.stringify((form.person?.presences ?? []).map(toRow));
-	const dirty = $derived(form != null && !saving && (form.name !== (form.person?.name ?? '') || form.email !== (form.person?.email ?? '') || form.noDriving !== (form.person?.noDriving ?? false) || presencesChanged()));
+	const presencesChanged = () =>
+		form != null &&
+		JSON.stringify(form.presences) !== JSON.stringify((form.person?.presences ?? []).map(toRow));
+	const dirty = $derived(
+		form != null &&
+			!saving &&
+			(form.name !== (form.person?.name ?? '') ||
+				form.email !== (form.person?.email ?? '') ||
+				form.noDriving !== (form.person?.noDriving ?? false) ||
+				presencesChanged())
+	);
 
 	// Einfache Formatprüfung gegen Tippfehler; ein leeres Feld ist gültig.
 	const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -65,7 +90,13 @@
 	async function open(person: Person | null) {
 		if (!(await leavePanel())) return;
 		mergeIntoId = null;
-		form = { person, name: person?.name ?? '', email: person?.email ?? '', noDriving: person?.noDriving ?? false, presences: (person?.presences ?? []).map(toRow) };
+		form = {
+			person,
+			name: person?.name ?? '',
+			email: person?.email ?? '',
+			noDriving: person?.noDriving ?? false,
+			presences: (person?.presences ?? []).map(toRow)
+		};
 		navigate({ offen: person?.id ?? null });
 	}
 
@@ -73,10 +104,21 @@
 		form = null;
 		navigate({ offen: null });
 	}
-	useOpen(() => (canEdit ? people : []), () => form?.person?.id, open);
+	useOpen(
+		() => (canEdit ? people : []),
+		() => form?.person?.id,
+		open
+	);
 
 	async function save() {
-		if (!form?.name.trim() || !eventId || !emailValid || form.presences.some((r) => rowError(r)) || saving) return;
+		if (
+			!form?.name.trim() ||
+			!eventId ||
+			!emailValid ||
+			form.presences.some((r) => rowError(r)) ||
+			saving
+		)
+			return;
 		const { person, name, email } = form;
 		const presences = presencesChanged() ? form.presences.map(fromRow) : null;
 		const id = eventId;
@@ -85,7 +127,11 @@
 		const ok = await act(async () => {
 			let personId = person?.id;
 			if (person) await client.mutate.updatePerson({ __args: { id: person.id, ...input } });
-			else personId = (await client.mutate.createPerson({ __args: { eventId: id, ...input }, id: true }))!.id;
+			else
+				personId = (await client.mutate.createPerson({
+					__args: { eventId: id, ...input },
+					id: true
+				}))!.id;
 			if (presences) await setPresences([personId!], presences);
 		});
 		if (ok) close();
@@ -93,7 +139,8 @@
 		if (ok) reload();
 	}
 
-	const setPresences = (personIds: number[], presences: ReturnType<typeof fromRow>[]) => change('setPresences', { personIds, eventId: eventId!, presences });
+	const setPresences = (personIds: number[], presences: ReturnType<typeof fromRow>[]) =>
+		change('setPresences', { personIds, eventId: eventId!, presences });
 
 	// ---- Anwesenheit für mehrere auf einmal ------------------------------------
 	let bulk = $state<{ ids: Set<number>; rows: PresenceRow[] } | null>(null);
@@ -106,7 +153,9 @@
 		bulk!.ids = next;
 	}
 	// Schon Eingetragenes würde ersetzt
-	const overwritten = $derived(bulk ? people.filter((p) => bulk!.ids.has(p.id) && p.presences.length).length : 0);
+	const overwritten = $derived(
+		bulk ? people.filter((p) => bulk!.ids.has(p.id) && p.presences.length).length : 0
+	);
 	async function saveBulk() {
 		if (!bulk) return;
 		const { ids, rows } = bulk;
@@ -118,7 +167,15 @@
 	}
 
 	async function remove(person: Person) {
-		if (!(await confirmDialog({ title: `„${person.name}“ löschen?`, text: 'Alle Einteilungen im Ablaufplan gehen dabei verloren.', confirmLabel: 'Löschen', danger: true }))) return;
+		if (
+			!(await confirmDialog({
+				title: `„${person.name}“ löschen?`,
+				text: 'Alle Einteilungen im Ablaufplan gehen dabei verloren.',
+				confirmLabel: 'Löschen',
+				danger: true
+			}))
+		)
+			return;
 		if (!(await act(() => client.mutate.deletePerson({ __args: { id: person.id } })))) return;
 		close();
 		reload();
@@ -139,24 +196,48 @@
 	async function merge(source: Person) {
 		const target = people.find((p) => p.id === mergeIntoId);
 		if (!target) return;
-		if (!(await confirmDialog({ title: `„${source.name}“ in „${target.name}“ zusammenführen?`, text: `Einteilungen und Gruppen gehen auf „${target.name}“ über, „${source.name}“ wird gelöscht.`, confirmLabel: 'Zusammenführen', danger: true }))) return;
-		if (!(await act(() => client.mutate.mergePerson({ __args: { id: source.id, intoId: target.id } })))) return;
+		if (
+			!(await confirmDialog({
+				title: `„${source.name}“ in „${target.name}“ zusammenführen?`,
+				text: `Einteilungen und Gruppen gehen auf „${target.name}“ über, „${source.name}“ wird gelöscht.`,
+				confirmLabel: 'Zusammenführen',
+				danger: true
+			}))
+		)
+			return;
+		if (
+			!(await act(() =>
+				client.mutate.mergePerson({ __args: { id: source.id, intoId: target.id } })
+			))
+		)
+			return;
 		close();
 		reload();
 	}
 </script>
 
-<PageHead title="Personen" text="Das Team dieses Jahrgangs. Nur mit hinterlegter E-Mail sieht jemand nach dem Login den eigenen Plan.">
+<PageHead
+	title="Personen"
+	text="Das Team dieses Jahrgangs. Nur mit hinterlegter E-Mail sieht jemand nach dem Login den eigenen Plan."
+>
 	{#if canEdit}
-		<button class="btn btn-outline btn-sm" onclick={openBulk} disabled={!people.length}>Anwesenheit festlegen</button>
-		<button class="btn btn-primary btn-sm" onclick={() => open(null)} disabled={!eventId}><i class="fa-solid fa-plus" aria-hidden="true"></i> Person</button>
+		<button class="btn btn-outline btn-sm" onclick={openBulk} disabled={!people.length}>
+			Anwesenheit festlegen
+		</button>
+		<button class="btn btn-primary btn-sm" onclick={() => open(null)} disabled={!eventId}>
+			<i class="fa-solid fa-plus" aria-hidden="true"></i> Person
+		</button>
 	{/if}
 </PageHead>
 
 {#if !eventId}
 	<p class="text-base-content/70 text-sm">Wähle zuerst links eine Veranstaltung.</p>
 {:else if !people.length}
-	<p class="bg-base-200 p-6">Noch keine Personen. {canEdit ? 'Lege sie einzeln an oder importiere einen Masterplan unter „Veranstaltungen & Daten“.' : ''}</p>
+	<p class="bg-base-200 p-6">
+		Noch keine Personen. {canEdit
+			? 'Lege sie einzeln an oder importiere einen Masterplan unter „Veranstaltungen & Daten“.'
+			: ''}
+	</p>
 {:else}
 	<div class="flex flex-col gap-4">
 		<div class="flex flex-wrap items-center gap-3">
@@ -171,7 +252,12 @@
 			/>
 			<label class="input input-sm w-72 max-w-full">
 				<i class="fa-solid fa-magnifying-glass opacity-50" aria-hidden="true"></i>
-				<input type="search" placeholder="Name oder E-Mail" aria-label="Personen suchen" bind:value={query} />
+				<input
+					type="search"
+					placeholder="Name oder E-Mail"
+					aria-label="Personen suchen"
+					bind:value={query}
+				/>
 			</label>
 			{#if withoutEmail}
 				<Segmented
@@ -190,35 +276,48 @@
 		{#if overview}
 			<PresenceOverview people={shown} {days} onOpen={canEdit ? open : undefined} />
 		{:else}
-		<div class="@container">
-		<ul class="border-base-300/70 gap-x-8 border-t @4xl:columns-2">
-			{#each shown as p (p.id)}
-				{@const on = form?.person?.id === p.id}
-				<li class="border-base-300/70 break-inside-avoid border-b">
-					<svelte:element
-						this={canEdit ? 'button' : 'div'}
-						class="relative grid w-full grid-cols-2 gap-x-3 py-1 text-sm leading-5 pointer-coarse:py-2.5 pr-2 pl-3 text-left sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,0.6fr)] {on ? 'bg-base-200' : ''} {canEdit
-							? 'hover:bg-base-200 cursor-pointer'
-							: ''}"
-						role={canEdit ? 'button' : undefined}
-						type={canEdit ? 'button' : undefined}
-						onclick={canEdit ? () => open(p) : undefined}
-					>
-						{#if on}<span aria-hidden="true" class="bg-accent absolute inset-y-1 left-0.5 w-1.5 rounded-full"></span>{/if}
-						<span class="truncate font-medium">{p.name}{#if p.presences.length}<i class="fa-solid fa-clock text-base-content/50 ml-1.5 text-xs" title="Da: {presencesLabel(p.presences)}" aria-label="Da: {presencesLabel(p.presences)}"></i>{/if}</span>
-						{#if p.email}
-							<span class="text-base-content/75 truncate">{p.email}</span>
-						{:else}
-							<span class="text-caution">E-Mail fehlt</span>
-						{/if}
-						<span class="text-base-content/70 col-span-2 truncate empty:hidden sm:col-span-1">{groupsOf(p.id)}</span>
-					</svelte:element>
-				</li>
-			{:else}
-				<li class="text-base-content/70 border-base-300/70 border-b py-6 text-sm">Niemand gefunden.</li>
-			{/each}
-		</ul>
-		</div>
+			<div class="@container">
+				<ul class="border-base-300/70 gap-x-8 border-t @4xl:columns-2">
+					{#each shown as p (p.id)}
+						{@const on = form?.person?.id === p.id}
+						<li class="border-base-300/70 break-inside-avoid border-b">
+							<svelte:element
+								this={canEdit ? 'button' : 'div'}
+								class="relative grid w-full grid-cols-2 gap-x-3 py-1 text-sm leading-5 pointer-coarse:py-2.5 pr-2 pl-3 text-left sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,0.6fr)] {on
+									? 'bg-base-200'
+									: ''} {canEdit ? 'hover:bg-base-200 cursor-pointer' : ''}"
+								role={canEdit ? 'button' : undefined}
+								type={canEdit ? 'button' : undefined}
+								onclick={canEdit ? () => open(p) : undefined}
+							>
+								{#if on}<span
+										aria-hidden="true"
+										class="bg-accent absolute inset-y-1 left-0.5 w-1.5 rounded-full"
+									></span>{/if}
+								<span class="truncate font-medium">
+									{p.name}{#if p.presences.length}<i
+											class="fa-solid fa-clock text-base-content/50 ml-1.5 text-xs"
+											title="Da: {presencesLabel(p.presences)}"
+											aria-label="Da: {presencesLabel(p.presences)}"
+										></i>{/if}
+								</span>
+								{#if p.email}
+									<span class="text-base-content/75 truncate">{p.email}</span>
+								{:else}
+									<span class="text-caution">E-Mail fehlt</span>
+								{/if}
+								<span class="text-base-content/70 col-span-2 truncate empty:hidden sm:col-span-1">
+									{groupsOf(p.id)}
+								</span>
+							</svelte:element>
+						</li>
+					{:else}
+						<li class="text-base-content/70 border-base-300/70 border-b py-6 text-sm">
+							Niemand gefunden.
+						</li>
+					{/each}
+				</ul>
+			</div>
 		{/if}
 	</div>
 {/if}
@@ -228,30 +327,60 @@
 		<SidePanel title={form.person?.name ?? 'Neue Person'} {dirty} onClose={close}>
 			<label class="flex flex-col gap-1">
 				<span class="text-sm font-bold">Name</span>
-				<input class="input w-full" bind:value={form.name} data-autofocus onkeydown={(e) => e.key === 'Enter' && save()} />
+				<input
+					class="input w-full"
+					bind:value={form.name}
+					data-autofocus
+					onkeydown={(e) => e.key === 'Enter' && save()}
+				/>
 			</label>
 			<div class="flex flex-col gap-1">
 				<label class="flex flex-col gap-1">
 					<span class="text-sm font-bold">E-Mail fürs Login</span>
-					<input class="input w-full {emailValid ? '' : 'input-error'}" type="email" bind:value={form.email} aria-invalid={!emailValid} onkeydown={(e) => e.key === 'Enter' && save()} />
+					<input
+						class="input w-full {emailValid ? '' : 'input-error'}"
+						type="email"
+						bind:value={form.email}
+						aria-invalid={!emailValid}
+						onkeydown={(e) => e.key === 'Enter' && save()}
+					/>
 				</label>
 				{#if !emailValid}
 					<p class="text-danger text-sm">Das ist keine gültige E-Mail-Adresse.</p>
 				{:else if suggestion}
 					<p class="text-sm">
-						<button type="button" class="btn btn-outline btn-xs" onclick={() => form && (form.email = suggestion)}>{suggestion} übernehmen</button>
+						<button
+							type="button"
+							class="btn btn-outline btn-xs"
+							onclick={() => form && (form.email = suggestion)}
+						>
+							{suggestion} übernehmen
+						</button>
 					</p>
 				{/if}
-				<p class="text-base-content/70 text-sm">Wer sich mit genau dieser Adresse anmeldet, sieht den Plan dieser Person. Auch Slack-Nachrichten gehen zuerst an sie.</p>
+				<p class="text-base-content/70 text-sm">
+					Wer sich mit genau dieser Adresse anmeldet, sieht den Plan dieser Person. Auch
+					Slack-Nachrichten gehen zuerst an sie.
+				</p>
 			</div>
 
 			<label class="flex cursor-pointer items-start gap-2 text-sm">
-				<input type="checkbox" class="checkbox checkbox-sm checkbox-primary mt-0.5" bind:checked={form.noDriving} />
-				<span class="flex flex-col"><span>Kann/Will nicht fahren</span><span class="text-base-content/70">Am Steuer eines Shuttles gibt es dann eine Warnung.</span></span>
+				<input
+					type="checkbox"
+					class="checkbox checkbox-sm checkbox-primary mt-0.5"
+					bind:checked={form.noDriving}
+				/>
+				<span class="flex flex-col">
+					<span>Kann/Will nicht fahren</span><span class="text-base-content/70">
+						Am Steuer eines Shuttles gibt es dann eine Warnung.
+					</span>
+				</span>
 			</label>
 
 			<div class="flex flex-col gap-2">
-				<h3 class="text-sm font-bold">Anwesenheit <span class="text-base-content/70 font-normal">in dieser Veranstaltung</span></h3>
+				<h3 class="text-sm font-bold">
+					Anwesenheit <span class="text-base-content/70 font-normal">in dieser Veranstaltung</span>
+				</h3>
 				<PresenceEditor bind:rows={form.presences} />
 			</div>
 
@@ -262,40 +391,84 @@
 				{/if}
 				{#if mergeCandidates.length}
 					<details class="border-base-300 border-t pt-4">
-						<summary class="text-primary w-fit cursor-pointer text-sm">Doppelt angelegt? Zusammenführen</summary>
+						<summary class="text-primary w-fit cursor-pointer text-sm">
+							Doppelt angelegt? Zusammenführen
+						</summary>
 						<div class="mt-3 flex flex-col gap-2">
 							<label class="flex flex-col gap-1 text-sm">
 								<span>Einteilungen und Gruppen übertragen auf</span>
 								<select class="select select-sm w-full" bind:value={mergeIntoId}>
 									<option value={null}>Person wählen</option>
-									{#each mergeCandidates as c (c.id)}<option value={c.id}>{c.name}{c.email ? ` (${c.email})` : ''}</option>{/each}
+									{#each mergeCandidates as c (c.id)}<option value={c.id}>
+											{c.name}{c.email ? ` (${c.email})` : ''}
+										</option>{/each}
 								</select>
 							</label>
-							<button class="btn btn-outline btn-sm self-start" onclick={() => merge(person)} disabled={mergeIntoId == null}>Zusammenführen</button>
+							<button
+								class="btn btn-outline btn-sm self-start"
+								onclick={() => merge(person)}
+								disabled={mergeIntoId == null}
+							>
+								Zusammenführen
+							</button>
 						</div>
 					</details>
 				{/if}
 			{/if}
 
 			{#snippet footer()}
-				{#if form?.person}<button class="btn btn-ghost btn-sm text-danger" onclick={() => remove(form!.person!)}>Löschen</button>{/if}
-				<button class="btn btn-primary ml-auto" onclick={save} disabled={saving || !form?.name.trim() || !emailValid || form.presences.some((r) => rowError(r))}>{form?.person ? 'Speichern' : 'Anlegen'}</button>
+				{#if form?.person}<button
+						class="btn btn-ghost btn-sm text-danger"
+						onclick={() => remove(form!.person!)}
+					>
+						Löschen
+					</button>{/if}
+				<button
+					class="btn btn-primary ml-auto"
+					onclick={save}
+					disabled={saving ||
+						!form?.name.trim() ||
+						!emailValid ||
+						form.presences.some((r) => rowError(r))}
+				>
+					{form?.person ? 'Speichern' : 'Anlegen'}
+				</button>
 			{/snippet}
 		</SidePanel>
 	{/key}
 {/if}
 
 {#if bulk}
-	<SidePanel title="Anwesenheit festlegen" subtitle="Nur für diese Veranstaltung" dirty={!saving && (bulk.ids.size > 0 || bulk.rows.length > 0)} onClose={() => (bulk = null)}>
+	<SidePanel
+		title="Anwesenheit festlegen"
+		subtitle="Nur für diese Veranstaltung"
+		dirty={!saving && (bulk.ids.size > 0 || bulk.rows.length > 0)}
+		onClose={() => (bulk = null)}
+	>
 		<PresenceEditor bind:rows={bulk.rows} />
 		{#if overwritten}
-			<p role="status" class="bg-warning/15 px-3 py-2 text-sm">Bei {overwritten} {overwritten === 1 ? 'Person' : 'Personen'} wird die bisherige Anwesenheit ersetzt.</p>
+			<p role="status" class="bg-warning/15 px-3 py-2 text-sm">
+				Bei {overwritten}
+				{overwritten === 1 ? 'Person' : 'Personen'} wird die bisherige Anwesenheit ersetzt.
+			</p>
 		{/if}
-		<PeoplePicker {people} {groups} selected={bulk.ids} onToggle={(id) => setBulk([id], !bulk!.ids.has(id))} onSet={setBulk} />
+		<PeoplePicker
+			{people}
+			{groups}
+			selected={bulk.ids}
+			onToggle={(id) => setBulk([id], !bulk!.ids.has(id))}
+			onSet={setBulk}
+		/>
 		{#snippet footer()}
 			<button class="btn btn-ghost" onclick={leavePanel}>Abbrechen</button>
-			<button class="btn btn-primary ml-auto" onclick={saveBulk} disabled={saving || !bulk?.ids.size || bulk.rows.some((r) => rowError(r))}>
-				{bulk?.ids.size ? `Für ${bulk.ids.size} ${bulk.ids.size === 1 ? 'Person' : 'Personen'} speichern` : 'Speichern'}
+			<button
+				class="btn btn-primary ml-auto"
+				onclick={saveBulk}
+				disabled={saving || !bulk?.ids.size || bulk.rows.some((r) => rowError(r))}
+			>
+				{bulk?.ids.size
+					? `Für ${bulk.ids.size} ${bulk.ids.size === 1 ? 'Person' : 'Personen'} speichern`
+					: 'Speichern'}
 			</button>
 		{/snippet}
 	</SidePanel>

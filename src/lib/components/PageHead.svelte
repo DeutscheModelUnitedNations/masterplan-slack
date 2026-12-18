@@ -2,7 +2,12 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	let { title, text, live = null, children }: { title: string; text?: string; live?: boolean | null; children?: Snippet } = $props();
+	let {
+		title,
+		text,
+		live = null,
+		children
+	}: { title: string; text?: string; live?: boolean | null; children?: Snippet } = $props();
 </script>
 
 <svelte:head><title>{title} – TMK-Bot</title></svelte:head>
@@ -14,7 +19,10 @@
 			<h1 class="text-primary text-3xl leading-tight font-bold">{title}</h1>
 			{#if live}
 				<span class="text-base-content/70 text-sm" title="Änderungen erscheinen von selbst">
-					<i class="fa-solid fa-circle text-success mr-1 align-middle text-[0.5rem]" aria-hidden="true"></i>Live
+					<i
+						class="fa-solid fa-circle text-success mr-1 align-middle text-[0.5rem]"
+						aria-hidden="true"
+					></i>Live
 				</span>
 			{/if}
 		</div>

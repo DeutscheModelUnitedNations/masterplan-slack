@@ -44,7 +44,11 @@ function jsonSchemaOf(type: GraphQLInputType): JsonSchema {
 			additionalProperties: false
 		};
 	}
-	return { Int: { type: 'integer' }, Float: { type: 'number' }, Boolean: { type: 'boolean' }, JSON: {} }[type.name] ?? { type: 'string' };
+	return (
+		{ Int: { type: 'integer' }, Float: { type: 'number' }, Boolean: { type: 'boolean' }, JSON: {} }[
+			type.name
+		] ?? { type: 'string' }
+	);
 }
 
 export interface MutationTool {
@@ -58,7 +62,10 @@ export interface MutationTool {
 }
 
 /** Alle freigegebenen Mutationen als Tools, und was an Freigaben nicht geht (Fehler beim Bauen). */
-export function mutationTools(schema: GraphQLSchema): { tools: MutationTool[]; problems: string[] } {
+export function mutationTools(schema: GraphQLSchema): {
+	tools: MutationTool[];
+	problems: string[];
+} {
 	const tools: MutationTool[] = [];
 	const problems: string[] = [];
 	for (const field of Object.values(schema.getMutationType()?.getFields() ?? {})) {
@@ -75,13 +82,18 @@ export function mutationTools(schema: GraphQLSchema): { tools: MutationTool[]; p
 		}
 		const own = args.filter((a) => a.name !== 'eventId');
 		const hidden = field.args.filter((a) => !args.includes(a)).map((a) => a.name);
-		const nullable = (a: GraphQLArgument) => (isNonNullType(a.type) ? jsonSchemaOf(a.type) : { anyOf: [jsonSchemaOf(a.type), { type: 'null' }] });
+		const nullable = (a: GraphQLArgument) =>
+			isNonNullType(a.type)
+				? jsonSchemaOf(a.type)
+				: { anyOf: [jsonSchemaOf(a.type), { type: 'null' }] };
 		tools.push({
 			name: field.name,
 			description: [
 				options.description ?? field.description ?? field.name,
 				hidden.length ? `Not available to assistants: ${hidden.join(', ')}.` : '',
-				options.outward ? 'This can reach people outside the team: without confirm: true it only answers a preview.' : ''
+				options.outward
+					? 'This can reach people outside the team: without confirm: true it only answers a preview.'
+					: ''
 			]
 				.filter(Boolean)
 				.join(' '),
@@ -91,7 +103,13 @@ export function mutationTools(schema: GraphQLSchema): { tools: MutationTool[]; p
 					eventId: { type: 'integer', description: 'The event this change is about (see whoami).' },
 					...Object.fromEntries(own.map((a) => [a.name, nullable(a)])),
 					...(options.outward
-						? { confirm: { type: 'boolean', description: 'Leave it out first to get a preview; set it to true only after the user agreed to exactly this change.' } }
+						? {
+								confirm: {
+									type: 'boolean',
+									description:
+										'Leave it out first to get a preview; set it to true only after the user agreed to exactly this change.'
+								}
+							}
 						: {})
 				},
 				required: ['eventId', ...own.filter((a) => isNonNullType(a.type)).map((a) => a.name)],
@@ -107,18 +125,37 @@ export function mutationTools(schema: GraphQLSchema): { tools: MutationTool[]; p
 
 /** Ob der Aufruf erst eine Vorschau braucht. */
 export const needsConfirm = (tool: MutationTool, args: Record<string, unknown>) =>
-	tool.options.outward === true || (typeof tool.options.outward === 'function' && tool.options.outward(args));
+	tool.options.outward === true ||
+	(typeof tool.options.outward === 'function' && tool.options.outward(args));
 
 /** Das Mutationsdokument eines Aufrufs: nur übergebene Argumente, als Antwort die sichtbaren Felder. */
-export function mutationDocument(tool: MutationTool, input: Record<string, unknown>, eventId: number) {
+export function mutationDocument(
+	tool: MutationTool,
+	input: Record<string, unknown>,
+	eventId: number
+) {
 	const passed = tool.args.filter((a) => a.name === 'eventId' || input[a.name] !== undefined);
-	const variables = Object.fromEntries(passed.map((a) => [a.name, a.name === 'eventId' ? eventId : input[a.name]]));
+	const variables = Object.fromEntries(
+		passed.map((a) => [a.name, a.name === 'eventId' ? eventId : input[a.name]])
+	);
 	const defs = passed.map((a) => `$${a.name}: ${a.type.toString()}`).join(', ');
 	const call = passed.map((a) => `${a.name}: $${a.name}`).join(', ');
 	const type = getNamedType(tool.field.type);
 	const leaves = isObjectType(type)
-		? Object.values(type.getFields()).filter((f) => !isObjectType(getNamedType(f.type)) && !f.args.length && classify(type.name, f.name, getNamedType(f.type).name) === 'visible')
+		? Object.values(type.getFields()).filter(
+				(f) =>
+					!isObjectType(getNamedType(f.type)) &&
+					!f.args.length &&
+					classify(type.name, f.name, getNamedType(f.type).name) === 'visible'
+			)
 		: [];
-	const selection = isObjectType(type) ? ` { ${leaves.map((f) => f.name).join(' ') || '__typename'} }` : '';
-	return { document: parse(`mutation${defs ? `(${defs})` : ''} { ${tool.name}${call ? `(${call})` : ''}${selection} }`), variables };
+	const selection = isObjectType(type)
+		? ` { ${leaves.map((f) => f.name).join(' ') || '__typename'} }`
+		: '';
+	return {
+		document: parse(
+			`mutation${defs ? `(${defs})` : ''} { ${tool.name}${call ? `(${call})` : ''}${selection} }`
+		),
+		variables
+	};
 }

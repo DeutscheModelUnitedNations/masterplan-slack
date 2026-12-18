@@ -9,7 +9,11 @@ export async function GET({ url, locals }) {
 	requirePermission(locals.access, 'data.export', eventId);
 	const event = await getEvent(eventId);
 
-	const filename = `${eventLabel(event).replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'masterplan'}.xlsx`;
+	const filename = `${
+		eventLabel(event)
+			.replace(/[^\p{L}\p{N} _-]+/gu, '')
+			.trim() || 'masterplan'
+	}.xlsx`;
 	return new Response(await exportEvent(eventId), {
 		headers: {
 			'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -20,7 +24,11 @@ export async function GET({ url, locals }) {
 
 // Export in ein vorhandenes Google Sheet: erst ohne, nach der Rückfrage mit confirmed.
 export async function POST({ request, locals }) {
-	const { eventId: rawId, url, confirmed } = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+	const {
+		eventId: rawId,
+		url,
+		confirmed
+	} = (await request.json().catch(() => ({}))) as Record<string, unknown>;
 	const eventId = idParam(rawId, 'eventId');
 	requirePermission(locals.access, 'data.export', eventId);
 	await getEvent(eventId);

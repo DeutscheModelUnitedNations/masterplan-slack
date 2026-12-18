@@ -13,13 +13,23 @@ export type Reach = 'all' | { events: number[]; editions: number[]; projects: Pr
 // berechnet, wo jede Berechtigung gilt. Die Veranstaltungstabelle bleibt klein.
 export async function context(event: RequestEvent) {
 	const { access, email } = event.locals;
-	const rows = await db.select({ id: events.id, editionId: events.editionId, project: editions.project }).from(events).innerJoin(editions, eq(editions.id, events.editionId));
+	const rows = await db
+		.select({ id: events.id, editionId: events.editionId, project: editions.project })
+		.from(events)
+		.innerJoin(editions, eq(editions.id, events.editionId));
 
 	const reaches = new Map<Permission, Reach>(
 		PERMISSIONS.map((perm) => {
 			if (can(access, perm)) return [perm, 'all'];
 			const mine = rows.filter((r) => can(access, perm, r.id));
-			return [perm, { events: mine.map((r) => r.id), editions: [...new Set(mine.map((r) => r.editionId))], projects: [...new Set(mine.map((r) => r.project))] }];
+			return [
+				perm,
+				{
+					events: mine.map((r) => r.id),
+					editions: [...new Set(mine.map((r) => r.editionId))],
+					projects: [...new Set(mine.map((r) => r.project))]
+				}
+			];
 		})
 	);
 	return { email, access, reach: (perm: Permission) => reaches.get(perm)! };

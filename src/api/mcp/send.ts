@@ -23,15 +23,33 @@ export async function sendDayPlans(access: Access, eventId: number, input: SendI
 	const live = input.live === true;
 	requirePermission(access, live ? 'slack.send_live' : 'slack.send_test', eventId);
 	await requireSameEvent('day', input.dayId, eventId);
-	if (live && (await getDay(input.dayId)).planning) error(400, 'The day is in planning mode: switch it off (setDayPlanning) before sending live.');
+	if (live && (await getDay(input.dayId)).planning)
+		error(400, 'The day is in planning mode: switch it off (setDayPlanning) before sending live.');
 	const ws = workspaceOf((await getEvent(eventId)).project);
-	const entries = await buildMessagesForDay(input.dayId, { users: await getUsers(ws), byEmail: await slackIdsByEmail(ws) }, input.onlyChanges ? (live ? 'live' : 'test') : undefined);
+	const entries = await buildMessagesForDay(
+		input.dayId,
+		{ users: await getUsers(ws), byEmail: await slackIdsByEmail(ws) },
+		input.onlyChanges ? (live ? 'live' : 'test') : undefined
+	);
 	const wanted = input.personIds ? new Set(input.personIds) : null;
 	const chosen = entries.filter((e) => e.include && (!wanted || wanted.has(e.personId)));
 	const sure = (e: (typeof entries)[number]) => !!e.slackId && e.matchQuality === 'good';
 	const sendable = live ? chosen.filter(sure) : chosen;
-	const unsure = live ? chosen.filter((e) => !sure(e)).map((e) => ({ personId: e.personId, name: maskName(e.personName), match: e.slackId ? e.matchQuality : 'none' })) : [];
-	const recipients = sendable.map((e) => ({ personId: e.personId, name: maskName(e.personName), items: e.nItems, kind: e.kind }));
+	const unsure = live
+		? chosen
+				.filter((e) => !sure(e))
+				.map((e) => ({
+					personId: e.personId,
+					name: maskName(e.personName),
+					match: e.slackId ? e.matchQuality : 'none'
+				}))
+		: [];
+	const recipients = sendable.map((e) => ({
+		personId: e.personId,
+		name: maskName(e.personName),
+		items: e.nItems,
+		kind: e.kind
+	}));
 
 	if (live && !input.confirm)
 		return {
@@ -40,13 +58,26 @@ export async function sendDayPlans(access: Access, eventId: number, input: SendI
 			workspace: ws,
 			recipients,
 			notSentUncertainSlackMatch: unsure,
-			hint: unsure.length ? 'People without a certain Slack match are left out; the user can check and send them in the app (Slack-Versand).' : undefined
+			hint: unsure.length
+				? 'People without a certain Slack match are left out; the user can check and send them in the app (Slack-Versand).'
+				: undefined
 		};
-	if (!sendable.length) return { sent: 0, message: 'Nobody to send to (no included people, or none with a certain Slack match).', notSentUncertainSlackMatch: unsure };
+	if (!sendable.length)
+		return {
+			sent: 0,
+			message: 'Nobody to send to (no included people, or none with a certain Slack match).',
+			notSentUncertainSlackMatch: unsure
+		};
 
 	const results = await sendMessages(
 		ws,
-		sendable.map((e) => ({ recipient: e.nameSlack ?? e.personName, slackId: e.slackId, text: `${e.messageHead}\n${e.messageBody}`, personId: e.personId, plan: e.plan })),
+		sendable.map((e) => ({
+			recipient: e.nameSlack ?? e.personName,
+			slackId: e.slackId,
+			text: `${e.messageHead}\n${e.messageBody}`,
+			personId: e.personId,
+			plan: e.plan
+		})),
 		!live,
 		async ({ personId, plan }) => {
 			if (personId != null && plan) await rememberSentPlan(personId, input.dayId, !live, plan);

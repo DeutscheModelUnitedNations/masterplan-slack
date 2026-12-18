@@ -24,13 +24,22 @@
 				.map((item) => {
 					const start = parseMinutes(item.time);
 					const end = plannedEnd(item);
-					return { item, start: start == null ? null : start + offset, end: end == null ? null : end + offset };
+					return {
+						item,
+						start: start == null ? null : start + offset,
+						end: end == null ? null : end + offset
+					};
 				});
 		const nowMin = now.getHours() * 60 + now.getMinutes();
 		const timed = [...itemsOf(yesterday, -1440).filter((x) => (x.end ?? 0) > 0), ...itemsOf(now, 0)]
-			.filter((x): x is { item: ScheduleItem; start: number; end: number | null } => x.start != null)
+			.filter(
+				(x): x is { item: ScheduleItem; start: number; end: number | null } => x.start != null
+			)
 			.sort((a, b) => a.start - b.start);
-		const withEnd = timed.map((x, i) => ({ ...x, end: x.end ?? timed[i + 1]?.start ?? x.start + 60 }));
+		const withEnd = timed.map((x, i) => ({
+			...x,
+			end: x.end ?? timed[i + 1]?.start ?? x.start + 60
+		}));
 		const current = withEnd.find((x) => x.start <= nowMin && nowMin < x.end) ?? null;
 		const next = withEnd.find((x) => x.start > nowMin) ?? null;
 		if (!current && !next) return null;
@@ -53,7 +62,8 @@
 				<span class="text-2xl leading-tight font-light sm:text-3xl">{info.current.item.title}</span>
 				{#if info.current.item.location}
 					<span class="flex items-center gap-2 text-sm opacity-85">
-						<i class="fa-solid fa-location-dot" aria-hidden="true"></i>{info.current.item.locationLabel ?? info.current.item.location.name}
+						<i class="fa-solid fa-location-dot" aria-hidden="true"></i>{info.current.item
+							.locationLabel ?? info.current.item.location.name}
 					</span>
 				{/if}
 			{:else if info.next}
@@ -61,7 +71,8 @@
 				<span class="text-2xl leading-tight font-light sm:text-3xl">{info.next.item.title}</span>
 				{#if info.next.item.location}
 					<span class="flex items-center gap-2 text-sm opacity-85">
-						<i class="fa-solid fa-location-dot" aria-hidden="true"></i>{info.next.item.locationLabel ?? info.next.item.location.name}
+						<i class="fa-solid fa-location-dot" aria-hidden="true"></i>{info.next.item
+							.locationLabel ?? info.next.item.location.name}
 					</span>
 				{/if}
 			{/if}
@@ -70,7 +81,9 @@
 			<div class="flex flex-col gap-1">
 				<span class="text-sm opacity-80">Danach</span>
 				<span class="font-bold">{info.next.item.time} {info.next.item.title}</span>
-				{#if info.next.item.location}<span class="text-sm opacity-75">{info.next.item.locationLabel ?? info.next.item.location.name}</span>{/if}
+				{#if info.next.item.location}<span class="text-sm opacity-75">
+						{info.next.item.locationLabel ?? info.next.item.location.name}
+					</span>{/if}
 			</div>
 		{/if}
 	</section>

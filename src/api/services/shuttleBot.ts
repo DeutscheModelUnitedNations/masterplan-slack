@@ -5,7 +5,14 @@
 import { error } from '@sveltejs/kit';
 import { and, eq, gte, inArray, ne, sql } from 'drizzle-orm';
 import { isShuttle } from '$lib/shuttles';
-import { absoluteMinutes, canTest, dueKinds, renderTrip, type MessageKind, type ShuttleSlackMode } from '$lib/shuttleSlack';
+import {
+	absoluteMinutes,
+	canTest,
+	dueKinds,
+	renderTrip,
+	type MessageKind,
+	type ShuttleSlackMode
+} from '$lib/shuttleSlack';
 import { workspaceOf, type Person, type ScheduleItem, type Workspace } from '$lib/types';
 import { db, schema } from '$api/db/db';
 import { announceChange } from './live';
@@ -19,7 +26,11 @@ const TICK = 30_000;
 const DAY = 24 * 60;
 
 // Uhrzeit in Deutschland, unabhängig von der Zeitzone des Servers.
-const berlin = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin', dateStyle: 'short', timeStyle: 'short' });
+const berlin = new Intl.DateTimeFormat('sv-SE', {
+	timeZone: 'Europe/Berlin',
+	dateStyle: 'short',
+	timeStyle: 'short'
+});
 export function berlinNow(at = new Date()): { date: string; minutes: number } {
 	const [date, time] = berlin.format(at).split(' ');
 	const [h, m] = time.split(':').map(Number);
@@ -36,10 +47,21 @@ export interface Settings {
 	alertChannel: string | null;
 }
 
-const settingsColumns = { eventId: events.id, mode: events.shuttleSlack, lead: events.shuttleSlackLead, late: events.shuttleLateMinutes, alertChannel: events.shuttleAlertChannel, project: editions.project };
+const settingsColumns = {
+	eventId: events.id,
+	mode: events.shuttleSlack,
+	lead: events.shuttleSlackLead,
+	late: events.shuttleLateMinutes,
+	alertChannel: events.shuttleAlertChannel,
+	project: editions.project
+};
 
 export async function settingsOf(eventId: number): Promise<Settings> {
-	const [row] = await db.select(settingsColumns).from(events).innerJoin(editions, eq(editions.id, events.editionId)).where(eq(events.id, eventId));
+	const [row] = await db
+		.select(settingsColumns)
+		.from(events)
+		.innerJoin(editions, eq(editions.id, events.editionId))
+		.where(eq(events.id, eventId));
 	if (!row) error(404, 'Veranstaltung nicht gefunden.');
 	return { ...row, ws: workspaceOf(row.project) };
 }
@@ -55,7 +77,9 @@ export async function workspaceOfEvent(eventId: number): Promise<Workspace> {
 // ponytail: eine Schlange für alle Workspaces; je Workspace eine, falls Konferenzen parallel laufen.
 let queue: Promise<unknown> = Promise.resolve();
 export function enqueue(work: () => Promise<void>): Promise<void> {
-	const next = queue.then(work).catch((e) => console.error('[shuttle-slack]', e instanceof Error ? e.message : e));
+	const next = queue
+		.then(work)
+		.catch((e) => console.error('[shuttle-slack]', e instanceof Error ? e.message : e));
 	queue = next;
 	return next;
 }
@@ -67,7 +91,14 @@ const keyOf = (personId: number | null, kind: MessageKind) => `${personId ?? 'te
 // `test`: diese Nachricht unabhängig von der Uhrzeit (neu) in den Test-Channel schicken.
 async function syncTrip(itemId: number, at = new Date(), test?: MessageKind): Promise<void> {
 	const [row] = await db
-		.select({ dayId: scheduleItems.dayId, eventId: scheduleItems.eventId, date: scheduleDays.date, planning: scheduleDays.planning, departedBy: scheduleItems.departedBy, arrivedBy: scheduleItems.arrivedBy })
+		.select({
+			dayId: scheduleItems.dayId,
+			eventId: scheduleItems.eventId,
+			date: scheduleDays.date,
+			planning: scheduleDays.planning,
+			departedBy: scheduleItems.departedBy,
+			arrivedBy: scheduleItems.arrivedBy
+		})
 		.from(scheduleItems)
 		.innerJoin(scheduleDays, eq(scheduleDays.id, scheduleItems.dayId))
 		.where(eq(scheduleItems.id, itemId));
@@ -83,11 +114,27 @@ async function syncTrip(itemId: number, at = new Date(), test?: MessageKind): Pr
 	if (!trip || !isShuttle(trip)) return;
 
 	const now = berlinNow(at);
-	const due = row.date && settings.mode !== 'off' ? dueKinds(trip, row.date, absoluteMinutes(now.date, now.minutes), settings.lead, settings.late) : [];
+	const due =
+		row.date && settings.mode !== 'off'
+			? dueKinds(
+					trip,
+					row.date,
+					absoluteMinutes(now.date, now.minutes),
+					settings.lead,
+					settings.late
+				)
+			: [];
 	const nameOf = new Map(people.map((p) => [p.id, p.name]));
-	const nameByEmail = (email: string | null) => (email ? (people.find((p) => p.email === email)?.name ?? null) : null);
+	const nameByEmail = (email: string | null) =>
+		email ? (people.find((p) => p.email === email)?.name ?? null) : null;
 	const emailOf = new Map(people.map((p) => [p.id, p.email]));
-	const slackIds = settings.mode === 'live' ? await slackIdsByEmail(settings.ws, trip.personIds.flatMap((id) => emailOf.get(id) ?? [])) : new Map<string, string>();
+	const slackIds =
+		settings.mode === 'live'
+			? await slackIdsByEmail(
+					settings.ws,
+					trip.personIds.flatMap((id) => emailOf.get(id) ?? [])
+				)
+			: new Map<string, string>();
 	const slackIdOf = (personId: number) => slackIds.get(emailOf.get(personId) ?? '') ?? null;
 
 	const render = (personId: number | null, kind: MessageKind) =>
@@ -98,7 +145,10 @@ async function syncTrip(itemId: number, at = new Date(), test?: MessageKind): Pr
 			clock,
 			departedBy: nameByEmail(row.departedBy),
 			arrivedBy: nameByEmail(row.arrivedBy),
-			note: personId == null ? `Test: Im echten Betrieb bekämen diese Nachricht ${trip.personIds.length} Personen. Die Buttons ändern den echten Masterplan.` : undefined
+			note:
+				personId == null
+					? `Test: Im echten Betrieb bekämen diese Nachricht ${trip.personIds.length} Personen. Die Buttons ändern den echten Masterplan.`
+					: undefined
 		});
 
 	// Schon verschickte aktualisieren - auch nach dem Ausschalten, sonst zeigten sie Falsches.
@@ -109,32 +159,57 @@ async function syncTrip(itemId: number, at = new Date(), test?: MessageKind): Pr
 		if (content === m.content) continue;
 		try {
 			// attachments leeren: sonst behält Slack beim Bearbeiten eine alte Link-Vorschau (Google Maps).
-			await slackClient(m.workspace as Workspace).chat.update({ channel: m.channel, ts: m.ts, ...message, attachments: [] } as never);
+			await slackClient(m.workspace as Workspace).chat.update({
+				channel: m.channel,
+				ts: m.ts,
+				...message,
+				attachments: []
+			} as never);
 			await db.update(shuttleMessages).set({ content }).where(eq(shuttleMessages.id, m.id));
 		} catch (e) {
-			console.error(`[shuttle-slack] Nachricht ${m.id} nicht aktualisiert:`, e instanceof Error ? e.message : e);
+			console.error(
+				`[shuttle-slack] Nachricht ${m.id} nicht aktualisiert:`,
+				e instanceof Error ? e.message : e
+			);
 			// Z.B. gelöscht: nicht alle 30 Sekunden wieder versuchen.
-			if (isRejected(e)) await db.update(shuttleMessages).set({ content }).where(eq(shuttleMessages.id, m.id));
+			if (isRejected(e))
+				await db.update(shuttleMessages).set({ content }).where(eq(shuttleMessages.id, m.id));
 		}
 	}
 
 	if (test) {
-		if (settings.mode !== 'test') error(400, 'Testnachrichten gehen nur, wenn „Slack zu Fahrten“ auf „nur Test-Channel“ steht.');
+		if (settings.mode !== 'test')
+			error(
+				400,
+				'Testnachrichten gehen nur, wenn „Slack zu Fahrten“ auf „nur Test-Channel“ steht.'
+			);
 		if (!canTest(trip, test)) error(400, 'Diese Erinnerung passt nicht zum Stand der Fahrt.');
 		const old = sent.find((m) => m.personId == null && m.kind === test);
 		if (old) {
 			// Die alte Nachricht würde nicht mehr aktualisiert, deshalb weg damit.
-			if (old.ts && old.channel) await slackClient(old.workspace as Workspace).chat.delete({ channel: old.channel, ts: old.ts }).catch(() => {});
+			if (old.ts && old.channel)
+				await slackClient(old.workspace as Workspace)
+					.chat.delete({ channel: old.channel, ts: old.ts })
+					.catch(() => {});
 			await db.delete(shuttleMessages).where(eq(shuttleMessages.id, old.id));
 		}
-		const failed = await send(itemId, null, test, settings.ws, testChannelOf(settings.ws), render(null, test));
+		const failed = await send(
+			itemId,
+			null,
+			test,
+			settings.ws,
+			testChannelOf(settings.ws),
+			render(null, test)
+		);
 		if (failed) error(502, `Slack hat die Nachricht nicht angenommen: ${failed}`);
 		return;
 	}
 
 	if (settings.mode === 'off') return;
 	const has = new Set(sent.map((m) => keyOf(m.personId, m.kind)));
-	const announced = sent.some((m) => m.kind === 'trip' && (m.personId == null) === (settings.mode === 'test'));
+	const announced = sent.some(
+		(m) => m.kind === 'trip' && (m.personId == null) === (settings.mode === 'test')
+	);
 	const recipients: (number | null)[] = settings.mode === 'test' ? [null] : trip.personIds;
 	for (const personId of recipients) {
 		const kinds = due.filter((k) => k === 'trip' || has.has(keyOf(personId, 'trip')));
@@ -150,16 +225,38 @@ async function syncTrip(itemId: number, at = new Date(), test?: MessageKind): Pr
 }
 
 // Ergebnis: Fehlertext oder null.
-async function send(itemId: number, personId: number | null, kind: MessageKind, ws: Workspace, to: string, message: ReturnType<typeof renderTrip>): Promise<string | null> {
+async function send(
+	itemId: number,
+	personId: number | null,
+	kind: MessageKind,
+	ws: Workspace,
+	to: string,
+	message: ReturnType<typeof renderTrip>
+): Promise<string | null> {
 	// Erst eintragen, dann senden: lieber fehlt nach einem Absturz eine Nachricht, als dass sie doppelt kommt.
-	const [row] = await db.insert(shuttleMessages).values({ itemId, personId, kind, workspace: ws }).onConflictDoNothing().returning({ id: shuttleMessages.id });
+	const [row] = await db
+		.insert(shuttleMessages)
+		.values({ itemId, personId, kind, workspace: ws })
+		.onConflictDoNothing()
+		.returning({ id: shuttleMessages.id });
 	if (!row) return null;
 	try {
-		const res = await slackClient(ws).chat.postMessage({ channel: to, ...message, unfurl_links: false, unfurl_media: false } as never);
-		await db.update(shuttleMessages).set({ channel: res.channel, ts: res.ts, content: JSON.stringify(message) }).where(eq(shuttleMessages.id, row.id));
+		const res = await slackClient(ws).chat.postMessage({
+			channel: to,
+			...message,
+			unfurl_links: false,
+			unfurl_media: false
+		} as never);
+		await db
+			.update(shuttleMessages)
+			.set({ channel: res.channel, ts: res.ts, content: JSON.stringify(message) })
+			.where(eq(shuttleMessages.id, row.id));
 		return null;
 	} catch (e) {
-		console.error(`[shuttle-slack] Fahrt ${itemId}, Person ${personId ?? 'Test-Channel'} nicht gesendet:`, e instanceof Error ? e.message : e);
+		console.error(
+			`[shuttle-slack] Fahrt ${itemId}, Person ${personId ?? 'Test-Channel'} nicht gesendet:`,
+			e instanceof Error ? e.message : e
+		);
 		// Sicher nicht angekommen: freigeben, damit der nächste Takt es noch einmal versucht.
 		if (isRejected(e)) await db.delete(shuttleMessages).where(eq(shuttleMessages.id, row.id));
 		return e instanceof Error ? e.message : String(e);
@@ -174,7 +271,8 @@ export function tripChanged(itemId: number): void {
 
 // Von Hand ausgelöst; Fehler gehen an die auslösende Person statt nur ins Protokoll.
 export function sendTest(itemId: number, kind: unknown): Promise<void> {
-	if (kind !== 'trip' && kind !== 'late_departure' && kind !== 'late_arrival') error(400, 'Unbekannte Nachricht.');
+	if (kind !== 'trip' && kind !== 'late_departure' && kind !== 'late_arrival')
+		error(400, 'Unbekannte Nachricht.');
 	const result = queue.then(() => syncTrip(itemId, new Date(), kind));
 	queue = result.catch(() => {});
 	return result;
@@ -185,15 +283,25 @@ export function sendTest(itemId: number, kind: unknown): Promise<void> {
 export async function tick(at = new Date()): Promise<void> {
 	const now = berlinNow(at);
 	const minutes = absoluteMinutes(now.date, now.minutes);
-	const iso = (offset: number) => new Date((absoluteMinutes(now.date, 0) + offset * DAY) * 60_000).toISOString().slice(0, 10);
+	const iso = (offset: number) =>
+		new Date((absoluteMinutes(now.date, 0) + offset * DAY) * 60_000).toISOString().slice(0, 10);
 	const ids = new Set<number>();
 
-	const active = await db.select(settingsColumns).from(events).innerJoin(editions, eq(editions.id, events.editionId)).where(ne(events.shuttleSlack, 'off'));
+	const active = await db
+		.select(settingsColumns)
+		.from(events)
+		.innerJoin(editions, eq(editions.id, events.editionId))
+		.where(ne(events.shuttleSlack, 'off'));
 	for (const ev of active) {
 		const days = await db
 			.select({ id: scheduleDays.id, date: scheduleDays.date })
 			.from(scheduleDays)
-			.where(and(eq(scheduleDays.eventId, ev.eventId), inArray(scheduleDays.date, [iso(-1), iso(0), iso(1)])));
+			.where(
+				and(
+					eq(scheduleDays.eventId, ev.eventId),
+					inArray(scheduleDays.date, [iso(-1), iso(0), iso(1)])
+				)
+			);
 		for (const item of (await listItems(days.map((d) => d.id))).filter(isShuttle)) {
 			const date = days.find((d) => d.id === item.dayId)!.date!;
 			if (dueKinds(item, date, minutes, ev.lead, ev.late).length) ids.add(item.id);
@@ -239,7 +347,10 @@ export async function setShuttleSlack(eventId: number, mode: unknown, lead: numb
 		const missing = missingConfig(await workspaceOfEvent(eventId), mode);
 		if (missing.length) error(400, `Auf dem Server fehlt noch: ${missing.join(', ')}`);
 	}
-	await db.update(events).set({ shuttleSlack: mode, shuttleSlackLead: lead }).where(eq(events.id, eventId));
+	await db
+		.update(events)
+		.set({ shuttleSlack: mode, shuttleSlackLead: lead })
+		.where(eq(events.id, eventId));
 }
 
 export interface SlackReach {
@@ -252,15 +363,33 @@ export interface SlackReach {
 	noEmails: boolean;
 }
 
-export async function slackReach(eventId: number, people: Person[], shuttles: ScheduleItem[]): Promise<SlackReach> {
+export async function slackReach(
+	eventId: number,
+	people: Person[],
+	shuttles: ScheduleItem[]
+): Promise<SlackReach> {
 	const { mode, lead, ws, alertChannel } = await settingsOf(eventId);
-	const out: SlackReach = { mode, leadMinutes: lead, alertChannel, unreachable: [], noEmails: false };
+	const out: SlackReach = {
+		mode,
+		leadMinutes: lead,
+		alertChannel,
+		unreachable: [],
+		noEmails: false
+	};
 	if (mode !== 'live') return out;
 	const travelling = new Set(shuttles.flatMap((s) => s.personIds));
 	const riders = people.filter((p) => travelling.has(p.id));
 	// Ein Slack-Ausfall darf das Lagebild nicht aufhalten.
-	const ids = await Promise.race([slackIdsByEmail(ws, riders.flatMap((p) => p.email ?? [])), new Promise<null>((r) => setTimeout(r, 3000, null))]);
+	const ids = await Promise.race([
+		slackIdsByEmail(
+			ws,
+			riders.flatMap((p) => p.email ?? [])
+		),
+		new Promise<null>((r) => setTimeout(r, 3000, null))
+	]);
 	if (!ids?.size) return { ...out, noEmails: true };
-	for (const p of riders) if (!p.email || !ids.has(p.email)) out.unreachable.push({ personId: p.id, reason: p.email ? 'not_in_slack' : 'no_email' });
+	for (const p of riders)
+		if (!p.email || !ids.has(p.email))
+			out.unreachable.push({ personId: p.id, reason: p.email ? 'not_in_slack' : 'no_email' });
 	return out;
 }

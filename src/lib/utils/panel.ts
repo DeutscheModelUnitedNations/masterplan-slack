@@ -14,7 +14,15 @@ export function registerPanel(panel: NonNullable<typeof current>): () => void {
 export const panelDirty = () => current?.dirty() ?? false;
 
 export async function mayLeavePanel(): Promise<boolean> {
-	return !panelDirty() || confirmDialog({ title: 'Ungespeicherte Änderungen verwerfen?', confirmLabel: 'Verwerfen', cancelLabel: 'Weiter bearbeiten', danger: true });
+	return (
+		!panelDirty() ||
+		confirmDialog({
+			title: 'Ungespeicherte Änderungen verwerfen?',
+			confirmLabel: 'Verwerfen',
+			cancelLabel: 'Weiter bearbeiten',
+			danger: true
+		})
+	);
 }
 
 export function closePanel() {

@@ -5,17 +5,24 @@ import { EventRef } from './objects';
 import { requirePermission } from '$api/services/guard';
 import { createEvent, deleteEvent, parseEventFields, updateEvent } from '$api/services/events';
 
-const readable = async (ctx: ApiContext, id: number) => (await ctx.abilities.events.filter('read')).merge({ where: { id } }).query.single;
+const readable = async (ctx: ApiContext, id: number) =>
+	(await ctx.abilities.events.filter('read')).merge({ where: { id } }).query.single;
 
 schemaBuilder.queryFields((t) => ({
 	events: t.drizzleField({
 		type: [EventRef],
-		resolve: async (query, _root, _args, ctx) => db.query.events.findMany(query((await ctx.abilities.events.filter('read')).query.many))
+		resolve: async (query, _root, _args, ctx) =>
+			db.query.events.findMany(query((await ctx.abilities.events.filter('read')).query.many))
 	})
 }));
 
 schemaBuilder.mutationFields((t) => {
-	const fields = { project: t.arg.string({ required: true }), year: t.arg.int({ required: true }), kind: t.arg.string({ required: true }), name: t.arg.string() };
+	const fields = {
+		project: t.arg.string({ required: true }),
+		year: t.arg.int({ required: true }),
+		kind: t.arg.string({ required: true }),
+		name: t.arg.string()
+	};
 	return {
 		// Anlegen braucht events.manage für alle Veranstaltungen - die neue gibt es ja noch nicht.
 		createEvent: t.drizzleField({
@@ -24,7 +31,9 @@ schemaBuilder.mutationFields((t) => {
 			resolve: async (query, _root, args, ctx) => {
 				requirePermission(ctx.access, 'events.manage');
 				const { id } = await createEvent(parseEventFields(args));
-				return db.query.events.findFirst(query(await readable(ctx, id))).then(assertFindFirstExists);
+				return db.query.events
+					.findFirst(query(await readable(ctx, id)))
+					.then(assertFindFirstExists);
 			}
 		}),
 		updateEvent: t.field({

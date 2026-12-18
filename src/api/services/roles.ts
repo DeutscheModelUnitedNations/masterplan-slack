@@ -1,6 +1,12 @@
 import { error } from '@sveltejs/kit';
 import { asc, eq, min } from 'drizzle-orm';
-import { can, type Access, type Permission, type Role, type RoleAssignment } from '$lib/permissions';
+import {
+	can,
+	type Access,
+	type Permission,
+	type Role,
+	type RoleAssignment
+} from '$lib/permissions';
 import { db, schema } from '$api/db/db';
 import { parsePermissions } from './access';
 import { normalizeEmail } from './people';
@@ -12,7 +18,11 @@ const { events, roleAssignments, roles } = schema;
 // Jahrgangs überall gleich, eine beliebige Veranstaltung daraus reicht zum Prüfen.
 function requireCanGrant(access: Access, permissions: Permission[], eventId: number | null): void {
 	const missing = permissions.filter((p) => !can(access, p, eventId));
-	if (missing.length > 0) error(403, `Du kannst nur Berechtigungen vergeben, die du selbst hast (fehlt: ${missing.join(', ')}).`);
+	if (missing.length > 0)
+		error(
+			403,
+			`Du kannst nur Berechtigungen vergeben, die du selbst hast (fehlt: ${missing.join(', ')}).`
+		);
 }
 
 function requireRoleName(name: unknown): string {
@@ -22,13 +32,18 @@ function requireRoleName(name: unknown): string {
 }
 
 function rethrowDuplicate(e: unknown): never {
-	if ((e as { cause?: { code?: string } }).cause?.code === '23505') error(400, 'Eine Rolle mit diesem Namen gibt es schon.');
+	if ((e as { cause?: { code?: string } }).cause?.code === '23505')
+		error(400, 'Eine Rolle mit diesem Namen gibt es schon.');
 	throw e;
 }
 
 async function listRoles(): Promise<Role[]> {
 	const rows = await db.select().from(roles).orderBy(asc(roles.name));
-	return rows.map((r) => ({ id: r.id, name: r.name, permissions: parsePermissions(r.permissions) }));
+	return rows.map((r) => ({
+		id: r.id,
+		name: r.name,
+		permissions: parsePermissions(r.permissions)
+	}));
 }
 
 async function getRole(id: number): Promise<Role> {
@@ -37,7 +52,11 @@ async function getRole(id: number): Promise<Role> {
 	return role;
 }
 
-export async function createRole(access: Access, name: unknown, permissions: unknown): Promise<Role> {
+export async function createRole(
+	access: Access,
+	name: unknown,
+	permissions: unknown
+): Promise<Role> {
 	const role = { name: requireRoleName(name), permissions: parsePermissions(permissions) };
 	requireCanGrant(access, role.permissions, null);
 	try {
@@ -48,12 +67,20 @@ export async function createRole(access: Access, name: unknown, permissions: unk
 	}
 }
 
-export async function updateRole(access: Access, id: number, name: unknown, permissions: unknown): Promise<void> {
+export async function updateRole(
+	access: Access,
+	id: number,
+	name: unknown,
+	permissions: unknown
+): Promise<void> {
 	const perms = parsePermissions(permissions);
 	// Auch was die Rolle schon hatte, darf nur ändern, wer es selbst hat.
 	requireCanGrant(access, [...new Set([...perms, ...(await getRole(id)).permissions])], null);
 	try {
-		await db.update(roles).set({ name: requireRoleName(name), permissions: perms }).where(eq(roles.id, id));
+		await db
+			.update(roles)
+			.set({ name: requireRoleName(name), permissions: perms })
+			.where(eq(roles.id, id));
 	} catch (e) {
 		rethrowDuplicate(e);
 	}
@@ -67,7 +94,10 @@ export async function deleteRole(access: Access, id: number): Promise<void> {
 // Eine beliebige Veranstaltung des Jahrgangs (null bei editionId null oder leerem Jahrgang).
 async function anyEventOf(editionId: number | null): Promise<number | null> {
 	if (editionId == null) return null;
-	const [row] = await db.select({ id: min(events.id) }).from(events).where(eq(events.editionId, editionId));
+	const [row] = await db
+		.select({ id: min(events.id) })
+		.from(events)
+		.where(eq(events.editionId, editionId));
 	return row?.id ?? null;
 }
 
@@ -77,12 +107,18 @@ async function canManage(access: Access, editionId: number | null): Promise<bool
 	return eventId != null && can(access, 'roles.manage', eventId);
 }
 
-export async function createAssignment(access: Access, email: unknown, roleId: number, editionId: number | null): Promise<RoleAssignment> {
+export async function createAssignment(
+	access: Access,
+	email: unknown,
+	roleId: number,
+	editionId: number | null
+): Promise<RoleAssignment> {
 	const normalized = normalizeEmail(email);
 	if (!normalized) error(400, 'Ungültige E-Mail-Adresse.');
 	const eventId = await anyEventOf(editionId);
 	if (editionId != null && eventId == null) error(400, 'Unbekannter Jahrgang.');
-	if (!can(access, 'roles.manage', eventId)) error(403, 'Keine Berechtigung für diesen Geltungsbereich.');
+	if (!can(access, 'roles.manage', eventId))
+		error(403, 'Keine Berechtigung für diesen Geltungsbereich.');
 	requireCanGrant(access, (await getRole(roleId)).permissions, eventId);
 	const [row] = await db
 		.insert(roleAssignments)

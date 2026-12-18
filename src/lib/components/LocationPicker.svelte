@@ -4,7 +4,13 @@
 	Suchtext: unscharfe Treffer mit vollem Pfad („Landtag › Plenarsaal“). Tastatur: ↑↓, Enter, Esc.
 -->
 <script lang="ts">
-	import { descendantsOf, indexLocations, locationPath, locationTree, searchLocations } from '$lib/locations';
+	import {
+		descendantsOf,
+		indexLocations,
+		locationPath,
+		locationTree,
+		searchLocations
+	} from '$lib/locations';
 	import type { Location } from '$lib/types';
 
 	let {
@@ -35,10 +41,13 @@
 	let active = $state(0);
 
 	const index = $derived(indexLocations(locations));
-	const excluded = $derived(excludeSubtreeOf != null ? descendantsOf(excludeSubtreeOf, locations) : new Set<number>());
+	const excluded = $derived(
+		excludeSubtreeOf != null ? descendantsOf(excludeSubtreeOf, locations) : new Set<number>()
+	);
 	const childCount = $derived.by(() => {
 		const map = new Map<number, number>();
-		for (const l of locations) if (l.parentId != null) map.set(l.parentId, (map.get(l.parentId) ?? 0) + 1);
+		for (const l of locations)
+			if (l.parentId != null) map.set(l.parentId, (map.get(l.parentId) ?? 0) + 1);
 		return map;
 	});
 	type Row = { id: number | null; name: string; depth: number; path: string | null };
@@ -47,7 +56,8 @@
 			return searchLocations(locations, query, index)
 				.filter((r) => !excluded.has(r.loc.id))
 				.map((r) => ({ id: r.loc.id, name: r.loc.name, depth: 0, path: r.path }));
-		const none: Row[] = noneLabel != null ? [{ id: null, name: noneLabel, depth: 0, path: null }] : [];
+		const none: Row[] =
+			noneLabel != null ? [{ id: null, name: noneLabel, depth: 0, path: null }] : [];
 		return [
 			...none,
 			...locationTree(locations)
@@ -61,8 +71,13 @@
 		if (open) return;
 		query = '';
 		open = true;
-		active = Math.max(0, rows.findIndex((r) => r.id === value));
-		requestAnimationFrame(() => document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: 'nearest' }));
+		active = Math.max(
+			0,
+			rows.findIndex((r) => r.id === value)
+		);
+		requestAnimationFrame(() =>
+			document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: 'nearest' })
+		);
 	}
 	function pick(row: Row | undefined) {
 		if (!row) return;
@@ -92,7 +107,13 @@
 </script>
 
 <div class="relative w-full">
-	<label class="input input-bordered w-full {size === 'xs' ? 'input-xs' : size === 'sm' ? 'input-sm' : ''}">
+	<label
+		class="input input-bordered w-full {size === 'xs'
+			? 'input-xs'
+			: size === 'sm'
+				? 'input-sm'
+				: ''}"
+	>
 		<input
 			type="text"
 			autocomplete="off"
@@ -134,17 +155,27 @@
 						onmousemove={() => (active = i)}
 						onclick={() => pick(row)}
 					>
-						{#if row.depth > 0}<span class="-mt-2 h-3 w-2.5 shrink-0 border-b border-l border-current opacity-40" aria-hidden="true"></span>{/if}
+						{#if row.depth > 0}<span
+								class="-mt-2 h-3 w-2.5 shrink-0 border-b border-l border-current opacity-40"
+								aria-hidden="true"
+							></span>{/if}
 						{#if row.id == null}
 							<span class="italic opacity-70">{row.name}</span>
 						{:else if row.path}
 							<span class="min-w-0">
 								<span class="font-semibold">{row.name}</span>
-								{#if row.path !== row.name}<span class="block truncate text-xs opacity-60">{row.path}</span>{/if}
+								{#if row.path !== row.name}<span class="block truncate text-xs opacity-60">
+										{row.path}
+									</span>{/if}
 							</span>
 						{:else}
 							<span class="truncate" class:font-semibold={childCount.get(row.id)}>{row.name}</span>
-							{#if childCount.get(row.id)}<span class="badge badge-ghost badge-xs" title="Unterorte">{childCount.get(row.id)}</span>{/if}
+							{#if childCount.get(row.id)}<span
+									class="badge badge-ghost badge-xs"
+									title="Unterorte"
+								>
+									{childCount.get(row.id)}
+								</span>{/if}
 						{/if}
 						{#if row.id === value}<i class="fa-solid fa-check ml-auto" aria-hidden="true"></i>{/if}
 					</button>

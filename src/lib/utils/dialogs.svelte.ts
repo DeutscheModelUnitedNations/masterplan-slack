@@ -28,7 +28,9 @@ export const dialogs = {
 // Eine neue Rückfrage bricht eine noch offene ab.
 export function confirmDialog(options: Omit<Options, 'altLabel'>): Promise<boolean> {
 	dialogs.answer(false);
-	return new Promise((resolve) => (current = { ...options, resolve: (ok) => resolve(ok === true) }));
+	return new Promise(
+		(resolve) => (current = { ...options, resolve: (ok) => resolve(ok === true) })
+	);
 }
 
 // Wie confirmDialog, mit drittem Knopf: true = confirmLabel, 'alt' = altLabel, false = abgebrochen.

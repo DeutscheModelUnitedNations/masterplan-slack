@@ -31,7 +31,11 @@ export const scope = pgEnum('scope', ['event', 'year', 'project']);
 export const shuttleDetail = pgEnum('shuttle_detail', ['line', 'driver', 'roles', 'all']);
 // Automatische Slack-Nachrichten zu Shuttles: aus, nur in den Test-Channel oder echt per DM.
 export const shuttleSlack = pgEnum('shuttle_slack', ['off', 'test', 'live']);
-export const shuttleMessageKind = pgEnum('shuttle_message_kind', ['trip', 'late_departure', 'late_arrival']);
+export const shuttleMessageKind = pgEnum('shuttle_message_kind', [
+	'trip',
+	'late_departure',
+	'late_arrival'
+]);
 
 const id = () => integer().primaryKey().generatedAlwaysAsIdentity();
 const lowercase = (name: string, column: { name: string } & object) =>
@@ -47,7 +51,10 @@ export const editions = snakeCase.table(
 		project: project().notNull(),
 		year: smallint().notNull()
 	},
-	(t) => [unique('editions_project_year').on(t.project, t.year), check('editions_year', sql`${t.year} between 2000 and 2100`)]
+	(t) => [
+		unique('editions_project_year').on(t.project, t.year),
+		check('editions_year', sql`${t.year} between 2000 and 2100`)
+	]
 );
 
 // Eine Veranstaltung (Konferenz, VBT, EPL-WE) eines Jahrgangs. Der Name ist optional - ohne wird
@@ -176,9 +183,11 @@ export const scheduleItems = snakeCase.table(
 		sortOrder: integer().notNull().default(0)
 	},
 	(t) => [
-		foreignKey({ name: 'schedule_items_day', columns: [t.dayId, t.eventId], foreignColumns: [scheduleDays.id, scheduleDays.eventId] }).onDelete(
-			'cascade'
-		),
+		foreignKey({
+			name: 'schedule_items_day',
+			columns: [t.dayId, t.eventId],
+			foreignColumns: [scheduleDays.id, scheduleDays.eventId]
+		}).onDelete('cascade'),
 		index('schedule_items_day').on(t.dayId),
 		index('schedule_items_event').on(t.eventId)
 	]
@@ -202,7 +211,10 @@ export const scheduleAssignments = snakeCase.table(
 		// Shuttle: nachträglich über „Person hinzufügen“ dazugekommen (nicht im Ablaufplan eingeplant)
 		addedLive: boolean().notNull().default(false)
 	},
-	(t) => [unique('schedule_assignments_item_person').on(t.itemId, t.personId), index('schedule_assignments_person').on(t.personId)]
+	(t) => [
+		unique('schedule_assignments_item_person').on(t.itemId, t.personId),
+		index('schedule_assignments_person').on(t.personId)
+	]
 );
 
 // Wo eine Person einen Tag beginnt (z.B. ihr Hotel). Ohne Eintrag gilt, wo sie am Vortag aufgehört
@@ -221,7 +233,10 @@ export const personDayStarts = snakeCase.table(
 			.notNull()
 			.references(() => locations.id, { onDelete: 'cascade' })
 	},
-	(t) => [unique('person_day_starts_person_day').on(t.personId, t.dayId), index('person_day_starts_day').on(t.dayId)]
+	(t) => [
+		unique('person_day_starts_person_day').on(t.personId, t.dayId),
+		index('person_day_starts_day').on(t.dayId)
+	]
 );
 
 export const groups = snakeCase.table(
@@ -234,7 +249,10 @@ export const groups = snakeCase.table(
 		name: text().notNull(),
 		scope: scope().notNull().default('event')
 	},
-	(t) => [unique('groups_event_name').on(t.eventId, t.name), check('groups_scope', sql`${t.scope} <> 'project'`)]
+	(t) => [
+		unique('groups_event_name').on(t.eventId, t.name),
+		check('groups_scope', sql`${t.scope} <> 'project'`)
+	]
 );
 
 export const groupMembers = snakeCase.table(
@@ -248,7 +266,10 @@ export const groupMembers = snakeCase.table(
 			.notNull()
 			.references(() => people.id, { onDelete: 'cascade' })
 	},
-	(t) => [unique('group_members_group_person').on(t.groupId, t.personId), index('group_members_person').on(t.personId)]
+	(t) => [
+		unique('group_members_group_person').on(t.groupId, t.personId),
+		index('group_members_person').on(t.personId)
+	]
 );
 
 // Verschickte Slack-Nachrichten zu Shuttles. Die Zeile entsteht vor dem Senden: der eindeutige
@@ -270,7 +291,10 @@ export const shuttleMessages = snakeCase.table(
 		content: text(),
 		createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 	},
-	(t) => [unique('shuttle_messages_item_person_kind').on(t.itemId, t.personId, t.kind).nullsNotDistinct(), index('shuttle_messages_created').on(t.createdAt)]
+	(t) => [
+		unique('shuttle_messages_item_person_kind').on(t.itemId, t.personId, t.kind).nullsNotDistinct(),
+		index('shuttle_messages_created').on(t.createdAt)
+	]
 );
 
 // Zuletzt per Slack verschickter Tagesplan je Person - Grundlage für „Nur Änderungen“. Test-Versand
@@ -289,7 +313,10 @@ export const sentPlans = snakeCase.table(
 		rows: jsonb().$type<PlanRow[]>().notNull(),
 		sentAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 	},
-	(t) => [unique('sent_plans_person_day_test').on(t.personId, t.dayId, t.test), index('sent_plans_day').on(t.dayId)]
+	(t) => [
+		unique('sent_plans_person_day_test').on(t.personId, t.dayId, t.test),
+		index('sent_plans_day').on(t.dayId)
+	]
 );
 
 // Schon ans Orga-Team gemeldet, damit jede Meldung nur einmal kommt.
@@ -337,7 +364,10 @@ export const vehicles = snakeCase.table(
 	(t) => [
 		index('vehicles_event').on(t.eventId),
 		check('vehicles_seats', sql`${t.seats} between 1 and 99`),
-		check('vehicles_available', sql`${t.availableFrom} is null or ${t.availableUntil} is null or ${t.availableFrom} < ${t.availableUntil}`)
+		check(
+			'vehicles_available',
+			sql`${t.availableFrom} is null or ${t.availableUntil} is null or ${t.availableFrom} < ${t.availableUntil}`
+		)
 	]
 );
 
@@ -362,7 +392,10 @@ export const mutedWarnings = snakeCase.table(
 export const roles = snakeCase.table('roles', {
 	id: id(),
 	name: text().notNull().unique('roles_name'),
-	permissions: text().array().notNull().default(sql`'{}'`)
+	permissions: text()
+		.array()
+		.notNull()
+		.default(sql`'{}'`)
 });
 
 // edition_id NULL = für alle Veranstaltungen.

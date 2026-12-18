@@ -17,4 +17,5 @@ export interface McpToolOptions {
 
 export const mcpTool = (options: McpToolOptions = {}) => ({ mcp: options });
 
-export const mcpOptionsOf = (extensions: unknown): McpToolOptions | undefined => (extensions as { mcp?: McpToolOptions } | null | undefined)?.mcp;
+export const mcpOptionsOf = (extensions: unknown): McpToolOptions | undefined =>
+	(extensions as { mcp?: McpToolOptions } | null | undefined)?.mcp;

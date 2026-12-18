@@ -39,7 +39,12 @@
 	const today = $derived(now.isToday(date));
 	const untimed = $derived(items.filter((i) => parseMinutes(i.time) == null));
 	const timed = $derived(
-		items.filter((i) => parseMinutes(i.time) != null).sort((a, b) => parseMinutes(a.time)! - parseMinutes(b.time)! || a.sortOrder - b.sortOrder || a.id - b.id)
+		items
+			.filter((i) => parseMinutes(i.time) != null)
+			.sort(
+				(a, b) =>
+					parseMinutes(a.time)! - parseMinutes(b.time)! || a.sortOrder - b.sortOrder || a.id - b.id
+			)
 	);
 	// Die Jetzt-Linie steht vor dem ersten Punkt, der später beginnt.
 	const nowAt = $derived.by(() => {
@@ -53,10 +58,15 @@
 	// Personenspalte: genau alle oder genau eine Gruppe -> ihr Name, sonst die Personen selbst. Wer die ganze
 	// Zeit fehlt, muss dafür nicht eingeteilt sein, und steht sonst ausgegraut da. Wer fährt, steht davor.
 	function crew(item: ScheduleItem) {
-		const presence = new Map(people.map((p) => [p.id, availability(p.presences, date, item.time, item.endTime)]));
+		const presence = new Map(
+			people.map((p) => [p.id, availability(p.presences, date, item.time, item.endTime)])
+		);
 		const there = (ids: number[]) => ids.filter((id) => presence.get(id) !== 'away');
 		const assigned = new Set(item.personIds);
-		const list = (ids: number[]) => ids.map((id) => ({ id, name: nameOf.get(id) ?? '?', presence: presence.get(id) })).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+		const list = (ids: number[]) =>
+			ids
+				.map((id) => ({ id, name: nameOf.get(id) ?? '?', presence: presence.get(id) }))
+				.sort((a, b) => a.name.localeCompare(b.name, 'de'));
 		const all = people.map((p) => p.id);
 		const label = !assigned.size
 			? 'Niemand eingeteilt'
@@ -64,9 +74,16 @@
 				? 'Alle'
 				: same(there(all), assigned)
 					? 'Alle Anwesenden'
-					: (groups.find((g) => same(g.personIds, assigned)) ?? groups.find((g) => same(there(g.personIds), assigned)))?.name;
+					: (
+							groups.find((g) => same(g.personIds, assigned)) ??
+							groups.find((g) => same(there(g.personIds), assigned))
+						)?.name;
 		const missing = item.personIds.length - there(item.personIds).length;
-		return { drivers: list(item.driverIds), label: label && missing ? `${label}, ${missing} abwesend` : label, rest: label ? [] : list(item.personIds.filter((id) => !item.driverIds.includes(id))) };
+		return {
+			drivers: list(item.driverIds),
+			label: label && missing ? `${label}, ${missing} abwesend` : label,
+			rest: label ? [] : list(item.personIds.filter((id) => !item.driverIds.includes(id)))
+		};
 	}
 </script>
 
@@ -74,13 +91,26 @@
 	{#each list as p, i (p.id)}{#if i}{', '}{/if}<span
 			class={p.presence === 'away' ? 'opacity-50' : ''}
 			title={p.presence === 'away' ? `${p.name} ist abwesend` : undefined}
-			>{p.name}{#if p.presence === 'away'}<span class="sr-only"> (abwesend)</span>{:else if p.presence === 'partly'}<i class="fa-solid fa-clock text-caution ml-0.5 text-xs" title="{p.name} ist nur teilweise anwesend" aria-label="nur teilweise anwesend"></i>{/if}</span
-		>{/each}
+		>
+			{p.name}{#if p.presence === 'away'}<span class="sr-only">
+					(abwesend)
+				</span>{:else if p.presence === 'partly'}<i
+					class="fa-solid fa-clock text-caution ml-0.5 text-xs"
+					title="{p.name} ist nur teilweise anwesend"
+					aria-label="nur teilweise anwesend"
+				></i>{/if}
+		</span>{/each}
 {/snippet}
 
 {#snippet nowLine()}
-	<li id="jetzt" class="flex scroll-mt-40 items-center gap-3 py-0.5" aria-label="Jetzt, {now.label}">
-		<span class="text-danger w-14 shrink-0 text-right text-sm font-bold tabular-nums">{now.label}</span>
+	<li
+		id="jetzt"
+		class="flex scroll-mt-40 items-center gap-3 py-0.5"
+		aria-label="Jetzt, {now.label}"
+	>
+		<span class="text-danger w-14 shrink-0 text-right text-sm font-bold tabular-nums">
+			{now.label}
+		</span>
 		<span class="bg-error h-0.5 w-full rounded-full" aria-hidden="true"></span>
 	</li>
 {/snippet}
@@ -91,7 +121,9 @@
 	{@const warnings = warned.get(item.id)}
 	<li class="border-base-300/70 border-b">
 		{#if shuttle && isShuttle(item)}
-			<div class="py-3 {phase === 'past' && item.arrivedAt ? 'opacity-60' : ''}">{@render shuttle(item)}</div>
+			<div class="py-3 {phase === 'past' && item.arrivedAt ? 'opacity-60' : ''}">
+				{@render shuttle(item)}
+			</div>
 		{:else}
 			<button
 				type="button"
@@ -103,13 +135,23 @@
 			>
 				<span class="row-span-2 text-right tabular-nums md:row-span-1">
 					{#if item.time}
-						<span class="block leading-6 font-bold {phase === 'past' ? 'text-base-content/60' : ''}">{item.time}</span>
-						{#if item.endTime}<span class="text-base-content/65 block text-xs">bis {item.endTime}</span>{/if}
+						<span
+							class="block leading-6 font-bold {phase === 'past' ? 'text-base-content/60' : ''}"
+						>
+							{item.time}
+						</span>
+						{#if item.endTime}<span class="text-base-content/65 block text-xs">
+								bis {item.endTime}
+							</span>{/if}
 					{:else}
 						<span class="text-base-content/65 block text-xs leading-6">ohne Zeit</span>
 					{/if}
 				</span>
-				<span class="relative flex min-w-0 flex-col pl-4 {phase === 'past' ? 'text-base-content/60' : ''}">
+				<span
+					class="relative flex min-w-0 flex-col pl-4 {phase === 'past'
+						? 'text-base-content/60'
+						: ''}"
+				>
 					<!-- Die Pille: geöffnet = Akzentfarbe, sonst Art des Punkts -->
 					<span
 						aria-hidden="true"
@@ -122,10 +164,18 @@
 									: 'bg-primary/30'}"
 					></span>
 					<span class="leading-6 break-words">
-						{#if isShuttle(item)}<i class="fa-solid fa-van-shuttle text-primary mr-1" title="Shuttle" aria-label="Shuttle"></i>{/if}
+						{#if isShuttle(item)}<i
+								class="fa-solid fa-van-shuttle text-primary mr-1"
+								title="Shuttle"
+								aria-label="Shuttle"
+							></i>{/if}
 						{#if item.info}<span class="badge badge-ghost badge-sm mr-1">Hinweis</span>{/if}
 						<span class={item.info ? '' : 'font-medium'}>{item.title}</span>
-						{#if warnings}<i class="fa-solid fa-triangle-exclamation text-caution ml-1" title={warnings.join('\n')} aria-label="Warnung: {warnings.join(' ')}"></i>{/if}
+						{#if warnings}<i
+								class="fa-solid fa-triangle-exclamation text-caution ml-1"
+								title={warnings.join('\n')}
+								aria-label="Warnung: {warnings.join(' ')}"
+							></i>{/if}
 					</span>
 					{#if item.locationLabel || item.timeNote || item.teamInfo || item.vehicle}
 						<span class="text-base-content/70 flex flex-wrap gap-x-3 text-sm leading-5">
@@ -134,15 +184,31 @@
 							{#if item.vehicle}<span>{vehicleLabel(item.vehicle)}</span>{/if}
 							{#if item.teamInfo && !item.team}<span>Team-Info</span>{/if}
 						</span>
-						{#if item.team?.length}<span class="text-base-content/70 line-clamp-2 text-sm leading-5">Mit {item.team.join(', ')}</span>{/if}
+						{#if item.team?.length}<span
+								class="text-base-content/70 line-clamp-2 text-sm leading-5"
+							>
+								Mit {item.team.join(', ')}
+							</span>{/if}
 					{/if}
 				</span>
 				{#if people.length}
 					{@const c = crew(item)}
-					<span class="text-base-content/75 col-start-2 flex min-w-0 items-baseline gap-2 pl-4 text-sm leading-6 md:col-start-3 md:pl-0">
-						<span class="text-base-content w-6 shrink-0 text-right font-bold tabular-nums">{item.personIds.length}</span>
+					<span
+						class="text-base-content/75 col-start-2 flex min-w-0 items-baseline gap-2 pl-4 text-sm leading-6 md:col-start-3 md:pl-0"
+					>
+						<span class="text-base-content w-6 shrink-0 text-right font-bold tabular-nums">
+							{item.personIds.length}
+						</span>
 						<span class="min-w-0 truncate">
-							{#if item.driverIds.length}<i class="fa-solid fa-steering-wheel mr-1" title="{item.driverIds.length} am Steuer" aria-label="{item.driverIds.length} am Steuer"></i><strong class="text-base-content">{@render names(c.drivers)}</strong>{c.label || c.rest.length ? ', ' : ''}{/if}{c.label ?? ''}{@render names(c.rest)}
+							{#if item.driverIds.length}<i
+									class="fa-solid fa-steering-wheel mr-1"
+									title="{item.driverIds.length} am Steuer"
+									aria-label="{item.driverIds.length} am Steuer"
+								></i><strong class="text-base-content">
+									{@render names(c.drivers)}
+								</strong>{c.label || c.rest.length ? ', ' : ''}{/if}{c.label ?? ''}{@render names(
+								c.rest
+							)}
 						</span>
 					</span>
 				{/if}

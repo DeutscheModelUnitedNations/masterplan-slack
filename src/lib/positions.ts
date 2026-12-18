@@ -9,14 +9,42 @@
 // „Geplant“ nimmt an, dass jedes Shuttle wie geplant fährt; „live“ folgt dem abgehakten Status.
 import { ancestry, locationPath, sameOrNested, type LocationIndex } from './locations';
 import { availability, presentAt, type Presence } from './presence';
-import { isShuttle, momentLabel, outsideRental, overlaps, vehicleBefore, type VehicleTrip } from './shuttles';
+import {
+	isShuttle,
+	momentLabel,
+	outsideRental,
+	overlaps,
+	vehicleBefore,
+	type VehicleTrip
+} from './shuttles';
 import { timeLabel, type ScheduleItem, type Vehicle } from './types';
 import { parseMinutes } from './utils/dates';
 
 type Item = Pick<
 	ScheduleItem,
-	'id' | 'time' | 'endTime' | 'timeNote' | 'title' | 'locationId' | 'fromLocationId' | 'locationLabel' | 'sortOrder' | 'personIds' | 'missedIds' | 'info'
-> & { departedAt: unknown; arrivedAt: unknown; delayMinutes?: number; driverIds?: number[]; vehicle?: ({ id: number; name: string; seats: number } & Partial<Pick<Vehicle, 'availableFrom' | 'availableUntil'>>) | null };
+	| 'id'
+	| 'time'
+	| 'endTime'
+	| 'timeNote'
+	| 'title'
+	| 'locationId'
+	| 'fromLocationId'
+	| 'locationLabel'
+	| 'sortOrder'
+	| 'personIds'
+	| 'missedIds'
+	| 'info'
+> & {
+	departedAt: unknown;
+	arrivedAt: unknown;
+	delayMinutes?: number;
+	driverIds?: number[];
+	vehicle?:
+		| ({ id: number; name: string; seats: number } & Partial<
+				Pick<Vehicle, 'availableFrom' | 'availableUntil'>
+		  >)
+		| null;
+};
 
 export interface DayInput {
 	id: number;
@@ -26,14 +54,40 @@ export interface DayInput {
 	starts: Map<number, number>;
 }
 
-export type Position = { kind: 'at'; locationId: number } | { kind: 'transit'; itemId: number } | { kind: 'unknown' };
+export type Position =
+	{ kind: 'at'; locationId: number } | { kind: 'transit'; itemId: number } | { kind: 'unknown' };
 
-export type WarningKind = 'plan_mismatch' | 'live_mismatch' | 'chain' | 'overlap' | 'double_booked' | 'absent' | 'no_driving' | 'overbooked' | 'vehicle_double' | 'vehicle_away' | 'vehicle_unavailable' | 'late_departure' | 'late_arrival';
+export type WarningKind =
+	| 'plan_mismatch'
+	| 'live_mismatch'
+	| 'chain'
+	| 'overlap'
+	| 'double_booked'
+	| 'absent'
+	| 'no_driving'
+	| 'overbooked'
+	| 'vehicle_double'
+	| 'vehicle_away'
+	| 'vehicle_unavailable'
+	| 'late_departure'
+	| 'late_arrival';
 // Planungswarnungen hängen nicht an der Uhrzeit und erscheinen auch im Ablaufplan-Editor.
-export const PLANNING_KINDS: WarningKind[] = ['plan_mismatch', 'chain', 'overlap', 'double_booked', 'absent', 'no_driving', 'overbooked', 'vehicle_double', 'vehicle_away', 'vehicle_unavailable'];
+export const PLANNING_KINDS: WarningKind[] = [
+	'plan_mismatch',
+	'chain',
+	'overlap',
+	'double_booked',
+	'absent',
+	'no_driving',
+	'overbooked',
+	'vehicle_double',
+	'vehicle_away',
+	'vehicle_unavailable'
+];
 
 // Teil eines Warnungstexts: Klartext, Person oder Programmpunkt (im Lagebild als Link).
-export type WarningPart = string | { personId: number; text: string } | { itemId: number; text: string };
+export type WarningPart =
+	string | { personId: number; text: string } | { itemId: number; text: string };
 
 export interface Warning {
 	// Enthält die beteiligten Daten: ändern die sich, ist es eine neue Warnung (Stummschalten gilt nicht mehr).
@@ -51,18 +105,34 @@ export interface Warning {
 
 // Gleiche Ursache bei mehreren Personen = eine Zeile. Der Text nennt die Person nur am Anfang, der Rest
 // ist dann wortgleich.
-export function groupWarnings<T extends Warning>(warnings: T[]): { kind: WarningKind; keys: string[]; itemId: number; parts: WarningPart[] }[] {
-	const groups = new Map<string, { kind: WarningKind; keys: string[]; itemId: number; who: WarningPart[]; rest: WarningPart[] }>();
+export function groupWarnings<T extends Warning>(
+	warnings: T[]
+): { kind: WarningKind; keys: string[]; itemId: number; parts: WarningPart[] }[] {
+	const groups = new Map<
+		string,
+		{ kind: WarningKind; keys: string[]; itemId: number; who: WarningPart[]; rest: WarningPart[] }
+	>();
 	for (const w of warnings) {
 		const who = w.personId != null ? w.parts[0] : null;
 		const rest = who ? w.parts.slice(1) : w.parts;
 		const id = who ? JSON.stringify([w.kind, rest]) : w.key;
-		const g = groups.get(id) ?? { kind: w.kind, keys: [] as string[], itemId: w.itemId, who: [] as WarningPart[], rest };
+		const g = groups.get(id) ?? {
+			kind: w.kind,
+			keys: [] as string[],
+			itemId: w.itemId,
+			who: [] as WarningPart[],
+			rest
+		};
 		g.keys.push(w.key);
 		if (who) g.who.push(...(g.who.length ? [', '] : []), who);
 		groups.set(id, g);
 	}
-	return [...groups.values()].map((g) => ({ kind: g.kind, keys: g.keys, itemId: g.itemId, parts: [...g.who, ...g.rest] }));
+	return [...groups.values()].map((g) => ({
+		kind: g.kind,
+		keys: g.keys,
+		itemId: g.itemId,
+		parts: [...g.who, ...g.rest]
+	}));
 }
 
 // Text und Teile aus einer Folge von Teilen.
@@ -77,11 +147,18 @@ export interface Now {
 }
 
 const start = (i: Item) => parseMinutes(i.time);
-const byTime = (a: Item, b: Item) => (start(a) ?? 1e9) - (start(b) ?? 1e9) || a.sortOrder - b.sortOrder || a.id - b.id;
+const byTime = (a: Item, b: Item) =>
+	(start(a) ?? 1e9) - (start(b) ?? 1e9) || a.sortOrder - b.sortOrder || a.id - b.id;
 
 // Wo ist Person p laut Plan um `minutes`, ausgehend von ihrem Tagesbeginn? Shuttles, die bis dahin
 // beginnen, gelten als gefahren (before: nur die echt davor - für die Frage „wo steigt sie ein?“).
-export function plannedFrom(dayStart: number | null, items: Item[], p: number, minutes: number, before = false): number | null {
+export function plannedFrom(
+	dayStart: number | null,
+	items: Item[],
+	p: number,
+	minutes: number,
+	before = false
+): number | null {
 	let pos = dayStart;
 	for (const s of items.filter((i) => isShuttle(i) && i.personIds.includes(p)).sort(byTime)) {
 		const st = start(s);
@@ -93,7 +170,12 @@ export function plannedFrom(dayStart: number | null, items: Item[], p: number, m
 
 // Wie plannedFrom, aber während der Fahrt (Beginn bis Endzeit) „unterwegs“ - für die Zeitleiste im
 // Lagebild. Ohne Endzeit gilt die Person ab der Abfahrt als angekommen.
-export function plannedPosition(dayStart: number | null, items: Item[], p: number, minutes: number): Position {
+export function plannedPosition(
+	dayStart: number | null,
+	items: Item[],
+	p: number,
+	minutes: number
+): Position {
 	const last = items
 		.filter((i) => isShuttle(i) && i.personIds.includes(p) && (start(i) ?? Infinity) <= minutes)
 		.sort(byTime)
@@ -112,10 +194,12 @@ export function plannedEnd(i: Pick<Item, 'time' | 'endTime'>): number | null {
 }
 
 export function createSituation(days: DayInput[], _index: LocationIndex) {
-	const shuttlesOf = (d: DayInput, p: number) => d.items.filter((i) => isShuttle(i) && i.personIds.includes(p)).sort(byTime);
+	const shuttlesOf = (d: DayInput, p: number) =>
+		d.items.filter((i) => isShuttle(i) && i.personIds.includes(p)).sort(byTime);
 
 	// Abgehakt und mitgefahren. Frühere Fahrten, die niemand abgehakt hat, zählen nicht.
-	const confirmed = (s: Item, p: number) => Boolean(s.departedAt || s.arrivedAt) && !s.missedIds.includes(p);
+	const confirmed = (s: Item, p: number) =>
+		Boolean(s.departedAt || s.arrivedAt) && !s.missedIds.includes(p);
 
 	function dayStart(idx: number, p: number, live: boolean): number | null {
 		const day = days[idx];
@@ -127,20 +211,25 @@ export function createSituation(days: DayInput[], _index: LocationIndex) {
 
 	function dayEnd(idx: number, p: number, live: boolean): number | null {
 		// Live zählt die letzte Fahrt mit bestätigter Ankunft.
-		const last = shuttlesOf(days[idx], p).filter((s) => !live || (s.arrivedAt && confirmed(s, p))).at(-1);
+		const last = shuttlesOf(days[idx], p)
+			.filter((s) => !live || (s.arrivedAt && confirmed(s, p)))
+			.at(-1);
 		return last ? last.locationId : dayStart(idx, p, live);
 	}
 
 	// Jetzt, nach abgehaktem Status.
 	function livePosition(idx: number, p: number): Position {
-		const last = shuttlesOf(days[idx], p).filter((s) => confirmed(s, p)).at(-1);
+		const last = shuttlesOf(days[idx], p)
+			.filter((s) => confirmed(s, p))
+			.at(-1);
 		if (last && !last.arrivedAt) return { kind: 'transit', itemId: last.id };
 		const pos = last ? last.locationId : dayStart(idx, p, true);
 		return pos == null ? { kind: 'unknown' } : { kind: 'at', locationId: pos };
 	}
 
 	// Laut Plan um `minutes`: alle Shuttles, die bis dahin beginnen, gelten als gefahren.
-	const plannedAt = (idx: number, p: number, minutes: number) => plannedFrom(dayStart(idx, p, false), days[idx].items, p, minutes);
+	const plannedAt = (idx: number, p: number, minutes: number) =>
+		plannedFrom(dayStart(idx, p, false), days[idx].items, p, minutes);
 
 	return { shuttlesOf, dayStart, livePosition, plannedAt };
 }
@@ -151,20 +240,40 @@ export function vehicleTripsOf(days: DayInput[]): VehicleTrip[] {
 		d.date
 			? d.items
 					.filter((i) => isShuttle(i) && i.vehicle)
-					.map((i) => ({ id: i.id, vehicleId: i.vehicle!.id, date: d.date!, time: i.time, endTime: i.endTime, fromLocationId: i.fromLocationId, locationId: i.locationId, title: i.title }))
+					.map((i) => ({
+						id: i.id,
+						vehicleId: i.vehicle!.id,
+						date: d.date!,
+						time: i.time,
+						endTime: i.endTime,
+						fromLocationId: i.fromLocationId,
+						locationId: i.locationId,
+						title: i.title
+					}))
 			: []
 	);
 }
 
 // Fehlt vor dieser Fahrt eine Leerfahrt? Das Fahrzeug steht laut Plan (Ziel seiner letzten Fahrt, auch
 // vom Vortag) nicht am Start. null = passt oder unbekannt.
-export function missingTransfer(days: DayInput[], index: LocationIndex, itemId: number, trips = vehicleTripsOf(days)) {
+export function missingTransfer(
+	days: DayInput[],
+	index: LocationIndex,
+	itemId: number,
+	trips = vehicleTripsOf(days)
+) {
 	const idx = days.findIndex((d) => d.items.some((i) => i.id === itemId));
 	const day = days[idx];
 	const next = day?.items.find((i) => i.id === itemId);
 	if (!day?.date || !next?.vehicle || next.fromLocationId == null || !next.time) return null;
-	const { last } = vehicleBefore(trips, next.vehicle.id, { id: next.id, date: day.date, time: next.time, endTime: next.endTime });
-	if (last?.locationId == null || sameOrNested(last.locationId, next.fromLocationId, index)) return null;
+	const { last } = vehicleBefore(trips, next.vehicle.id, {
+		id: next.id,
+		date: day.date,
+		time: next.time,
+		endTime: next.endTime
+	});
+	if (last?.locationId == null || sameOrNested(last.locationId, next.fromLocationId, index))
+		return null;
 	return { idx, day, next, vehicle: next.vehicle, last, at: last.locationId };
 }
 
@@ -188,11 +297,18 @@ export function transferDriver(
 }
 
 // Zwei Termine derselben Person zur gleichen Zeit (zwei Shuttles meldet schon 'overlap'). Hinweise zählen nicht.
-export const doubleBooked = (a: Pick<Item, 'time' | 'endTime' | 'info' | 'fromLocationId'>, b: typeof a): boolean =>
-	!a.info && !b.info && !(isShuttle(a) && isShuttle(b)) && overlaps(a, b);
+export const doubleBooked = (
+	a: Pick<Item, 'time' | 'endTime' | 'info' | 'fromLocationId'>,
+	b: typeof a
+): boolean => !a.info && !b.info && !(isShuttle(a) && isShuttle(b)) && overlaps(a, b);
 
 // Eine Warnung pro Paar statt pro Person, verschiedene Orte zuerst: dort geht es sicher nicht.
-function doubleBookings(items: Item[], people: { id: number; name: string }[], index: LocationIndex, when: (i: Item) => string): Warning[] {
+function doubleBookings(
+	items: Item[],
+	people: { id: number; name: string }[],
+	index: LocationIndex,
+	when: (i: Item) => string
+): Warning[] {
 	const NAMES = 5;
 	const near: Warning[] = [];
 	const far: Warning[] = [];
@@ -202,8 +318,15 @@ function doubleBookings(items: Item[], people: { id: number; name: string }[], i
 			if (!doubleBooked(a, b)) continue;
 			const both = people.filter((p) => a.personIds.includes(p.id) && b.personIds.includes(p.id));
 			if (both.length === 0) continue;
-			const apart = !isShuttle(a) && !isShuttle(b) && a.locationId != null && b.locationId != null && ancestry(a.locationId, index)[0]?.id !== ancestry(b.locationId, index)[0]?.id;
-			const who = both.slice(0, NAMES).flatMap((p, i): WarningPart[] => [...(i ? [', '] : []), { personId: p.id, text: p.name }]);
+			const apart =
+				!isShuttle(a) &&
+				!isShuttle(b) &&
+				a.locationId != null &&
+				b.locationId != null &&
+				ancestry(a.locationId, index)[0]?.id !== ancestry(b.locationId, index)[0]?.id;
+			const who = both
+				.slice(0, NAMES)
+				.flatMap((p, i): WarningPart[] => [...(i ? [', '] : []), { personId: p.id, text: p.name }]);
 			const ids = both.map((p) => p.id);
 			(apart || isShuttle(a) || isShuttle(b) ? far : near).push({
 				key: `double:${a.id}:${b.id}:${a.time}-${a.endTime}:${b.time}-${b.endTime}:${ids}`,
@@ -212,7 +335,10 @@ function doubleBookings(items: Item[], people: { id: number; name: string }[], i
 				personIds: ids,
 				itemId: b.id,
 				...say(
-					{ itemId: a.id, text: `„${a.title}“` }, ` (${when(a)}) und `, { itemId: b.id, text: `„${b.title}“` }, ` (${when(b)})${apart ? ' an verschiedenen Orten' : ''}: `,
+					{ itemId: a.id, text: `„${a.title}“` },
+					` (${when(a)}) und `,
+					{ itemId: b.id, text: `„${b.title}“` },
+					` (${when(b)})${apart ? ' an verschiedenen Orten' : ''}: `,
 					...who,
 					both.length > NAMES ? ` und ${both.length - NAMES} weitere` : ''
 				)
@@ -221,9 +347,21 @@ function doubleBookings(items: Item[], people: { id: number; name: string }[], i
 	return [...far, ...near];
 }
 
-export function situation(days: DayInput[], dayId: number, people: { id: number; name: string; presences?: Presence[]; noDriving?: boolean }[], index: LocationIndex, now: Now, lateMinutes: number) {
+export function situation(
+	days: DayInput[],
+	dayId: number,
+	people: { id: number; name: string; presences?: Presence[]; noDriving?: boolean }[],
+	index: LocationIndex,
+	now: Now,
+	lateMinutes: number
+) {
 	const idx = days.findIndex((d) => d.id === dayId);
-	if (idx < 0) return { positions: new Map<number, Position>(), starts: new Map<number, number | null>(), warnings: [] as Warning[] };
+	if (idx < 0)
+		return {
+			positions: new Map<number, Position>(),
+			starts: new Map<number, number | null>(),
+			warnings: [] as Warning[]
+		};
 	const day = days[idx];
 	const s = createSituation(days, index);
 	const path = (id: number | null) => locationPath(id, index) ?? '?';
@@ -234,7 +372,9 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 	// Wo jede Person den Tag (laut Plan) beginnt - für den Tagesverlauf.
 	const starts = new Map<number, number | null>();
 	const isToday = day.date === now.date;
-	const events = day.items.filter((i) => !isShuttle(i) && !i.info && i.locationId != null && start(i) != null).sort(byTime);
+	const events = day.items
+		.filter((i) => !isShuttle(i) && !i.info && i.locationId != null && start(i) != null)
+		.sort(byTime);
 
 	for (const { id: p, name, presences } of people) {
 		const who = { personId: p, text: name };
@@ -253,7 +393,12 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 				kind: 'absent',
 				personId: p,
 				itemId: i.id,
-				...say(who, a === 'away' ? ': abwesend bei ' : ': nur teilweise anwesend bei ', it(i, isShuttle(i) ? `Shuttle ${shuttleName(i)}` : `„${i.title}“`), isShuttle(i) ? '.' : ` (${when(i)}).`)
+				...say(
+					who,
+					a === 'away' ? ': abwesend bei ' : ': nur teilweise anwesend bei ',
+					it(i, isShuttle(i) ? `Shuttle ${shuttleName(i)}` : `„${i.title}“`),
+					isShuttle(i) ? '.' : ` (${when(i)}).`
+				)
 			});
 		}
 
@@ -266,7 +411,12 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 					kind: 'plan_mismatch',
 					personId: p,
 					itemId: ev.id,
-					...say(who, ': ', it(ev, `„${ev.title}“`), ` (${when(ev)}) ist in ${path(ev.locationId)}, laut Lagebild dann aber in ${path(pos)}.`)
+					...say(
+						who,
+						': ',
+						it(ev, `„${ev.title}“`),
+						` (${when(ev)}) ist in ${path(ev.locationId)}, laut Lagebild dann aber in ${path(pos)}.`
+					)
 				});
 		}
 
@@ -279,7 +429,12 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 					kind: 'chain',
 					personId: p,
 					itemId: sh.id,
-					...say(who, ': Shuttle ', it(sh, shuttleName(sh)), ` startet in ${path(sh.fromLocationId)}, laut Lagebild dann aber in ${path(pos)}.`)
+					...say(
+						who,
+						': Shuttle ',
+						it(sh, shuttleName(sh)),
+						` startet in ${path(sh.fromLocationId)}, laut Lagebild dann aber in ${path(pos)}.`
+					)
 				});
 			pos = sh.locationId;
 		}
@@ -293,21 +448,43 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 						kind: 'overlap',
 						personId: p,
 						itemId: shuttles[b].id,
-						...say(who, ': zur gleichen Zeit in zwei Shuttles, ', it(shuttles[a], shuttleName(shuttles[a])), ' und ', it(shuttles[b], shuttleName(shuttles[b])), '.')
+						...say(
+							who,
+							': zur gleichen Zeit in zwei Shuttles, ',
+							it(shuttles[a], shuttleName(shuttles[a])),
+							' und ',
+							it(shuttles[b], shuttleName(shuttles[b])),
+							'.'
+						)
 					});
 
 		// Live: weicht die echte Position vom Plan ab (z.B. Shuttle verpasst) und passt nicht zum
 		// laufenden oder nächsten Termin?
 		const live = positions.get(p)!;
-		if (isToday && presentAt(presences, day.date, now.minutes) && live.kind === 'at' && s.plannedAt(idx, p, now.minutes) !== live.locationId) {
-			const next = events.find((e) => e.personIds.includes(p) && there(e) !== 'away' && (start(e)! >= now.minutes || (plannedEnd(e) ?? start(e)!) > now.minutes));
+		if (
+			isToday &&
+			presentAt(presences, day.date, now.minutes) &&
+			live.kind === 'at' &&
+			s.plannedAt(idx, p, now.minutes) !== live.locationId
+		) {
+			const next = events.find(
+				(e) =>
+					e.personIds.includes(p) &&
+					there(e) !== 'away' &&
+					(start(e)! >= now.minutes || (plannedEnd(e) ?? start(e)!) > now.minutes)
+			);
 			if (next && !sameOrNested(live.locationId, next.locationId!, index))
 				warnings.push({
 					key: `live:${p}:${next.id}:${live.locationId}`,
 					kind: 'live_mismatch',
 					personId: p,
 					itemId: next.id,
-					...say(who, `: jetzt in ${path(live.locationId)}, aber `, it(next, `„${next.title}“`), ` (${when(next)}) in ${path(next.locationId)}.`)
+					...say(
+						who,
+						`: jetzt in ${path(live.locationId)}, aber `,
+						it(next, `„${next.title}“`),
+						` (${when(next)}) in ${path(next.locationId)}.`
+					)
 				});
 		}
 	}
@@ -321,21 +498,69 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 	for (const [n, sh] of trips.entries()) {
 		for (const id of sh.driverIds ?? []) {
 			const name = noDriving.get(id);
-			if (name) warnings.push({ key: `no_driving:${id}:${sh.id}`, kind: 'no_driving', personId: id, itemId: sh.id, ...say({ personId: id, text: name }, ': kann/will nicht fahren, sitzt aber am Steuer von Shuttle ', trip(sh), '.') });
+			if (name)
+				warnings.push({
+					key: `no_driving:${id}:${sh.id}`,
+					kind: 'no_driving',
+					personId: id,
+					itemId: sh.id,
+					...say(
+						{ personId: id, text: name },
+						': kann/will nicht fahren, sitzt aber am Steuer von Shuttle ',
+						trip(sh),
+						'.'
+					)
+				});
 		}
 		const v = sh.vehicle;
 		if (!v) continue;
 		const riding = sh.personIds.filter((id) => !sh.missedIds.includes(id)).length;
-		const out = outsideRental({ availableFrom: v.availableFrom ?? null, availableUntil: v.availableUntil ?? null }, day.date, sh.time, sh.endTime);
+		const out = outsideRental(
+			{ availableFrom: v.availableFrom ?? null, availableUntil: v.availableUntil ?? null },
+			day.date,
+			sh.time,
+			sh.endTime
+		);
 		if (out) {
-			const edge = out === 'from' ? `erst ab ${momentLabel(v.availableFrom!)}` : `nur bis ${momentLabel(v.availableUntil!)}`;
-			warnings.push({ key: `vehicle_unavailable:${sh.id}:${v.id}:${v.availableFrom}-${v.availableUntil}`, kind: 'vehicle_unavailable', personId: null, itemId: sh.id, ...say(`${v.name} ist ${edge} verfügbar, Shuttle `, trip(sh), ` liegt ${out === 'from' ? 'davor' : 'danach'}.`) });
+			const edge =
+				out === 'from'
+					? `erst ab ${momentLabel(v.availableFrom!)}`
+					: `nur bis ${momentLabel(v.availableUntil!)}`;
+			warnings.push({
+				key: `vehicle_unavailable:${sh.id}:${v.id}:${v.availableFrom}-${v.availableUntil}`,
+				kind: 'vehicle_unavailable',
+				personId: null,
+				itemId: sh.id,
+				...say(
+					`${v.name} ist ${edge} verfügbar, Shuttle `,
+					trip(sh),
+					` liegt ${out === 'from' ? 'davor' : 'danach'}.`
+				)
+			});
 		}
 		if (riding > v.seats)
-			warnings.push({ key: `overbooked:${sh.id}:${v.id}:${v.seats}:${riding}`, kind: 'overbooked', personId: null, itemId: sh.id, ...say('Shuttle ', trip(sh), `: ${riding} Personen, aber ${v.name} hat ${v.seats} Plätze.`) });
+			warnings.push({
+				key: `overbooked:${sh.id}:${v.id}:${v.seats}:${riding}`,
+				kind: 'overbooked',
+				personId: null,
+				itemId: sh.id,
+				...say('Shuttle ', trip(sh), `: ${riding} Personen, aber ${v.name} hat ${v.seats} Plätze.`)
+			});
 		for (const o of trips.slice(n + 1))
 			if (o.vehicle?.id === v.id && overlaps(sh, o))
-				warnings.push({ key: `vehicle_double:${sh.id}:${o.id}:${sh.time}-${sh.endTime}:${o.time}-${o.endTime}`, kind: 'vehicle_double', personId: null, itemId: o.id, ...say(`${v.name} ist zur gleichen Zeit für zwei Fahrten eingeteilt: `, trip(sh), ' und ', trip(o), '.') });
+				warnings.push({
+					key: `vehicle_double:${sh.id}:${o.id}:${sh.time}-${sh.endTime}:${o.time}-${o.endTime}`,
+					kind: 'vehicle_double',
+					personId: null,
+					itemId: o.id,
+					...say(
+						`${v.name} ist zur gleichen Zeit für zwei Fahrten eingeteilt: `,
+						trip(sh),
+						' und ',
+						trip(o),
+						'.'
+					)
+				});
 	}
 
 	// Leerfahrt fehlt: Fahrzeug steht laut Plan woanders als am Start
@@ -349,14 +574,19 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 			personId: null,
 			itemId: sh.id,
 			locationId: m.at!,
-			...say(`Leerfahrt fehlt: ${m.vehicle.name} steht laut Plan in ${path(m.at)} (nach „${m.last.title}“${m.last.date === day.date ? '' : ` am ${m.last.date.slice(8)}.${m.last.date.slice(5, 7)}.`}), Shuttle `, trip(sh), ` startet in ${path(sh.fromLocationId)}.`)
+			...say(
+				`Leerfahrt fehlt: ${m.vehicle.name} steht laut Plan in ${path(m.at)} (nach „${m.last.title}“${m.last.date === day.date ? '' : ` am ${m.last.date.slice(8)}.${m.last.date.slice(5, 7)}.`}), Shuttle `,
+				trip(sh),
+				` startet in ${path(sh.fromLocationId)}.`
+			)
 		});
 	}
 
 	// Verspätet: nicht losgefahren X Minuten nach Beginn bzw. nicht angekommen X Minuten nach Ende.
 	if (day.date && day.date <= now.date) {
 		// Minuten seit Mitternacht dieses Tages - am Folgetag über 24 Uhr hinaus
-		const minutes = now.minutes + ((Date.parse(now.date) - Date.parse(day.date)) / 86_400_000) * 1440;
+		const minutes =
+			now.minutes + ((Date.parse(now.date) - Date.parse(day.date)) / 86_400_000) * 1440;
 		for (const sh of day.items.filter(isShuttle)) {
 			const st = start(sh);
 			const end = plannedEnd(sh);
@@ -365,9 +595,29 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 			const allowed = lateMinutes + (sh.delayMinutes ?? 0);
 			const suffix = sh.delayMinutes ? `:+${sh.delayMinutes}` : '';
 			if (st != null && !sh.departedAt && minutes > st + allowed)
-				warnings.push({ key: `late_dep:${sh.id}:${sh.time}${suffix}`, kind: 'late_departure', personId: null, itemId: sh.id, ...say('Shuttle ', { itemId: sh.id, text: shuttleName(sh) }, `${vehicle} ist noch nicht losgefahren.`) });
+				warnings.push({
+					key: `late_dep:${sh.id}:${sh.time}${suffix}`,
+					kind: 'late_departure',
+					personId: null,
+					itemId: sh.id,
+					...say(
+						'Shuttle ',
+						{ itemId: sh.id, text: shuttleName(sh) },
+						`${vehicle} ist noch nicht losgefahren.`
+					)
+				});
 			if (end != null && sh.departedAt && !sh.arrivedAt && minutes > end + allowed)
-				warnings.push({ key: `late_arr:${sh.id}:${sh.endTime}${suffix}`, kind: 'late_arrival', personId: null, itemId: sh.id, ...say('Shuttle ', { itemId: sh.id, text: shuttleName(sh) }, `${vehicle} ist noch nicht angekommen.`) });
+				warnings.push({
+					key: `late_arr:${sh.id}:${sh.endTime}${suffix}`,
+					kind: 'late_arrival',
+					personId: null,
+					itemId: sh.id,
+					...say(
+						'Shuttle ',
+						{ itemId: sh.id, text: shuttleName(sh) },
+						`${vehicle} ist noch nicht angekommen.`
+					)
+				});
 		}
 	}
 

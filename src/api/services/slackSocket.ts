@@ -10,7 +10,10 @@ async function connect(ws: Workspace, signal: AbortSignal): Promise<void> {
 	if (signal.aborted) return;
 	const again = () => void setTimeout(() => connect(ws, signal), 5000);
 	try {
-		const api = new WebClient(appToken(ws), { retryConfig: { retries: 0 }, ...(env.SLACK_API_URL ? { slackApiUrl: env.SLACK_API_URL } : {}) });
+		const api = new WebClient(appToken(ws), {
+			retryConfig: { retries: 0 },
+			...(env.SLACK_API_URL ? { slackApiUrl: env.SLACK_API_URL } : {})
+		});
 		const { url } = await api.apps.connections.open({});
 		if (signal.aborted) return;
 		const socket = new WebSocket(url!);
@@ -29,7 +32,9 @@ async function connect(ws: Workspace, signal: AbortSignal): Promise<void> {
 			} catch (e) {
 				console.error('[slack-socket]', e instanceof Error ? e.message : e);
 			}
-			socket.send(JSON.stringify({ envelope_id: message.envelope_id, ...(payload ? { payload } : {}) }));
+			socket.send(
+				JSON.stringify({ envelope_id: message.envelope_id, ...(payload ? { payload } : {}) })
+			);
 		};
 	} catch (e) {
 		console.error(`[slack-socket] ${ws} nicht verbunden:`, e instanceof Error ? e.message : e);

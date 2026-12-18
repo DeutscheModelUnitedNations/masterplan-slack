@@ -15,7 +15,11 @@ type Point = { lat: number; lng: number };
 const cache = new Map<string, { at: number; route: Route | null }>();
 const DAY = 86_400_000;
 
-export const validPoint = (p: Point) => Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180;
+export const validPoint = (p: Point) =>
+	Number.isFinite(p.lat) &&
+	Number.isFinite(p.lng) &&
+	Math.abs(p.lat) <= 90 &&
+	Math.abs(p.lng) <= 180;
 
 export async function drivingRoute(from: Point, to: Point): Promise<Route | null> {
 	const key = [from.lng, from.lat, to.lng, to.lat].map((v) => v.toFixed(5)).join(',');
@@ -30,10 +34,16 @@ export async function drivingRoute(from: Point, to: Point): Promise<Route | null
 	if (!res.ok) throw new Error('Routenberechnung fehlgeschlagen.');
 	const data = (await res.json()) as {
 		code: string;
-		routes?: { distance: number; duration: number; geometry: { coordinates: [number, number][] } }[];
+		routes?: {
+			distance: number;
+			duration: number;
+			geometry: { coordinates: [number, number][] };
+		}[];
 	};
 	const best = data.code === 'Ok' ? data.routes?.[0] : undefined;
-	const route = best ? { distance: best.distance, duration: best.duration, coordinates: best.geometry.coordinates } : null;
+	const route = best
+		? { distance: best.distance, duration: best.duration, coordinates: best.geometry.coordinates }
+		: null;
 
 	if (cache.size >= 500) cache.clear();
 	cache.set(key, { at: Date.now(), route });

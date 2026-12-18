@@ -27,7 +27,10 @@ export function navigate(patch: Patch, replace = false): Promise<void> {
 	untrack(() => (pending = { ...pending, ...patch }));
 	push ||= !replace;
 	// Erst im nächsten Task: „altes Panel zu“ und nach `await leavePanel()` „neues auf“ ist ein Schritt.
-	return (tail = tail.then(() => new Promise((r) => setTimeout(r))).then(flush).catch(() => {}));
+	return (tail = tail
+		.then(() => new Promise((r) => setTimeout(r)))
+		.then(flush)
+		.catch(() => {}));
 }
 
 async function flush() {
@@ -36,14 +39,18 @@ async function flush() {
 	const replaceState = !push;
 	push = false;
 	const url = new URL(page.url);
-	for (const [k, v] of Object.entries(patch)) v == null ? url.searchParams.delete(k) : url.searchParams.set(k, String(v));
+	for (const [k, v] of Object.entries(patch))
+		v == null ? url.searchParams.delete(k) : url.searchParams.set(k, String(v));
 	try {
 		own = url.href;
-		if (url.href !== page.url.href) await goto(url, { replaceState, keepFocus: true, noScroll: true });
+		if (url.href !== page.url.href)
+			await goto(url, { replaceState, keepFocus: true, noScroll: true });
 	} finally {
 		own = null;
 		// Was während des Wechsels dazukam, bleibt stehen.
-		pending = Object.fromEntries(Object.entries(pending).filter(([k, v]) => !(k in patch) || patch[k] !== v));
+		pending = Object.fromEntries(
+			Object.entries(pending).filter(([k, v]) => !(k in patch) || patch[k] !== v)
+		);
 	}
 }
 
@@ -62,7 +69,9 @@ export function whileLeaving<T>(fn: () => T): T {
 // Der gewählte Tag (?tag). Fehlt er oder gibt es ihn nicht, gilt heute bzw. der nächste - und steht
 // dann auch in der URL, damit ein geteilter Link später denselben Tag zeigt.
 export function useDay(days: () => { id: number; date: string | null }[]) {
-	const id = $derived((days().find((d) => d.id === paramId('tag')) ?? pickInitialDay(days()))?.id ?? null);
+	const id = $derived(
+		(days().find((d) => d.id === paramId('tag')) ?? pickInitialDay(days()))?.id ?? null
+	);
 	$effect(() => {
 		if (id != null && id !== paramId('tag')) navigate({ tag: id }, true);
 	});
@@ -74,7 +83,11 @@ export function useDay(days: () => { id: number; date: string | null }[]) {
 }
 
 // Öffnet den Eintrag aus ?offen, sobald er geladen ist. `openId` = was gerade offen ist.
-export function useOpen<T extends { id: number }>(list: () => T[], openId: () => number | null | undefined, open: (entry: T) => void) {
+export function useOpen<T extends { id: number }>(
+	list: () => T[],
+	openId: () => number | null | undefined,
+	open: (entry: T) => void
+) {
 	$effect(() => {
 		page.url; // auch wenn ?offen gleich bleibt: Zurück hat das Panel geschlossen
 		const id = paramId('offen');

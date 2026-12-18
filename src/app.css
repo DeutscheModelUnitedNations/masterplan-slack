@@ -1,8 +1,8 @@
-@import "tailwindcss";
-@import "@deutschemodelunitednations/corporate-identity/css/fonts";
-@import "@deutschemodelunitednations/corporate-identity/css/shades/dmun";
-@import "@deutschemodelunitednations/corporate-identity/css/theme/dmun-light";
-@import "@deutschemodelunitednations/corporate-identity/css/theme/dmun-dark";
+@import 'tailwindcss';
+@import '@deutschemodelunitednations/corporate-identity/css/fonts';
+@import '@deutschemodelunitednations/corporate-identity/css/shades/dmun';
+@import '@deutschemodelunitednations/corporate-identity/css/theme/dmun-light';
+@import '@deutschemodelunitednations/corporate-identity/css/theme/dmun-dark';
 
 /* Nur die beiden DMUN-Themes (registriert als `light` / `dark`), keine daisyUI-Standardthemes. */
 @plugin "daisyui" {

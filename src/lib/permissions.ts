@@ -3,7 +3,10 @@
 // per E-Mail entweder für alle Veranstaltungen oder für einen Jahrgang (alle seine Veranstaltungen).
 
 export const PERMISSION_GROUPS = [
-	{ label: 'Veranstaltungen', permissions: [{ id: 'events.manage', label: 'anlegen, bearbeiten, löschen' }] },
+	{
+		label: 'Veranstaltungen',
+		permissions: [{ id: 'events.manage', label: 'anlegen, bearbeiten, löschen' }]
+	},
 	{
 		label: 'Ablaufplan',
 		permissions: [
@@ -50,10 +53,16 @@ export const PERMISSION_GROUPS = [
 		label: 'Shuttles',
 		permissions: [
 			{ id: 'shuttles.read', label: 'Lagebild und Warnungen ansehen' },
-			{ id: 'shuttles.edit', label: 'Startorte setzen, alle Shuttles abhaken, Warnungen stummschalten' }
+			{
+				id: 'shuttles.edit',
+				label: 'Startorte setzen, alle Shuttles abhaken, Warnungen stummschalten'
+			}
 		]
 	},
-	{ label: 'Rollen', permissions: [{ id: 'roles.manage', label: 'Rollen und Zuweisungen verwalten' }] },
+	{
+		label: 'Rollen',
+		permissions: [{ id: 'roles.manage', label: 'Rollen und Zuweisungen verwalten' }]
+	},
 	{
 		// Schaltet nur den Zugang frei; was der Assistent sieht und ändert, regeln die übrigen Rechte.
 		label: 'KI-Assistent',
@@ -65,7 +74,9 @@ export const PERMISSION_GROUPS = [
 ] as const;
 
 export type Permission = (typeof PERMISSION_GROUPS)[number]['permissions'][number]['id'];
-export const PERMISSIONS: Permission[] = PERMISSION_GROUPS.flatMap((g) => g.permissions.map((p) => p.id));
+export const PERMISSIONS: Permission[] = PERMISSION_GROUPS.flatMap((g) =>
+	g.permissions.map((p) => p.id)
+);
 
 // Wer bearbeiten darf, darf auch ansehen; wer echt versendet, darf auch testen.
 // So kann eine Rolle nicht in sich widersprüchlich sein.
@@ -116,7 +127,9 @@ export function isStaff(access: Access): boolean {
 }
 
 export function canSeeEvent(access: Access, eventId: number): boolean {
-	return access.globalAdmin || access.global.length > 0 || (access.byEvent[eventId]?.length ?? 0) > 0;
+	return (
+		access.globalAdmin || access.global.length > 0 || (access.byEvent[eventId]?.length ?? 0) > 0
+	);
 }
 
 export interface Role {
@@ -139,7 +152,9 @@ export interface RoleAssignment {
 export function narrowAccess(access: Access, eventIds: number[]): Access {
 	const byEvent: Record<number, Permission[]> = {};
 	for (const id of eventIds) {
-		const perms = access.globalAdmin ? PERMISSIONS : [...new Set([...access.global, ...(access.byEvent[id] ?? [])])];
+		const perms = access.globalAdmin
+			? PERMISSIONS
+			: [...new Set([...access.global, ...(access.byEvent[id] ?? [])])];
 		if (perms.length) byEvent[id] = perms;
 	}
 	return { globalAdmin: false, global: [], byEvent, onlyEvents: eventIds };

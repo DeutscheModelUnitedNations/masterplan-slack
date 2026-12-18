@@ -101,7 +101,9 @@
 	);
 	let withoutTime = $derived(parsed.filter((p) => p.start == null).map((p) => p.item));
 	let withTime = $derived(
-		parsed.filter((p): p is { item: ScheduleItem; start: number; end: number | null } => p.start != null)
+		parsed.filter(
+			(p): p is { item: ScheduleItem; start: number; end: number | null } => p.start != null
+		)
 	);
 
 	let gridStartHour = $derived.by(() => {
@@ -110,7 +112,7 @@
 	});
 	let gridEndHour = $derived.by(() => {
 		if (withTime.length === 0) return 20;
-		const maxMin = Math.max(...withTime.map((t) => (t.end ?? t.start + 30)));
+		const maxMin = Math.max(...withTime.map((t) => t.end ?? t.start + 30));
 		return Math.min(24, Math.max(gridStartHour + 1, Math.ceil(maxMin / 60)));
 	});
 	let hours = $derived.by(() => {
@@ -136,13 +138,17 @@
 	const now = useNow();
 	let isToday = $derived(now.isToday(date));
 	let nowMinutes = $derived(now.minutes);
-	let nowInGrid = $derived(isToday && nowMinutes >= gridStartHour * 60 && nowMinutes <= gridEndHour * 60);
+	let nowInGrid = $derived(
+		isToday && nowMinutes >= gridStartHour * 60 && nowMinutes <= gridEndHour * 60
+	);
 	let nowLabel = $derived(now.label);
 
 	function createAt(e: MouseEvent) {
 		const minutes = gridStartHour * 60 + (e.offsetY / HOUR_HEIGHT) * 60;
 		const snapped = Math.min(1439, Math.floor(minutes / 15) * 15);
-		onCreate?.(`${String(Math.floor(snapped / 60)).padStart(2, '0')}:${String(snapped % 60).padStart(2, '0')}`);
+		onCreate?.(
+			`${String(Math.floor(snapped / 60)).padStart(2, '0')}:${String(snapped % 60).padStart(2, '0')}`
+		);
 	}
 
 	// Zu viel Text für den Kasten: zuerst fällt die Zeile mit Ort und Personenzahl weg, dann wird
@@ -184,9 +190,17 @@
 						onclick={() => onOpen(item)}
 					>
 						<span class="badge badge-ghost badge-sm shrink-0">{item.timeNote ?? 'ohne Zeit'}</span>
-						{#if item.info}<i class="fa-solid fa-circle-info shrink-0 opacity-60" title="Hinweis" aria-label="Hinweis"></i>{/if}
-						<span class="{item.info ? 'text-base-content/75' : 'font-medium'} truncate">{item.title}</span>
-						{#if item.teamInfo && !item.team}<span class="badge badge-ghost badge-xs shrink-0">Team-Info</span>{/if}
+						{#if item.info}<i
+								class="fa-solid fa-circle-info shrink-0 opacity-60"
+								title="Hinweis"
+								aria-label="Hinweis"
+							></i>{/if}
+						<span class="{item.info ? 'text-base-content/75' : 'font-medium'} truncate">
+							{item.title}
+						</span>
+						{#if item.teamInfo && !item.team}<span class="badge badge-ghost badge-xs shrink-0">
+								Team-Info
+							</span>{/if}
 					</button>
 				{/each}
 			</div>
@@ -206,7 +220,7 @@
 				{#if nowInGrid}
 					<span
 						class="absolute right-1 -translate-y-1/2 z-[1] text-xs font-bold tabular-nums text-error-content bg-error px-1"
-						style="top: {(nowMinutes - gridStartHour * 60) / 60 * HOUR_HEIGHT}px"
+						style="top: {((nowMinutes - gridStartHour * 60) / 60) * HOUR_HEIGHT}px"
 					>
 						{nowLabel}
 					</span>
@@ -214,11 +228,21 @@
 			</div>
 			<div class="relative flex-1 border-l border-base-300 min-w-0">
 				{#each hours as h (h)}
-					<div class="absolute left-0 right-0 border-t border-base-300/60" style="top: {(h - gridStartHour) * HOUR_HEIGHT}px"></div>
+					<div
+						class="absolute left-0 right-0 border-t border-base-300/60"
+						style="top: {(h - gridStartHour) * HOUR_HEIGHT}px"
+					></div>
 				{/each}
 				{#if onCreate}
 					<!-- Nur mit der Maus; mit der Tastatur geht es über „Programmpunkt“ im Seitenkopf. -->
-					<button type="button" tabindex="-1" aria-hidden="true" class="absolute inset-0 cursor-cell" title="Hier einen Programmpunkt anlegen" onclick={createAt}></button>
+					<button
+						type="button"
+						tabindex="-1"
+						aria-hidden="true"
+						class="absolute inset-0 cursor-cell"
+						title="Hier einen Programmpunkt anlegen"
+						onclick={createAt}
+					></button>
 				{/if}
 				{#each laidOut as ev (ev.id)}
 					{@const phase = isToday ? phaseOf(ev.item, nowMinutes) : null}
@@ -228,12 +252,12 @@
 						       {ev.item.info
 							? 'border-dashed border-base-content/30 bg-base-100 hover:bg-base-200'
 							: phase === 'current'
-							? 'border-error bg-error/15 hover:bg-error/25 z-[1]'
-							: 'border-primary/40 bg-primary/10 hover:bg-primary/20'}
+								? 'border-error bg-error/15 hover:bg-error/25 z-[1]'
+								: 'border-primary/40 bg-primary/10 hover:bg-primary/20'}
 						       {ev.id === openId ? 'outline-accent z-[1] outline-3' : ''}
 						       {phase === 'past' ? 'opacity-45' : ''}"
-						style="top: {(ev.start - gridStartHour * 60) / 60 * HOUR_HEIGHT}px;
-						       height: {(ev.end - ev.start) / 60 * HOUR_HEIGHT}px;
+						style="top: {((ev.start - gridStartHour * 60) / 60) * HOUR_HEIGHT}px;
+						       height: {((ev.end - ev.start) / 60) * HOUR_HEIGHT}px;
 						       left: calc({(ev.col / ev.totalCols) * 100}% + 2px);
 						       width: calc({100 / ev.totalCols}% - 4px);"
 						title="{ev.item.time}{ev.hasEnd ? `–${ev.item.endTime}` : ''} {ev.item.title}"
@@ -243,15 +267,30 @@
 						<!-- Zeit und Titel in einem Textfluss: kurze Kästen zeigen so wenigstens die erste Zeile ganz,
 						     längere umbrechen statt abzuschneiden. Volltext per Tooltip und Klick. -->
 						<p class="leading-snug break-words">
-							<span class="font-bold tabular-nums">{ev.item.time}{#if ev.hasEnd}–{ev.item.endTime}{/if}</span>
-							{#if ev.item.info}<i class="fa-solid fa-circle-info text-[0.85em] opacity-60" title="Hinweis" aria-label="Hinweis"></i>{/if}
-							{#if isShuttle(ev.item)}<i class="fa-solid fa-van-shuttle text-primary text-[0.85em]" aria-label="Shuttle"></i>{/if}
-							<span class={ev.item.info ? 'text-base-content/75' : 'font-medium'}>{ev.item.title}</span>
-							{#if warned.has(ev.id)}<i class="fa-solid fa-triangle-exclamation text-caution text-[0.85em]" aria-label="Warnung"></i>{/if}
+							<span class="font-bold tabular-nums">
+								{ev.item.time}{#if ev.hasEnd}–{ev.item.endTime}{/if}
+							</span>
+							{#if ev.item.info}<i
+									class="fa-solid fa-circle-info text-[0.85em] opacity-60"
+									title="Hinweis"
+									aria-label="Hinweis"
+								></i>{/if}
+							{#if isShuttle(ev.item)}<i
+									class="fa-solid fa-van-shuttle text-primary text-[0.85em]"
+									aria-label="Shuttle"
+								></i>{/if}
+							<span class={ev.item.info ? 'text-base-content/75' : 'font-medium'}>
+								{ev.item.title}
+							</span>
+							{#if warned.has(ev.id)}<i
+									class="fa-solid fa-triangle-exclamation text-caution text-[0.85em]"
+									aria-label="Warnung"
+								></i>{/if}
 						</p>
 						{#if ev.item.locationLabel || ev.item.personIds.length}
 							<p data-meta class="text-base-content/75 truncate text-xs leading-snug">
-								{#if ev.item.personIds.length}<i class="fa-solid fa-user" aria-hidden="true"></i> <span class="sr-only">Personen:</span>{ev.item.personIds.length}{/if}
+								{#if ev.item.personIds.length}<i class="fa-solid fa-user" aria-hidden="true"></i>
+									<span class="sr-only">Personen:</span>{ev.item.personIds.length}{/if}
 								{ev.item.locationLabel ?? ''}
 							</p>
 						{/if}
@@ -260,7 +299,7 @@
 				{#if nowInGrid}
 					<div
 						class="absolute left-0 right-0 z-[2] pointer-events-none"
-						style="top: {(nowMinutes - gridStartHour * 60) / 60 * HOUR_HEIGHT}px"
+						style="top: {((nowMinutes - gridStartHour * 60) / 60) * HOUR_HEIGHT}px"
 						aria-label="Aktuelle Uhrzeit {nowLabel}"
 					>
 						<div class="border-t-2 border-error"></div>

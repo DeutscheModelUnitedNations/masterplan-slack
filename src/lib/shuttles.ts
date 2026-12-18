@@ -5,10 +5,14 @@ import { parseMinutes } from './utils/dates';
 
 type Timed = Pick<ScheduleItem, 'time' | 'endTime'>;
 
-export const isShuttle = (item: Pick<ScheduleItem, 'fromLocationId'>) => item.fromLocationId != null;
+export const isShuttle = (item: Pick<ScheduleItem, 'fromLocationId'>) =>
+	item.fromLocationId != null;
 
 // Ort-Spalte: "Landtag › Plenarsaal" oder bei Shuttles "Hotel → Landtag".
-export function itemLocationLabel(item: Pick<ScheduleItem, 'locationId' | 'fromLocationId'>, index: LocationIndex): string | null {
+export function itemLocationLabel(
+	item: Pick<ScheduleItem, 'locationId' | 'fromLocationId'>,
+	index: LocationIndex
+): string | null {
 	const to = locationPath(item.locationId, index);
 	if (item.fromLocationId == null) return to;
 	return `${locationPath(item.fromLocationId, index) ?? '?'} → ${to ?? '?'}`;
@@ -33,7 +37,9 @@ export function overlaps(a: Timed, b: Timed): boolean {
 
 export const DELAYS = [5, 10, 15, 20, 30, 45, 60];
 // "+10 Min., Abfahrt ca. 08:10"; unterwegs die Ankunft (nur mit Endzeit). Leer = pünktlich oder schon da.
-export function delayText(item: Pick<ScheduleItem, 'time' | 'endTime' | 'delayMinutes' | 'departedAt' | 'arrivedAt'>): string {
+export function delayText(
+	item: Pick<ScheduleItem, 'time' | 'endTime' | 'delayMinutes' | 'departedAt' | 'arrivedAt'>
+): string {
 	if (!item.delayMinutes || item.arrivedAt) return '';
 	const planned = parseMinutes(item.departedAt ? item.endTime : item.time);
 	const pad = (n: number) => String(n).padStart(2, '0');
@@ -81,19 +87,38 @@ export interface VehicleTrip extends Timed {
 
 // Wo steht das Fahrzeug vor dieser Fahrt (Ziel seiner letzten Fahrt davor, auch an Vortagen), und
 // welche seiner Fahrten liegt zeitgleich? Fahrten ohne Uhrzeit zählen nicht mit.
-export function vehicleBefore(trips: VehicleTrip[], vehicleId: number, self: { id: number | null; date: string; time: string | null; endTime?: string | null }) {
+export function vehicleBefore(
+	trips: VehicleTrip[],
+	vehicleId: number,
+	self: { id: number | null; date: string; time: string | null; endTime?: string | null }
+) {
 	const start = parseMinutes(self.time);
-	const own = trips.filter((t) => t.vehicleId === vehicleId && t.id !== self.id && parseMinutes(t.time) != null);
-	const busy = start == null ? null : (own.find((t) => t.date === self.date && overlaps(t, { time: self.time, endTime: self.endTime ?? null })) ?? null);
+	const own = trips.filter(
+		(t) => t.vehicleId === vehicleId && t.id !== self.id && parseMinutes(t.time) != null
+	);
+	const busy =
+		start == null
+			? null
+			: (own.find(
+					(t) =>
+						t.date === self.date && overlaps(t, { time: self.time, endTime: self.endTime ?? null })
+				) ?? null);
 	const key = (t: { date: string; time: string | null }) => `${t.date} ${t.time}`;
-	const last = start == null ? null : (own.filter((t) => key(t) < key({ date: self.date, time: self.time })).sort((a, b) => key(a).localeCompare(key(b))).at(-1) ?? null);
+	const last =
+		start == null
+			? null
+			: (own
+					.filter((t) => key(t) < key({ date: self.date, time: self.time }))
+					.sort((a, b) => key(a).localeCompare(key(b)))
+					.at(-1) ?? null);
 	return { busy, last };
 }
 
 // ---- Fahrt aufteilen ----
 // Titel ohne „ (2/3)“ am Ende; mit Nummer, wenn es mehr als eine Teilfahrt gibt.
 export const splitBase = (title: string) => title.replace(/\s*\(\d+\/\d+\)$/, '');
-export const splitTitle = (title: string, n: number, of: number) => (of > 1 ? `${splitBase(title)} (${n}/${of})` : splitBase(title));
+export const splitTitle = (title: string, n: number, of: number) =>
+	of > 1 ? `${splitBase(title)} (${n}/${of})` : splitBase(title);
 
 // Gleichmäßig (nach Anteil belegter Plätze), kleine Fahrzeuge zuerst füllen oder große zuerst
 export type SplitMode = 'even' | 'small' | 'large';
@@ -113,14 +138,23 @@ export interface SplitPart {
 export function planSplit(
 	personIds: number[],
 	vehicles: { id: number; seats: number }[],
-	opts: { mode?: SplitMode; drivers?: number[]; lastDrivers?: Map<number, number[]>; noDriving?: Set<number>; groups?: { id: number; personIds: number[] }[] } = {}
+	opts: {
+		mode?: SplitMode;
+		drivers?: number[];
+		lastDrivers?: Map<number, number[]>;
+		noDriving?: Set<number>;
+		groups?: { id: number; personIds: number[] }[];
+	} = {}
 ): SplitPart[] {
 	const parts = vehicles.map((v) => ({ v, personIds: [] as number[], driverIds: [] as number[] }));
 	if (!parts.length) return [];
 	const placed = new Set<number>();
-	const canDrive = (p: number) => personIds.includes(p) && !placed.has(p) && !opts.noDriving?.has(p);
+	const canDrive = (p: number) =>
+		personIds.includes(p) && !placed.has(p) && !opts.noDriving?.has(p);
 	for (const part of parts) {
-		const d = (opts.drivers ?? []).find(canDrive) ?? (opts.lastDrivers?.get(part.v.id) ?? []).find(canDrive);
+		const d =
+			(opts.drivers ?? []).find(canDrive) ??
+			(opts.lastDrivers?.get(part.v.id) ?? []).find(canDrive);
 		if (d == null) continue;
 		part.personIds.push(d);
 		part.driverIds.push(d);
@@ -135,7 +169,9 @@ export function planSplit(
 		placed.add(d);
 	}
 	// Kleinste Gruppe je Person (Gleichstand: kleinere id); ohne Gruppe allein
-	const groups = [...(opts.groups ?? [])].sort((a, b) => a.personIds.length - b.personIds.length || a.id - b.id);
+	const groups = [...(opts.groups ?? [])].sort(
+		(a, b) => a.personIds.length - b.personIds.length || a.id - b.id
+	);
 	const chunks = new Map<string, number[]>();
 	for (const p of personIds) {
 		if (placed.has(p)) continue;
@@ -149,10 +185,20 @@ export function planSplit(
 	// Reihenfolge der Kandidaten; genommen wird das erste Fahrzeug, in das die ganze Gruppe passt,
 	// sonst das erste mit freiem Platz, sonst (überbucht) das am wenigsten volle.
 	const order = () =>
-		[...parts].sort((a, b) => (mode === 'even' ? fill(a) - fill(b) : mode === 'small' ? a.v.seats - b.v.seats : b.v.seats - a.v.seats));
+		[...parts].sort((a, b) =>
+			mode === 'even'
+				? fill(a) - fill(b)
+				: mode === 'small'
+					? a.v.seats - b.v.seats
+					: b.v.seats - a.v.seats
+		);
 	const pick = (n: number) => {
 		const o = order();
-		return o.find((x) => free(x) >= n) ?? o.find((x) => free(x) > 0) ?? [...parts].sort((a, b) => fill(a) - fill(b))[0];
+		return (
+			o.find((x) => free(x) >= n) ??
+			o.find((x) => free(x) > 0) ??
+			[...parts].sort((a, b) => fill(a) - fill(b))[0]
+		);
 	};
 	for (const chunk of [...chunks.values()].sort((a, b) => b.length - a.length)) {
 		let rest = chunk;
@@ -168,7 +214,12 @@ export function planSplit(
 
 // ---- Mietzeitraum ----
 // Liegt eine Fahrt (Tag, Ab-/Ankunft) außerhalb des Mietzeitraums? Dann der verletzte Rand, sonst null.
-export function outsideRental(v: { availableFrom: string | null; availableUntil: string | null }, date: string | null, time: string | null, endTime: string | null): 'from' | 'until' | null {
+export function outsideRental(
+	v: { availableFrom: string | null; availableUntil: string | null },
+	date: string | null,
+	time: string | null,
+	endTime: string | null
+): 'from' | 'until' | null {
 	if (!date || !time) return null;
 	const start = `${date}T${time}`;
 	const end = `${date}T${endTime && endTime >= time ? endTime : time}`;

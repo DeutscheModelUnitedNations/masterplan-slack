@@ -2,7 +2,8 @@ import { error } from '@sveltejs/kit';
 import { and, eq, or, sql, type SQL } from 'drizzle-orm';
 import { db, schema, type Executor } from '$api/db/db';
 
-const { events, editions, groups, locations, people, scheduleDays, scheduleItems, vehicles } = schema;
+const { events, editions, groups, locations, people, scheduleDays, scheduleItems, vehicles } =
+	schema;
 
 export interface Viewer {
 	id: number;
@@ -46,9 +47,15 @@ export async function eventIdsOf(kind: OwnedKind, id: number): Promise<number[]>
 			.innerJoin(events, eq(events.editionId, people.editionId))
 			.where(eq(people.id, id));
 	} else if (kind === 'day') {
-		rows = await db.select({ id: scheduleDays.eventId }).from(scheduleDays).where(eq(scheduleDays.id, id));
+		rows = await db
+			.select({ id: scheduleDays.eventId })
+			.from(scheduleDays)
+			.where(eq(scheduleDays.id, id));
 	} else if (kind === 'item') {
-		rows = await db.select({ id: scheduleItems.eventId }).from(scheduleItems).where(eq(scheduleItems.id, id));
+		rows = await db
+			.select({ id: scheduleItems.eventId })
+			.from(scheduleItems)
+			.where(eq(scheduleItems.id, id));
 	} else if (kind === 'vehicle') {
 		rows = await db.select({ id: vehicles.eventId }).from(vehicles).where(eq(vehicles.id, id));
 	} else {

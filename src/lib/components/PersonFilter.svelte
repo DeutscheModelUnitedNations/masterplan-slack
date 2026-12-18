@@ -12,14 +12,24 @@
 		hint,
 		query = $bindable(''),
 		placeholder
-	}: { people: Person[]; picked: number[]; hint?: (id: number) => string; query?: string; placeholder?: string } = $props();
+	}: {
+		people: Person[];
+		picked: number[];
+		hint?: (id: number) => string;
+		query?: string;
+		placeholder?: string;
+	} = $props();
 
 	const listId = $props.id();
 	let open = $state(false);
 	let active = $state(0);
 	let input: HTMLInputElement;
 	const nameOf = $derived(new Map(people.map((p) => [p.id, p.name])));
-	const matches = $derived(people.filter((p) => !picked.includes(p.id) && p.name.toLowerCase().includes(query.trim().toLowerCase())));
+	const matches = $derived(
+		people.filter(
+			(p) => !picked.includes(p.id) && p.name.toLowerCase().includes(query.trim().toLowerCase())
+		)
+	);
 
 	// Als Textsuche muss niemand so heißen, dann bleibt die Liste einfach weg.
 	const listed = $derived(open && (matches.length > 0 || !placeholder));
@@ -77,14 +87,22 @@
 		/>
 	</label>
 	{#if listed}
-		<ul id={listId} role="listbox" aria-label="Personen" class="bg-base-100 border-base-300 absolute z-20 mt-1 max-h-80 w-full min-w-72 overflow-y-auto border shadow-lg">
+		<ul
+			id={listId}
+			role="listbox"
+			aria-label="Personen"
+			class="bg-base-100 border-base-300 absolute z-20 mt-1 max-h-80 w-full min-w-72 overflow-y-auto border shadow-lg"
+		>
 			{#each matches as p, i (p.id)}
 				<!-- mousedown statt click: sonst schließt der Fokusverlust die Liste vorher -->
 				<li
 					id="{listId}-{i}"
 					role="option"
 					aria-selected={i === active}
-					class="flex min-h-9 cursor-pointer items-center justify-between gap-3 px-3 py-1.5 text-sm {i === active ? 'bg-base-200' : ''}"
+					class="flex min-h-9 cursor-pointer items-center justify-between gap-3 px-3 py-1.5 text-sm {i ===
+					active
+						? 'bg-base-200'
+						: ''}"
 					onmousemove={() => (active = i)}
 					onmousedown={(e) => {
 						e.preventDefault();
@@ -92,24 +110,40 @@
 					}}
 				>
 					<span class="truncate font-semibold">{p.name}</span>
-					{#if hint}<span class="text-base-content/75 max-w-1/2 shrink-0 truncate text-right">{hint(p.id)}</span>{/if}
+					{#if hint}<span class="text-base-content/75 max-w-1/2 shrink-0 truncate text-right">
+							{hint(p.id)}
+						</span>{/if}
 				</li>
 			{:else}
-				<li class="text-base-content/75 px-3 py-2 text-sm">{query ? `Niemand heißt „${query}“.` : 'Alle ausgewählt.'}</li>
+				<li class="text-base-content/75 px-3 py-2 text-sm">
+					{query ? `Niemand heißt „${query}“.` : 'Alle ausgewählt.'}
+				</li>
 			{/each}
 		</ul>
 	{/if}
 </div>
 
 {#if picked.length}
-	<ul class="order-last flex basis-full flex-wrap items-center gap-1.5" aria-label="Ausgewählte Personen">
+	<ul
+		class="order-last flex basis-full flex-wrap items-center gap-1.5"
+		aria-label="Ausgewählte Personen"
+	>
 		{#each picked as id (id)}
 			<li>
-				<button type="button" class="btn btn-sm bg-base-200 font-normal" onclick={() => remove(id)} aria-label="{nameOf.get(id)} entfernen">
+				<button
+					type="button"
+					class="btn btn-sm bg-base-200 font-normal"
+					onclick={() => remove(id)}
+					aria-label="{nameOf.get(id)} entfernen"
+				>
 					{nameOf.get(id)} <i class="fa-solid fa-xmark opacity-60" aria-hidden="true"></i>
 				</button>
 			</li>
 		{/each}
-		{#if picked.length > 1}<li><button type="button" class="btn btn-ghost btn-sm" onclick={() => (picked = [])}>Alle entfernen</button></li>{/if}
+		{#if picked.length > 1}<li>
+				<button type="button" class="btn btn-ghost btn-sm" onclick={() => (picked = [])}>
+					Alle entfernen
+				</button>
+			</li>{/if}
 	</ul>
 {/if}
