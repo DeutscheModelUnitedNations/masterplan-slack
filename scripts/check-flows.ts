@@ -518,7 +518,9 @@ try {
 		await summary.waitFor();
 		check(
 			'Import: Vorschau erkennt Tage, Punkte und Personen',
-			/3 Tag\(e\), 13 Programmpunkte, 20 neue Person/.test(await summary.innerText()),
+			(await summary.innerText()).startsWith(
+				`3 Tag(e), ${original.items} Programmpunkte, ${DEMO_PEOPLE.length} neue Person`
+			),
 			await summary.innerText()
 		);
 		await page.getByRole('button', { name: 'Importieren', exact: true }).click();
