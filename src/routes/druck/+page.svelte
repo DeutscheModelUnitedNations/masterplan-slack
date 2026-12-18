@@ -40,7 +40,23 @@
 	};
 
 	let event = $state<Event | null>(null);
-	let sheets = $state<Sheet[] | null>(null);
+	type Loaded = {
+		days: { day: ScheduleDay; items: ScheduleItem[] }[];
+		locations: Location[];
+		people: Person[];
+	};
+	let loaded = $state<Loaded | null>(null);
+	// Abgewählte Tage (Auswahl über der Vorschau, nicht gedruckt)
+	let skipped = $state<number[]>([]);
+	const sheets = $derived(
+		loaded
+			? build(
+					loaded.days.filter((d) => !skipped.includes(d.day.id)),
+					loaded.locations,
+					loaded.people
+				)
+			: null
+	);
 	let failed = $state('');
 
 	const dayTitle = (d: ScheduleDay) =>
@@ -155,7 +171,7 @@
 			const days = await Promise.all(
 				dayList.map(async (day) => ({ day, items: await fetchItems(day.id, locations) }))
 			);
-			sheets = build(days, locations, people);
+			loaded = { days, locations, people };
 		} catch (e) {
 			failed = errorMessage(e);
 		}
@@ -182,6 +198,26 @@
 		>
 			<i class="fa-solid fa-print" aria-hidden="true"></i> Drucken
 		</button>
+		{#if loaded && loaded.days.length > 1}
+			<fieldset class="flex w-full flex-wrap items-center gap-x-4 gap-y-2">
+				<legend class="sr-only">Tage</legend>
+				<span class="text-sm font-bold" aria-hidden="true">Tage</span>
+				{#each loaded.days as { day } (day.id)}
+					<label class="flex items-center gap-2 text-sm">
+						<input
+							type="checkbox"
+							class="checkbox checkbox-sm"
+							checked={!skipped.includes(day.id)}
+							onchange={(e) =>
+								(skipped = e.currentTarget.checked
+									? skipped.filter((id) => id !== day.id)
+									: [...skipped, day.id])}
+						/>
+						{dayTitle(day)}
+					</label>
+				{/each}
+			</fieldset>
+		{/if}
 	</div>
 
 	{#if failed}
@@ -201,6 +237,7 @@
 	{#each sheets ?? [] as s (s.key)}
 		<article class="blatt">
 			<header>
+				<img src="/maskottchen/agenda-kopf.png" alt="" class="agenda" />
 				<span class="bg-accent block h-2 w-14 rounded-full" aria-hidden="true"></span>
 				<p class="text-sm">{event ? eventLabel(event) : ''}</p>
 				<h1>{s.title}</h1>
@@ -250,10 +287,19 @@
 		break-after: auto;
 	}
 	header {
+		position: relative;
+		padding-right: 5.5rem;
 		display: flex;
 		flex-direction: column;
 		gap: 0.35rem;
 		margin-bottom: 1.5rem;
+	}
+	.agenda {
+		position: absolute;
+		top: 0;
+		right: 0;
+		width: 4.5rem;
+		height: auto;
 	}
 	h1 {
 		font-size: 1.9rem;
