@@ -582,6 +582,7 @@ export type Mutation = {
     id: Int
   }) => Boolean,
   deleteItem: (p: {
+    all?: Boolean | null | undefined,
     id: Int
   }) => Boolean,
   deleteLocation: (p: {

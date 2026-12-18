@@ -132,10 +132,11 @@ schemaBuilder.mutationFields((t) => {
 		}),
 		deleteItem: t.field({
 			type: 'Boolean',
-			args: { id: t.arg.int({ required: true }) },
-			resolve: async (_root, { id }, ctx) => {
+			// all: bei einer aufgeteilten Fahrt alle Teilfahrten (alle in derselben Veranstaltung)
+			args: { id: t.arg.int({ required: true }), all: t.arg.boolean() },
+			resolve: async (_root, { id, all }, ctx) => {
 				await requireOn(ctx.access, 'schedule.edit', 'item', id);
-				await deleteItem(id);
+				await deleteItem(id, all ?? false);
 				return true;
 			}
 		}),

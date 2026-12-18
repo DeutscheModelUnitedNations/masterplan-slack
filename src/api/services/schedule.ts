@@ -233,7 +233,12 @@ export async function updateItem(id: number, dayId: number, input: ItemInput, op
 	});
 }
 
-export async function deleteItem(id: number): Promise<void> {
+// wholeSplit: bei einer aufgeteilten Fahrt alle Teilfahrten löschen
+export async function deleteItem(id: number, wholeSplit = false): Promise<void> {
+	if (wholeSplit) {
+		const [own] = await db.select({ splitId: scheduleItems.splitId }).from(scheduleItems).where(eq(scheduleItems.id, id));
+		if (own?.splitId != null) return void (await db.delete(scheduleItems).where(eq(scheduleItems.splitId, own.splitId)));
+	}
 	const [row] = await db.delete(scheduleItems).where(eq(scheduleItems.id, id)).returning({ splitId: scheduleItems.splitId });
 	// Teilfahrt gelöscht: die übrigen neu nummerieren (dynamisch, sonst Import-Kreis split ↔ schedule)
 	if (row?.splitId != null) await (await import('./split')).renumberSplit(row.splitId);

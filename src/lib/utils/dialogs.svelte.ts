@@ -8,15 +8,17 @@ interface Options {
 	cancelLabel?: string;
 	// Roter Knopf für alles, was sich nicht zurücknehmen lässt
 	danger?: boolean;
+	// Dritter Knopf (nur choiceDialog), z. B. „Nur diese“
+	altLabel?: string;
 }
 
-let current = $state.raw<(Options & { resolve: (ok: boolean) => void }) | null>(null);
+let current = $state.raw<(Options & { resolve: (ok: boolean | 'alt') => void }) | null>(null);
 
 export const dialogs = {
 	get current() {
 		return current;
 	},
-	answer(ok: boolean) {
+	answer(ok: boolean | 'alt') {
 		const open = current;
 		current = null;
 		open?.resolve(ok);
@@ -24,7 +26,13 @@ export const dialogs = {
 };
 
 // Eine neue Rückfrage bricht eine noch offene ab.
-export function confirmDialog(options: Options): Promise<boolean> {
+export function confirmDialog(options: Omit<Options, 'altLabel'>): Promise<boolean> {
+	dialogs.answer(false);
+	return new Promise((resolve) => (current = { ...options, resolve: (ok) => resolve(ok === true) }));
+}
+
+// Wie confirmDialog, mit drittem Knopf: true = confirmLabel, 'alt' = altLabel, false = abgebrochen.
+export function choiceDialog(options: Options & { altLabel: string }): Promise<boolean | 'alt'> {
 	dialogs.answer(false);
 	return new Promise((resolve) => (current = { ...options, resolve }));
 }

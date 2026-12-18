@@ -4600,6 +4600,14 @@ export const schema = {
             },
             "args": [
               {
+                "name": "all",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
+                }
+              },
+              {
                 "name": "id",
                 "type": {
                   "kind": "NON_NULL",

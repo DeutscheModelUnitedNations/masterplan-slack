@@ -287,7 +287,7 @@ aufgeteilt (Warnung „überbucht“). Die ursprüngliche Fahrt wird Teil 1, die
 Titel „Titel (1/3)“ … Die Teilfahrten fahren einzeln (Abfahrt, Abhaken, Slack, Verspätung) und
 teilen nur `split_id`: Der Dialog zeigt „Teil 2 von 3“ mit Links, beim Speichern fragt er, ob
 Strecke, Titel, Uhrzeit (um dieselbe Differenz) und weitere Angaben auch für die anderen gelten.
-Löschen nummeriert neu, bleibt eine übrig, ist sie wieder eine normale Fahrt. Slack und „Mein Plan“
+Beim Löschen einer Teilfahrt fragt die App „Alle löschen“ oder „Nur diese“; „Nur diese“ nummeriert neu, bleibt eine übrig, ist sie wieder eine normale Fahrt. Slack und „Mein Plan“
 erwähnen die anderen Fahrzeuge nicht.
 
 **Leerfahrt fehlt** (Planungswarnung): Ein Fahrzeug steht laut Plan, also am Ziel seiner letzten Fahrt

@@ -17,7 +17,7 @@
 	import DayTabs from './DayTabs.svelte';
 	import { PLANNING_KINDS, type Warning } from '$lib/positions';
 	import { todayISO, toISODate } from '$lib/utils/dates';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
+	import { choiceDialog, confirmDialog } from '$lib/utils/dialogs.svelte';
 	import { leavePanel } from '$lib/utils/panel';
 	import { navigate, param, useDay, useOpen } from '$lib/utils/url.svelte';
 	import { client } from '$lib/api/rumbleClient/client';
@@ -220,8 +220,21 @@
 	useOpen(() => items.filter((i) => i.dayId === selectedDayId), () => panel?.item?.id, (item) => openItem(item));
 
 	async function removeItem(id: number) {
-		if (!(await confirmDialog({ title: 'Diesen Programmpunkt löschen?', confirmLabel: 'Löschen', danger: true }))) return;
-		if (!(await act(() => client.mutate.deleteItem({ __args: { id } })))) return;
+		const split = items.find((i) => i.id === id)?.splitId;
+		const parts = split != null ? items.filter((i) => i.splitId === split).length : 1;
+		let all = false;
+		if (parts > 1) {
+			const answer = await choiceDialog({
+				title: 'Aufgeteilte Fahrt löschen',
+				text: `Diese Fahrt ist eine von ${parts} Teilfahrten. Alle ${parts} löschen oder nur diese?`,
+				confirmLabel: `Alle ${parts} löschen`,
+				altLabel: 'Nur diese',
+				danger: true
+			});
+			if (!answer) return;
+			all = answer === true;
+		} else if (!(await confirmDialog({ title: 'Diesen Programmpunkt löschen?', confirmLabel: 'Löschen', danger: true }))) return;
+		if (!(await act(() => client.mutate.deleteItem({ __args: { id, all } })))) return;
 		closeItem();
 		await loadItems();
 	}
