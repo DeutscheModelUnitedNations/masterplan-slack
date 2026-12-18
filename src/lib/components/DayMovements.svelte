@@ -9,7 +9,7 @@
 	import { presentAt, presentOn } from '$lib/presence';
 	import { plannedFrom } from '$lib/positions';
 	import { vehicleLabel, type Location, type Person, type ScheduleItem } from '$lib/types';
-	import { parseMinutes } from '$lib/utils/dates';
+	import { parseMinutes, formatMinutes } from '$lib/utils/dates';
 	import ShuttleCard from './ShuttleCard.svelte';
 
 	let {
@@ -56,7 +56,7 @@
 	const nameOf = $derived(new Map(people.map((p) => [p.id, p.name])));
 	const byName = (a: number, b: number) => (nameOf.get(a) ?? '').localeCompare(nameOf.get(b) ?? '', 'de');
 	const clock = (d: Date) => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-	const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+	const hhmm = formatMinutes;
 	const mins = (s: ScheduleItem) => parseMinutes(s.time);
 
 	const trips = $derived(

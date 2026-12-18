@@ -3,18 +3,12 @@
 // Dialog an, Änderungen für alle zu übernehmen, und die Nummern stimmen nach dem Löschen wieder.
 import { error } from '@sveltejs/kit';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
-import { splitBase, splitTitle, type SplitPart } from '$lib/shuttles';
-import { db, schema, type Executor } from '$api/db/db';
-import { touchItem } from './schedule';
+import { splitBase, type SplitPart } from '$lib/shuttles';
+import { parseMinutes, formatMinutes } from '$lib/utils/dates';
+import { db, schema } from '$api/db/db';
+import { renumberSplit, touchItem } from './schedule';
 
 const { scheduleAssignments, scheduleItems, vehicles } = schema;
-
-// Nummern einer Aufteilung neu vergeben (nach Uhrzeit); bleibt eine Fahrt übrig, ist sie wieder normal.
-export async function renumberSplit(splitId: number, q: Executor = db): Promise<void> {
-	const rows = await q.select({ id: scheduleItems.id, title: scheduleItems.title }).from(scheduleItems).where(eq(scheduleItems.splitId, splitId)).orderBy(sql`${scheduleItems.time} nulls last`, asc(scheduleItems.id));
-	for (const [n, r] of rows.entries())
-		await q.update(scheduleItems).set({ title: splitTitle(r.title, n + 1, rows.length), ...(rows.length === 1 && { splitId: null }) }).where(eq(scheduleItems.id, r.id));
-}
 
 export async function splitTrip(itemId: number, parts: SplitPart[], by: string | null): Promise<number[]> {
 	if (!Array.isArray(parts) || parts.length < 2) error(400, 'Zum Aufteilen braucht es mindestens zwei Fahrzeuge.');
@@ -62,7 +56,13 @@ export async function syncSplit(itemId: number, fields: SplitField[], shift: num
 		const [row] = await tx.select().from(scheduleItems).where(eq(scheduleItems.id, itemId));
 		if (!row?.splitId) error(400, 'Diese Fahrt ist nicht aufgeteilt.');
 		const others = await tx.select().from(scheduleItems).where(and(eq(scheduleItems.splitId, row.splitId), sql`${scheduleItems.id} <> ${itemId}`));
-		const move = (t: string | null) => (t == null ? null : sql`(${t}::time + make_interval(mins => ${shift}))::time`);
+		// Verschieben bleibt am selben Tag: über Mitternacht wird abgelehnt statt still umgebrochen
+		const move = (t: string | null) => {
+			const m = parseMinutes(t);
+			if (m == null) return null;
+			if (m + shift < 0 || m + shift >= 1440) error(400, 'Die Verschiebung ginge bei einer Teilfahrt über Mitternacht. Bitte dort von Hand ändern.');
+			return formatMinutes(m + shift);
+		};
 		for (const o of others) {
 			await tx
 				.update(scheduleItems)

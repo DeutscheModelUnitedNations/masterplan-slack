@@ -8,7 +8,7 @@
 	import { ancestry, type LocationIndex } from '$lib/locations';
 	import { plannedEnd, plannedPosition } from '$lib/positions';
 	import type { ScheduleItem } from '$lib/types';
-	import { parseMinutes } from '$lib/utils/dates';
+	import { parseMinutes, formatMinutes } from '$lib/utils/dates';
 
 	let {
 		value = $bindable(null),
@@ -44,7 +44,7 @@
 	const DAY_END = 1439;
 	const LANE = 46;
 	const THICK = 26;
-	const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+	const hhmm = formatMinutes;
 	const rootOf = (id: number | null) => (id == null ? null : (ancestry(id, index)[0]?.id ?? null));
 
 	const trips = $derived.by(() => {

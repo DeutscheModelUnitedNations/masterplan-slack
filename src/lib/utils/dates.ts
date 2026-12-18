@@ -28,6 +28,9 @@ export function pickInitialDay<T extends { date: string | null }>(days: T[]): T 
 }
 
 // "HH:MM" (auch "9:30") in Minuten seit Mitternacht; null bei leer/ungueltig.
+// Minuten seit Mitternacht → „HH:MM“ (über Mitternacht hinaus wieder ab 00:00)
+export const formatMinutes = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
 export function parseMinutes(t: string | null | undefined): number | null {
 	if (!t) return null;
 	const m = /^(\d{1,2}):(\d{2})/.exec(t.trim());

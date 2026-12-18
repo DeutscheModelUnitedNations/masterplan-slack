@@ -6,7 +6,7 @@ import { can, type Access } from '$lib/permissions';
 import { createSituation, missingTransfer, situation, transferDriver, type DayInput, type Now, type Position, type Warning } from '$lib/positions';
 import { availability } from '$lib/presence';
 import { isShuttle, overlaps, type VehicleTrip } from '$lib/shuttles';
-import { parseMinutes } from '$lib/utils/dates';
+import { parseMinutes, formatMinutes } from '$lib/utils/dates';
 import { drivingRoute } from './routing';
 import type { ScheduleItem } from '$lib/types';
 import { db, schema } from '$api/db/db';
@@ -230,9 +230,8 @@ export async function transferDraft(itemId: number): Promise<TransferDraft> {
 	const lastTrip = input.flatMap((d) => d.items).find((i) => i.id === m.last.id);
 	// Fahrer*in der nächsten Fahrt, dann die der letzten; geprüft wird der Ort zur Abfahrt der Leerfahrt
 	const driver = transferDriver(s, m.idx, [...(m.next.driverIds ?? []), ...(lastTrip?.driverIds ?? [])], m.at, leave, index, noDriving);
-	const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 	const people = driver == null ? [] : [driver];
-	return { dayId: m.day.id, title: 'Leerfahrt', time: hhmm(leave), endTime: m.next.time, fromLocationId: m.at!, locationId: m.next.fromLocationId, vehicleId: m.vehicle.id, personIds: people, driverIds: people };
+	return { dayId: m.day.id, title: 'Leerfahrt', time: formatMinutes(leave), endTime: m.next.time, fromLocationId: m.at!, locationId: m.next.fromLocationId, vehicleId: m.vehicle.id, personIds: people, driverIds: people };
 }
 
 // Wer ist laut Lagebild gerade am Startort des Shuttles? Ohne Ortsnamen, weil alle Eingeteilten das sehen.

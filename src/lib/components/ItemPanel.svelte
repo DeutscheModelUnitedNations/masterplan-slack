@@ -15,7 +15,7 @@
 	import { confirmDialog } from '$lib/utils/dialogs.svelte';
 	import { navigate } from '$lib/utils/url.svelte';
 	import { availability } from '$lib/presence';
-	import { parseMinutes } from '$lib/utils/dates';
+	import { parseMinutes, formatMinutes } from '$lib/utils/dates';
 	import { indexLocations, locationCoords, locationPath, sameOrNested } from '$lib/locations';
 	import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, overlaps, splitBase, vehicleBefore, type ShuttleDetail, type VehicleTrip } from '$lib/shuttles';
 	import { doubleBooked, plannedFrom } from '$lib/positions';
@@ -272,7 +272,7 @@
 		const startMin = parseMinutes(itemTime || null);
 		if (startMin == null || driveMinutes == null) return;
 		const end = Math.min(24 * 60 - 1, Math.ceil((startMin + driveMinutes) / 5) * 5);
-		itemEndTime = `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
+		itemEndTime = formatMinutes(end);
 	}
 
 	// ---- Speichern mit Überschreibschutz ($lib/itemState) ----------------------

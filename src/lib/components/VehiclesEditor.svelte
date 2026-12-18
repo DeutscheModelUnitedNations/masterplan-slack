@@ -6,7 +6,7 @@
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
 	import { overlaps } from '$lib/shuttles';
-	import { parseMinutes } from '$lib/utils/dates';
+	import { parseMinutes, formatMinutes } from '$lib/utils/dates';
 	import { momentLabel, outsideRental, type ScheduleItem, type Vehicle } from '$lib/types';
 	import { confirmDialog } from '$lib/utils/dialogs.svelte';
 
@@ -108,7 +108,7 @@
 		[v.availableFrom && `ab ${momentLabel(v.availableFrom)}`, v.availableUntil && `bis ${momentLabel(v.availableUntil)}`].filter(Boolean).join(', ');
 	const hatch = 'background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--color-base-content) 14%, transparent) 0 2px, transparent 2px 7px)';
 	const without = $derived(shuttles.filter((s) => s.vehicleId == null).length);
-	const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+	const hhmm = formatMinutes;
 </script>
 
 {#snippet label(t: { s: ScheduleItem; start: number; full: boolean; clash: boolean; out: boolean }, seats: number)}

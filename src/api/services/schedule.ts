@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { slackMatch } from '$lib/matching';
 import { timeLabel, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackUser } from '$lib/types';
 import { indexLocations, locationAddress, locationCoords } from '$lib/locations';
-import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, itemLocationLabel, shuttleDetailText, type ShuttleDetail } from '$lib/shuttles';
+import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, itemLocationLabel, shuttleDetailText, splitTitle, type ShuttleDetail } from '$lib/shuttles';
 import { sameState, type ItemConflict, type ItemState } from '$lib/itemState';
 import { parsePlan, planChanges, type PlanRow } from '$lib/planChanges';
 import { db, schema, type Executor } from '$api/db/db';
@@ -233,15 +233,21 @@ export async function updateItem(id: number, dayId: number, input: ItemInput, op
 	});
 }
 
-// wholeSplit: bei einer aufgeteilten Fahrt alle Teilfahrten löschen
+// Nummern einer Aufteilung neu vergeben (nach Uhrzeit); bleibt eine Fahrt übrig, ist sie wieder normal.
+export async function renumberSplit(splitId: number, q: Executor = db): Promise<void> {
+	const rows = await q.select({ id: scheduleItems.id, title: scheduleItems.title }).from(scheduleItems).where(eq(scheduleItems.splitId, splitId)).orderBy(sql`${scheduleItems.time} nulls last`, asc(scheduleItems.id));
+	for (const [n, r] of rows.entries())
+		await q.update(scheduleItems).set({ title: splitTitle(r.title, n + 1, rows.length), ...(rows.length === 1 && { splitId: null }) }).where(eq(scheduleItems.id, r.id));
+}
+
+// wholeSplit: bei einer aufgeteilten Fahrt alle Teilfahrten löschen; sonst die übrigen neu nummerieren
 export async function deleteItem(id: number, wholeSplit = false): Promise<void> {
-	if (wholeSplit) {
-		const [own] = await db.select({ splitId: scheduleItems.splitId }).from(scheduleItems).where(eq(scheduleItems.id, id));
-		if (own?.splitId != null) return void (await db.delete(scheduleItems).where(eq(scheduleItems.splitId, own.splitId)));
-	}
-	const [row] = await db.delete(scheduleItems).where(eq(scheduleItems.id, id)).returning({ splitId: scheduleItems.splitId });
-	// Teilfahrt gelöscht: die übrigen neu nummerieren (dynamisch, sonst Import-Kreis split ↔ schedule)
-	if (row?.splitId != null) await (await import('./split')).renumberSplit(row.splitId);
+	await db.transaction(async (tx) => {
+		const [row] = await tx.delete(scheduleItems).where(eq(scheduleItems.id, id)).returning({ splitId: scheduleItems.splitId });
+		if (row?.splitId == null) return;
+		if (wholeSplit) await tx.delete(scheduleItems).where(eq(scheduleItems.splitId, row.splitId));
+		else await renumberSplit(row.splitId, tx);
+	});
 }
 
 // driver weggelassen: bestehende Markierung bleibt (bzw. neu: keine Fahrer*in).

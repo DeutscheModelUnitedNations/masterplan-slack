@@ -266,6 +266,7 @@ try {
 		check('Mietzeitraum: gültig geht, falsches Format und bis vor ab nicht',
 			!(await upd('2091-03-09T10:00', '2091-03-16T12:00')).errors && !!(await upd('09.03.2091', null)).errors && !!(await upd('2091-03-16T12:00', '2091-03-09T10:00')).errors);
 		check('Fahrzeug: 0 Plätze wird abgelehnt, Leserolle darf nicht ändern', !!(await gql(sh, `mutation($i: Int!) { updateVehicle(id: $i, name: "x", seats: 0) }`, { i: bus })).errors && !!(await gql(r, `mutation($i: Int!) { deleteVehicle(id: $i) }`, { i: bus })).errors);
+		const { createDay: day2Split } = await must(admin, `mutation($e: Int!) { createDay(eventId: $e, label: "Check-Split-Tag") { id } }`, { e: dmun.id });
 		const { createEvent: other } = await must(admin, `mutation { createEvent(project: "munbw", year: 2091, kind: "vbt") { id } }`);
 		created.events.push(other.id);
 		const { createVehicle: foreign } = await must(admin, `mutation($e: Int!) { createVehicle(eventId: $e, name: "Fremd", seats: 3) }`, { e: other.id });
@@ -274,6 +275,25 @@ try {
 		check('Aufteilen: Leserolle darf nicht', !!(await gql(r, `mutation($i: Int!) { splitTrip(itemId: $i, parts: []) }`, { i: itemId })).errors);
 		check('Übernehmen: Leserolle darf nicht', !!(await gql(r, `mutation($i: Int!) { syncSplit(itemId: $i, fields: ["title"], shift: 0) }`, { i: itemId })).errors);
 		check('Leerfahrt-Entwurf: Leserolle darf nicht', !!(await gql(r, `query($i: Int!) { transferDraft(itemId: $i) }`, { i: itemId })).errors);
+		// Aufteilen auf zwei Fahrzeuge; Übernehmen der Uhrzeit nicht über Mitternacht; Löschen nummeriert neu
+		{
+			const { createPerson: p2 } = await must(admin, `mutation($e: Int!) { createPerson(eventId: $e, name: "Check Füllperson 2") { id } }`, { e: dmun.id });
+			const [trip] = (
+				await must(admin, `mutation($d: [Int!]!, $a: Int!, $b: Int!, $v: Int!) { createItem(dayIds: $d, people: [{ id: $a }, { id: $b }], title: "Check-Split", time: "23:30", fromLocationId: ${locYear.id}, locationId: ${locEvent.id}, vehicleId: $v) }`, {
+					d: [day2Split.id], a: pFill.id, b: p2.id, v: bus
+				})
+			).createItem;
+			const parts = [{ vehicleId: bus, personIds: [pFill.id], driverIds: [] }, { vehicleId: byPlanner, personIds: [p2.id], driverIds: [] }];
+			const ids = (await must(admin, `mutation($i: Int!, $p: JSON!) { splitTrip(itemId: $i, parts: $p) }`, { i: trip, p: parts })).splitTrip as number[];
+			const titles = async () => ((await must(admin, `query($d: Int!) { items(dayId: $d) { id title time splitId } }`, { d: day2Split.id })).items as { id: number; title: string; time: string; splitId: number | null }[]).sort((a, b) => a.id - b.id);
+			check('Aufteilen: zwei nummerierte Teilfahrten', JSON.stringify((await titles()).map((i) => i.title)) === '["Check-Split (1/2)","Check-Split (2/2)"]', await titles());
+			const sync = (shift: number) => gql(admin, `mutation($i: Int!, $s: Int!) { syncSplit(itemId: $i, fields: ["time"], shift: $s) }`, { i: ids[0], s: shift });
+			check('Übernehmen: über Mitternacht wird abgelehnt, sonst verschoben', !!(await sync(60)).errors && !(await sync(-30)).errors && (await titles())[1].time.startsWith('23:00'), await titles());
+			await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: ids[1] });
+			const left = await titles();
+			check('Teilfahrt löschen: übrige ohne Nummer und nicht mehr aufgeteilt', left.length === 1 && left[0].title === 'Check-Split' && left[0].splitId === null, left);
+			await must(admin, `mutation($p: Int!) { deletePerson(id: $p) }`, { p: p2.id });
+		}
 		check('Fahrzeug löschen geht', !(await gql(sh, `mutation($i: Int!) { deleteVehicle(id: $i) }`, { i: bus })).errors);
 	}
 

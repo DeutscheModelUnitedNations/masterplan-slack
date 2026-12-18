@@ -5,13 +5,13 @@
 <script lang="ts">
 	import { daySegments, presencesLabel } from '$lib/presence';
 	import type { Person, ScheduleDay } from '$lib/types';
-	import { formatDayShort } from '$lib/utils/dates';
+	import { formatDayShort, formatMinutes } from '$lib/utils/dates';
 
 	let { people, days, onOpen }: { people: Person[]; days: ScheduleDay[]; onOpen?: (p: Person) => void } = $props();
 
 	const dated = $derived(days.filter((d): d is ScheduleDay & { date: string } => d.date != null));
 	const pct = (m: number) => `${(m / 1440) * 100}%`;
-	const hhmm = (m: number) => (m === 1440 ? '24:00' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+	const hhmm = (m: number) => (m === 1440 ? '24:00' : formatMinutes(m));
 	// Person -> Tag -> Abschnitte
 	const segments = $derived(new Map(people.map((p) => [p.id, dated.map((d) => daySegments(p.presences, d.date))])));
 	// Je Tag und Stunde: wer mindestens einen Teil der Stunde da ist
