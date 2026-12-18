@@ -1,2 +1,0 @@
-CREATE TYPE "shuttle_detail" AS ENUM('line', 'driver', 'roles', 'all');--> statement-breakpoint
-ALTER TABLE "schedule_items" ADD COLUMN "shuttle_detail" "shuttle_detail" DEFAULT 'all'::"shuttle_detail" NOT NULL;

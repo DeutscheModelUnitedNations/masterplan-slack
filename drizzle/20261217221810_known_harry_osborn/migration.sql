@@ -1,1 +1,0 @@
-ALTER TABLE "people" ADD COLUMN "presences" jsonb DEFAULT '[]' NOT NULL;

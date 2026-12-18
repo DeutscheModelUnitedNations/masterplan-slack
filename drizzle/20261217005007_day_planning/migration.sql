@@ -1,1 +1,0 @@
-ALTER TABLE "schedule_days" ADD COLUMN "planning" boolean DEFAULT false NOT NULL;
