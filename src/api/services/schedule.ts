@@ -340,7 +340,8 @@ export async function updateItem(
 			entityId: id,
 			text: await describeItem(before, (await itemSnapshot(id, tx))!, tx),
 			by: opts.by,
-			eventId: row.eventId
+			eventId: row.eventId,
+			before
 		});
 		return null;
 	});
@@ -424,36 +425,41 @@ export async function setAssignment(
 
 const shownTitle = (i: ScheduleItem) => (i.info ? `Hinweis: ${i.title}` : i.title);
 
-function formatMessageBody(
-	items: ScheduleItem[],
-	people: Person[],
-	showTeamColumn: boolean,
-	personId: number
-): string {
+// Ein Block je Punkt, wie Slack ihn lesbar zeigt (keine Tabelle: Tabs werden dort keine Spalten):
+// Zeit fett, Titel; darunter nur, was es gibt - Ort und bei Team-Info wer noch dabei ist.
+// Darüber eine Zeile Überblick: erster Termin und Fahrten am Steuer.
+function formatMessageBody(items: ScheduleItem[], people: Person[], personId: number): string {
 	const peopleById = new Map(people.map((p) => [p.id, p.name]));
-	const title = (item: ScheduleItem) => {
+	const blocks = items.map((item) => {
 		const extra = isShuttle(item)
 			? shuttleDetailText(item, personId, item.shuttleDetail, (id) => peopleById.get(id))
 			: '';
-		return extra ? `${item.title || 'Shuttle'} (${extra})` : shownTitle(item) || '-';
-	};
-	const header = ['Uhrzeit', 'Programmpunkt', 'Ort', ...(showTeamColumn ? ['Team'] : [])];
-	const rows = items.map((item) => {
-		const team =
-			showTeamColumn && item.teamInfo
-				? `(${item.personIds
-						.map((id) => peopleById.get(id))
-						.filter(Boolean)
-						.join(',')})`
-				: '';
+		const title = extra ? `${item.title || 'Shuttle'} (${extra})` : shownTitle(item);
+		const time = timeLabel(item);
+		const team = item.teamInfo
+			? item.personIds
+					.filter((id) => id !== personId)
+					.map((id) => peopleById.get(id))
+					.filter(Boolean)
+					.join(', ')
+			: '';
 		return [
-			timeLabel(item) || '-',
-			title(item),
-			item.locationLabel || '-',
-			...(showTeamColumn ? [team] : [])
-		];
+			[time && `*${time}*`, title].filter(Boolean).join('  '),
+			item.locationLabel && `      📍 ${item.locationLabel}`,
+			team && `      👥 ${team}`
+		]
+			.filter(Boolean)
+			.join('\n');
 	});
-	return [header.join('\t'), ...rows.map((r) => r.join('\t'))].join('\n');
+	const first = items.find((i) => i.time && !i.info);
+	const driving = items.filter((i) => isShuttle(i) && i.driverIds.includes(personId)).length;
+	const summary = [
+		first && `Erster Termin ${first.time}`,
+		driving && `${driving} ${driving === 1 ? 'Fahrt' : 'Fahrten'} am Steuer`
+	]
+		.filter(Boolean)
+		.join(' · ');
+	return [summary && `${summary}\n`, ...blocks].filter(Boolean).join('\n');
 }
 
 function formatDateDE(iso: string): string {
@@ -522,7 +528,6 @@ export async function buildMessagesForDay(
 ): Promise<MessageEntry[]> {
 	const day = await getDay(dayId);
 	const [items, people] = await Promise.all([listItems([dayId]), listPeople(day.eventId)]);
-	const showTeamColumn = items.some((i) => i.teamInfo);
 
 	const nameOf = new Map(people.map((p) => [p.id, p.name]));
 	const sent = changesSince
@@ -558,9 +563,7 @@ export async function buildMessagesForDay(
 			// Unsichere Treffer erst nach Prüfung: sonst geht der Plan womöglich an jemand anderen.
 			include: !!match.user && match.quality === 'good',
 			messageHead: agendaHead(person.name, day, !!before),
-			messageBody: before
-				? changes
-				: formatMessageBody(relevantItems, people, showTeamColumn, person.id)
+			messageBody: before ? changes : formatMessageBody(relevantItems, people, person.id)
 		} satisfies MessageEntry;
 	});
 }
