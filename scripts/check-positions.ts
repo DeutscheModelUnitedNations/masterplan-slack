@@ -160,7 +160,7 @@ assert.deepEqual(grouped.map((g) => [g.keys.length, g.parts.map((x) => (typeof x
 	const m = missingTransfer(vd, index, 61);
 	assert.equal(m?.at, 2, 'steht im Landtag');
 	const w = situation(vd, 201, people, index, now, 10).warnings.filter((x) => x.kind === 'vehicle_away');
-	assert.ok(w.length === 1 && w[0].itemId === 61 && w[0].text.includes('Landtag') && w[0].text.includes('am 01.01.'), JSON.stringify(w));
+	assert.ok(w.length === 1 && w[0].itemId === 61 && w[0].locationId === 2 && w[0].text.includes('Landtag') && w[0].text.includes('am 01.01.'), JSON.stringify(w));
 	const s2 = createSituation(vd, index);
 	assert.equal(transferDriver(s2, 1, [11, 10], 2, 8 * 60 + 30, index), 10, 'nächste Fahrer*in ist in der Mensa, die letzte im Landtag');
 	assert.equal(transferDriver(s2, 1, [11, 10], 2, 8 * 60 + 30, index, new Set([10])), null, 'kann/will nicht fahren');

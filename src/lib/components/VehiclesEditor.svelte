@@ -27,14 +27,12 @@
 		canEdit: boolean;
 		onChange: () => void;
 		onEditItem?: (item: ScheduleItem) => void;
-		// Warnungen „Leerfahrt fehlt“ (Schlüssel vehicle_away:<Fahrt>:<Fahrzeug>:…), Knopf nur mit onTransfer
-		transfers?: { key: string; text: string }[];
-		onTransfer?: (key: string) => void;
+		// Warnungen „Leerfahrt fehlt“ je Fahrt (at: wo das Fahrzeug steht), Knopf nur mit onTransfer
+		transfers?: { itemId: number; text: string; at: string | null }[];
+		onTransfer?: (itemId: number) => void;
 	} = $props();
-	// Je Fahrt die fehlende Leerfahrt davor, mit Standort aus dem Warnungstext
-	const missing = $derived(
-		new Map(transfers.map((w) => [Number(w.key.split(':')[1]), { key: w.key, at: /steht laut Plan in (.+?) \(/.exec(w.text)?.[1] ?? null, text: w.text }]))
-	);
+	// Je Fahrt die fehlende Leerfahrt davor
+	const missing = $derived(new Map(transfers.map((w) => [w.itemId, w])));
 
 	let list = $state<Vehicle[]>([]);
 	let editing = $state(false);
@@ -183,7 +181,7 @@
 								{#if gap}
 									<li class="text-caution flex flex-wrap items-center gap-x-2" title={gap.text}>
 										<span><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Leerfahrt fehlt{gap.at ? `: steht in ${gap.at}` : ''}</span>
-										{#if onTransfer}<button type="button" class="btn btn-outline btn-xs" onclick={() => onTransfer(gap.key)}>Leerfahrt anlegen</button>{/if}
+										{#if onTransfer}<button type="button" class="btn btn-outline btn-xs" onclick={() => onTransfer(gap.itemId)}>Leerfahrt anlegen</button>{/if}
 									</li>
 								{/if}
 								<li class={bad ? 'text-error' : ''}>

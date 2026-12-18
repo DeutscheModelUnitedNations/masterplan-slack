@@ -299,9 +299,9 @@
 	// Schlüssel „vehicle_away:<Fahrt>:…“: Leerfahrt davor anlegen, dann neu laden
 	// „Leerfahrt anlegen“: neuer Punkt, vom Server vorausgefüllt; gespeichert wird erst im Dialog
 	let transfer = $state<Partial<ScheduleItem> | null>(null);
-	async function addTransfer(key: string) {
+	async function addTransfer(itemId: number) {
 		let draft: Partial<ScheduleItem> | null = null;
-		if (!(await act(async () => (draft = (await client.query.transferDraft({ __args: { itemId: Number(key.split(':')[1]) } } as never)) as unknown as Partial<ScheduleItem>))) || !draft) return;
+		if (!(await act(async () => (draft = (await client.query.transferDraft({ __args: { itemId: itemId } } as never)) as unknown as Partial<ScheduleItem>))) || !draft) return;
 		if (!(await leavePanel())) return;
 		editing = null;
 		transfer = draft;
@@ -323,7 +323,7 @@
 			{/each}
 		</span>
 		{#if w.kind === 'vehicle_away' && canEditSchedule}
-			<button class="btn btn-outline btn-xs shrink-0" onclick={() => addTransfer(w.keys[0])}>Leerfahrt anlegen</button>
+			<button class="btn btn-outline btn-xs shrink-0" onclick={() => addTransfer(w.itemId)}>Leerfahrt anlegen</button>
 		{/if}
 		{#if canEdit}
 			<button class="btn btn-ghost btn-xs btn-square" onclick={() => mute(w.keys, true)} title="Stummschalten" aria-label="Diese Warnung stummschalten">
@@ -395,7 +395,7 @@
 				{canEdit}
 				onChange={load}
 				onEditItem={canEditSchedule ? (item) => edit(item) : undefined}
-				transfers={lage.warnings.filter((w) => w.kind === 'vehicle_away' && !w.muted)}
+				transfers={lage.warnings.filter((w) => w.kind === 'vehicle_away' && !w.muted).map((w) => ({ itemId: w.itemId, text: w.text, at: w.locationId != null ? (index.get(w.locationId)?.name ?? null) : null }))}
 				onTransfer={canEditSchedule ? addTransfer : undefined}
 			/>
 		{:else if mode === 'startorte'}

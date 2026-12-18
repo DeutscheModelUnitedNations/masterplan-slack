@@ -43,24 +43,26 @@ export interface Warning {
 	// Doppelbelegung: alle Betroffenen (personId ist dann null)
 	personIds?: number[];
 	itemId: number;
+	// „Leerfahrt fehlt“: wo das Fahrzeug laut Plan steht
+	locationId?: number;
 	text: string;
 	parts: WarningPart[];
 }
 
 // Gleiche Ursache bei mehreren Personen = eine Zeile. Der Text nennt die Person nur am Anfang, der Rest
 // ist dann wortgleich.
-export function groupWarnings<T extends Warning>(warnings: T[]): { kind: WarningKind; keys: string[]; parts: WarningPart[] }[] {
-	const groups = new Map<string, { kind: WarningKind; keys: string[]; who: WarningPart[]; rest: WarningPart[] }>();
+export function groupWarnings<T extends Warning>(warnings: T[]): { kind: WarningKind; keys: string[]; itemId: number; parts: WarningPart[] }[] {
+	const groups = new Map<string, { kind: WarningKind; keys: string[]; itemId: number; who: WarningPart[]; rest: WarningPart[] }>();
 	for (const w of warnings) {
 		const who = w.personId != null ? w.parts[0] : null;
 		const rest = who ? w.parts.slice(1) : w.parts;
 		const id = who ? JSON.stringify([w.kind, rest]) : w.key;
-		const g = groups.get(id) ?? { kind: w.kind, keys: [] as string[], who: [] as WarningPart[], rest };
+		const g = groups.get(id) ?? { kind: w.kind, keys: [] as string[], itemId: w.itemId, who: [] as WarningPart[], rest };
 		g.keys.push(w.key);
 		if (who) g.who.push(...(g.who.length ? [', '] : []), who);
 		groups.set(id, g);
 	}
-	return [...groups.values()].map((g) => ({ kind: g.kind, keys: g.keys, parts: [...g.who, ...g.rest] }));
+	return [...groups.values()].map((g) => ({ kind: g.kind, keys: g.keys, itemId: g.itemId, parts: [...g.who, ...g.rest] }));
 }
 
 // Text und Teile aus einer Folge von Teilen.
@@ -346,6 +348,7 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 			kind: 'vehicle_away',
 			personId: null,
 			itemId: sh.id,
+			locationId: m.at!,
 			...say(`Leerfahrt fehlt: ${m.vehicle.name} steht laut Plan in ${path(m.at)} (nach „${m.last.title}“${m.last.date === day.date ? '' : ` am ${m.last.date.slice(8)}.${m.last.date.slice(5, 7)}.`}), Shuttle `, trip(sh), ` startet in ${path(sh.fromLocationId)}.`)
 		});
 	}
