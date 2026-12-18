@@ -48,6 +48,7 @@ const app: Handle = async ({ event, resolve }) => {
 		pathname.startsWith('/auth/') ||
 		pathname === '/login' ||
 		pathname === '/logout' ||
+		pathname === '/healthz' ||
 		pathname.startsWith(SLACK) ||
 		pathname.startsWith(CALENDAR) ||
 		isMcpOpen(pathname);
