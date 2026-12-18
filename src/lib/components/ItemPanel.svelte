@@ -76,13 +76,31 @@
 	});
 	let vehicleTrips = $state<VehicleTrip[]>([]);
 	// Je Fahrzeug: zeitgleich anders verplant? Laut Plan woanders als am Start dieser Fahrt?
-	function vehicleNote(id: number): { busy: VehicleTrip | null; at: number | null } {
+	// atStart: laut Plan am Start dieser Fahrt (nicht nur „unbekannt“)
+	function vehicleNote(id: number): { busy: VehicleTrip | null; at: number | null; atStart: boolean } {
 		const date = day?.date;
-		if (!date) return { busy: null, at: null };
+		if (!date) return { busy: null, at: null, atStart: false };
 		const { busy, last } = vehicleBefore(vehicleTrips, id, { id: item?.id ?? null, date, time: itemTime || null, endTime: itemEndTime || null });
-		const at = last?.locationId != null && itemFromLocationId != null && !sameOrNested(last.locationId, itemFromLocationId, locationIndex) ? last.locationId : null;
-		return { busy, at };
+		const known = last?.locationId != null && itemFromLocationId != null;
+		const here = known && sameOrNested(last!.locationId!, itemFromLocationId!, locationIndex);
+		return { busy, at: known && !here ? last!.locationId : null, atStart: here };
 	}
+	// Vorschlag: frei, nicht woanders, genug Plätze; am Start bekannt vor unbekannt, dann das kleinste passende
+	const suggestion = $derived.by(() => {
+		if (!itemShuttle || !itemTime || !day?.date) return null;
+		const fits = vehicles
+			.map((v) => ({ v, n: vehicleNote(v.id) }))
+			.filter(({ v, n }) => !n.busy && n.at == null && v.seats >= itemPersonIds.size)
+			.sort((a, b) => Number(b.n.atStart) - Number(a.n.atStart) || a.v.seats - b.v.seats);
+		const best = fits[0];
+		if (!best || best.v.id === itemVehicleId) return null;
+		// Nur zeigen, wenn noch keins gewählt ist oder das gewählte ein Problem hat
+		if (vehicle) {
+			const n = vehicleNote(vehicle.id);
+			if (!n.busy && n.at == null && itemPersonIds.size <= vehicle.seats) return null;
+		}
+		return best;
+	});
 	const span = (t: VehicleTrip) => (t.endTime ? `${t.time}–${t.endTime}` : `ab ${t.time}`);
 	const placeName = (id: number) => locationIndex.get(id)?.name ?? '?';
 	function vehicleHint(id: number): string {
@@ -439,6 +457,13 @@
 			{/if}
 			{#if vehicle && itemPersonIds.size > vehicle.seats}
 				<span class="text-caution text-sm" role="status"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Überbucht: {itemPersonIds.size} Personen, {vehicle.seats} Plätze.</span>
+			{/if}
+			{#if suggestion && !newVehicle}
+				{@const { v, n } = suggestion}
+				<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+					<span><i class="fa-solid fa-lightbulb text-primary mr-1" aria-hidden="true"></i>Vorschlag: <strong>{v.name}</strong>, frei{n.atStart && itemFromLocationId != null ? `, steht in ${placeName(itemFromLocationId)}` : ''}, {v.seats} Plätze</span>
+					<button type="button" class="btn btn-outline btn-xs" aria-label="{v.name} übernehmen" onclick={() => (itemVehicleId = v.id)}>Übernehmen</button>
+				</p>
 			{/if}
 		</div>
 	{/if}

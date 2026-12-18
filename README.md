@@ -270,7 +270,9 @@ dort legt sie an, ändert und löscht, wer `shuttles.edit` hat. Im Programmpunkt
 das Fahrzeug oder legt über „+ Neues Fahrzeug“ gleich eins an (auch mit `schedule.edit`); es steht
 dann in der Fahrt und in der Slack-Nachricht. Die Fahrzeugauswahl im Programmpunkt zeigt je Fahrzeug, ob es
 zur gleichen Zeit schon verplant ist und ob es laut Plan woanders steht als am Start der Fahrt (Ziel
-seiner letzten Fahrt davor, auch vom Vortag; Fahrten ohne Uhrzeit zählen nicht). Warnungen: **überbucht** (mehr Eingeteilte als Plätze,
+seiner letzten Fahrt davor, auch vom Vortag; Fahrten ohne Uhrzeit zählen nicht). Ist keins gewählt oder hat das
+gewählte ein Problem, steht darunter ein **Vorschlag** (frei, nicht woanders, genug Plätze; am Start
+vor unbekanntem Standort, dann das kleinste) mit „Übernehmen“; gesetzt wird nichts automatisch. Warnungen: **überbucht** (mehr Eingeteilte als Plätze,
 Fahrer\*innen mitgezählt, „nicht mitgefahren“ nicht), **doppelt belegt** (zwei Fahrten zur gleichen
 Zeit), und am Steuer sitzt jemand mit **„Kann/Will nicht fahren“** (Schalter an der Person).
 
