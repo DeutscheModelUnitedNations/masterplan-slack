@@ -112,6 +112,7 @@ export function planSplit(
 	opts: { drivers?: number[]; lastDrivers?: Map<number, number[]>; noDriving?: Set<number>; groups?: { id: number; personIds: number[] }[] } = {}
 ): SplitPart[] {
 	const parts = vehicles.map((v) => ({ v, personIds: [] as number[], driverIds: [] as number[] }));
+	if (!parts.length) return [];
 	const placed = new Set<number>();
 	const canDrive = (p: number) => personIds.includes(p) && !placed.has(p) && !opts.noDriving?.has(p);
 	for (const part of parts) {

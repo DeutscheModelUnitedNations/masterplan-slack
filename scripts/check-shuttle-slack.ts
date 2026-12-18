@@ -110,6 +110,7 @@ assert.equal(splitBase('Shuttle (C) (1/2)'), 'Shuttle (C)');
 	assert.ok([2, 3, 4, 5].every((p) => where(p) === where(2)) && [6, 7, 8].every((p) => where(p) === where(6)), JSON.stringify(parts));
 	assert.deepEqual(parts.map((p) => p.personIds.length).sort(), [5, 5]);
 	assert.equal(new Set(parts.flatMap((p) => p.personIds)).size, 10, 'alle genau einmal');
+	assert.deepEqual(planSplit(ids, [], { groups }), [], 'noch kein Fahrzeug gewählt');
 	const over = planSplit(ids, [{ id: 1, seats: 3 }, { id: 2, seats: 4 }]);
 	assert.equal(over.reduce((n, p) => n + p.personIds.length, 0), 10, 'zu wenig Plätze: trotzdem alle verteilt');
 }
