@@ -4,69 +4,8 @@
 // meldet sich über den Mock-OIDC als verschiedene Nutzer:innen an und räumt danach wieder auf.
 // Keine echten Daten nötig, keine werden gelesen.
 
-const BASE = process.argv[2] ?? 'http://localhost:8888';
-const ADMIN = (process.env.ADMIN_EMAILS ?? '').split(',')[0]?.trim();
-if (!ADMIN) throw new Error('ADMIN_EMAILS fehlt (z.B. --env-file=.env.oidc)');
+import { ADMIN, BASE, check, failed, gql, login, must, request, type Session } from './devSession.ts';
 
-type Session = { cookies: Map<string, string> };
-type Result = { data?: Record<string, any>; errors?: { message: string }[] };
-
-async function request(s: Session, url: string, init: RequestInit = {}): Promise<Response> {
-	const headers = new Headers(init.headers);
-	headers.set('cookie', [...s.cookies].map(([k, v]) => `${k}=${v}`).join('; '));
-	const res = await fetch(url, { ...init, headers, redirect: 'manual' });
-	for (const c of res.headers.getSetCookie()) {
-		const [pair] = c.split(';');
-		const i = pair.indexOf('=');
-		s.cookies.set(pair.slice(0, i), pair.slice(i + 1));
-	}
-	return res;
-}
-
-// Login wie im Browser: App -> /login -> Mock-Anmeldeseite (Formular) -> Callback -> App.
-async function login(email: string): Promise<Session> {
-	const s: Session = { cookies: new Map() };
-	let url = `${BASE}/ablauf`;
-	for (let i = 0; i < 10; i++) {
-		const isMockLogin = url.includes('/authorize');
-		const res = isMockLogin
-			? await request(s, url, {
-					method: 'POST',
-					headers: { 'content-type': 'application/x-www-form-urlencoded' },
-					body: new URLSearchParams({ username: email, claims: JSON.stringify({ email, email_verified: true }) })
-				})
-			: await request(s, url);
-		const next = res.headers.get('location');
-		if (!next) {
-			if (res.status !== 200) throw new Error(`Login für ${email} endete mit ${res.status} bei ${url}`);
-			return s;
-		}
-		url = new URL(next, url).toString();
-	}
-	throw new Error(`Login für ${email}: zu viele Weiterleitungen`);
-}
-
-async function gql(s: Session, query: string, variables: Record<string, unknown> = {}): Promise<Result> {
-	const res = await request(s, `${BASE}/api/graphql`, {
-		method: 'POST',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ query, variables })
-	});
-	return res.json();
-}
-
-// Für Aufbau und Aufräumen: Fehler hier sind ein Problem des Checks, nicht der Regeln.
-async function must(s: Session, query: string, variables: Record<string, unknown> = {}) {
-	const r = await gql(s, query, variables);
-	if (r.errors) throw new Error(`${query.trim().split('\n')[0]}: ${r.errors[0].message}`);
-	return r.data!;
-}
-
-let failures = 0;
-function check(name: string, ok: boolean, detail?: unknown) {
-	console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok || detail === undefined ? '' : `  -> ${JSON.stringify(detail)}`}`);
-	if (!ok) failures++;
-}
 const ids = (rows: { id: number }[] | undefined) => (rows ?? []).map((r) => r.id).sort((a, b) => a - b);
 
 const admin = await login(ADMIN);
@@ -446,5 +385,5 @@ try {
 	for (const id of created.roles) await gql(admin, `mutation($id: Int!) { deleteRole(id: $id) }`, { id });
 }
 
-console.log(failures ? `\n${failures} Prüfung(en) fehlgeschlagen` : '\nalle Prüfungen ok');
-process.exit(failures ? 1 : 0);
+console.log(failed() ? `\n${failed()} Prüfung(en) fehlgeschlagen` : '\nalle Prüfungen ok');
+process.exit(failed() ? 1 : 0);

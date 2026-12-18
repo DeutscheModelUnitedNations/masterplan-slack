@@ -382,3 +382,51 @@ export const roleAssignments = snakeCase.table(
 		lowercase('role_assignments_email_lowercase', t.email)
 	]
 );
+
+// KI-Assistenten (MCP, siehe src/api/mcp/): TMK-Bot ist für sie selbst der OAuth-Server. Clients
+// registrieren sich selbst (RFC 7591) und haben kein Geheimnis; die Anmeldung läuft über PKCE.
+export const mcpClients = snakeCase.table('mcp_clients', {
+	id: text().primaryKey(),
+	name: text().notNull(),
+	redirectUris: text().array().notNull(),
+	createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+});
+
+// Eine Verbindung = eine Zustimmung einer Person für einen Client. Gespeichert ist nur der Hash des
+// Refresh-Tokens; Widerrufen löscht die Zeile, und jeder Aufruf prüft, ob sie noch da ist.
+export const mcpGrants = snakeCase.table(
+	'mcp_grants',
+	{
+		id: id(),
+		clientId: text()
+			.notNull()
+			.references(() => mcpClients.id, { onDelete: 'cascade' }),
+		email: text().notNull(),
+		refreshHash: text().notNull().unique(),
+		createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+		lastUsedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+		expiresAt: timestamp({ withTimezone: true }).notNull()
+	},
+	(t) => [index('mcp_grants_email').on(t.email), lowercase('mcp_grants_email_lowercase', t.email)]
+);
+
+// Protokoll jedes Aufrufs, je Jahrgang (lesen: eigene Aufrufe mit ai.use, alle mit ai.log). Die
+// Argumente enthalten keine Personendaten - die Tools nehmen keine an.
+export const mcpCalls = snakeCase.table(
+	'mcp_calls',
+	{
+		id: id(),
+		editionId: integer()
+			.notNull()
+			.references(() => editions.id, { onDelete: 'cascade' }),
+		eventId: integer(),
+		email: text().notNull(),
+		client: text().notNull(),
+		tool: text().notNull(),
+		arguments: jsonb().$type<Record<string, unknown>>().notNull(),
+		outcome: text().$type<'ok' | 'refused' | 'error'>().notNull(),
+		message: text(),
+		at: timestamp({ withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('mcp_calls_edition_at').on(t.editionId, t.at)]
+);

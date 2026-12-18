@@ -53,7 +53,15 @@ export const PERMISSION_GROUPS = [
 			{ id: 'shuttles.edit', label: 'Startorte setzen, alle Shuttles abhaken, Warnungen stummschalten' }
 		]
 	},
-	{ label: 'Rollen', permissions: [{ id: 'roles.manage', label: 'Rollen und Zuweisungen verwalten' }] }
+	{ label: 'Rollen', permissions: [{ id: 'roles.manage', label: 'Rollen und Zuweisungen verwalten' }] },
+	{
+		// Schaltet nur den Zugang frei; was der Assistent sieht und ändert, regeln die übrigen Rechte.
+		label: 'KI-Assistent',
+		permissions: [
+			{ id: 'ai.use', label: 'nutzen' },
+			{ id: 'ai.log', label: 'Protokoll ansehen' }
+		]
+	}
 ] as const;
 
 export type Permission = (typeof PERMISSION_GROUPS)[number]['permissions'][number]['id'];
@@ -120,4 +128,16 @@ export interface RoleAssignment {
 	roleId: number;
 	// Jahrgang, null = für alle Veranstaltungen
 	editionId: number | null;
+}
+
+// Für den KI-Assistenten: dieselben Rechte, aber nur in diesen Veranstaltungen (einem Jahrgang).
+// Globale Rechte und Global Admin werden auf genau diese Veranstaltungen heruntergebrochen, damit
+// Regeln und Guards nichts außerhalb erreichen.
+export function narrowAccess(access: Access, eventIds: number[]): Access {
+	const byEvent: Record<number, Permission[]> = {};
+	for (const id of eventIds) {
+		const perms = access.globalAdmin ? PERMISSIONS : [...new Set([...access.global, ...(access.byEvent[id] ?? [])])];
+		if (perms.length) byEvent[id] = perms;
+	}
+	return { globalAdmin: false, global: [], byEvent };
 }

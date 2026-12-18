@@ -9,16 +9,19 @@
         "@auth/sveltekit": "^1.11.3",
         "@deutschemodelunitednations/corporate-identity": "^2.1.0",
         "@m1212e/rumble": "0.35.0",
+        "@modelcontextprotocol/server": "2.4.0",
         "@slack/web-api": "^7.11.0",
         "@urql/core": "^6.0.3",
         "drizzle-orm": "1.0.0-rc.5",
         "exceljs": "^4.4.0",
         "graphql": "^17.1.0",
         "graphql-yoga": "^6.1.0",
+        "jose": "^6",
         "maplibre-gl": "^6.19.0",
         "pg": "^8.23.1",
         "svelte-maplibre": "^2.0.1",
         "svelte-sonner": "^1.2.3",
+        "zod": "^4",
       },
       "devDependencies": {
         "@sveltejs/adapter-node": "^5.5.7",
@@ -177,6 +180,10 @@
     "@maplibre/mlt": ["@maplibre/mlt@1.4.0", "", { "dependencies": { "@mapbox/point-geometry": "^1.1.0" } }, "sha512-kDjapA8mGAkSAAZr+ZF875w38PdJg7xS79oEADD7S/QdXELmd4hNHgZR/o5WRkWLBgWjKHJdHj/yRyYmU9Inbg=="],
 
     "@maplibre/vt-pbf": ["@maplibre/vt-pbf@4.3.3", "", { "dependencies": { "@mapbox/point-geometry": "^1.1.0", "@types/geojson": "^7946.0.16", "pbf": "^5.1.2" } }, "sha512-dEe5XUd64RQbxNxy2OzIkJnwNDWjVmSXjCd0A7zLirm7QJ/WWbmtDFIkfsiM4yt1cplqzG6oSivRYeWx1SM1yg=="],
+
+    "@modelcontextprotocol/core": ["@modelcontextprotocol/core@2.4.0", "", { "dependencies": { "zod": "^4.2.0" } }, "sha512-z8QBKqdfXLPzkLQuG4xp8hrVEMm1PZ1IgxMN2sMbJiFiAKOWXnAzogXn2W4aqIBlP1ea6U5yiqVquvUNM1Cj6Q=="],
+
+    "@modelcontextprotocol/server": ["@modelcontextprotocol/server@2.4.0", "", { "dependencies": { "@modelcontextprotocol/core": "2.4.0", "zod": "^4.2.0" } }, "sha512-rgR9yxSaAJ+bcsi/XroT/S2AfPiIWloXAnrdfYSCms9ivVju0ishu/wW0J21Ho6+ZOR1r7RyeRbjiRuF87ix5Q=="],
 
     "@napi-rs/lzma-linux-x64-gnu": ["@napi-rs/lzma-linux-x64-gnu@1.5.1", "", { "os": "linux", "cpu": "x64" }, "sha512-oTXEIha4SsuXdTA4Iyskj0kpdx2yVXdhd75c2v3xGrHFfVMsbhTPZU/nMPL4sWKo4pBHm3aucLaqGlF696dTyQ=="],
 

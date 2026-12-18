@@ -1,0 +1,183 @@
+// Prüft den MCP-Server (/mcp) und seine Anmeldung gegen den laufenden Dev-Server (bun run dev:oidc):
+//   bun --env-file=.env.oidc scripts/check-mcp.ts [http://localhost:8888]
+// Legt eigene Testdaten im Jahrgang 2092 an und räumt danach auf. Braucht MCP_SECRET (.env.oidc).
+import { createHash, randomBytes } from 'node:crypto';
+import { ADMIN, BASE, check, failed, gql, login, must, request, type Session } from './devSession.ts';
+
+const REDIRECT = 'http://localhost:9/callback';
+
+const admin = await login(ADMIN);
+const created = { events: [] as number[], roles: [] as number[] };
+
+async function json(res: Response) {
+	return res.json().catch(() => null);
+}
+
+async function register(redirect_uris: string[]) {
+	const res = await fetch(`${BASE}/mcp/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client_name: 'Check-Assistent', redirect_uris }) });
+	return { status: res.status, body: await json(res) };
+}
+
+function pkce() {
+	const verifier = randomBytes(32).toString('base64url');
+	return { verifier, challenge: createHash('sha256').update(verifier).digest('base64url') };
+}
+
+function authorizeUrl(clientId: string, challenge: string, extra: Record<string, string> = {}) {
+	const q = new URLSearchParams({ response_type: 'code', client_id: clientId, redirect_uri: REDIRECT, code_challenge: challenge, code_challenge_method: 'S256', state: 'xyz', ...extra });
+	return `${BASE}/mcp/authorize?${q}`;
+}
+
+// Zustimmen (oder ablehnen) wie im Browser; liefert die Weiterleitung zurück zum Client.
+async function decide(s: Session, url: string, decision: 'allow' | 'deny') {
+	const res = await request(s, url, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'text/html', origin: BASE }, body: new URLSearchParams({ decision }) });
+	const location = res.headers.get('location');
+	return location ? new URL(location) : null;
+}
+
+async function token(params: Record<string, string>) {
+	const res = await fetch(`${BASE}/mcp/token`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(params) });
+	return { status: res.status, body: await json(res) };
+}
+
+// Vollständige Anmeldung: registrieren, zustimmen, Code eintauschen.
+async function connect(s: Session) {
+	const { body: client } = await register([REDIRECT]);
+	const { verifier, challenge } = pkce();
+	const back = await decide(s, authorizeUrl(client.client_id, challenge), 'allow');
+	const code = back?.searchParams.get('code') ?? '';
+	const { body } = await token({ grant_type: 'authorization_code', code, client_id: client.client_id, redirect_uri: REDIRECT, code_verifier: verifier });
+	return { clientId: client.client_id as string, ...(body as { access_token: string; refresh_token: string }) };
+}
+
+let rpcId = 0;
+async function mcp(accessToken: string | null, method: string, params: Record<string, unknown> = {}) {
+	const res = await fetch(`${BASE}/mcp`, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}) },
+		body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method, params })
+	});
+	const raw = await res.text();
+	let body: any = null;
+	// Der zustandslose Weg antwortet als SSE-Stream: die data-Zeile ist die JSON-RPC-Antwort.
+	const payload = res.headers.get('content-type')?.includes('event-stream') ? (raw.split('\n').find((l) => l.startsWith('data:'))?.slice(5) ?? '') : raw;
+	try {
+		body = JSON.parse(payload);
+	} catch {
+		/* kein JSON */
+	}
+	return { status: res.status, headers: res.headers, body };
+}
+
+/** Ruft ein Tool auf; liefert die geparste Antwort, isError und den Rohtext. */
+export async function tool(accessToken: string, name: string, args: Record<string, unknown> = {}) {
+	const { body } = await mcp(accessToken, 'tools/call', { name, arguments: args });
+	const text: string = body?.result?.content?.[0]?.text ?? JSON.stringify(body?.error ?? body);
+	let value: any = null;
+	try {
+		value = JSON.parse(text);
+	} catch {
+		/* Meldung statt JSON */
+	}
+	return { isError: !!body?.result?.isError || !!body?.error, value, text };
+}
+
+try {
+	// ---- Testdaten: DMUN 2092 (Konferenz + VBT), MUNBW 2092 ----
+	const event = async (project: string, kind: string) => {
+		const { createEvent } = await must(admin, `mutation($p: String!, $k: String!) { createEvent(project: $p, year: 2092, kind: $k) { id editionId } }`, { p: project, k: kind });
+		created.events.push(createEvent.id);
+		return createEvent as { id: number; editionId: number };
+	};
+	const role = async (name: string, permissions: string[]) => {
+		const { createRole } = await must(admin, `mutation($n: String!, $p: [String!]!) { createRole(name: $n, permissions: $p) { id } }`, { n: name, p: permissions });
+		created.roles.push(createRole.id);
+		return createRole.id as number;
+	};
+	const assign = (email: string, roleId: number, editionId: number | null) =>
+		must(admin, `mutation($e: String!, $r: Int!, $ed: Int) { createRoleAssignment(email: $e, roleId: $r, editionId: $ed) { id } }`, { e: email, r: roleId, ed: editionId });
+
+	const dmun = await event('dmun', 'konferenz');
+	const dmunVbt = await event('dmun', 'vbt');
+	const munbw = await event('munbw', 'konferenz');
+	const aiPlanner = await role('Check KI Planung', ['ai.use', 'schedule.edit', 'people.read']);
+	const plannerOnly = await role('Check Planung ohne KI', ['schedule.edit']);
+	await assign('check.ai@example.invalid', aiPlanner, dmun.editionId);
+	await assign('check.ai@example.invalid', plannerOnly, munbw.editionId);
+	await assign('check.noai@example.invalid', plannerOnly, dmun.editionId);
+
+	// ---- Metadaten und 401 ----
+	const prm = await json(await fetch(`${BASE}/.well-known/oauth-protected-resource/mcp`));
+	check('Metadaten: Ressource und Anmeldeserver', prm?.resource === `${BASE}/mcp` && prm?.authorization_servers?.[0] === BASE, prm);
+	const asm = await json(await fetch(`${BASE}/.well-known/oauth-authorization-server`));
+	check('Metadaten: Endpunkte, nur PKCE S256', asm?.token_endpoint === `${BASE}/mcp/token` && asm?.code_challenge_methods_supported?.join() === 'S256', asm);
+	const anon = await mcp(null, 'tools/list');
+	check('ohne Token: 401 mit resource_metadata', anon.status === 401 && (anon.headers.get('www-authenticate') ?? '').includes('oauth-protected-resource/mcp'), anon.status);
+	check('falsches Token: 401', (await mcp('abc.def.ghi', 'tools/list')).status === 401);
+
+	// ---- Registrierung ----
+	check('Registrierung: fremde http-Adresse wird abgelehnt', (await register(['http://evil.example/cb'])).status === 400);
+	check('Registrierung: javascript: wird abgelehnt', (await register(['javascript:alert(1)'])).status === 400);
+	const { status: regStatus, body: client } = await register([REDIRECT]);
+	check('Registrierung: localhost geht', regStatus === 201 && typeof client?.client_id === 'string', client);
+
+	// ---- Zustimmung ----
+	const ai = await login('check.ai@example.invalid');
+	const { verifier, challenge } = pkce();
+	const page = await request(ai, authorizeUrl(client.client_id, challenge));
+	const html = await page.text();
+	check('Zustimmung: Seite nennt Client und nur Jahrgänge mit ai.use', page.status === 200 && html.includes('Check-Assistent') && html.includes('DMUN 2092') && !html.includes('MUNBW 2092'), page.status);
+	const wrongRedirect = await request(ai, authorizeUrl(client.client_id, challenge, { redirect_uri: 'https://evil.example/cb' }));
+	check('Zustimmung: fremde Rücksprungadresse wird nicht angesprungen', wrongRedirect.status === 200 && !wrongRedirect.headers.get('location') && (await wrongRedirect.text()).includes('Rücksprungadresse'));
+	const noPkce = await request(ai, authorizeUrl(client.client_id, challenge, { code_challenge_method: 'plain' }));
+	check('Zustimmung: ohne S256 zurück mit Fehler', (noPkce.headers.get('location') ?? '').includes('error=invalid_request'), noPkce.headers.get('location'));
+	const anonPage = await fetch(authorizeUrl(client.client_id, challenge), { redirect: 'manual' });
+	check('Zustimmung: ohne Sitzung zum Login', anonPage.status >= 300 && anonPage.status < 400 && (anonPage.headers.get('location') ?? '').startsWith('/login'), anonPage.status);
+	const crossSite = await request(ai, authorizeUrl(client.client_id, challenge), { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'https://evil.example' }, body: 'decision=allow' });
+	check('Zustimmung: fremde Seite kann nicht zustimmen', crossSite.status === 403);
+	const denied = await decide(ai, authorizeUrl(client.client_id, challenge), 'deny');
+	check('Zustimmung: Abbrechen meldet access_denied mit state', denied?.searchParams.get('error') === 'access_denied' && denied.searchParams.get('state') === 'xyz', denied?.href);
+
+	const noai = await login('check.noai@example.invalid');
+	const noaiPage = await (await request(noai, authorizeUrl(client.client_id, challenge))).text();
+	check('Zustimmung: ohne ai.use nur Hinweis', noaiPage.includes('in keinem Jahrgang'));
+	const noaiBack = await decide(noai, authorizeUrl(client.client_id, challenge), 'allow');
+	check('Zustimmung: ohne ai.use gibt es keinen Code', noaiBack?.searchParams.get('error') === 'access_denied' && !noaiBack.searchParams.get('code'), noaiBack?.href);
+
+	// ---- Token ----
+	const back = await decide(ai, authorizeUrl(client.client_id, challenge), 'allow');
+	const code = back?.searchParams.get('code') ?? '';
+	check('Zustimmung: Code mit state zurück', !!code && back?.searchParams.get('state') === 'xyz', back?.href);
+	const badVerifier = await token({ grant_type: 'authorization_code', code, client_id: client.client_id, redirect_uri: REDIRECT, code_verifier: pkce().verifier });
+	check('Token: falscher PKCE-Verifier wird abgelehnt', badVerifier.status === 400 && badVerifier.body?.error === 'invalid_grant', badVerifier.body);
+	const reused = await token({ grant_type: 'authorization_code', code, client_id: client.client_id, redirect_uri: REDIRECT, code_verifier: verifier });
+	check('Token: Code gilt nach einem Fehlversuch nicht mehr', reused.status === 400, reused.body);
+
+	const conn = await connect(ai);
+	check('Token: Access- und Refresh-Token', !!conn.access_token && !!conn.refresh_token);
+	const refreshed = await token({ grant_type: 'refresh_token', refresh_token: conn.refresh_token, client_id: conn.clientId });
+	check('Refresh: neue Tokens', refreshed.status === 200 && refreshed.body.refresh_token !== conn.refresh_token, refreshed.body);
+	const stale = await token({ grant_type: 'refresh_token', refresh_token: conn.refresh_token, client_id: conn.clientId });
+	check('Refresh: altes Refresh-Token gilt nicht mehr', stale.status === 400, stale.body);
+	const otherClient = await token({ grant_type: 'refresh_token', refresh_token: refreshed.body.refresh_token, client_id: client.client_id });
+	check('Refresh: nur für den eigenen Client', otherClient.status === 400, otherClient.body);
+	const access = refreshed.body.access_token as string;
+
+	// ---- whoami ----
+	const me = await tool(access, 'whoami');
+	const eventIds = (me.value?.events ?? []).map((e: { eventId: number }) => e.eventId).sort((a: number, b: number) => a - b);
+	check('whoami: genau die Veranstaltungen mit ai.use', JSON.stringify(eventIds) === JSON.stringify([dmun.id, dmunVbt.id].sort((a, b) => a - b)), me.value ?? me.text);
+	const perms: string[] = me.value?.events?.[0]?.permissions ?? [];
+	check('whoami: Rechte dort', perms.includes('schedule.edit') && perms.includes('ai.use') && !perms.includes('roles.manage'), perms);
+
+	await mcpChecks({ access, ai, dmun, dmunVbt, munbw, conn: { ...conn, access_token: access, refresh_token: refreshed.body.refresh_token } });
+} finally {
+	for (const id of created.events) await gql(admin, `mutation($id: Int!) { deleteEvent(id: $id) }`, { id });
+	for (const id of created.roles) await gql(admin, `mutation($id: Int!) { deleteRole(id: $id) }`, { id });
+}
+
+// Platz für die Prüfungen der weiteren Phasen (Protokoll, Lesen, Ändern).
+async function mcpChecks(_: { access: string; ai: Session; dmun: { id: number; editionId: number }; dmunVbt: { id: number }; munbw: { id: number }; conn: { clientId: string; access_token: string; refresh_token: string } }) {}
+
+console.log(failed() ? `\n${failed()} Prüfung(en) fehlgeschlagen` : '\nalle Prüfungen ok');
+process.exit(failed() ? 1 : 0);
