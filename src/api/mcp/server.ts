@@ -9,6 +9,7 @@ import { can, narrowAccess, PERMISSIONS, type Access } from '$lib/permissions';
 import { eventLabel } from '$lib/types';
 import { listEvents } from '$api/services/events';
 import { db, schema } from '$api/db/db';
+import { describe, McpRefusal, runQuery, schemaOf } from './graphql';
 import type { McpPrincipal } from './oauth';
 
 const INSTRUCTIONS = `TMK-Bot holds the conference schedules ("Masterplan") of DMUN e.V. projects (DMUN, MUN-SH, MUNBW): events with days and schedule items, the people of an edition (a project's year), groups, locations, shuttles with vehicles, and sending each person their daily plan as a Slack DM.
@@ -23,9 +24,6 @@ Changes that reach people outside the team (live Slack messages, making a planne
 
 Answer the user in their language (usually German).`;
 
-export const REDACTED = '[redacted]';
-
-export class McpRefusal extends Error {}
 
 export interface ToolCall {
 	event: RequestEvent;
@@ -113,6 +111,38 @@ export function createMcpServer(call: ToolCall) {
 				})),
 				note: events.length ? undefined : 'No events: the person holds the permission "KI-Assistent nutzen" nowhere. A role manager assigns it in the app (Rollen).'
 			});
+		}
+	);
+
+	server.registerTool(
+		'graphql_query',
+		{
+			description:
+				'Runs one read-only GraphQL query in the edition of eventId, with the person\'s rights. Root queries take ids (eventId, dayId, itemId …): see graphql_schema. Text and names come back redacted or shortened as described in the instructions; filtering or sorting by them is refused. Lagebild (shuttle situation) needs dayId, date (YYYY-MM-DD) and minutes since midnight.',
+			inputSchema: z.object({
+				eventId: eventIdSchema,
+				query: z.string().min(1).max(20_000).describe('The GraphQL query.'),
+				variables: z.record(z.string(), z.unknown()).optional()
+			}),
+			annotations: READ_ONLY
+		},
+		({ eventId, query, variables }) => aboutEvent(call, 'graphql_query', eventId, { query, variables }, () => runQuery(call.event, query, variables ?? {}))
+	);
+
+	server.registerTool(
+		'graphql_schema',
+		{
+			description:
+				'Describes the GraphQL API for graphql_query. Without a type: the root queries with their arguments. With a type name: its fields (marked when redacted or shortened), an input type\'s fields or an enum\'s values.',
+			inputSchema: z.object({ type: z.string().min(1).optional().describe('A type name, e.g. Scheduleitems.') }),
+			annotations: READ_ONLY
+		},
+		async ({ type }) => {
+			try {
+				return { content: [{ type: 'text', text: describe(schemaOf(call.event), type) }] };
+			} catch (e) {
+				return refusal(e instanceof McpRefusal ? e.message : 'Unexpected error.');
+			}
 		}
 	);
 

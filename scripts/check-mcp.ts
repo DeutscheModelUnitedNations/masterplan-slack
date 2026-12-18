@@ -180,6 +180,41 @@ type Ctx = { access: string; ai: Session; dmun: { id: number; editionId: number 
 
 async function mcpChecks(c: Ctx) {
 	await connectionChecks(c);
+	await readChecks(c);
+}
+
+// ---- Lesen: geschwärzt, auf den Jahrgang beschränkt, protokolliert ----
+async function readChecks({ access, ai, dmun, dmunVbt, munbw }: Ctx) {
+	await must(admin, `mutation($e: Int!) { createPerson(eventId: $e, name: "Check Anna Maria Müller", email: "check.anna@example.invalid") { id } }`, { e: dmun.id });
+	await must(admin, `mutation($e: Int!) { createPerson(eventId: $e, name: "Check Fremd Person") { id } }`, { e: munbw.id });
+	const q = (eventId: number, query: string, variables?: Record<string, unknown>) => tool(access, 'graphql_query', { eventId, query, ...(variables ? { variables } : {}) });
+
+	const people = await q(dmunVbt.id, `query($e: Int!) { people(eventId: $e) { id name email } }`, { e: dmun.id });
+	const anna = people.value?.people?.find((p: { name: string }) => p.name.startsWith('Check Anna'));
+	check('Lesen: Name gekürzt', anna?.name === 'Check Anna Maria M.', people.value ?? people.text);
+	check('Lesen: E-Mail geschwärzt', anna?.email === '[redacted]', anna);
+	check('Lesen: nirgends der volle Name oder die E-Mail', !people.text.includes('Müller') && !people.text.includes('@example'));
+	const foreign = await q(dmun.id, `query($e: Int!) { people(eventId: $e) { id } }`, { e: munbw.id });
+	check('Lesen: anderer Jahrgang ist leer, obwohl die Person dort Rechte hat', !foreign.isError && foreign.value?.people?.length === 0, foreign.value ?? foreign.text);
+	check('Lesen: Veranstaltung ohne ai.use wird abgelehnt', (await q(munbw.id, `{ events { id } }`)).isError);
+	const evs = await q(dmun.id, `{ events { id } }`);
+	check('Lesen: nur Veranstaltungen des Jahrgangs', JSON.stringify((evs.value?.events ?? []).map((e: { id: number }) => e.id).sort()) === JSON.stringify([dmun.id, dmunVbt.id].sort()), evs.value ?? evs.text);
+	check('Lesen: Rollen ohne roles.manage leer', ((await q(dmun.id, `{ roles { id name } }`)).value?.roles ?? []).length === 0);
+	check('Lesen: keine Mutation über graphql_query', (await q(dmun.id, `mutation($e: Int!) { createDay(eventId: $e, label: "x") { id } }`, { e: dmun.id })).isError);
+	const byName = await q(dmun.id, `{ editions { people(where: { name: { ilike: "%Müller%" } }) { id } } }`);
+	check('Lesen: Filtern nach Namen abgelehnt', byName.isError && byName.text.includes('name'), byName.text);
+	const byEmail = await q(dmun.id, `query($w: PeopleWhereInputArgument) { editions { people(where: $w) { id } } }`, { w: { email: { eq: 'check.anna@example.invalid' } } });
+	check('Lesen: Filtern nach E-Mail über Variablen abgelehnt', byEmail.isError, byEmail.text);
+	const byId = await q(dmun.id, `{ editions { people(where: { noDriving: { eq: false } }) { id } } }`);
+	check('Lesen: Filtern nach anderem geht', !byId.isError, byId.text);
+	const schemaText = (await tool(access, 'graphql_schema', { type: 'People' })).text;
+	check('Schema: geschwärzte Felder markiert', /email: String \[redacted\]/.test(schemaText) && /name: String! \[name shortened\]/.test(schemaText), schemaText);
+
+	const log = ((await gql(ai, `query($e: Int!) { aiCalls(eventId: $e) }`, { e: dmun.id })).data?.aiCalls ?? []) as { tool: string; outcome: string; arguments: { query?: string } }[];
+	check('Protokoll: Aufrufe stehen drin, mit Ergebnis', log.some((l) => l.tool === 'graphql_query' && l.outcome === 'ok') && log.some((l) => l.outcome === 'refused'), log.slice(0, 3));
+	check('Protokoll: abgelehnter Aufruf zu fremdem Jahrgang steht nicht drin', !log.some((l) => l.arguments.query === '{ events { id } }' && l.outcome === 'refused'));
+	const munbwLog = await gql(admin, `query($e: Int!) { aiCalls(eventId: $e, all: true) }`, { e: munbw.id });
+	check('Protokoll: im fremden Jahrgang nichts', (munbwLog.data?.aiCalls ?? []).length === 0, munbwLog);
 }
 
 // ---- KI-Zugang: Verbindungen, Trennen, Protokoll-Rechte ----

@@ -20,6 +20,7 @@
 		"check:item-panel": "bun scripts/check-item-panel.ts",
 		"check:ui": "bun scripts/check-ui.ts",
 		"check:mcp": "bun --env-file=.env.oidc scripts/check-mcp.ts",
+		"check:redact": "node --experimental-strip-types scripts/check-redact.ts",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "bun ./src/api/db/migrate.ts",
