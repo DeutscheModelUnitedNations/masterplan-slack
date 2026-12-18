@@ -560,9 +560,6 @@ export type Mutation = {
     email: String,
     roleId: Int
   }) => Roleassignments,
-  createTransfer: (p: {
-    itemId: Int
-  }) => Int,
   createVehicle: (p: {
     eventId: Int,
     name: String,
@@ -967,6 +964,9 @@ export type Query = {
   slackUsers: (p?: {
     workspace?: String | null | undefined
   }) => SlackUser[],
+  transferDraft: (p: {
+    itemId: Int
+  }) => JSON,
   vehicleTrips: (p: {
     eventId: Int
   }) => JSON,

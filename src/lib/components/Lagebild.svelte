@@ -8,7 +8,6 @@
 	import { fetchDays, fetchItems } from '$lib/api/schedule';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
-	import { toast } from 'svelte-sonner';
 	import { ancestry, indexLocations, locationTree } from '$lib/locations';
 	import { presenceChanges, presentAt, presentOn } from '$lib/presence';
 	import { groupWarnings, plannedPosition, type Position, type Warning, type WarningKind, type WarningPart } from '$lib/positions';
@@ -298,11 +297,14 @@
 	const slackTest = $derived(canEdit && canSendTest && lage?.slack.mode === 'test');
 	const unreachable = $derived((lage?.slack.unreachable ?? []).filter((u) => inFilter(u.personId)));
 	// Schlüssel „vehicle_away:<Fahrt>:…“: Leerfahrt davor anlegen, dann neu laden
+	// „Leerfahrt anlegen“: neuer Punkt, vom Server vorausgefüllt; gespeichert wird erst im Dialog
+	let transfer = $state<Partial<ScheduleItem> | null>(null);
 	async function addTransfer(key: string) {
-		if (await act(() => client.mutate.createTransfer({ __args: { itemId: Number(key.split(':')[1]) } }))) {
-			toast.success('Leerfahrt angelegt');
-			await load();
-		}
+		let draft: Partial<ScheduleItem> | null = null;
+		if (!(await act(async () => (draft = (await client.query.transferDraft({ __args: { itemId: Number(key.split(':')[1]) } } as never)) as unknown as Partial<ScheduleItem>))) || !draft) return;
+		if (!(await leavePanel())) return;
+		editing = null;
+		transfer = draft;
 	}
 	const clock = (d: Date) => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 </script>
@@ -553,11 +555,12 @@
 	{/if}
 {/if}
 
-{#if editing && lage && day}
-	{#key editing.id}
+{#if (editing || transfer) && lage && day}
+	{#key editing?.id ?? transfer}
 	<ItemPanel
 		item={editing}
-		dayId={day.id}
+		draft={transfer}
+		dayId={transfer?.dayId ?? day.id}
 		{days}
 		dayItems={editingDayItems.length ? editingDayItems : lage.shuttles}
 		plan={{ starts: new Map(lage.starts.map((s) => [s.personId, s.locationId])), shuttles: lage.shuttles }}
@@ -566,6 +569,7 @@
 		{locations}
 		onClose={() => {
 			editing = null;
+			transfer = null;
 			editingDayItems = [];
 			navigate({ offen: null });
 		}}

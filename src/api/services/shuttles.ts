@@ -11,7 +11,7 @@ import { drivingRoute } from './routing';
 import type { ScheduleItem } from '$lib/types';
 import { db, schema } from '$api/db/db';
 import { listPeople } from './people';
-import { createItemOnDays, getDay, listDays, listItems } from './schedule';
+import { getDay, listDays, listItems } from './schedule';
 import { viewerOf } from './ownership';
 import { slackReach, type SlackReach } from './shuttleBot';
 
@@ -199,7 +199,19 @@ async function loadPlan(eventId: number) {
 
 // Leerfahrt vor einer Fahrt anlegen: vom Standort des Fahrzeugs zum Start, Ankunft = Abfahrt der Fahrt,
 // Abfahrt = Ankunft minus Fahrtzeit (ohne Route 30 Minuten). Fahrer*in siehe transferDriver.
-export async function createTransfer(itemId: number, by: string | null): Promise<number> {
+// Entwurf der fehlenden Leerfahrt vor einer Fahrt (Warnung „Leerfahrt fehlt“): angelegt wird erst im Dialog.
+export interface TransferDraft {
+	dayId: number;
+	title: string;
+	time: string;
+	endTime: string | null;
+	fromLocationId: number;
+	locationId: number | null;
+	vehicleId: number;
+	personIds: number[];
+	driverIds: number[];
+}
+export async function transferDraft(itemId: number): Promise<TransferDraft> {
 	const [{ eventId }] = await db.select({ eventId: schema.scheduleDays.eventId }).from(schema.scheduleItems).innerJoin(schema.scheduleDays, eq(schema.scheduleDays.id, schema.scheduleItems.dayId)).where(eq(schema.scheduleItems.id, itemId));
 	const { input, index, persons } = await loadPlan(eventId);
 	const m = missingTransfer(input, index, itemId);
@@ -217,13 +229,8 @@ export async function createTransfer(itemId: number, by: string | null): Promise
 	// Fahrer*in der nächsten Fahrt, dann die der letzten; geprüft wird der Ort zur Abfahrt der Leerfahrt
 	const driver = transferDriver(s, m.idx, [...(m.next.driverIds ?? []), ...(lastTrip?.driverIds ?? [])], m.at, leave, index, noDriving);
 	const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
-	const [id] = await createItemOnDays(
-		[{ id: m.day.id, eventId }],
-		{ title: 'Leerfahrt', time: hhmm(leave), endTime: m.next.time, fromLocationId: m.at, locationId: m.next.fromLocationId, vehicleId: m.vehicle.id },
-		driver == null ? [] : [{ id: driver, driver: true }],
-		by
-	);
-	return id;
+	const people = driver == null ? [] : [driver];
+	return { dayId: m.day.id, title: 'Leerfahrt', time: hhmm(leave), endTime: m.next.time, fromLocationId: m.at!, locationId: m.next.fromLocationId, vehicleId: m.vehicle.id, personIds: people, driverIds: people };
 }
 
 // Wer ist laut Lagebild gerade am Startort des Shuttles? Ohne Ortsnamen, weil alle Eingeteilten das sehen.

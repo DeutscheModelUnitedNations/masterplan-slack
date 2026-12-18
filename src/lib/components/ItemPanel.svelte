@@ -27,6 +27,7 @@
 	let {
 		item,
 		newTime = null,
+		draft = null,
 		dayId,
 		days,
 		dayItems,
@@ -42,6 +43,8 @@
 		item: ScheduleItem | null;
 		// Vorgabe für „Von“ bei einem neuen Punkt (im Kalender angeklickte Zeit)
 		newTime?: string | null;
+		// Vorgaben für einen neuen Punkt, z. B. die vorausgefüllte Leerfahrt
+		draft?: Partial<ScheduleItem> | null;
 		dayId: number;
 		days: ScheduleDay[];
 		// Punkte desselben Tags (für „sitzt schon in einem anderen Shuttle“)
@@ -57,13 +60,14 @@
 		onDelete?: (id: number) => void;
 	} = $props();
 
-	const start = untrack(() => item);
+	// Startwerte: der Punkt selbst, bei einem neuen die Vorgaben
+	const start = untrack(() => item ?? draft);
 	let itemTime = $state(start?.time ?? untrack(() => newTime) ?? '');
 	let itemEndTime = $state(start?.endTime ?? '');
 	let itemTimeNote = $state(start?.timeNote ?? '');
 	let itemTitle = $state(start?.title ?? '');
 	let itemLocationId = $state<number | null>(start?.locationId ?? null);
-	let itemShuttle = $state(start ? isShuttle(start) : false);
+	let itemShuttle = $state(start ? start.fromLocationId != null : false);
 	let itemFromLocationId = $state<number | null>(start?.fromLocationId ?? null);
 	let itemShuttleDetail = $state<ShuttleDetail>(start?.shuttleDetail ?? DEFAULT_SHUTTLE_DETAIL);
 	let itemVehicleId = $state<number | null>(start?.vehicleId ?? null);
@@ -272,7 +276,7 @@
 
 	// ---- Speichern mit Überschreibschutz ($lib/itemState) ----------------------
 	// Der Stand, auf dem diese Bearbeitung aufsetzt.
-	let base = $state.raw<ItemState | null>(start && stateOf(start));
+	let base = $state.raw<ItemState | null>(untrack(() => item) && stateOf(start as ScheduleItem));
 	let conflict = $state.raw<ItemConflict | null>(null);
 	let saving = $state(false);
 

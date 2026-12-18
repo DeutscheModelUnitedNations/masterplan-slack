@@ -297,8 +297,9 @@ verfügbar“ bzw. „nur bis …“ (Abfahrt vor dem Beginn oder Ankunft nach d
 das Fahrzeug als „nicht verfügbar“, der Vorschlag lässt es aus.
 
 **Leerfahrt fehlt** (Planungswarnung): Ein Fahrzeug steht laut Plan, also am Ziel seiner letzten Fahrt
-(auch vom Vortag), nicht am Start seiner nächsten. „Leerfahrt anlegen“ (Ablaufplan und Lagebild) legt
-eine Fahrt „Leerfahrt“ ohne Mitfahrende an: vom Standort zum Start, Ankunft = Abfahrt der nächsten
+(auch vom Vortag), nicht am Start seiner nächsten. „Leerfahrt anlegen“ (Ablaufplan, Lagebild-Warnungen und
+Tab „Fahrzeuge“) öffnet den Dialog „Neuer Programmpunkt“, vorausgefüllt mit einer Fahrt „Leerfahrt“ ohne
+Mitfahrende; angelegt wird erst mit „Anlegen“: vom Standort zum Start, Ankunft = Abfahrt der nächsten
 Fahrt, Abfahrt = Ankunft minus Fahrtzeit (auf 5 Minuten aufgerundet; ohne Kartenposition 30 Minuten).
 Am Steuer: wer die nächste Fahrt fährt, sonst wer die letzte gefahren ist, jeweils nur wenn die Person
 laut Plan zur Abfahrt der Leerfahrt dort ist (und fahren kann/will); sonst niemand. Warnungen: **überbucht** (mehr Eingeteilte als Plätze,

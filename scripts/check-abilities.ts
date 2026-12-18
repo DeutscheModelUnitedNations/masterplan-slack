@@ -268,7 +268,7 @@ try {
 		check('Fahrzeug: im Programmpunkt nur aus derselben Veranstaltung', !(await useVehicle(bus)).errors && !!(await useVehicle(foreign)).errors);
 		check('Aufteilen: Leserolle darf nicht', !!(await gql(r, `mutation($i: Int!) { splitTrip(itemId: $i, parts: []) }`, { i: itemId })).errors);
 		check('Übernehmen: Leserolle darf nicht', !!(await gql(r, `mutation($i: Int!) { syncSplit(itemId: $i, fields: ["title"], shift: 0) }`, { i: itemId })).errors);
-		check('Leerfahrt anlegen: Leserolle darf nicht', !!(await gql(r, `mutation($i: Int!) { createTransfer(itemId: $i) }`, { i: itemId })).errors);
+		check('Leerfahrt-Entwurf: Leserolle darf nicht', !!(await gql(r, `query($i: Int!) { transferDraft(itemId: $i) }`, { i: itemId })).errors);
 		check('Fahrzeug löschen geht', !(await gql(sh, `mutation($i: Int!) { deleteVehicle(id: $i) }`, { i: bus })).errors);
 	}
 

@@ -9,7 +9,7 @@ import {
 	addPassengerLive,
 	copyDayStarts,
 	createVehicle,
-	createTransfer,
+	transferDraft,
 	vehicleTrips,
 	deleteVehicle,
 	updateVehicle,
@@ -59,6 +59,15 @@ schemaBuilder.queryFields((t) => ({
 		resolve: async (_root, { eventId }, ctx) => {
 			if (!can(ctx.access, 'schedule.read', eventId)) requirePermission(ctx.access, 'shuttles.read', eventId);
 			return vehicleTrips(eventId);
+		}
+	}),
+	// Vorausgefüllte Leerfahrt vor einer Fahrt (JSON, TransferDraft); angelegt wird erst im Dialog
+	transferDraft: t.field({
+		type: 'JSON',
+		args: { itemId: t.arg.int({ required: true }) },
+		resolve: async (_root, { itemId }, ctx) => {
+			await requireOn(ctx.access, 'schedule.edit', 'item', itemId);
+			return transferDraft(itemId);
 		}
 	}),
 	// Positionen, Warnungen (mit `muted`) und Shuttles eines Tages. today/minutes: Browser-Lokalzeit.
@@ -179,15 +188,6 @@ schemaBuilder.mutationFields((t) => {
 				await setMissed(itemId, personId, missed);
 				tripChanged(itemId);
 				return true;
-			}
-		}),
-		// Leerfahrt vor einer Fahrt anlegen (Warnung „Leerfahrt fehlt“). Liefert die neue Programmpunkt-id.
-		createTransfer: t.field({
-			type: 'Int',
-			args: { itemId: id() },
-			resolve: async (_root, { itemId }, ctx) => {
-				await requireOn(ctx.access, 'schedule.edit', 'item', itemId);
-				return createTransfer(itemId, ctx.email);
 			}
 		}),
 		muteWarning: t.field({

@@ -79,8 +79,13 @@
 	}
 
 	let warnings = $state<Warning[]>([]);
+	// „Leerfahrt anlegen“: neuer Punkt, vom Server vorausgefüllt; gespeichert wird erst im Dialog
 	async function addTransfer(itemId: number) {
-		if (await act(() => client.mutate.createTransfer({ __args: { itemId } }))) await loadItems();
+		let draft: Partial<ScheduleItem> | null = null;
+		if (!(await act(async () => (draft = (await client.query.transferDraft({ __args: { itemId } } as never)) as unknown as Partial<ScheduleItem>))) || !draft) return;
+		if (!(await leavePanel())) return;
+		panel = { key: ++panelKey, item: null, dayId: (draft as Partial<ScheduleItem>).dayId!, time: null, draft };
+		navigate({ offen: null });
 	}
 	// Tagesbeginn je Person und Shuttles des Tages (aus dem Lagebild) für den Hinweis an jeder Person.
 	let plan = $state<{ starts: Map<number, number | null>; shuttles: ScheduleItem[] } | null>(null);
@@ -205,7 +210,7 @@
 	// ---- Programmpunkt im Seitenpanel -------------------------------------------
 	// `dayId` ist der Tag beim Öffnen: löscht ihn jemand anderes, springt die Auswahl um, das Panel nicht.
 	// `key` baut das Panel für jeden Punkt neu auf, weil es seine Startwerte nur einmal liest.
-	let panel = $state.raw<{ key: number; item: ScheduleItem | null; dayId: number; time: string | null } | null>(null);
+	let panel = $state.raw<{ key: number; item: ScheduleItem | null; dayId: number; time: string | null; draft?: Partial<ScheduleItem> } | null>(null);
 	let panelKey = 0;
 	async function openItem(item: ScheduleItem | null, time: string | null = null) {
 		const dayId = item?.dayId ?? selectedDayId;
@@ -375,6 +380,7 @@
 			<ItemPanel
 				item={panel.item}
 				newTime={panel.time}
+				draft={panel.draft}
 				dayId={panel.dayId}
 				{days}
 				dayItems={items}
