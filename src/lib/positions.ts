@@ -9,8 +9,8 @@
 // „Geplant“ nimmt an, dass jedes Shuttle wie geplant fährt; „live“ folgt dem abgehakten Status.
 import { ancestry, locationPath, sameOrNested, type LocationIndex } from './locations';
 import { availability, presentAt, type Presence } from './presence';
-import { isShuttle, overlaps, vehicleBefore, type VehicleTrip } from './shuttles';
-import { momentLabel, outsideRental, timeLabel, type ScheduleItem, type Vehicle } from './types';
+import { isShuttle, momentLabel, outsideRental, overlaps, vehicleBefore, type VehicleTrip } from './shuttles';
+import { timeLabel, type ScheduleItem, type Vehicle } from './types';
 import { parseMinutes } from './utils/dates';
 
 type Item = Pick<

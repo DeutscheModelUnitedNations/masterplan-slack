@@ -5,7 +5,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { untrack } from 'svelte';
-	import { momentLabel, outsideRental, vehicleLabel, type Group, type Location, type Person, type ScheduleDay, type ScheduleItem, type Vehicle } from '$lib/types';
+	import { vehicleLabel, type Group, type Location, type Person, type ScheduleDay, type ScheduleItem, type Vehicle } from '$lib/types';
 	import LocationMap from './LocationMap.svelte';
 	import LocationPicker from './LocationPicker.svelte';
 	import PeoplePicker from './PeoplePicker.svelte';
@@ -17,7 +17,7 @@
 	import { availability } from '$lib/presence';
 	import { parseMinutes, formatMinutes } from '$lib/utils/dates';
 	import { indexLocations, locationCoords, locationPath, sameOrNested } from '$lib/locations';
-	import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, overlaps, splitBase, vehicleBefore, type ShuttleDetail, type VehicleTrip } from '$lib/shuttles';
+	import { DEFAULT_SHUTTLE_DETAIL, SHUTTLE_DETAILS, isShuttle, momentLabel, outsideRental, overlaps, splitBase, vehicleBefore, type ShuttleDetail, type VehicleTrip } from '$lib/shuttles';
 	import { doubleBooked, plannedFrom } from '$lib/positions';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';

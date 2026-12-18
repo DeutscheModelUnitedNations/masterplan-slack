@@ -107,19 +107,6 @@ export interface Vehicle {
 	availableUntil: string | null;
 }
 
-// Liegt eine Fahrt (Tag, Ab-/Ankunft) außerhalb des Mietzeitraums? Dann der verletzte Rand, sonst null.
-export function outsideRental(v: Pick<Vehicle, 'availableFrom' | 'availableUntil'>, date: string | null, time: string | null, endTime: string | null): 'from' | 'until' | null {
-	if (!date || !time) return null;
-	const start = `${date}T${time}`;
-	const end = `${date}T${endTime && endTime >= time ? endTime : time}`;
-	if (v.availableFrom && start < v.availableFrom) return 'from';
-	if (v.availableUntil && end > v.availableUntil) return 'until';
-	return null;
-}
-// „Mo 09.03. 10:00“
-export const momentLabel = (m: string) =>
-	`${new Date(`${m.slice(0, 10)}T12:00`).toLocaleDateString('de-DE', { weekday: 'short' })} ${m.slice(8, 10)}.${m.slice(5, 7)}. ${m.slice(11, 16)}`;
-
 export const vehicleLabel = (v: Pick<Vehicle, 'name' | 'plate'>) => (v.plate ? `${v.name} (${v.plate})` : v.name);
 
 export interface ScheduleDay {

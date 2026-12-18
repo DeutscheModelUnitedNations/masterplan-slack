@@ -5,9 +5,9 @@
 <script lang="ts">
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
-	import { overlaps } from '$lib/shuttles';
+	import { momentLabel, outsideRental, overlaps } from '$lib/shuttles';
 	import { parseMinutes, formatMinutes } from '$lib/utils/dates';
-	import { momentLabel, outsideRental, type ScheduleItem, type Vehicle } from '$lib/types';
+	import type { ScheduleItem, Vehicle } from '$lib/types';
 	import { confirmDialog } from '$lib/utils/dialogs.svelte';
 
 	let {

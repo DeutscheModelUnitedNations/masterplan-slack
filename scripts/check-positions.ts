@@ -1,7 +1,7 @@
 // Selbsttest für das Lagebild (Positionen und Warnungen): bun scripts/check-positions.ts
 import assert from 'node:assert/strict';
 import { indexLocations, searchLocations } from '../src/lib/locations';
-import { outsideRental } from '../src/lib/types';
+import { outsideRental } from '../src/lib/shuttles';
 import { plannedFrom, plannedPosition, situation, createSituation, missingTransfer, transferDriver, type DayInput, groupWarnings, type WarningKind } from '../src/lib/positions';
 
 const index = indexLocations([
