@@ -172,7 +172,7 @@ nur bei Shuttles steht immer dabei, wer fährt.
 Hat jemand einen Programmpunkt gespeichert, während er bei dir offen war, wird deine Version nicht
 einfach darübergeschrieben: Die Leiste zeigt, wer wann was geändert hat. **„Meine Änderungen
 trotzdem speichern“** übernimmt nur, was du geändert hast; **„Deren Stand laden“** verwirft deine
-Eingaben. Gespeichert wird nur die letzte Änderung je Punkt, es gibt keinen Verlauf.
+Eingaben. Was wann geändert wurde, steht im Verlauf (siehe unten).
 
 ### Papierkorb und Verlauf
 
