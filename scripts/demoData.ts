@@ -35,9 +35,9 @@ export const DEMO_PEOPLE = NAMES.map((name) => ({
 }));
 
 // So steht jede Person im Fake-Slack: die meisten mit derselben E-Mail (sicherer Treffer), eine nur
-// mit leicht anderem Namen (unsicher), die letzten zwei gar nicht.
+// mit ähnlichem Namen (unsicher, könnte jemand anderes sein), die letzten zwei gar nicht.
 export const FAKE_SLACK_USERS = DEMO_PEOPLE.slice(0, -2).map((p, i) => ({
 	id: `UDEMO${String(i + 1).padStart(3, '0')}`,
-	real_name: p.name === 'Jonas Kiefer' ? 'Jonny Kiefer' : p.name,
+	real_name: p.name === 'Jonas Kiefer' ? 'Joachim Kiefer' : p.name,
 	email: p.name === 'Jonas Kiefer' ? null : p.email
 }));

@@ -1,0 +1,206 @@
+// Browser-Tests der Hauptabläufe mit den Demo-Daten (bun run db:seed:demo) und dem Fake-Slack:
+// „Mein Plan“ als Teilnehmende*r, Slack-Versand (Test und echt), Import einer exportierten Datei,
+// KI-Zugang verbinden und trennen. Läuft in bun run check:all; allein braucht es eine App mit
+// SLACK_API_URL auf einen Fake-Slack (SLACK_FAKE_URL) und MCP_SECRET.
+import { createHash, randomBytes } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { chromium, type Browser, type Page } from 'playwright-core';
+import { DEMO_PEOPLE, DEMO_YEAR, FAKE_SLACK_USERS } from './demoData';
+import { TEST_CHANNEL, type SentMessage } from './fakeSlack';
+import { ADMIN, BASE, check, failed, login, must, request } from './devSession';
+
+const SLACK = process.env.SLACK_FAKE_URL ?? 'http://localhost:9402';
+const REDIRECT = 'http://localhost:9/cb';
+const browser: Browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+const admin = await login(ADMIN);
+const { events } = await must(admin, `{ events { id project year } }`);
+const demo = events.find(
+	(e: { project: string; year: number }) => e.project === 'dmun' && e.year === DEMO_YEAR
+)?.id as number | undefined;
+if (!demo) throw new Error(`Keine Demo-Veranstaltung DMUN ${DEMO_YEAR}: erst bun run db:seed:demo`);
+// Sicherung: Hier wird echt versendet. Nur gegen eine App, die mit dem Fake-Slack spricht.
+const { slackStatus } = await must(admin, `{ slackStatus(workspace: "DMUN") { team } }`);
+if (slackStatus.team !== 'Fake-Slack')
+	throw new Error('Die App spricht nicht mit dem Fake-Slack (SLACK_API_URL) - abgebrochen.');
+
+// Anmelden wie ein Mensch, über die Login-Seite des Mock-OIDC.
+async function signIn(email: string): Promise<Page> {
+	const page = await (await browser.newContext({ locale: 'de-DE' })).newPage();
+	page.setDefaultTimeout(15_000);
+	page.on('pageerror', (e) => console.log('Seitenfehler:', e.message.split('\n')[0]));
+	await page.goto(`${BASE}/login`);
+	for (let i = 0; i < 4 && !(await page.locator('#email').count()); i++) {
+		const b = page.locator('button,a.btn').first();
+		if (await b.count()) await b.click();
+		await page.waitForTimeout(1000);
+	}
+	await page.fill('#email', email);
+	await page.click('button[type=submit]');
+	await page.waitForURL(new RegExp(`^${BASE}`));
+	return page;
+}
+const sent = async (): Promise<SentMessage[]> => (await fetch(`${SLACK}/_sent`)).json();
+await fetch(`${SLACK}/_reset`);
+
+try {
+	// ---- Mein Plan: nur der eigene Zeitplan, ohne Rolle ----
+	const alma = DEMO_PEOPLE[0];
+	const me = await signIn(alma.email);
+	await me.goto(`${BASE}/plan`);
+	await me.getByText(`Für ${alma.name}`).waitFor();
+	const plan = await me.locator('main').innerText();
+	check(
+		'Mein Plan: eigener Name und Programm',
+		plan.includes('Frühstück') && plan.includes('Plenum')
+	);
+	check('Mein Plan: keine Verwaltung ohne Rolle', !(await me.getByText('Ablaufplan').count()));
+	await me.getByRole('button', { name: 'Kalender' }).click();
+	await me.waitForURL(/ansicht=kalender/);
+	check('Mein Plan: Kalenderansicht', true);
+	await me.context().close();
+
+	// ---- Slack-Versand: erst Test-Channel, dann echt mit Rückfrage ----
+	const page = await signIn(ADMIN);
+	await page.goto(`${BASE}/versand?event=${demo}`);
+	await page.getByRole('button', { name: 'Nachrichten erstellen' }).click();
+	const toCheck = page.getByRole('button', { name: /Zuordnung prüfen \d+/ });
+	await toCheck.waitFor();
+	// Unsicher: der leicht andere Name; nicht in Slack: die letzten zwei.
+	check(
+		'Versand: unsichere und fehlende Zuordnungen markiert',
+		/Zuordnung prüfen 3/.test(await toCheck.innerText()),
+		await toCheck.innerText()
+	);
+	await page.getByRole('button', { name: /Nachrichten testen/ }).click();
+	await page.getByRole('status').waitFor();
+	const test = await sent();
+	check(
+		'Versand: Test geht nur in den Test-Channel',
+		test.length > 0 && test.every((m) => m.channel === TEST_CHANNEL),
+		test.map((m) => m.channel)
+	);
+
+	// Wie gedacht: alles Unsichere vor dem echten Versand ausschließen.
+	await toCheck.click();
+	for (const box of await page.getByRole('checkbox', { name: /^An .* senden$/ }).all())
+		await box.uncheck();
+	await fetch(`${SLACK}/_reset`);
+	await page.getByRole('button', { name: 'Direktnachrichten' }).click();
+	await page.getByRole('button', { name: /Nachrichten senden/ }).click();
+	const modal = page.locator('.modal-open');
+	check(
+		'Versand: echt erst nach Rückfrage',
+		(await modal.innerText()).includes('wirklich') && (await sent()).length === 0
+	);
+	await modal.getByRole('button', { name: 'Jetzt senden' }).click();
+	// Gesendetes fällt aus der Liste; bleibt nichts mehr zu senden, ist alles durch.
+	await page.getByRole('button', { name: /^0 Nachrichten/ }).waitFor();
+	const live = await sent();
+	const slackIds = new Set(FAKE_SLACK_USERS.map((u) => u.id));
+	check(
+		'Versand: echt nur an Slack-Konten der Personen',
+		live.length > 0 && live.every((m) => slackIds.has(m.channel)),
+		live.map((m) => m.channel)
+	);
+	check(
+		'Versand: jede Person höchstens eine Nachricht',
+		new Set(live.map((m) => m.channel)).size === live.length,
+		live.map((m) => m.channel)
+	);
+
+	// ---- Import: Export der Demo in eine neue Veranstaltung ----
+	const xlsx = Buffer.from(
+		await (await request(admin, `${BASE}/api/export?eventId=${demo}`)).arrayBuffer()
+	);
+	const { createEvent: target } = await must(
+		admin,
+		`mutation($y: Int!) { createEvent(project: "dmun", year: $y, kind: "konferenz") { id } }`,
+		{ y: DEMO_YEAR - 1 }
+	);
+	try {
+		await page.goto(`${BASE}/daten?event=${target.id}`);
+		await page.getByRole('button', { name: 'Import starten' }).click();
+		await page.locator('input[type=file]').setInputFiles({
+			name: 'demo.xlsx',
+			mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+			buffer: xlsx
+		});
+		await page.getByRole('button', { name: 'Einlesen' }).click();
+		const summary = page.getByText(/\d+ Tag\(e\), \d+ Programmpunkte/);
+		await summary.waitFor();
+		check(
+			'Import: Vorschau erkennt Tage, Punkte und Personen',
+			/3 Tag\(e\), 13 Programmpunkte, 20 neue Person/.test(await summary.innerText()),
+			await summary.innerText()
+		);
+		await page.getByRole('button', { name: 'Importieren', exact: true }).click();
+		await page.getByRole('button', { name: 'Fertig' }).waitFor();
+		const { people } = await must(admin, `query($e: Int!) { people(eventId: $e) { id } }`, {
+			e: target.id
+		});
+		check('Import: Personen angelegt', people.length === DEMO_PEOPLE.length, people.length);
+	} finally {
+		await must(admin, `mutation($id: Int!) { deleteEvent(id: $id) }`, { id: target.id });
+	}
+
+	// ---- KI-Zugang: verbinden, in der Liste sehen, trennen ----
+	await page.goto(`${BASE}/ki-zugang`);
+	check(
+		'KI-Zugang: Adresse des Servers',
+		(await page.locator('input[readonly]').inputValue()).endsWith('/mcp')
+	);
+	const client = await (
+		await fetch(`${BASE}/mcp/register`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ client_name: 'Check-Flows', redirect_uris: [REDIRECT] })
+		})
+	).json();
+	const verifier = randomBytes(32).toString('base64url');
+	const consent = new URLSearchParams({
+		response_type: 'code',
+		client_id: client.client_id,
+		redirect_uri: REDIRECT,
+		code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+		code_challenge_method: 'S256'
+	});
+	await page.goto(`${BASE}/mcp/authorize?${consent}`);
+	const back = page.waitForRequest((r) => r.url().startsWith(REDIRECT));
+	await page.getByRole('button', { name: 'Verbinden' }).click();
+	const code = new URL((await back).url()).searchParams.get('code');
+	check('KI-Zugang: Zustimmung gibt einen Code zurück', !!code);
+	// Eintauschen wie ein Assistent; erst dann gibt es eine Verbindung.
+	const token = await fetch(`${BASE}/mcp/token`, {
+		method: 'POST',
+		body: new URLSearchParams({
+			grant_type: 'authorization_code',
+			code: code ?? '',
+			client_id: client.client_id,
+			redirect_uri: REDIRECT,
+			code_verifier: verifier
+		})
+	});
+	check('KI-Zugang: Code eingetauscht', token.ok, token.status);
+	// Den Assistenten unter der Rücksprungadresse gibt es nicht; weiter in einem neuen Tab.
+	const ki = await page.context().newPage();
+	await ki.goto(`${BASE}/ki-zugang`);
+	const rows = ki.locator('main li', { hasText: 'Check-Flows' });
+	await rows.first().waitFor();
+	const before = await rows.count();
+	await rows.first().getByRole('button', { name: 'Trennen' }).click();
+	await ki.locator('dialog.modal[open]').getByRole('button', { name: 'Trennen' }).click();
+	await ki.getByText('Check-Flows getrennt.').waitFor();
+	check('KI-Zugang: getrennt und aus der Liste', (await rows.count()) === before - 1);
+} catch (e) {
+	const shot = `${tmpdir()}/check-flows-fehler.png`;
+	await browser.contexts().at(-1)?.pages().at(-1)?.screenshot({ path: shot, fullPage: true });
+	console.log(`Abbruch, Bildschirm: ${shot}`);
+	throw e;
+} finally {
+	await browser.close();
+}
+if (failed()) {
+	console.log(`\n${failed()} Prüfung(en) fehlgeschlagen`);
+	process.exit(1);
+}
+console.log('\nalle Ablauf-Prüfungen ok');

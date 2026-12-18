@@ -7,6 +7,8 @@
 import { startFakeSlack, TEST_CHANNEL } from './fakeSlack';
 
 const quick = process.argv.includes('--quick');
+// --keep: Umgebung nach dem Lauf stehen lassen (App 8889, Fake-Slack 9402), beenden mit Strg+C.
+const keep = process.argv.includes('--keep');
 const failed: string[] = [];
 
 async function run(name: string, cmd: string[], env: Record<string, string> = {}) {
@@ -108,10 +110,15 @@ if (!quick) {
 				}
 				if (!up) failed.push('App startet nicht');
 				else if (await run('Demo-Daten', bunScript('seedDemo.ts'), env))
-					for (const s of ['abilities', 'mcp', 'ui']) await run(s, bunScript(`check-${s}.ts`), env);
+					for (const s of ['abilities', 'mcp', 'ui', 'flows'])
+						await run(s, bunScript(`check-${s}.ts`), env);
 			}
 		}
 	} finally {
+		if (keep && app) {
+			console.log(`\nUmgebung läuft weiter: ${env.BASE_URL} (Strg+C beendet und räumt auf)`);
+			await new Promise<void>((done) => process.once('SIGINT', () => done()));
+		}
 		app?.kill();
 		await app?.exited;
 		slack.stop();
