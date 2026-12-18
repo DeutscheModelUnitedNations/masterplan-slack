@@ -1,7 +1,7 @@
 // Selbsttest für das Lagebild (Positionen und Warnungen): bun scripts/check-positions.ts
 import assert from 'node:assert/strict';
 import { indexLocations, searchLocations } from '../src/lib/locations';
-import { plannedFrom, plannedPosition, situation, createSituation, type DayInput, groupWarnings, type WarningKind } from '../src/lib/positions';
+import { plannedFrom, plannedPosition, situation, createSituation, missingTransfer, transferDriver, type DayInput, groupWarnings, type WarningKind } from '../src/lib/positions';
 
 const index = indexLocations([
 	{ id: 1, name: 'Hotel', parentId: null, lat: null, lng: null },
@@ -145,6 +145,25 @@ assert.deepEqual(grouped.map((g) => [g.keys.length, g.parts.map((x) => (typeof x
 	const ppl = [people[0], { ...people[1], noDriving: true }];
 	const w = situation([{ ...days[0], items: [a, b, c] }], 100, ppl, index, now, 10).warnings.filter((x) => ['no_driving', 'overbooked', 'vehicle_double'].includes(x.kind));
 	assert.deepEqual(w.map((x) => `${x.kind}:${x.itemId}`), ['no_driving:50', 'overbooked:50', 'vehicle_double:51'], 'c beginnt nach dem Ende von a');
+}
+
+// Leerfahrt fehlt: Fahrzeug steht laut Plan (Vortag) im Landtag, die nächste Fahrt startet in der Mensa
+{
+	const van = { id: 8, name: 'Van', seats: 9 };
+	const t1 = item({ id: 60, time: '08:00', endTime: '08:20', fromLocationId: 1, locationId: 2, personIds: [10], driverIds: [10], vehicle: van });
+	const t2 = item({ id: 61, time: '09:00', fromLocationId: 4, locationId: 1, personIds: [11], driverIds: [11], vehicle: van });
+	const vd: DayInput[] = [
+		{ id: 200, date: '2091-01-01', items: [t1], starts: new Map([[10, 1]]) },
+		{ id: 201, date: '2091-01-02', items: [t2], starts: new Map([[11, 4]]) }
+	];
+	const m = missingTransfer(vd, index, 61);
+	assert.equal(m?.at, 2, 'steht im Landtag');
+	const w = situation(vd, 201, people, index, now, 10).warnings.filter((x) => x.kind === 'vehicle_away');
+	assert.ok(w.length === 1 && w[0].itemId === 61 && w[0].text.includes('Landtag') && w[0].text.includes('am 01.01.'), JSON.stringify(w));
+	const s2 = createSituation(vd, index);
+	assert.equal(transferDriver(s2, 1, [11, 10], 2, 8 * 60 + 30, index), 10, 'nächste Fahrer*in ist in der Mensa, die letzte im Landtag');
+	assert.equal(transferDriver(s2, 1, [11, 10], 2, 8 * 60 + 30, index, new Set([10])), null, 'kann/will nicht fahren');
+	assert.equal(missingTransfer([vd[0], { ...vd[1], items: [{ ...t2, fromLocationId: 3 }] }], index, 61), null, 'Plenarsaal liegt im Landtag');
 }
 
 // Ein Tag ohne Datum erbt nichts vom Tag davor.

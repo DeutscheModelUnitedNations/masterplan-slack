@@ -560,6 +560,9 @@ export type Mutation = {
     email: String,
     roleId: Int
   }) => Roleassignments,
+  createTransfer: (p: {
+    itemId: Int
+  }) => Int,
   createVehicle: (p: {
     eventId: Int,
     name: String,

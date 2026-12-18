@@ -272,7 +272,14 @@ dann in der Fahrt und in der Slack-Nachricht. Die Fahrzeugauswahl im Programmpun
 zur gleichen Zeit schon verplant ist und ob es laut Plan woanders steht als am Start der Fahrt (Ziel
 seiner letzten Fahrt davor, auch vom Vortag; Fahrten ohne Uhrzeit zählen nicht). Ist keins gewählt oder hat das
 gewählte ein Problem, steht darunter ein **Vorschlag** (frei, nicht woanders, genug Plätze; am Start
-vor unbekanntem Standort, dann das kleinste) mit „Übernehmen“; gesetzt wird nichts automatisch. Warnungen: **überbucht** (mehr Eingeteilte als Plätze,
+vor unbekanntem Standort, dann das kleinste) mit „Übernehmen“; gesetzt wird nichts automatisch.
+
+**Leerfahrt fehlt** (Planungswarnung): Ein Fahrzeug steht laut Plan, also am Ziel seiner letzten Fahrt
+(auch vom Vortag), nicht am Start seiner nächsten. „Leerfahrt anlegen“ (Ablaufplan und Lagebild) legt
+eine Fahrt „Leerfahrt“ ohne Mitfahrende an: vom Standort zum Start, Ankunft = Abfahrt der nächsten
+Fahrt, Abfahrt = Ankunft minus Fahrtzeit (auf 5 Minuten aufgerundet; ohne Kartenposition 30 Minuten).
+Am Steuer: wer die nächste Fahrt fährt, sonst wer die letzte gefahren ist, jeweils nur wenn die Person
+laut Plan zur Abfahrt der Leerfahrt dort ist (und fahren kann/will); sonst niemand. Warnungen: **überbucht** (mehr Eingeteilte als Plätze,
 Fahrer\*innen mitgezählt, „nicht mitgefahren“ nicht), **doppelt belegt** (zwei Fahrten zur gleichen
 Zeit), und am Steuer sitzt jemand mit **„Kann/Will nicht fahren“** (Schalter an der Person).
 

@@ -9,7 +9,7 @@
 // „Geplant“ nimmt an, dass jedes Shuttle wie geplant fährt; „live“ folgt dem abgehakten Status.
 import { ancestry, locationPath, sameOrNested, type LocationIndex } from './locations';
 import { availability, presentAt, type Presence } from './presence';
-import { isShuttle, overlaps } from './shuttles';
+import { isShuttle, overlaps, vehicleBefore, type VehicleTrip } from './shuttles';
 import { timeLabel, type ScheduleItem } from './types';
 import { parseMinutes } from './utils/dates';
 
@@ -28,9 +28,9 @@ export interface DayInput {
 
 export type Position = { kind: 'at'; locationId: number } | { kind: 'transit'; itemId: number } | { kind: 'unknown' };
 
-export type WarningKind = 'plan_mismatch' | 'live_mismatch' | 'chain' | 'overlap' | 'double_booked' | 'absent' | 'no_driving' | 'overbooked' | 'vehicle_double' | 'late_departure' | 'late_arrival';
+export type WarningKind = 'plan_mismatch' | 'live_mismatch' | 'chain' | 'overlap' | 'double_booked' | 'absent' | 'no_driving' | 'overbooked' | 'vehicle_double' | 'vehicle_away' | 'late_departure' | 'late_arrival';
 // Planungswarnungen hängen nicht an der Uhrzeit und erscheinen auch im Ablaufplan-Editor.
-export const PLANNING_KINDS: WarningKind[] = ['plan_mismatch', 'chain', 'overlap', 'double_booked', 'absent', 'no_driving', 'overbooked', 'vehicle_double'];
+export const PLANNING_KINDS: WarningKind[] = ['plan_mismatch', 'chain', 'overlap', 'double_booked', 'absent', 'no_driving', 'overbooked', 'vehicle_double', 'vehicle_away'];
 
 // Teil eines Warnungstexts: Klartext, Person oder Programmpunkt (im Lagebild als Link).
 export type WarningPart = string | { personId: number; text: string } | { itemId: number; text: string };
@@ -141,6 +141,48 @@ export function createSituation(days: DayInput[], index: LocationIndex) {
 	const plannedAt = (idx: number, p: number, minutes: number) => plannedFrom(dayStart(idx, p, false), days[idx].items, p, minutes);
 
 	return { shuttlesOf, dayStart, livePosition, plannedAt };
+}
+
+// Alle Fahrten mit Fahrzeug an Tagen mit Datum (für „wo steht das Fahrzeug“)
+export function vehicleTripsOf(days: DayInput[]): VehicleTrip[] {
+	return days.flatMap((d) =>
+		d.date
+			? d.items
+					.filter((i) => isShuttle(i) && i.vehicle)
+					.map((i) => ({ id: i.id, vehicleId: i.vehicle!.id, date: d.date!, time: i.time, endTime: i.endTime, fromLocationId: i.fromLocationId, locationId: i.locationId, title: i.title }))
+			: []
+	);
+}
+
+// Fehlt vor dieser Fahrt eine Leerfahrt? Das Fahrzeug steht laut Plan (Ziel seiner letzten Fahrt, auch
+// vom Vortag) nicht am Start. null = passt oder unbekannt.
+export function missingTransfer(days: DayInput[], index: LocationIndex, itemId: number, trips = vehicleTripsOf(days)) {
+	const idx = days.findIndex((d) => d.items.some((i) => i.id === itemId));
+	const day = days[idx];
+	const next = day?.items.find((i) => i.id === itemId);
+	if (!day?.date || !next?.vehicle || next.fromLocationId == null || !next.time) return null;
+	const { last } = vehicleBefore(trips, next.vehicle.id, { id: next.id, date: day.date, time: next.time, endTime: next.endTime });
+	if (last?.locationId == null || sameOrNested(last.locationId, next.fromLocationId, index)) return null;
+	return { idx, day, next, vehicle: next.vehicle, last, at: last.locationId };
+}
+
+// Wer fährt die Leerfahrt, die um `minutes` an `at` beginnt? Zuerst wer die nächste Fahrt fährt, dann
+// wer die letzte gefahren hat - jeweils nur, wenn die Person laut Plan dann dort ist. Sonst niemand.
+export function transferDriver(
+	s: ReturnType<typeof createSituation>,
+	idx: number,
+	candidates: number[],
+	at: number,
+	minutes: number,
+	index: LocationIndex,
+	noDriving: Set<number> = new Set()
+): number | null {
+	for (const p of candidates) {
+		if (noDriving.has(p)) continue;
+		const loc = s.plannedAt(idx, p, minutes);
+		if (loc != null && sameOrNested(loc, at, index)) return p;
+	}
+	return null;
 }
 
 // Zwei Termine derselben Person zur gleichen Zeit (zwei Shuttles meldet schon 'overlap'). Hinweise zählen nicht.
@@ -287,6 +329,20 @@ export function situation(days: DayInput[], dayId: number, people: { id: number;
 		for (const o of trips.slice(n + 1))
 			if (o.vehicle?.id === v.id && overlaps(sh, o))
 				warnings.push({ key: `vehicle_double:${sh.id}:${o.id}:${sh.time}-${sh.endTime}:${o.time}-${o.endTime}`, kind: 'vehicle_double', personId: null, itemId: o.id, ...say(`${v.name} ist zur gleichen Zeit für zwei Fahrten eingeteilt: `, trip(sh), ' und ', trip(o), '.') });
+	}
+
+	// Leerfahrt fehlt: Fahrzeug steht laut Plan woanders als am Start
+	const vtrips = vehicleTripsOf(days);
+	for (const sh of trips) {
+		const m = missingTransfer(days, index, sh.id, vtrips);
+		if (!m) continue;
+		warnings.push({
+			key: `vehicle_away:${sh.id}:${m.vehicle.id}:${m.last.id}:${m.at}:${sh.fromLocationId}`,
+			kind: 'vehicle_away',
+			personId: null,
+			itemId: sh.id,
+			...say(`Leerfahrt fehlt: ${m.vehicle.name} steht laut Plan in ${path(m.at)} (nach „${m.last.title}“${m.last.date === day.date ? '' : ` am ${m.last.date.slice(8)}.${m.last.date.slice(5, 7)}.`}), Shuttle `, trip(sh), ` startet in ${path(sh.fromLocationId)}.`)
+		});
 	}
 
 	// Verspätet: nicht losgefahren X Minuten nach Beginn bzw. nicht angekommen X Minuten nach Ende.

@@ -1,15 +1,17 @@
 // Shuttles: Startorte pro Tag, Status (losgefahren/angekommen/nicht mitgefahren), Lagebild.
 import { error } from '@sveltejs/kit';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { indexLocations, sameOrNested } from '$lib/locations';
+import { indexLocations, locationCoords, sameOrNested } from '$lib/locations';
 import { can, type Access } from '$lib/permissions';
-import { situation, type DayInput, type Now, type Position, type Warning } from '$lib/positions';
+import { createSituation, missingTransfer, situation, transferDriver, type DayInput, type Now, type Position, type Warning } from '$lib/positions';
 import { availability } from '$lib/presence';
 import { isShuttle, overlaps, type VehicleTrip } from '$lib/shuttles';
+import { parseMinutes } from '$lib/utils/dates';
+import { drivingRoute } from './routing';
 import type { ScheduleItem } from '$lib/types';
 import { db, schema } from '$api/db/db';
 import { listPeople } from './people';
-import { getDay, listDays, listItems } from './schedule';
+import { createItemOnDays, getDay, listDays, listItems } from './schedule';
 import { viewerOf } from './ownership';
 import { slackReach, type SlackReach } from './shuttleBot';
 
@@ -167,6 +169,15 @@ export function parseNow(date: unknown, minutes: unknown): Now {
 // ponytail: alles pro Abruf neu berechnet; bei vielen hundert Personen und Polling ggf. cachen.
 export async function loadSituation(dayId: number, now: Now) {
 	const { eventId } = await getDay(dayId);
+	const { input, index, persons, mutes, event, items } = await loadPlan(eventId);
+	const dayItems = items.filter((i) => i.dayId === dayId);
+	const muted = new Set(mutes.map((m) => m.key));
+	const { positions, starts: dayStarts, warnings } = situation(input, dayId, persons, index, now, event.lateMinutes);
+	return { eventId, persons, index, dayItems, lateMinutes: event.lateMinutes, positions, dayStarts, warnings: warnings.map((w) => ({ ...w, muted: muted.has(w.key) })) };
+}
+
+// Alle Tage der Veranstaltung als Eingabe fürs Lagebild (positions.ts)
+async function loadPlan(eventId: number) {
 	const days = await listDays(eventId);
 	const dayIds = days.map((d) => d.id);
 	const [items, starts, persons, mutes, [event], allLocations] = await Promise.all([
@@ -183,11 +194,36 @@ export async function loadSituation(dayId: number, now: Now) {
 		items: items.filter((i) => i.dayId === d.id),
 		starts: new Map(starts.filter((s) => s.dayId === d.id).map((s) => [s.personId, s.locationId]))
 	}));
-	const index = indexLocations(allLocations);
-	const dayItems = items.filter((i) => i.dayId === dayId);
-	const muted = new Set(mutes.map((m) => m.key));
-	const { positions, starts: dayStarts, warnings } = situation(input, dayId, persons, index, now, event.lateMinutes);
-	return { eventId, persons, index, dayItems, lateMinutes: event.lateMinutes, positions, dayStarts, warnings: warnings.map((w) => ({ ...w, muted: muted.has(w.key) })) };
+	return { input, index: indexLocations(allLocations), persons, items, mutes, event };
+}
+
+// Leerfahrt vor einer Fahrt anlegen: vom Standort des Fahrzeugs zum Start, Ankunft = Abfahrt der Fahrt,
+// Abfahrt = Ankunft minus Fahrtzeit (ohne Route 30 Minuten). Fahrer*in siehe transferDriver.
+export async function createTransfer(itemId: number, by: string | null): Promise<number> {
+	const [{ eventId }] = await db.select({ eventId: schema.scheduleDays.eventId }).from(schema.scheduleItems).innerJoin(schema.scheduleDays, eq(schema.scheduleDays.id, schema.scheduleItems.dayId)).where(eq(schema.scheduleItems.id, itemId));
+	const { input, index, persons } = await loadPlan(eventId);
+	const m = missingTransfer(input, index, itemId);
+	if (!m) error(409, 'Für diese Fahrt fehlt keine Leerfahrt (mehr).');
+	const arrive = parseMinutes(m.next.time)!;
+	const a = locationCoords(m.at, index);
+	const b = locationCoords(m.next.fromLocationId!, index);
+	const route = a && b ? await drivingRoute(a, b).catch(() => null) : null;
+	// Wie „Als Ankunft übernehmen“: auf 5 Minuten aufgerundet
+	const drive = route ? Math.ceil(route.duration / 300) * 5 : 30;
+	const leave = Math.max(0, arrive - drive);
+	const s = createSituation(input, index);
+	const noDriving = new Set(persons.filter((p) => p.noDriving).map((p) => p.id));
+	const lastTrip = input.flatMap((d) => d.items).find((i) => i.id === m.last.id);
+	// Fahrer*in der nächsten Fahrt, dann die der letzten; geprüft wird der Ort zur Abfahrt der Leerfahrt
+	const driver = transferDriver(s, m.idx, [...(m.next.driverIds ?? []), ...(lastTrip?.driverIds ?? [])], m.at, leave, index, noDriving);
+	const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+	const [id] = await createItemOnDays(
+		[{ id: m.day.id, eventId }],
+		{ title: 'Leerfahrt', time: hhmm(leave), endTime: m.next.time, fromLocationId: m.at, locationId: m.next.fromLocationId, vehicleId: m.vehicle.id },
+		driver == null ? [] : [{ id: driver, driver: true }],
+		by
+	);
+	return id;
 }
 
 // Wer ist laut Lagebild gerade am Startort des Shuttles? Ohne Ortsnamen, weil alle Eingeteilten das sehen.

@@ -79,6 +79,9 @@
 	}
 
 	let warnings = $state<Warning[]>([]);
+	async function addTransfer(itemId: number) {
+		if (await act(() => client.mutate.createTransfer({ __args: { itemId } }))) await loadItems();
+	}
 	// Tagesbeginn je Person und Shuttles des Tages (aus dem Lagebild) für den Hinweis an jeder Person.
 	let plan = $state<{ starts: Map<number, number | null>; shuttles: ScheduleItem[] } | null>(null);
 	async function loadWarnings() {
@@ -305,6 +308,7 @@
 							{@const item = items.find((i) => i.id === w.itemId)}
 							<li class="flex items-start gap-3 py-1">
 								<span class="flex-1">{w.text}</span>
+								{#if w.kind === 'vehicle_away'}<button class="btn btn-outline btn-xs" onclick={() => addTransfer(w.itemId)}>Leerfahrt anlegen</button>{/if}
 								{#if item}<button class="btn btn-ghost btn-xs" onclick={() => openItem(item)}>Öffnen</button>{/if}
 							</li>
 						{/each}

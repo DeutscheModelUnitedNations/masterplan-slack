@@ -9,6 +9,7 @@ import {
 	addPassengerLive,
 	copyDayStarts,
 	createVehicle,
+	createTransfer,
 	vehicleTrips,
 	deleteVehicle,
 	updateVehicle,
@@ -177,6 +178,15 @@ schemaBuilder.mutationFields((t) => {
 				await setMissed(itemId, personId, missed);
 				tripChanged(itemId);
 				return true;
+			}
+		}),
+		// Leerfahrt vor einer Fahrt anlegen (Warnung „Leerfahrt fehlt“). Liefert die neue Programmpunkt-id.
+		createTransfer: t.field({
+			type: 'Int',
+			args: { itemId: id() },
+			resolve: async (_root, { itemId }, ctx) => {
+				await requireOn(ctx.access, 'schedule.edit', 'item', itemId);
+				return createTransfer(itemId, ctx.email);
 			}
 		}),
 		muteWarning: t.field({

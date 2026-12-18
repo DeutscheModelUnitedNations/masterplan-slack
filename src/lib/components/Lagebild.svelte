@@ -8,6 +8,7 @@
 	import { fetchDays, fetchItems } from '$lib/api/schedule';
 	import { client } from '$lib/api/rumbleClient/client';
 	import { act } from '$lib/api/call';
+	import { toast } from 'svelte-sonner';
 	import { ancestry, indexLocations, locationTree } from '$lib/locations';
 	import { presenceChanges, presentAt, presentOn } from '$lib/presence';
 	import { groupWarnings, plannedPosition, type Position, type Warning, type WarningKind, type WarningPart } from '$lib/positions';
@@ -296,6 +297,13 @@
 	}
 	const slackTest = $derived(canEdit && canSendTest && lage?.slack.mode === 'test');
 	const unreachable = $derived((lage?.slack.unreachable ?? []).filter((u) => inFilter(u.personId)));
+	// Schlüssel „vehicle_away:<Fahrt>:…“: Leerfahrt davor anlegen, dann neu laden
+	async function addTransfer(key: string) {
+		if (await act(() => client.mutate.createTransfer({ __args: { itemId: Number(key.split(':')[1]) } }))) {
+			toast.success('Leerfahrt angelegt');
+			await load();
+		}
+	}
 	const clock = (d: Date) => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 </script>
 
@@ -312,6 +320,9 @@
 					>{:else}{part.text}{/if}
 			{/each}
 		</span>
+		{#if w.kind === 'vehicle_away' && canEditSchedule}
+			<button class="btn btn-outline btn-xs shrink-0" onclick={() => addTransfer(w.keys[0])}>Leerfahrt anlegen</button>
+		{/if}
 		{#if canEdit}
 			<button class="btn btn-ghost btn-xs btn-square" onclick={() => mute(w.keys, true)} title="Stummschalten" aria-label="Diese Warnung stummschalten">
 				<i class="fa-solid fa-bell-slash" aria-hidden="true"></i>
