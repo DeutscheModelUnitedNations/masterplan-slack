@@ -15,9 +15,8 @@ vars, Slack scopes) are in German in `docs/` (`bedienung.md` features, `betrieb.
 deployment, `entwicklung.md` checks and conventions) — read them before changing auth,
 matching or the send flow.
 
-`app.R` (the original R/Shiny app) stays in the repo root as the functional reference
-for matching and business logic; `src/lib/matching.ts` is a direct port of its
-Jaro-Winkler matching. When behavior is ambiguous, `app.R` is the source of truth.
+The original R/Shiny app was removed; `src/lib/matching.ts` (Jaro-Winkler name matching,
+covered by `scripts/check-matching.ts`) and the docs are now the reference.
 
 ## Commands
 

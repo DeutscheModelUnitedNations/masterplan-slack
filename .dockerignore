@@ -7,5 +7,4 @@ docs
 node_modules
 build
 .svelte-kit
-www
 shots
