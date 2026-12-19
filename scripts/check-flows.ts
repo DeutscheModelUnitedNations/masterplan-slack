@@ -100,15 +100,15 @@ try {
 	await toCheck.click();
 	for (const box of await boxes.all()) await box.uncheck();
 	// Von Hand gewählt: wird gespeichert und geht mit.
-	const jonas = page.locator('li', { hasText: 'Jonas Kiefer' });
-	await jonas.locator('summary').click();
-	await jonas.locator('input[list]').fill('Joachim Kiefer');
-	await page.getByText('Slack-Konto für Jonas Kiefer gespeichert.').waitFor();
+	const kai = page.locator('li', { hasText: 'Kai Kiefer' });
+	await kai.locator('summary').click();
+	await kai.locator('input[list]').fill('Kalle Kiefer');
+	await page.getByText('Slack-Konto für Kai Kiefer gespeichert.').waitFor();
 	// Bestätigt ist nichts mehr zu prüfen: die Person steht nur noch unter „Alle“.
 	await page.getByRole('button', { name: /^Alle \d+/ }).click();
 	check(
 		'Versand: Wahl von Hand nimmt die Person mit',
-		await page.getByRole('checkbox', { name: 'An Jonas Kiefer senden' }).isChecked()
+		await page.getByRole('checkbox', { name: 'An Kai Kiefer senden' }).isChecked()
 	);
 	await fetch(`${SLACK}/_reset`);
 	await page.getByRole('button', { name: 'Direktnachrichten' }).click();
@@ -147,7 +147,7 @@ try {
 	const fakeId = (name: string) => FAKE_SLACK_USERS.find((u) => u.real_name === name)?.id;
 	check(
 		'Slack-Konten: nach echtem Versand gespeichert',
-		saved.get('Jonas Kiefer') === fakeId('Joachim Kiefer') &&
+		saved.get('Kai Kiefer') === fakeId('Kalle Kiefer') &&
 			saved.get(alma.name) === fakeId(alma.name) &&
 			DEMO_PEOPLE.slice(-2).every((p) => saved.get(p.name) == null),
 		Object.fromEntries(saved)
@@ -342,12 +342,12 @@ try {
 	await must(admin, `mutation($i: Int!) { deleteVehicle(id: $i) }`, { i: vanId });
 
 	// ---- Personen-Panel: Slack-Konto und Gruppen ----
-	const jonasRow = (
+	const kaiRow = (
 		await must(admin, `query($e: Int!) { people(eventId: $e) { id name } }`, { e: demo })
-	).people.find((p: { name: string }) => p.name === 'Jonas Kiefer');
-	await page.goto(`${BASE}/personen?event=${demo}&offen=${jonasRow.id}`);
+	).people.find((p: { name: string }) => p.name === 'Kai Kiefer');
+	await page.goto(`${BASE}/personen?event=${demo}&offen=${kaiRow.id}`);
 	const personPanel = page.locator('[role="dialog"]');
-	await personPanel.getByText('Joachim Kiefer').waitFor();
+	await personPanel.getByText('Kalle Kiefer').waitFor();
 	check('Personen: gespeichertes Slack-Konto im Panel', true);
 	const groupsOf = async () =>
 		(
@@ -360,7 +360,7 @@ try {
 			)
 		).groups as { id: number; name: string; members: { personId: number }[] }[];
 	const newGroup = (await groupsOf()).find(
-		(g) => !g.members.some((m) => m.personId === jonasRow.id)
+		(g) => !g.members.some((m) => m.personId === kaiRow.id)
 	)!;
 	await personPanel.getByRole('checkbox', { name: newGroup.name, exact: true }).check();
 	await personPanel.getByRole('button', { name: 'Speichern' }).click();
@@ -369,14 +369,14 @@ try {
 		'Personen: Gruppe im Panel zugeordnet',
 		(await groupsOf())
 			.find((g) => g.id === newGroup.id)!
-			.members.some((m) => m.personId === jonasRow.id)
+			.members.some((m) => m.personId === kaiRow.id)
 	);
 	await must(
 		admin,
 		`mutation($g: Int!, $p: Int!) { setGroupMember(groupId: $g, personId: $p, member: false) }`,
 		{
 			g: newGroup.id,
-			p: jonasRow.id
+			p: kaiRow.id
 		}
 	);
 

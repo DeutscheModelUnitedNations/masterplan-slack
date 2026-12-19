@@ -6,23 +6,23 @@ export const DEMO_YEAR = 2089;
 const NAMES = [
 	'Alma Ahorn',
 	'Bruno Birke',
-	'Cleo Eiche',
-	'David Erle',
+	'Emil Eiche',
+	'Erik Erle',
 	'Ella Esche',
 	'Finn Fichte',
-	'Greta Hasel',
-	'Jonas Kiefer',
+	'Hanna Hasel',
+	'Kai Kiefer',
 	'Lena Lärche',
-	'Milan Linde',
-	'Nora Pappel',
-	'Oskar Platane',
-	'Paula Ulme',
-	'Quentin Weide',
-	'Rosa Zeder',
-	'Samu Buche',
-	'Tilda Eibe',
-	'Uwe Holunder',
-	'Vera Kastanie',
+	'Luca Linde',
+	'Paul Pappel',
+	'Pia Platane',
+	'Uwe Ulme',
+	'Wanda Weide',
+	'Zoe Zeder',
+	'Bea Buche',
+	'Eva Eibe',
+	'Hugo Holunder',
+	'Kim Kastanie',
 	'Wim Wacholder'
 ];
 
@@ -38,6 +38,6 @@ export const DEMO_PEOPLE = NAMES.map((name) => ({
 // mit ähnlichem Namen (unsicher, könnte jemand anderes sein), die letzten zwei gar nicht.
 export const FAKE_SLACK_USERS = DEMO_PEOPLE.slice(0, -2).map((p, i) => ({
 	id: `UDEMO${String(i + 1).padStart(3, '0')}`,
-	real_name: p.name === 'Jonas Kiefer' ? 'Joachim Kiefer' : p.name,
-	email: p.name === 'Jonas Kiefer' ? null : p.email
+	real_name: p.name === 'Kai Kiefer' ? 'Kalle Kiefer' : p.name,
+	email: p.name === 'Kai Kiefer' ? null : p.email
 }));

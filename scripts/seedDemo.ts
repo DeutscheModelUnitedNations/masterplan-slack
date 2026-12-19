@@ -39,7 +39,7 @@ async function fill(admin: Session, e: number) {
 				await must(
 					admin,
 					`mutation($e: Int!, $n: String!, $m: String, $x: Boolean) { createPerson(eventId: $e, name: $n, email: $m, noDriving: $x) { id } }`,
-					// Uwe Holunder kann/will nicht fahren
+					// Hugo Holunder kann/will nicht fahren
 					{ e, n: p.name, m: p.email, x: i === 17 }
 				)
 			).createPerson.id
