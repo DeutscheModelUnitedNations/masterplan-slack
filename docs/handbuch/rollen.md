@@ -5,31 +5,84 @@ und wird per E-Mail zugewiesen. Wer keine Rolle hat, sieht nur [Mein Plan](mein-
 
 ![Die Ansicht „Rollen“ mit Rollen und Zuweisungen](shot:rollen)
 
-## Berechtigungen
+## Was jede Berechtigung erlaubt
 
-| Bereich         | Berechtigungen                                                                                    |
-| --------------- | ------------------------------------------------------------------------------------------------- |
-| Veranstaltungen | anlegen, bearbeiten, löschen                                                                      |
-| Ablaufplan      | ansehen · bearbeiten                                                                              |
-| Personen        | ansehen · bearbeiten                                                                              |
-| Gruppen         | ansehen · bearbeiten                                                                              |
-| Orte            | ansehen · bearbeiten                                                                              |
-| Daten           | importieren · exportieren                                                                         |
-| Slack           | an Test-Channel senden · echt versenden                                                           |
-| Shuttles        | Lagebild und Warnungen ansehen · Startorte setzen, alle Shuttles abhaken, Warnungen stummschalten |
-| Rollen          | Rollen und Zuweisungen verwalten                                                                  |
-| KI-Assistent    | nutzen · Protokoll ansehen                                                                        |
+Fast alle Berechtigungen gelten **für die Veranstaltungen, für die die Rolle zugewiesen ist**: für alle
+oder nur für einen Jahrgang. Welche Ansichten in der Seitenleiste erscheinen, hängt davon ab, was du in
+der gewählten Veranstaltung darfst.
 
-Manche schließen andere ein: **bearbeiten** enthält **ansehen**, **echt versenden** enthält **an
-Test-Channel senden**.
+### Planung
+
+| Berechtigung                                                                   | Ansicht    | Du darfst                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------ | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Ablaufplan ansehen**                                                         | Ablaufplan | alle Tage und Programmpunkte mit Einteilungen sehen, auch Tage im Planungsmodus; den Verlauf der Punkte lesen. Dafür siehst du auch Personen, Orte, Gruppen und Fahrzeuge, ohne deren eigene Ansicht. |
+| **Ablaufplan bearbeiten**                                                      | Ablaufplan | dazu Tage und Programmpunkte anlegen, ändern, löschen, Personen einteilen, Fahrten aufteilen, den Planungsmodus schalten, Änderungen zurücksetzen und gelöschte Punkte aus dem Papierkorb holen       |
+| **Personen ansehen**                                                           | Personen   | die Personen des Jahrgangs mit E-Mail, Gruppen und Anwesenheit sehen                                                                                                                                  |
+| **Personen bearbeiten**                                                        | Personen   | dazu Personen anlegen, ändern, zusammenführen, löschen und wiederherstellen; E-Mail, „Kann/Will nicht fahren“ und Anwesenheit (auch für mehrere auf einmal) setzen                                    |
+| **Gruppen ansehen**                                                            | Gruppen    | Gruppen und ihre Mitglieder sehen                                                                                                                                                                     |
+| **Gruppen bearbeiten**                                                         | Gruppen    | dazu Gruppen anlegen, umbenennen, löschen, Mitglieder und Reichweite setzen                                                                                                                           |
+| **Orte ansehen**                                                               | Orte       | Orte mit Karte sehen                                                                                                                                                                                  |
+| **Orte bearbeiten**                                                            | Orte       | dazu Orte anlegen, ändern, verschachteln, löschen, Adressen suchen, Reichweite setzen                                                                                                                 |
+| **Shuttles: Lagebild und Warnungen ansehen**                                   | Lagebild   | sehen, wer wo ist, Fahrplan, Belegung, Wege, Startorte, Fahrzeuge und Warnungen                                                                                                                       |
+| **Shuttles: Startorte setzen, alle Shuttles abhaken, Warnungen stummschalten** | Lagebild   | dazu Startorte setzen und kopieren, **jedes** Shuttle abhaken, Mitfahrende ändern, Fahrzeuge anlegen, ändern und löschen, Warnungen stummschalten, die Verspätungsschwelle einstellen                 |
+
+### Versand und Daten
+
+| Berechtigung                                     | Ansicht                 | Du darfst                                                                                                                                                                                                   |
+| ------------------------------------------------ | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Slack: an Test-Channel senden**                | Slack-Versand           | Nachrichten erstellen und an den Test-Channel schicken, Slack-Konten von Personen wählen und lösen (auch in der Person), veraltete Pläne sehen. Die erstellten Nachrichten zeigen die Pläne aller Personen. |
+| **Slack: echt versenden**                        | Slack-Versand           | dazu Direktnachrichten an die Personen selbst schicken                                                                                                                                                      |
+| **Daten importieren**                            | Veranstaltungen & Daten | einen Masterplan in die Veranstaltung importieren                                                                                                                                                           |
+| **Daten exportieren**                            | Veranstaltungen & Daten | den Masterplan als Excel-Datei oder in ein Google Sheet exportieren                                                                                                                                         |
+| **Veranstaltungen anlegen, bearbeiten, löschen** | Veranstaltungen & Daten | Veranstaltungen ändern und löschen. **Anlegen und kopieren** nur, wenn die Rolle für alle Veranstaltungen gilt.                                                                                             |
+
+### Verwaltung
+
+| Berechtigung                         | Ansicht   | Du darfst                                                                                                                                            |
+| ------------------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Rollen und Zuweisungen verwalten** | Rollen    | Rollen zuweisen und entziehen, im eigenen Bereich. Rollen selbst anlegen und ändern nur, wenn die Rolle für alle Veranstaltungen gilt (siehe unten). |
+| **KI-Assistent: nutzen**             | KI-Zugang | einen [KI-Assistenten](ki-assistenten) verbinden; er arbeitet dann mit deinen übrigen Rechten im Jahrgang, sieht deine eigenen Aufrufe im Protokoll  |
+| **KI-Assistent: Protokoll ansehen**  | KI-Zugang | alle Aufrufe von KI-Assistenten im Jahrgang sehen                                                                                                    |
+
+### Zusammen nötig
+
+Manche Dinge brauchen zwei Berechtigungen:
+
+| Wofür                                                                           | Berechtigungen                                                     |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [Nachrichten zu Fahrten](fahrt-nachrichten) einschalten, Orga-Channel festlegen | Shuttles: Startorte setzen … **und** Slack: echt versenden         |
+| Fahrt-Nachrichten und Orga-Meldungen von Hand an den Test-Channel               | Shuttles: Startorte setzen … **und** Slack: an Test-Channel senden |
+
+### Automatisch enthalten
+
+**Bearbeiten** enthält **ansehen** (Ablaufplan, Personen, Gruppen, Orte, Shuttles), **echt versenden**
+enthält **an Test-Channel senden**. Eine Rolle mit „Personen bearbeiten“ braucht also nicht zusätzlich
+„Personen ansehen“.
+
+### Ohne Berechtigung
+
+Alle, auch ohne Rolle:
+
+- sehen ihren eigenen Plan in [Mein Plan](mein-plan), über die bei ihnen hinterlegte E-Mail,
+- tragen ihre eigene Anwesenheit ein und richten ein Kalender-Abo ein,
+- können als **Fahrer\*in oder mitfahrend** ihr eigenes Shuttle abhaken, „nicht mitgefahren“ setzen,
+  Verspätungen melden, Personen hinzufügen und als fehlend melden. Ganz aus der Fahrt entfernen
+  kann nur das Orga-Team.
+
+**Global Admins** werden beim Betrieb festgelegt und haben immer alle Rechte; das lässt sich in der
+App nicht entziehen.
 
 ## Startrollen
 
 Beim ersten Start legt TMK-Bot drei Rollen an, die du danach frei ändern kannst:
 
-- **Planung**: Ablaufplan, Personen, Gruppen, Orte bearbeiten und mehr,
-- **Versand**: Ablaufplan und Personen ansehen, echt versenden,
-- **Lesen**: Ablaufplan, Personen, Gruppen und Orte ansehen.
+| Rolle       | Berechtigungen                                                                       |
+| ----------- | ------------------------------------------------------------------------------------ |
+| **Planung** | Ablaufplan, Personen, Gruppen und Orte bearbeiten; Daten importieren und exportieren |
+| **Versand** | Ablaufplan und Personen ansehen; Slack: echt versenden                               |
+| **Lesen**   | Ablaufplan, Personen, Gruppen und Orte ansehen                                       |
+
+Lagebild, Veranstaltungen, Rollen und KI-Assistent stehen in keiner Startrolle.
 
 ## Zuweisen
 
@@ -40,11 +93,12 @@ Eine Rolle wird einer E-Mail-Adresse zugewiesen, entweder für **alle Veranstalt
 - **Zuweisen** darf auch, wer das Recht nur für einen Jahrgang hat, dann nur dort.
 - Niemand kann Berechtigungen vergeben oder entziehen, die man im jeweiligen Bereich nicht selbst hat.
 
-**Global Admins** werden beim Betrieb festgelegt und haben immer alle Rechte; das lässt sich in der
-App nicht entziehen.
+## Beispiele
 
-## Ohne Rolle
-
-- Alle sehen ihren eigenen Plan über die bei ihnen hinterlegte E-Mail.
-- **Fahrer\*innen und Mitfahrende** brauchen keine Rolle, um ihr Shuttle abzuhaken, Verspätungen zu
-  melden und Mitfahrende zu ändern.
+| Aufgabe                            | passende Berechtigungen                                                                               |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Programm planen                    | Startrolle **Planung**                                                                                |
+| Tagespläne verschicken             | Startrolle **Versand**                                                                                |
+| Fahrdienst leiten                  | Ablaufplan bearbeiten, Shuttles: Startorte setzen …; für Fahrt-Nachrichten dazu Slack: echt versenden |
+| Am Infotisch Auskunft geben        | Startrolle **Lesen**, ggf. Shuttles: Lagebild ansehen                                                 |
+| Ein Jahrgang verwaltet sich selbst | alles, für diesen Jahrgang, inkl. Rollen verwalten (Rollen zuweisen, aber nicht ändern)               |
