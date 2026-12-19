@@ -13,18 +13,18 @@ der gewählten Veranstaltung darfst.
 
 ### Planung
 
-| Berechtigung                                                                   | Ansicht    | Du darfst                                                                                                                                                                                             |
-| ------------------------------------------------------------------------------ | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Ablaufplan ansehen**                                                         | Ablaufplan | alle Tage und Programmpunkte mit Einteilungen sehen, auch Tage im Planungsmodus; den Verlauf der Punkte lesen. Dafür siehst du auch Personen, Orte, Gruppen und Fahrzeuge, ohne deren eigene Ansicht. |
-| **Ablaufplan bearbeiten**                                                      | Ablaufplan | dazu Tage und Programmpunkte anlegen, ändern, löschen, Personen einteilen, Fahrten aufteilen, den Planungsmodus schalten, Änderungen zurücksetzen und gelöschte Punkte aus dem Papierkorb holen       |
-| **Personen ansehen**                                                           | Personen   | die Personen des Jahrgangs mit E-Mail, Gruppen und Anwesenheit sehen                                                                                                                                  |
-| **Personen bearbeiten**                                                        | Personen   | dazu Personen anlegen, ändern, zusammenführen, löschen und wiederherstellen; E-Mail, „Kann/Will nicht fahren“ und Anwesenheit (auch für mehrere auf einmal) setzen                                    |
-| **Gruppen ansehen**                                                            | Gruppen    | Gruppen und ihre Mitglieder sehen                                                                                                                                                                     |
-| **Gruppen bearbeiten**                                                         | Gruppen    | dazu Gruppen anlegen, umbenennen, löschen, Mitglieder und Reichweite setzen                                                                                                                           |
-| **Orte ansehen**                                                               | Orte       | Orte mit Karte sehen                                                                                                                                                                                  |
-| **Orte bearbeiten**                                                            | Orte       | dazu Orte anlegen, ändern, verschachteln, löschen, Adressen suchen, Reichweite setzen                                                                                                                 |
-| **Shuttles: Lagebild und Warnungen ansehen**                                   | Lagebild   | sehen, wer wo ist, Fahrplan, Belegung, Wege, Startorte, Fahrzeuge und Warnungen                                                                                                                       |
-| **Shuttles: Startorte setzen, alle Shuttles abhaken, Warnungen stummschalten** | Lagebild   | dazu Startorte setzen und kopieren, **jedes** Shuttle abhaken, Mitfahrende ändern, Fahrzeuge anlegen, ändern und löschen, Warnungen stummschalten, die Verspätungsschwelle einstellen                 |
+| Berechtigung                                                                   | Ansicht    | Du darfst                                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Ablaufplan ansehen**                                                         | Ablaufplan | alle Tage und Programmpunkte mit Einteilungen sehen, auch Tage im Planungsmodus; den Verlauf der Punkte lesen. Dafür siehst du auch Personen (mit E-Mail), Orte, Gruppen und Fahrzeuge, ohne deren eigene Ansicht. |
+| **Ablaufplan bearbeiten**                                                      | Ablaufplan | dazu Tage und Programmpunkte anlegen, ändern, löschen, Personen einteilen, Fahrten aufteilen, den Planungsmodus schalten, Änderungen zurücksetzen und gelöschte Punkte aus dem Papierkorb holen                    |
+| **Personen ansehen**                                                           | Personen   | die Personen des Jahrgangs mit E-Mail, Gruppen und Anwesenheit sehen                                                                                                                                               |
+| **Personen bearbeiten**                                                        | Personen   | dazu Personen anlegen, ändern, zusammenführen, löschen und wiederherstellen; E-Mail, „Kann/Will nicht fahren“ und Anwesenheit (auch für mehrere auf einmal) setzen                                                 |
+| **Gruppen ansehen**                                                            | Gruppen    | Gruppen und ihre Mitglieder sehen; dafür auch die Personen des Jahrgangs mit E-Mail                                                                                                                                |
+| **Gruppen bearbeiten**                                                         | Gruppen    | dazu Gruppen anlegen, umbenennen, löschen, Mitglieder und Reichweite setzen                                                                                                                                        |
+| **Orte ansehen**                                                               | Orte       | Orte mit Karte sehen                                                                                                                                                                                               |
+| **Orte bearbeiten**                                                            | Orte       | dazu Orte anlegen, ändern, verschachteln, löschen, Adressen suchen, Reichweite setzen                                                                                                                              |
+| **Shuttles: Lagebild und Warnungen ansehen**                                   | Lagebild   | sehen, wer wo ist, Fahrplan, Belegung, Wege, Startorte, Fahrzeuge und Warnungen; dafür auch die Personen des Jahrgangs mit E-Mail                                                                                  |
+| **Shuttles: Startorte setzen, alle Shuttles abhaken, Warnungen stummschalten** | Lagebild   | dazu Startorte setzen und kopieren, **jedes** Shuttle abhaken, Mitfahrende ändern, Fahrzeuge anlegen (auch im Programmpunkt), ändern und löschen, Warnungen stummschalten, die Verspätungsschwelle einstellen      |
 
 ### Versand und Daten
 
@@ -52,6 +52,10 @@ Manche Dinge brauchen zwei Berechtigungen:
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | [Nachrichten zu Fahrten](fahrt-nachrichten) einschalten, Orga-Channel festlegen | Shuttles: Startorte setzen … **und** Slack: echt versenden         |
 | Fahrt-Nachrichten und Orga-Meldungen von Hand an den Test-Channel               | Shuttles: Startorte setzen … **und** Slack: an Test-Channel senden |
+
+> **E-Mail-Adressen:** Die Personen eines Jahrgangs samt E-Mail sieht nicht nur, wer „Personen ansehen“
+> hat, sondern auch, wer Ablaufplan, Gruppen oder Lagebild ansehen darf. Die Ansicht „Personen“ selbst
+> erscheint trotzdem nur mit „Personen ansehen“.
 
 ### Automatisch enthalten
 

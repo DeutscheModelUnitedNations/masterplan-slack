@@ -257,6 +257,7 @@
 						{live}
 						canEdit={allowed('schedule.edit')}
 						canSeeWarnings={allowed('shuttles.read')}
+						canAddVehicle={allowed('shuttles.edit')}
 					/>
 				{/key}
 			{:else if view === 'lage'}

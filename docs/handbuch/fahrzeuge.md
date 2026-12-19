@@ -11,7 +11,8 @@ gleichen Zeit schon in einem anderen Shuttle sitzt.
 **Fahrzeuge** (Name, Sitzplätze, Kennzeichen) gelten je Veranstaltung. Im Lagebild-Tab „Fahrzeuge“
 zeigt eine Zeitleiste je Fahrzeug die Fahrten des Tages (rot: überbucht oder doppelt belegt). Dort legt
 an, ändert und löscht, wer „Startorte setzen, alle Shuttles abhaken …“ hat. Im Programmpunkt einer
-Fahrt wählst du das Fahrzeug, oder legst über **„+ Neues Fahrzeug“** gleich eins an.
+Fahrt wählst du das Fahrzeug; mit derselben Berechtigung legst du dort über **„+ Neues Fahrzeug“**
+gleich eins an.
 
 ### Mietzeitraum
 

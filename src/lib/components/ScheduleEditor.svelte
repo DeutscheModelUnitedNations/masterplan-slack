@@ -34,7 +34,8 @@
 		refreshKey = 0,
 		live = false,
 		canEdit,
-		canSeeWarnings = false
+		canSeeWarnings = false,
+		canAddVehicle = false
 	}: {
 		people: Person[];
 		locations: Location[];
@@ -47,6 +48,8 @@
 		canEdit: boolean;
 		// shuttles.read: Planungswarnungen aus dem Lagebild (Shuttles passen nicht zum Plan)
 		canSeeWarnings?: boolean;
+		// shuttles.edit: im Programmpunkt ein neues Fahrzeug anlegen
+		canAddVehicle?: boolean;
 	} = $props();
 
 	// Die Seite baut den Editor je Veranstaltung neu auf, `eventId` ändert sich hier also nicht.
@@ -550,6 +553,7 @@
 				{people}
 				{groups}
 				{locations}
+				{canAddVehicle}
 				onClose={closeItem}
 				onSaved={loadItems}
 				onDelete={removeItem}
