@@ -54,6 +54,7 @@ CREATE TABLE "history" (
 	"kind" text NOT NULL,
 	"entity_id" integer NOT NULL,
 	"text" text NOT NULL,
+	"before" jsonb,
 	"by" text,
 	"at" timestamp with time zone DEFAULT now() NOT NULL
 );

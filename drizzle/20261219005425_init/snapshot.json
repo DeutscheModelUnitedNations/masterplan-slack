@@ -2,7 +2,7 @@
   "type": "base",
   "version": "9",
   "dialect": "postgres",
-  "id": "f0dd92db-f0bf-4517-9011-f94596923f0d",
+  "id": "c2c3ec82-c598-44f4-833a-d825978662c8",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -2324,6 +2324,19 @@
       "type": "text",
       "typeSchema": null,
       "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "history",
+      "name": "before",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": false,
       "dimensions": 0,
       "default": null,
       "generated": null,
