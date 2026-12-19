@@ -1,0 +1,598 @@
+// Browser-Tests der Hauptabläufe mit den Demo-Daten (bun run db:seed:demo) und dem Fake-Slack:
+// „Mein Plan“ als Teilnehmende*r, Slack-Versand (Test und echt), Import einer exportierten Datei,
+// KI-Zugang verbinden und trennen. Läuft in bun run check:all; allein braucht es eine App mit
+// SLACK_API_URL auf einen Fake-Slack (SLACK_FAKE_URL) und MCP_SECRET.
+import { createHash, randomBytes } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { chromium, type Browser, type Page } from 'playwright-core';
+import { DEMO_PEOPLE, DEMO_YEAR, FAKE_SLACK_USERS } from './demoData';
+import { TEST_CHANNEL, type SentMessage } from './fakeSlack';
+import { ADMIN, BASE, check, failed, login, must, request } from './devSession';
+
+const SLACK = process.env.SLACK_FAKE_URL ?? 'http://localhost:9402';
+const REDIRECT = 'http://localhost:9/cb';
+const browser: Browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+const admin = await login(ADMIN);
+const { events } = await must(admin, `{ events { id project year } }`);
+const demo = events.find(
+	(e: { project: string; year: number }) => e.project === 'dmun' && e.year === DEMO_YEAR
+)?.id as number | undefined;
+if (!demo) throw new Error(`Keine Demo-Veranstaltung DMUN ${DEMO_YEAR}: erst bun run db:seed:demo`);
+// Sicherung: Hier wird echt versendet. Nur gegen eine App, die mit dem Fake-Slack spricht.
+const { slackStatus } = await must(admin, `{ slackStatus(workspace: "DMUN") { team } }`);
+if (slackStatus.team !== 'Fake-Slack')
+	throw new Error('Die App spricht nicht mit dem Fake-Slack (SLACK_API_URL) - abgebrochen.');
+
+// Anmelden wie ein Mensch, über die Login-Seite des Mock-OIDC.
+async function signIn(email: string): Promise<Page> {
+	const page = await (await browser.newContext({ locale: 'de-DE' })).newPage();
+	page.setDefaultTimeout(15_000);
+	page.on('pageerror', (e) => console.log('Seitenfehler:', e.message.split('\n')[0]));
+	await page.goto(`${BASE}/login`);
+	for (let i = 0; i < 4 && !(await page.locator('#email').count()); i++) {
+		const b = page.locator('button,a.btn').first();
+		if (await b.count()) await b.click();
+		await page.waitForTimeout(1000);
+	}
+	await page.fill('#email', email);
+	await page.click('button[type=submit]');
+	await page.waitForURL(new RegExp(`^${BASE}`));
+	return page;
+}
+const sent = async (): Promise<SentMessage[]> => (await fetch(`${SLACK}/_sent`)).json();
+await fetch(`${SLACK}/_reset`);
+
+try {
+	// ---- Mein Plan: nur der eigene Zeitplan, ohne Rolle ----
+	const alma = DEMO_PEOPLE[0];
+	const me = await signIn(alma.email);
+	await me.goto(`${BASE}/plan`);
+	await me.getByText(`Für ${alma.name}`).waitFor();
+	const plan = await me.locator('main').innerText();
+	check(
+		'Mein Plan: eigener Name und Programm',
+		plan.includes('Frühstück') && plan.includes('Plenum')
+	);
+	check('Mein Plan: keine Verwaltung ohne Rolle', !(await me.getByText('Ablaufplan').count()));
+	await me.getByRole('button', { name: 'Kalender' }).click();
+	await me.waitForURL(/ansicht=kalender/);
+	check('Mein Plan: Kalenderansicht', true);
+	await me.context().close();
+
+	// ---- Slack-Versand: erst Test-Channel, dann echt mit Rückfrage ----
+	const page = await signIn(ADMIN);
+	await page.goto(`${BASE}/versand?event=${demo}`);
+	await page.getByRole('button', { name: 'Nachrichten erstellen' }).click();
+	const toCheck = page.getByRole('button', { name: /Zuordnung prüfen \d+/ });
+	await toCheck.waitFor();
+	// Unsicher: der leicht andere Name; nicht in Slack: die letzten zwei.
+	check(
+		'Versand: unsichere und fehlende Zuordnungen markiert',
+		/Zuordnung prüfen 3/.test(await toCheck.innerText()),
+		await toCheck.innerText()
+	);
+	await toCheck.click();
+	const boxes = page.getByRole('checkbox', { name: /^An .* senden$/ });
+	check(
+		'Versand: unsichere Treffer starten abgewählt',
+		(await boxes.count()) === 3 &&
+			(await Promise.all((await boxes.all()).map((b) => b.isChecked()))).every((c) => !c)
+	);
+	await page.getByRole('button', { name: /^Alle \d+/ }).click();
+	await page.getByRole('button', { name: /Nachrichten testen/ }).click();
+	await page.getByRole('status').waitFor();
+	const test = await sent();
+	check(
+		'Versand: Test geht nur in den Test-Channel',
+		test.length > 0 && test.every((m) => m.channel === TEST_CHANNEL),
+		test.map((m) => m.channel)
+	);
+	check(
+		'Versand: Tagespläne kommen von Agenda',
+		test.every(
+			(m) =>
+				m.username === 'Agenda (TMK-Bot)' && m.icon_url?.endsWith('/maskottchen/agenda-kopf.png')
+		),
+		test.map((m) => m.username)
+	);
+
+	// Wie gedacht: alles Unsichere vor dem echten Versand ausschließen.
+	await toCheck.click();
+	for (const box of await boxes.all()) await box.uncheck();
+	// Von Hand gewählt: wird gespeichert und geht mit.
+	const jonas = page.locator('li', { hasText: 'Jonas Kiefer' });
+	await jonas.locator('summary').click();
+	await jonas.locator('input[list]').fill('Joachim Kiefer');
+	await page.getByText('Slack-Konto für Jonas Kiefer gespeichert.').waitFor();
+	// Bestätigt ist nichts mehr zu prüfen: die Person steht nur noch unter „Alle“.
+	await page.getByRole('button', { name: /^Alle \d+/ }).click();
+	check(
+		'Versand: Wahl von Hand nimmt die Person mit',
+		await page.getByRole('checkbox', { name: 'An Jonas Kiefer senden' }).isChecked()
+	);
+	await fetch(`${SLACK}/_reset`);
+	await page.getByRole('button', { name: 'Direktnachrichten' }).click();
+	await page.getByRole('button', { name: /Nachrichten senden/ }).click();
+	const modal = page.locator('.modal-open');
+	check(
+		'Versand: echt erst nach Rückfrage',
+		(await modal.innerText()).includes('wirklich') && (await sent()).length === 0
+	);
+	await modal.getByRole('button', { name: 'Jetzt senden' }).click();
+	// Gesendetes fällt aus der Liste; bleibt nichts mehr zu senden, ist alles durch.
+	await page.getByRole('button', { name: /^0 Nachrichten/ }).waitFor();
+	const live = await sent();
+	const slackIds = new Set(FAKE_SLACK_USERS.map((u) => u.id));
+	check(
+		'Versand: echt nur an Slack-Konten der Personen',
+		live.length > 0 && live.every((m) => slackIds.has(m.channel)),
+		live.map((m) => m.channel)
+	);
+	check(
+		'Versand: jede Person höchstens eine Nachricht',
+		new Set(live.map((m) => m.channel)).size === live.length,
+		live.map((m) => m.channel)
+	);
+
+	// Bestätigt: von Hand gewählt und sichere Treffer nach dem echten Versand, sonst nichts.
+	const slackOf = async () =>
+		new Map(
+			(
+				await must(admin, `query($e: Int!) { people(eventId: $e) { name email slackId } }`, {
+					e: demo
+				})
+			).people.map((p: { name: string; slackId: string | null }) => [p.name, p.slackId])
+		);
+	const saved = await slackOf();
+	const fakeId = (name: string) => FAKE_SLACK_USERS.find((u) => u.real_name === name)?.id;
+	check(
+		'Slack-Konten: nach echtem Versand gespeichert',
+		saved.get('Jonas Kiefer') === fakeId('Joachim Kiefer') &&
+			saved.get(alma.name) === fakeId(alma.name) &&
+			DEMO_PEOPLE.slice(-2).every((p) => saved.get(p.name) == null),
+		Object.fromEntries(saved)
+	);
+	await page.getByRole('button', { name: 'Neu erstellen' }).click();
+	await page.getByRole('button', { name: /Zuordnung prüfen 2/ }).waitFor();
+	check('Slack-Konten: Gespeichertes zählt als sicher', true);
+	// Andere E-Mail: die Bestätigung endet (vielleicht war es die falsche Person).
+	const almaId = (
+		await must(admin, `query($e: Int!) { people(eventId: $e) { id name } }`, { e: demo })
+	).people.find((p: { name: string }) => p.name === alma.name).id;
+	const setEmail = (email: string) =>
+		must(
+			admin,
+			`mutation($i: Int!, $n: String!, $m: String) { updatePerson(id: $i, name: $n, email: $m) }`,
+			{
+				i: almaId,
+				n: alma.name,
+				m: email
+			}
+		);
+	await setEmail('anders@example.invalid');
+	const afterChange = await slackOf();
+	await setEmail(alma.email);
+	check('Slack-Konten: neue E-Mail löst die Bestätigung', afterChange.get(alma.name) == null);
+
+	// ---- Veraltete Pläne: nach dem echten Versand ändert sich etwas für Alma ----
+	const { days: sendDays } = await must(admin, `query($e: Int!) { days(eventId: $e) { id } }`, {
+		e: demo
+	});
+	const [extra] = (
+		await must(
+			admin,
+			`mutation($d: [Int!]!, $p: [ItemPerson!]) { createItem(dayIds: $d, people: $p, title: "Zusatztermin", time: "21:00") }`,
+			{ d: [sendDays[0].id], p: [{ id: almaId }] }
+		)
+	).createItem;
+	await page.goto(`${BASE}/versand?event=${demo}`);
+	const notice = page.getByRole('region', { name: 'Veraltete Pläne' });
+	await notice.waitFor();
+	check(
+		'Veraltete Pläne: genau Alma am ersten Tag',
+		/1 Person hat einen veralteten Plan/.test(await notice.innerText()),
+		await notice.innerText()
+	);
+	await notice.getByRole('button', { name: 'Änderungen erstellen' }).click();
+	await page.getByText('1 mit Änderungen').waitFor();
+	check(
+		'Veraltete Pläne: ein Klick erstellt nur die Änderung, an die Personen',
+		(await page.getByRole('checkbox', { name: 'An Alma Ahorn senden' }).isChecked()) &&
+			(await page.getByRole('button', { name: /^1 Nachricht senden/ }).count()) === 1
+	);
+	await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: extra });
+
+	// ---- Papierkorb und Verlauf ----
+	await page.goto(`${BASE}/ablauf?event=${demo}`);
+	await page.locator('summary[aria-label="Papierkorb"]').click();
+	const bin = page.locator('details.dropdown[open]');
+	await bin.getByText('Zusatztermin').waitFor();
+	await bin.getByRole('button', { name: 'Wiederherstellen' }).first().click();
+	await page.getByText('„Zusatztermin (Anreise)“ wiederhergestellt.').waitFor();
+	await page.getByText('Zusatztermin').first().click();
+	await page.getByText('Verlauf').click();
+	await page.getByText('Wiederhergestellt').waitFor();
+	const log = await page
+		.locator('details', { has: page.locator('summary', { hasText: 'Verlauf' }) })
+		.last()
+		.locator('ol')
+		.innerText();
+	check(
+		'Papierkorb: Programmpunkt zurück, Verlauf mit Anlegen, Löschen, Wiederherstellen',
+		['Angelegt', 'Gelöscht', 'Wiederhergestellt'].every((t) => log.includes(t)),
+		log
+	);
+	// Zurücksetzen: Uhrzeit über die API ändern, im Verlauf zurücknehmen
+	await must(
+		admin,
+		`mutation($i: Int!, $d: Int!) { updateItem(id: $i, dayId: $d, title: "Zusatztermin", time: "21:30") }`,
+		{ i: extra, d: sendDays[0].id }
+	);
+	await page.goto(`${BASE}/ablauf?event=${demo}`);
+	await page.getByText('Zusatztermin').first().click();
+	await page.getByText('Verlauf').click();
+	await page
+		.getByRole('button', { name: /zurücksetzen$/ })
+		.first()
+		.click();
+	await page.locator('dialog.modal[open]').getByRole('button', { name: 'Zurücksetzen' }).click();
+	await page.getByText(/zurückgesetzt\.$/).waitFor();
+	const timeNow = (
+		await must(admin, `query($d: Int!) { items(dayId: $d) { id time } }`, { d: sendDays[0].id })
+	).items.find((i: { id: number }) => i.id === extra)?.time;
+	check(
+		'Verlauf: Zurücksetzen holt die alte Uhrzeit zurück',
+		String(timeNow).startsWith('21:00'),
+		timeNow
+	);
+	await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: extra });
+	// Person samt Einteilungen: löschen und wiederherstellen (über die API)
+	const bruno = DEMO_PEOPLE[1];
+	const personRow = async () =>
+		(
+			await must(admin, `query($e: Int!) { people(eventId: $e) { id name assignments { id } } }`, {
+				e: demo
+			})
+		).people.find((p: { name: string }) => p.name === bruno.name);
+	const brunoBefore = await personRow();
+	await must(admin, `mutation($i: Int!) { deletePerson(id: $i) }`, { i: brunoBefore.id });
+	const { trash } = await must(admin, `query($e: Int!) { trash(eventId: $e) }`, { e: demo });
+	const binEntry = trash.find((t: { label: string }) => t.label === bruno.name);
+	await must(admin, `mutation($i: Int!, $e: Int!) { restoreFromTrash(id: $i, eventId: $e) }`, {
+		i: binEntry.id,
+		e: demo
+	});
+	const brunoAfter = await personRow();
+	check(
+		'Papierkorb: Person mit allen Einteilungen zurück',
+		brunoAfter?.id === brunoBefore.id &&
+			brunoAfter.assignments.length === brunoBefore.assignments.length &&
+			brunoBefore.assignments.length > 0,
+		{ before: brunoBefore?.assignments.length, after: brunoAfter?.assignments.length }
+	);
+
+	// ---- Druckansichten ----
+	const { days: printDays } = await must(admin, `query($e: Int!) { days(eventId: $e) { id } }`, {
+		e: demo
+	});
+	const { items: firstItems } = await must(
+		admin,
+		`query($d: Int!) { items(dayId: $d) { fromLocationId locationId } }`,
+		{ d: printDays[0].id }
+	);
+	const route = firstItems.find((i: { fromLocationId: number | null }) => i.fromLocationId);
+	const { createVehicle: vanId } = await must(
+		admin,
+		`mutation($e: Int!) { createVehicle(eventId: $e, name: "Druck-Bus", seats: 8, plate: "DM-UN 89") }`,
+		{ e: demo }
+	);
+	const [tripId] = (
+		await must(
+			admin,
+			`mutation($d: [Int!]!, $p: [ItemPerson!], $v: Int, $f: Int, $l: Int) { createItem(dayIds: $d, people: $p, title: "Druckfahrt", time: "22:00", vehicleId: $v, fromLocationId: $f, locationId: $l) }`,
+			{
+				d: [printDays[0].id],
+				p: [
+					{ id: almaId, driver: true },
+					{ id: brunoAfter.id, driver: false }
+				],
+				v: vanId,
+				f: route.fromLocationId,
+				l: route.locationId
+			}
+		)
+	).createItem;
+	const printed = async (query: string) => {
+		await page.goto(`${BASE}/druck?event=${demo}&${query}`);
+		await page.getByText(/Blatt|Blätter/).waitFor();
+		return page.locator('.druck').innerText();
+	};
+	const vanSheet = await printed('art=fahrzeug');
+	check(
+		'Druck: Fahrzeugplan mit Kennzeichen, Fahrt und Fahrer*in',
+		[
+			'Druck-Bus',
+			'DM-UN 89',
+			'Druckfahrt',
+			`Am Steuer: ${DEMO_PEOPLE[0].name}`,
+			`Mit: ${bruno.name}`
+		].every((t) => vanSheet.includes(t)),
+		vanSheet
+	);
+	await page.locator('fieldset label').first().getByRole('checkbox').uncheck();
+	check(
+		'Druck: abgewählter Tag fällt weg',
+		!(await page.locator('.druck').innerText()).includes('Druckfahrt')
+	);
+	const almaSheet = await printed(`art=person&id=${almaId}`);
+	check(
+		'Druck: persönlicher Plan nur dieser Person, mit Rolle am Steuer',
+		almaSheet.includes(DEMO_PEOPLE[0].name) &&
+			almaSheet.includes('Am Steuer') &&
+			!almaSheet.includes(bruno.name) &&
+			(await page.locator('article').count()) === 1,
+		almaSheet
+	);
+	const roomSheets = await printed('art=ort');
+	check(
+		'Druck: Raumplan mit Abfahrt der Fahrt',
+		roomSheets.includes('Druckfahrt') && roomSheets.includes('Abfahrt nach')
+	);
+	await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: tripId });
+	await must(admin, `mutation($i: Int!) { deleteVehicle(id: $i) }`, { i: vanId });
+
+	// ---- Personen-Panel: Slack-Konto und Gruppen ----
+	const jonasRow = (
+		await must(admin, `query($e: Int!) { people(eventId: $e) { id name } }`, { e: demo })
+	).people.find((p: { name: string }) => p.name === 'Jonas Kiefer');
+	await page.goto(`${BASE}/personen?event=${demo}&offen=${jonasRow.id}`);
+	const personPanel = page.locator('[role="dialog"]');
+	await personPanel.getByText('Joachim Kiefer').waitFor();
+	check('Personen: gespeichertes Slack-Konto im Panel', true);
+	const groupsOf = async () =>
+		(
+			await must(
+				admin,
+				`query($e: Int!) { groups(eventId: $e) { id name members { personId } } }`,
+				{
+					e: demo
+				}
+			)
+		).groups as { id: number; name: string; members: { personId: number }[] }[];
+	const newGroup = (await groupsOf()).find(
+		(g) => !g.members.some((m) => m.personId === jonasRow.id)
+	)!;
+	await personPanel.getByRole('checkbox', { name: newGroup.name, exact: true }).check();
+	await personPanel.getByRole('button', { name: 'Speichern' }).click();
+	await personPanel.waitFor({ state: 'detached' });
+	check(
+		'Personen: Gruppe im Panel zugeordnet',
+		(await groupsOf())
+			.find((g) => g.id === newGroup.id)!
+			.members.some((m) => m.personId === jonasRow.id)
+	);
+	await must(
+		admin,
+		`mutation($g: Int!, $p: Int!) { setGroupMember(groupId: $g, personId: $p, member: false) }`,
+		{
+			g: newGroup.id,
+			p: jonasRow.id
+		}
+	);
+
+	// ---- Veranstaltung kopieren ----
+	type Day = { id: number; date: string | null };
+	const planOf = async (e: number) => {
+		const { days: ds } = await must(admin, `query($e: Int!) { days(eventId: $e) { id date } }`, {
+			e
+		});
+		let items = 0;
+		let assigned = 0;
+		for (const d of ds as Day[]) {
+			const r = await must(admin, `query($d: Int!) { items(dayId: $d) { assignments { id } } }`, {
+				d: d.id
+			});
+			items += r.items.length;
+			assigned += r.items.reduce(
+				(n: number, i: { assignments: unknown[] }) => n + i.assignments.length,
+				0
+			);
+		}
+		const { people: ps } = await must(admin, `query($e: Int!) { people(eventId: $e) { email } }`, {
+			e
+		});
+		return { days: ds as Day[], items, assigned, people: ps as { email: string | null }[] };
+	};
+	const original = await planOf(demo);
+	await page.goto(`${BASE}/daten?event=${demo}`);
+	await page
+		.locator('main li', { hasText: 'ausgewählt' })
+		.getByRole('button', { name: 'Kopieren' })
+		.click();
+	const copyPanel = page.locator('[role="dialog"]').filter({ hasText: 'Kopie von' }).last();
+	await copyPanel.getByLabel('Jahrgang', { exact: true }).fill(String(DEMO_YEAR + 1));
+	await copyPanel.getByText('Personen mitkopieren').click();
+	await copyPanel.getByRole('button', { name: 'Kopie anlegen' }).click();
+	await copyPanel.waitFor({ state: 'detached' });
+	const findCopy = async (year: number, kind: string) =>
+		(await must(admin, `{ events { id year kind } }`)).events.find(
+			(e: { year: number; kind: string }) => e.year === year && e.kind === kind
+		)?.id as number | undefined;
+	const nextYear = await findCopy(DEMO_YEAR + 1, 'konferenz');
+	const copied = nextYear ? await planOf(nextYear) : null;
+	const shiftedBy = (a: string | null, b: string | null) =>
+		a && b ? (Date.parse(b) - Date.parse(a)) / 86_400_000 : null;
+	check(
+		'Kopie ins nächste Jahr: Tage um 52 Wochen verschoben, alle Punkte und Einteilungen',
+		!!copied &&
+			copied.days.length === original.days.length &&
+			copied.days.every((d, i) => shiftedBy(original.days[i].date, d.date) === 364) &&
+			copied.items === original.items &&
+			copied.assigned > 0 &&
+			copied.assigned <= original.assigned,
+		{
+			original: { ...original, people: original.people.length },
+			copied: copied && { ...copied, people: copied.people.length }
+		}
+	);
+	check(
+		'Kopie ins nächste Jahr: Personen nur mit Namen',
+		!!copied &&
+			copied.people.length === original.people.length &&
+			copied.people.every((p) => !p.email)
+	);
+	const { copyEvent: same } = await must(
+		admin,
+		`mutation($s: Int!) { copyEvent(sourceId: $s, days: 0, withPeople: false, project: "dmun", year: ${DEMO_YEAR}, kind: "vbt") { id } }`,
+		{ s: demo }
+	);
+	const sameCopy = await planOf(same.id);
+	check(
+		'Kopie im selben Jahrgang ohne Personen: Plan ohne Einteilungen',
+		sameCopy.items === original.items && sameCopy.assigned === 0,
+		sameCopy
+	);
+	for (const id of [same.id, nextYear].filter(Boolean))
+		await must(admin, `mutation($i: Int!) { deleteEvent(id: $i) }`, { i: id });
+
+	// ---- Fahrt-Nachricht: kommt von Ping (Testmodus, von Hand ausgelöst) ----
+	const { days } = await must(admin, `query($e: Int!) { days(eventId: $e) { id } }`, { e: demo });
+	const trips = (
+		await Promise.all(
+			days.map(async (d: { id: number }) =>
+				(
+					await must(admin, `query($d: Int!) { items(dayId: $d) { id fromLocationId } }`, {
+						d: d.id
+					})
+				).items.filter((i: { fromLocationId: number | null }) => i.fromLocationId)
+			)
+		)
+	).flat();
+	await must(
+		admin,
+		`mutation($e: Int!) { setShuttleSlack(eventId: $e, mode: "test", leadMinutes: 10) }`,
+		{
+			e: demo
+		}
+	);
+	await fetch(`${SLACK}/_reset`);
+	await must(admin, `mutation($i: Int!) { sendShuttleTest(itemId: $i, kind: "trip") }`, {
+		i: trips[0].id
+	});
+	await must(
+		admin,
+		`mutation($e: Int!) { setShuttleSlack(eventId: $e, mode: "off", leadMinutes: 10) }`,
+		{
+			e: demo
+		}
+	);
+	const trip = await sent();
+	check(
+		'Fahrten: Nachricht kommt von Ping',
+		trip.length > 0 &&
+			trip.every(
+				(m) => m.username === 'Ping (TMK-Bot)' && m.icon_url?.endsWith('/maskottchen/ping-kopf.png')
+			),
+		trip.map((m) => m.username)
+	);
+
+	// ---- Import: Export der Demo in eine neue Veranstaltung ----
+	const xlsx = Buffer.from(
+		await (await request(admin, `${BASE}/api/export?eventId=${demo}`)).arrayBuffer()
+	);
+	const { createEvent: target } = await must(
+		admin,
+		`mutation($y: Int!) { createEvent(project: "dmun", year: $y, kind: "konferenz") { id } }`,
+		{ y: DEMO_YEAR - 1 }
+	);
+	try {
+		await page.goto(`${BASE}/daten?event=${target.id}`);
+		await page.getByRole('button', { name: 'Import starten' }).click();
+		await page.locator('input[type=file]').setInputFiles({
+			name: 'demo.xlsx',
+			mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+			buffer: xlsx
+		});
+		await page.getByRole('button', { name: 'Einlesen' }).click();
+		const summary = page.getByText(/\d+ Tag\(e\), \d+ Programmpunkte/);
+		await summary.waitFor();
+		check(
+			'Import: Vorschau erkennt Tage, Punkte und Personen',
+			(await summary.innerText()).startsWith(
+				`3 Tag(e), ${original.items} Programmpunkte, ${DEMO_PEOPLE.length} neue Person`
+			),
+			await summary.innerText()
+		);
+		await page.getByRole('button', { name: 'Importieren', exact: true }).click();
+		await page.getByRole('button', { name: 'Fertig' }).waitFor();
+		const { people } = await must(admin, `query($e: Int!) { people(eventId: $e) { id } }`, {
+			e: target.id
+		});
+		check('Import: Personen angelegt', people.length === DEMO_PEOPLE.length, people.length);
+	} finally {
+		await must(admin, `mutation($id: Int!) { deleteEvent(id: $id) }`, { id: target.id });
+	}
+
+	// ---- KI-Zugang: verbinden, in der Liste sehen, trennen ----
+	await page.goto(`${BASE}/ki-zugang`);
+	check(
+		'KI-Zugang: Adresse des Servers',
+		(await page.locator('input[readonly]').inputValue()).endsWith('/mcp')
+	);
+	const client = await (
+		await fetch(`${BASE}/mcp/register`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ client_name: 'Check-Flows', redirect_uris: [REDIRECT] })
+		})
+	).json();
+	const verifier = randomBytes(32).toString('base64url');
+	const consent = new URLSearchParams({
+		response_type: 'code',
+		client_id: client.client_id,
+		redirect_uri: REDIRECT,
+		code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+		code_challenge_method: 'S256'
+	});
+	await page.goto(`${BASE}/mcp/authorize?${consent}`);
+	const back = page.waitForRequest((r) => r.url().startsWith(REDIRECT));
+	await page.getByRole('button', { name: 'Verbinden' }).click();
+	const code = new URL((await back).url()).searchParams.get('code');
+	check('KI-Zugang: Zustimmung gibt einen Code zurück', !!code);
+	// Eintauschen wie ein Assistent; erst dann gibt es eine Verbindung.
+	const token = await fetch(`${BASE}/mcp/token`, {
+		method: 'POST',
+		body: new URLSearchParams({
+			grant_type: 'authorization_code',
+			code: code ?? '',
+			client_id: client.client_id,
+			redirect_uri: REDIRECT,
+			code_verifier: verifier
+		})
+	});
+	check('KI-Zugang: Code eingetauscht', token.ok, token.status);
+	// Den Assistenten unter der Rücksprungadresse gibt es nicht; weiter in einem neuen Tab.
+	const ki = await page.context().newPage();
+	await ki.goto(`${BASE}/ki-zugang`);
+	const rows = ki.locator('main li', { hasText: 'Check-Flows' });
+	await rows.first().waitFor();
+	const before = await rows.count();
+	await rows.first().getByRole('button', { name: 'Trennen' }).click();
+	await ki.locator('dialog.modal[open]').getByRole('button', { name: 'Trennen' }).click();
+	await ki.getByText('Check-Flows getrennt.').waitFor();
+	// Die Meldung kommt vor der neu geladenen Liste.
+	for (let i = 0; i < 20 && (await rows.count()) >= before; i++) await ki.waitForTimeout(250);
+	check('KI-Zugang: getrennt und aus der Liste', (await rows.count()) === before - 1);
+} catch (e) {
+	const shot = `${tmpdir()}/check-flows-fehler.png`;
+	await browser.contexts().at(-1)?.pages().at(-1)?.screenshot({ path: shot, fullPage: true });
+	console.log(`Abbruch, Bildschirm: ${shot}`);
+	throw e;
+} finally {
+	await browser.close();
+}
+if (failed()) {
+	console.log(`\n${failed()} Prüfung(en) fehlgeschlagen`);
+	process.exit(1);
+}
+console.log('\nalle Ablauf-Prüfungen ok');

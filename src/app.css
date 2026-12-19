@@ -1,8 +1,8 @@
-@import "tailwindcss";
-@import "@deutschemodelunitednations/corporate-identity/css/fonts";
-@import "@deutschemodelunitednations/corporate-identity/css/shades/dmun";
-@import "@deutschemodelunitednations/corporate-identity/css/theme/dmun-light";
-@import "@deutschemodelunitednations/corporate-identity/css/theme/dmun-dark";
+@import 'tailwindcss';
+@import '@deutschemodelunitednations/corporate-identity/css/fonts';
+@import '@deutschemodelunitednations/corporate-identity/css/shades/dmun';
+@import '@deutschemodelunitednations/corporate-identity/css/theme/dmun-light';
+@import '@deutschemodelunitednations/corporate-identity/css/theme/dmun-dark';
 
 /* Nur die beiden DMUN-Themes (registriert als `light` / `dark`), keine daisyUI-Standardthemes. */
 @plugin "daisyui" {
@@ -45,4 +45,46 @@
 [data-project='munbw'] [data-theme='dark'] {
 	--color-accent: color-mix(in oklab, #dc770a 85%, white);
 	--color-accent-content: #1b1837;
+}
+
+/*
+ * Signalfarben als Schrift. Die Theme-Farben `warning`/`error` sind helle Flächenfarben mit zu wenig
+ * Kontrast auf Weiß; für Text und Symbole deshalb `text-danger` / `text-caution`.
+ */
+@theme {
+	--color-danger: var(--color-error-600);
+	--color-caution: var(--color-warning-700);
+}
+[data-theme='dark'] {
+	--color-danger: var(--color-error-300);
+	--color-caution: var(--color-warning-300);
+}
+
+/*
+ * Seitenpanel (SidePanel.svelte): auf breiten Bildschirmen rückt die Seite zur Seite, damit die Liste
+ * daneben bedienbar bleibt. Darunter liegt das Panel über der Seite, auf dem Handy bildschirmfüllend.
+ */
+@media (min-width: 80rem) {
+	.drawer-content:has(.side-panel) {
+		padding-right: 30rem;
+	}
+}
+
+/* Überschrift eines Abschnitts innerhalb einer Seite. */
+@utility section-title {
+	color: var(--color-primary);
+	border-bottom: 1px solid var(--color-base-300);
+	padding-bottom: 0.75rem;
+	font-size: 1.25rem;
+	line-height: 1;
+	font-weight: 300;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	::before,
+	::after {
+		scroll-behavior: auto !important;
+		transition-duration: 0.01ms !important;
+	}
 }

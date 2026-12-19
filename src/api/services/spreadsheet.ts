@@ -1,16 +1,29 @@
-import { createSign } from 'node:crypto';
+import { createSign, randomUUID } from 'node:crypto';
 import { env } from '$env/dynamic/private';
 import ExcelJS from 'exceljs';
-import { eq } from 'drizzle-orm';
-import type { ImportPayload, ImportSummary, RawSheet } from '$lib/import';
-import { expectedLocalPart } from '$lib/matching';
+import { error } from '@sveltejs/kit';
+import { eq, inArray } from 'drizzle-orm';
+import type { ImportPayload, ImportResult, ImportSummary, RawSheet } from '$lib/import';
+import { ancestry, indexLocations, locationPath } from '$lib/locations';
+import { presencesFromText, presencesToText } from '$lib/presence';
+import { SHUTTLE_DETAILS, isShuttle } from '$lib/shuttles';
 import { db, schema } from '$api/db/db';
 import { getEvent } from './events';
-import { listPeople } from './people';
+import { listPeople, setPresences } from './people';
 import { listGroups, listLocations } from './places';
 import { createDay, createItem, listDays, listItems, parseTime } from './schedule';
 
-const { groupMembers, groups, locations, people, scheduleAssignments, scheduleDays } = schema;
+const {
+	groupMembers,
+	groups,
+	locations,
+	people,
+	scheduleAssignments,
+	scheduleDays,
+	scheduleItems,
+	shuttleMessages
+} = schema;
+const PATH = ' › ';
 
 // ---- Einlesen ----------------------------------------------------------------
 
@@ -33,7 +46,11 @@ function cellText(value: ExcelJS.CellValue): string {
 		return time === '00:00' ? date : `${date} ${time}`;
 	}
 	if (typeof value === 'object') {
-		if ('richText' in value) return value.richText.map((r) => r.text).join('').trim();
+		if ('richText' in value)
+			return value.richText
+				.map((r) => r.text)
+				.join('')
+				.trim();
 		if ('result' in value) return cellText(value.result as ExcelJS.CellValue);
 		if ('text' in value) return String(value.text).trim();
 		return '';
@@ -85,12 +102,15 @@ function base64url(data: string | Buffer): string {
 }
 
 // OAuth-Token per signiertem JWT (Service-Account-Flow), ohne extra Google-Bibliothek.
-async function googleAccessToken(email: string): Promise<string> {
+async function googleAccessToken(
+	email: string,
+	scope = 'https://www.googleapis.com/auth/drive.readonly'
+): Promise<string> {
 	const now = Math.floor(Date.now() / 1000);
 	const unsigned = `${base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${base64url(
 		JSON.stringify({
 			iss: email,
-			scope: 'https://www.googleapis.com/auth/drive.readonly',
+			scope,
 			aud: 'https://oauth2.googleapis.com/token',
 			iat: now,
 			exp: now + 3600
@@ -111,16 +131,27 @@ async function googleAccessToken(email: string): Promise<string> {
 	return ((await res.json()) as { access_token: string }).access_token;
 }
 
-export async function fetchGoogleSheet(link: string): Promise<ArrayBuffer> {
-	const id = /\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/.exec(link)?.[1] ?? (/^[a-zA-Z0-9_-]{20,}$/.test(link) ? link : null);
+function sheetId(link: string): string {
+	const id =
+		/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/.exec(link)?.[1] ??
+		(/^[a-zA-Z0-9_-]{20,}$/.test(link) ? link : null);
 	if (!id) throw new Error('Das sieht nicht nach einem Google-Sheets-Link aus.');
+	return id;
+}
+
+export async function fetchGoogleSheet(link: string): Promise<ArrayBuffer> {
+	const id = sheetId(link);
 	const account = googleServiceAccount();
-	const headers: Record<string, string> = account ? { authorization: `Bearer ${await googleAccessToken(account)}` } : {};
-	const res = await fetch(`https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx`, { headers });
+	const headers: Record<string, string> = account
+		? { authorization: `Bearer ${await googleAccessToken(account)}` }
+		: {};
+	const res = await fetch(`https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx`, {
+		headers
+	});
 	const type = res.headers.get('content-type') ?? '';
 	if (!res.ok || type.includes('text/html')) {
 		const share = account
-			? `Das Sheet für ${account} (Betrachter reicht) oder für „Jeder mit dem Link“ freigeben`
+			? `Das Sheet für ${account} (Lesezugriff reicht) oder für „Jeder mit dem Link“ freigeben`
 			: 'Entweder in Google Sheets die Freigabe auf „Jeder mit dem Link“ stellen';
 		throw new Error(
 			`Das Sheet konnte nicht geladen werden. ${share} ` +
@@ -138,96 +169,203 @@ function key(name: string): string {
 
 // Alles in einer Transaktion: Personen, Orte und Gruppen per Name wiederverwenden, fehlende anlegen;
 // gleichnamige Tage auf Wunsch vorher ersetzen.
-export async function importIntoEvent(eventId: number, payload: ImportPayload): Promise<ImportSummary> {
+export async function importIntoEvent(
+	eventId: number,
+	payload: ImportPayload
+): Promise<ImportResult> {
 	const { editionId } = await getEvent(eventId);
-	const summary: ImportSummary = { days: 0, replacedDays: 0, items: 0, newPeople: 0, newLocations: 0, newGroups: 0 };
+	if (payload.replaceExistingDays && !payload.confirmed) {
+		const losses = await importLosses(eventId, payload);
+		if (losses.length) return { losses };
+	}
+	const summary: ImportSummary = {
+		days: 0,
+		replacedDays: 0,
+		items: 0,
+		newPeople: 0,
+		newLocations: 0,
+		newGroups: 0,
+		ambiguousLocations: []
+	};
 
 	await db.transaction(async (tx) => {
 		const existingPeople = await tx.select().from(people).where(eq(people.editionId, editionId));
 		const peopleIds = new Map(existingPeople.map((p) => [key(p.name), p.id]));
 		const peopleWithEmail = new Set(existingPeople.filter((p) => p.email).map((p) => p.id));
-		const usedEmails = new Set(
-			[...existingPeople.map((p) => p.email), ...payload.people.map((p) => p.email)].filter(Boolean).map((e) => String(e).toLowerCase())
+		const emailOwner = new Map(
+			existingPeople.flatMap((p) => (p.email ? [[p.email, p.name] as const] : []))
 		);
-		// Neue Personen ohne E-Mail bekommen v.nachname@dmun.de - nur bei Vor- und Nachname und nur,
-		// wenn die Adresse im Jahrgang noch frei ist.
-		const guessEmail = (name: string) => {
-			if (name.trim().split(/\s+/).length < 2) return null;
-			const guess = `${expectedLocalPart(name)}@dmun.de`;
-			return usedEmails.has(guess) ? null : guess;
+		// Nur ausdrücklich angegebene E-Mails. Geraten wird nicht: die E-Mail entscheidet, wer den Plan sieht.
+		const claim = (email: string, name: string) => {
+			const owner = emailOwner.get(email);
+			if (owner)
+				error(
+					400,
+					`Nichts importiert: Die E-Mail ${email} von „${name.trim()}“ gehört in diesem Jahrgang schon „${owner}“. Bitte Name oder E-Mail in der Tabelle anpassen.`
+				);
+			emailOwner.set(email, name.trim());
+			return email;
 		};
 		const personId = async (name: string, email: string | null = null) => {
 			const found = peopleIds.get(key(name));
 			const normalized = email?.trim().toLowerCase() || null;
 			if (found != null) {
-				if (normalized && !peopleWithEmail.has(found) && !usedEmails.has(normalized)) {
-					await tx.update(people).set({ email: normalized }).where(eq(people.id, found));
+				if (normalized && !peopleWithEmail.has(found)) {
+					await tx
+						.update(people)
+						.set({ email: claim(normalized, name) })
+						.where(eq(people.id, found));
 					peopleWithEmail.add(found);
-					usedEmails.add(normalized);
 				}
 				return found;
 			}
-			const finalEmail = normalized || guessEmail(name);
-			if (finalEmail) usedEmails.add(finalEmail);
-			const [row] = await tx.insert(people).values({ editionId, name: name.trim(), email: finalEmail }).returning({ id: people.id });
+			const [row] = await tx
+				.insert(people)
+				.values({ editionId, name: name.trim(), email: normalized && claim(normalized, name) })
+				.returning({ id: people.id });
 			peopleIds.set(key(name), row.id);
+			if (normalized) peopleWithEmail.add(row.id);
 			summary.newPeople++;
 			return row.id;
 		};
 
-		const existingLocations = await listLocations(eventId, tx);
-		const locationIds = new Map(existingLocations.map((l) => [key(l.name), l.id]));
-		const locationsWithCoords = new Set(existingLocations.filter((l) => l.lat != null).map((l) => l.id));
-		const locationId = async (name: string, lat: number | null = null, lng: number | null = null) => {
-			const found = locationIds.get(key(name));
-			if (found != null) {
-				if (lat != null && lng != null && !locationsWithCoords.has(found)) {
-					await tx.update(locations).set({ lat, lng }).where(eq(locations.id, found));
-					locationsWithCoords.add(found);
-				}
-				return found;
+		const locs = (await listLocations(eventId, tx)).map((l) => ({
+			id: l.id,
+			eventId: l.eventId,
+			name: l.name,
+			parentId: l.parentId,
+			lat: l.lat,
+			lng: l.lng
+		}));
+		const ambiguous = new Set<string>();
+		const known = new Map<string, number>();
+		// Ort zu „Plenarsaal“ oder „Landtag › Plenarsaal“; was fehlt, wird samt übergeordneten Orten angelegt.
+		const locationId = async (label: string): Promise<number> => {
+			const parts = label
+				.split('›')
+				.map((p) => p.trim())
+				.filter(Boolean);
+			const wanted = key(parts.join(PATH));
+			const cached = known.get(wanted);
+			if (cached != null) return cached;
+			const index = indexLocations(locs);
+			let matches = locs.filter((l) => key(locationPath(l.id, index)!) === wanted);
+			if (!matches.length && parts.length === 1)
+				matches = locs.filter((l) => key(l.name) === wanted);
+			if (matches.length > 1) ambiguous.add(label.trim());
+			let id = (matches.find((l) => l.eventId === eventId) ?? matches[0])?.id;
+			if (id == null) {
+				const name = parts.at(-1) ?? label.trim();
+				const parentId = parts.length > 1 ? await locationId(parts.slice(0, -1).join(PATH)) : null;
+				[{ id }] = await tx
+					.insert(locations)
+					.values({ eventId, name, parentId })
+					.returning({ id: locations.id });
+				locs.push({ id, eventId, name, parentId, lat: null, lng: null });
+				summary.newLocations++;
 			}
-			const [row] = await tx.insert(locations).values({ eventId, name: name.trim(), lat, lng }).returning({ id: locations.id });
-			locationIds.set(key(name), row.id);
-			summary.newLocations++;
-			return row.id;
+			known.set(wanted, id);
+			return id;
 		};
 
-		for (const p of payload.people) await personId(p.name, p.email);
-		for (const l of payload.locations) await locationId(l.name, l.lat, l.lng);
+		// Wie E-Mail und Koordinaten: schon Eingetragenes bleibt.
+		const hasPresence = new Set(
+			existingPeople.filter((p) => p.presences[eventId]?.length).map((p) => p.id)
+		);
+		for (const p of payload.people) {
+			const id = await personId(p.name, p.email);
+			if (!p.presence || hasPresence.has(id)) continue;
+			const presences = presencesFromText(p.presence);
+			if (!presences)
+				error(
+					400,
+					`Nichts importiert: Die Anwesenheit von „${p.name}“ ist nicht lesbar („${p.presence}“). Erwartet wird z.B. „2026-03-13 14:00 bis 2026-03-15“.`
+				);
+			await setPresences([id], eventId, presences, tx);
+		}
+		// Erst einfache Namen samt „Übergeordnet“, dann Pfade - die finden so die schon verschachtelten Orte.
+		const isPath = (l: { name: string }) => l.name.includes('›');
+		const simple = payload.locations.filter((l) => !isPath(l));
+		for (const l of simple) await locationId(l.name);
+		// „Übergeordnet“: nur Orte ohne Eltern-Ort bekommen einen, und nur ohne Zyklus.
+		for (const l of simple) {
+			if (!l.parent) continue;
+			const loc = locs.find((x) => x.id === known.get(key(l.name)))!;
+			if (loc.parentId != null) continue;
+			const parentId = await locationId(l.parent);
+			if (ancestry(parentId, indexLocations(locs)).some((x) => x.id === loc.id)) continue;
+			loc.parentId = parentId;
+			await tx.update(locations).set({ parentId }).where(eq(locations.id, loc.id));
+		}
+		for (const l of payload.locations) {
+			const id = await locationId(l.name);
+			const loc = locs.find((x) => x.id === id)!;
+			if (l.lat == null || l.lng == null || loc.lat != null) continue;
+			Object.assign(loc, { lat: l.lat, lng: l.lng });
+			await tx.update(locations).set({ lat: l.lat, lng: l.lng }).where(eq(locations.id, id));
+		}
 
 		const groupIds = new Map((await listGroups(eventId, tx)).map((g) => [key(g.name), g.id]));
 		for (const g of payload.groups) {
 			let id = groupIds.get(key(g.name));
 			if (id == null) {
-				[{ id }] = await tx.insert(groups).values({ eventId, name: g.name.trim() }).returning({ id: groups.id });
+				[{ id }] = await tx
+					.insert(groups)
+					.values({ eventId, name: g.name.trim() })
+					.returning({ id: groups.id });
 				groupIds.set(key(g.name), id);
 				summary.newGroups++;
 			}
 			for (const name of g.people) {
-				await tx.insert(groupMembers).values({ groupId: id, personId: await personId(name) }).onConflictDoNothing();
+				await tx
+					.insert(groupMembers)
+					.values({ groupId: id, personId: await personId(name) })
+					.onConflictDoNothing();
 			}
 		}
 
 		const existingDays = await listDays(eventId, tx);
+		const replaced = new Set<number>();
 		for (const day of payload.days) {
-			if (payload.replaceExistingDays) {
-				const same = existingDays.filter((d) => key(d.label) === key(day.label));
-				for (const d of same) await tx.delete(scheduleDays).where(eq(scheduleDays.id, d.id));
-				summary.replacedDays += same.length;
+			// Der Tag selbst bleibt beim Ersetzen bestehen: an ihm hängen Planungsmodus, Startorte der
+			// Personen und der zuletzt gesendete Stand für „Nur Änderungen“.
+			const same = payload.replaceExistingDays
+				? existingDays.filter((d) => key(d.label) === key(day.label) && !replaced.has(d.id))
+				: [];
+			const [kept, ...duplicates] = same;
+			for (const d of duplicates) await tx.delete(scheduleDays).where(eq(scheduleDays.id, d.id));
+			same.forEach((d) => replaced.add(d.id));
+			summary.replacedDays += same.length;
+			if (kept) {
+				await tx.delete(scheduleItems).where(eq(scheduleItems.dayId, kept.id));
+				if (day.date)
+					await tx.update(scheduleDays).set({ date: day.date }).where(eq(scheduleDays.id, kept.id));
+				if (duplicates.some((d) => d.planning))
+					await tx.update(scheduleDays).set({ planning: true }).where(eq(scheduleDays.id, kept.id));
 			}
-			const created = await createDay(eventId, day.label, day.date, tx);
+			const created = kept ?? (await createDay(eventId, day.label, day.date, tx));
 			summary.days++;
 
 			for (const [i, item] of day.items.entries()) {
+				const to = item.location ? await locationId(item.location) : null;
+				const from = item.from ? await locationId(item.from) : null;
+				if (from != null && (to == null || from === to))
+					error(
+						400,
+						`Nichts importiert: „${item.title}“ (${day.label}) hat einen Startort, aber ${to == null ? 'keinen Ort als Ziel' : 'Start und Ziel sind gleich'}.`
+					);
 				const itemId = await createItem(
 					created,
 					{
 						time: parseTimeOrNull(item.time),
 						endTime: parseTimeOrNull(item.endTime),
 						timeNote: item.timeNote,
-						title: item.title,
-						locationId: item.location ? await locationId(item.location) : null,
+						// „*Titel“ kennzeichnet einen Hinweis; Fahrten sind immer Termine
+						title: from == null ? item.title.replace(/^\*+\s*(?=\S)/, '') : item.title,
+						info: from == null && item.title.startsWith('*'),
+						locationId: to,
+						fromLocationId: from,
+						shuttleDetail: SHUTTLE_DETAILS.find((d) => d.id === item.shuttleDetail)?.id,
 						teamInfo: item.teamInfo
 					},
 					tx,
@@ -235,12 +373,63 @@ export async function importIntoEvent(eventId: number, payload: ImportPayload): 
 				);
 				summary.items++;
 				for (const name of item.people) {
-					await tx.insert(scheduleAssignments).values({ itemId, personId: await personId(name) }).onConflictDoNothing();
+					await tx
+						.insert(scheduleAssignments)
+						.values({
+							itemId,
+							personId: await personId(name),
+							driver: from != null && Boolean(item.drivers?.includes(name))
+						})
+						.onConflictDoNothing();
 				}
 			}
 		}
+		summary.ambiguousLocations = [...ambiguous];
 	});
-	return summary;
+	return { summary };
+}
+
+// Was beim Ersetzen vorhandener Tage unwiderruflich verloren ginge.
+async function importLosses(eventId: number, payload: ImportPayload): Promise<string[]> {
+	const days = await listDays(eventId);
+	const trips = (await listItems(days.map((d) => d.id))).filter(isShuttle);
+	const messages = trips.length
+		? await db
+				.select({ itemId: shuttleMessages.itemId })
+				.from(shuttleMessages)
+				.where(
+					inArray(
+						shuttleMessages.itemId,
+						trips.map((t) => t.id)
+					)
+				)
+		: [];
+	const messaged = new Set(messages.map((m) => m.itemId));
+	return payload.days.flatMap((day) => {
+		const ids = new Set(days.filter((d) => key(d.label) === key(day.label)).map((d) => d.id));
+		const old = trips.filter((t) => ids.has(t.dayId));
+		const running = old.filter(
+			(t) =>
+				t.departedAt ||
+				t.arrivedAt ||
+				t.delayMinutes ||
+				t.missedIds.length ||
+				t.addedIds.length ||
+				messaged.has(t.id)
+		);
+		return [
+			...(old.length && !day.hasFrom
+				? [
+						`${day.label}: ${old.length} Fahrt(en) werden zu normalen Programmpunkten, weil die Spalte „Startort“ fehlt.`
+					]
+				: []),
+			...(running.length
+				? [
+						`${day.label}: Bei ${running.length} Fahrt(en) gehen Status (losgefahren, angekommen, Verspätung, wer gefehlt hat) und verschickte Slack-Nachrichten verloren.`
+					]
+				: [])
+		];
+	});
 }
 
 // Der Browser liefert schon "HH:MM" oder null - Unsinn wird hier still verworfen statt den ganzen
@@ -258,11 +447,86 @@ function parseTimeOrNull(value: string | null): string | null {
 // Veranstaltung) wieder eingelesen werden kann.
 
 function sheetName(name: string, used: Set<string>): string {
-	const base = name.replace(/[[\]:*?/\\]/g, ' ').trim().slice(0, 31) || 'Tag';
+	const base =
+		name
+			.replace(/[[\]:*?/\\]/g, ' ')
+			.trim()
+			.slice(0, 31) || 'Tag';
 	let candidate = base;
 	for (let n = 2; used.has(candidate.toLowerCase()); n++) candidate = `${base.slice(0, 27)} (${n})`;
 	used.add(candidate.toLowerCase());
 	return candidate;
+}
+
+const SHEET_MIME = 'application/vnd.google-apps.spreadsheet';
+
+// Export in ein vorhandenes Google Sheet. Ohne confirmed nur nachsehen, was ersetzt würde. Der Inhalt
+// wird als .xlsx hochgeladen; Google wandelt ihn um und behält Link, Freigaben und Versionsverlauf.
+export async function exportToGoogle(
+	eventId: number,
+	link: string,
+	confirmed: boolean
+): Promise<{ name: string; isPublic: boolean; written: boolean }> {
+	const id = sheetId(link);
+	const account = googleServiceAccount();
+	if (!account)
+		throw new Error(
+			'Für den Export nach Google Sheets fehlt das Dienstkonto (GOOGLEAUTH_EMAIL und GOOGLEAUTH_SECRET).'
+		);
+	const headers = {
+		authorization: `Bearer ${await googleAccessToken(account, 'https://www.googleapis.com/auth/drive')}`
+	};
+
+	const res = await fetch(
+		`https://www.googleapis.com/drive/v3/files/${id}?supportsAllDrives=true&fields=name,mimeType,capabilities(canEdit),permissions(type)`,
+		{ headers }
+	);
+	if (res.status === 404)
+		throw new Error(
+			`Das Sheet wurde nicht gefunden. Bitte für ${account} mit Bearbeitungszugriff freigeben.`
+		);
+	if (!res.ok) throw new Error(`Google lehnt den Zugriff ab: ${await googleError(res)}`);
+	const file = (await res.json()) as {
+		name: string;
+		mimeType: string;
+		capabilities?: { canEdit?: boolean };
+		permissions?: { type: string }[];
+	};
+	if (file.mimeType !== SHEET_MIME)
+		throw new Error(
+			'Der Link zeigt nicht auf ein Google Sheet (hochgeladene Excel-Dateien bitte erst in Google Sheets umwandeln).'
+		);
+	if (!file.capabilities?.canEdit)
+		throw new Error(
+			`Das Sheet „${file.name}“ ist nur zum Lesen freigegeben. Bitte für ${account} mit Bearbeitungszugriff freigeben.`
+		);
+	const info = {
+		name: file.name,
+		isPublic: (file.permissions ?? []).some((p) => p.type === 'anyone')
+	};
+	if (!confirmed) return { ...info, written: false };
+
+	const boundary = `masterplan-${randomUUID()}`;
+	const body = new Blob([
+		`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ mimeType: SHEET_MIME })}\r\n--${boundary}\r\nContent-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\r\n\r\n`,
+		await exportEvent(eventId),
+		`\r\n--${boundary}--`
+	]);
+	const put = await fetch(
+		`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=multipart&supportsAllDrives=true&fields=id,mimeType`,
+		{
+			method: 'PATCH',
+			headers: { ...headers, 'content-type': `multipart/related; boundary=${boundary}` },
+			body
+		}
+	);
+	if (!put.ok) throw new Error(`Google hat den Export abgelehnt: ${await googleError(put)}`);
+	return { ...info, written: true };
+}
+
+async function googleError(res: Response): Promise<string> {
+	const data = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+	return data?.error?.message ?? `Fehler ${res.status}`;
 }
 
 function styleHeader(ws: ExcelJS.Worksheet) {
@@ -271,41 +535,76 @@ function styleHeader(ws: ExcelJS.Worksheet) {
 }
 
 export async function exportEvent(eventId: number): Promise<ArrayBuffer> {
-	const [persons, locationList, groupList, days] = await Promise.all([listPeople(eventId), listLocations(eventId), listGroups(eventId), listDays(eventId)]);
+	const [persons, locationList, groupList, days] = await Promise.all([
+		listPeople(eventId),
+		listLocations(eventId),
+		listGroups(eventId),
+		listDays(eventId)
+	]);
 	const items = await listItems(days.map((d) => d.id));
 	const peopleById = new Map(persons.map((p) => [p.id, p.name]));
 	const workbook = new ExcelJS.Workbook();
 	const used = new Set<string>(['personen', 'orte', 'gruppen']);
 
+	// Gleichnamige Orte mit ganzem Pfad, damit der Import sie auseinanderhält.
+	const index = indexLocations(locationList);
+	const nameCount = new Map<string, number>();
+	for (const l of locationList) nameCount.set(key(l.name), (nameCount.get(key(l.name)) ?? 0) + 1);
+	const place = (id: number | null) => {
+		const loc = id == null ? undefined : index.get(id);
+		return !loc ? '' : nameCount.get(key(loc.name))! > 1 ? locationPath(loc.id, index)! : loc.name;
+	};
+
 	for (const day of days) {
 		const ws = workbook.addWorksheet(sheetName(day.label, used));
-		ws.addRow(['Datum', 'Uhrzeit', 'Bis', 'Zeit-Hinweis', 'Programmpunkt', 'Ort', 'Team Info', ...persons.map((p) => p.name)]);
+		// Blattnamen sind auf 31 Zeichen begrenzt; weicht er ab, steht der volle Name in einer eigenen Spalte.
+		const longName = ws.name !== day.label;
+		ws.addRow([
+			'Datum',
+			'Uhrzeit',
+			'Bis',
+			'Zeit-Hinweis',
+			'Programmpunkt',
+			'Startort',
+			'Ort',
+			'Fahrt-Details',
+			'Team Info',
+			...(longName ? ['Tagesname'] : []),
+			...persons.map((p) => p.name)
+		]);
 		for (const item of items.filter((i) => i.dayId === day.id)) {
 			const assigned = new Set(item.personIds);
+			const drivers = new Set(isShuttle(item) ? item.driverIds : []);
 			ws.addRow([
 				day.date ?? '',
 				item.time ?? '',
 				item.endTime ?? '',
 				item.timeNote ?? '',
-				item.title,
-				item.location?.name ?? '',
+				item.info ? `*${item.title}` : item.title,
+				isShuttle(item) ? place(item.fromLocationId) : '',
+				place(item.locationId),
+				isShuttle(item) ? item.shuttleDetail : '',
 				item.teamInfo ? 1 : '',
-				...persons.map((p) => (assigned.has(p.id) ? 1 : ''))
+				...(longName ? [day.label] : []),
+				...persons.map((p) => (drivers.has(p.id) ? 'F' : assigned.has(p.id) ? 1 : ''))
 			]);
 		}
 		styleHeader(ws);
 		ws.getColumn(5).width = 32;
 		ws.getColumn(6).width = 20;
+		ws.getColumn(7).width = 20;
 	}
 
 	const peopleSheet = workbook.addWorksheet('Personen');
-	peopleSheet.addRow(['Name', 'E-Mail']);
-	persons.forEach((p) => peopleSheet.addRow([p.name, p.email ?? '']));
+	peopleSheet.addRow(['Name', 'E-Mail', 'Anwesenheit']);
+	persons.forEach((p) => peopleSheet.addRow([p.name, p.email ?? '', presencesToText(p.presences)]));
 	styleHeader(peopleSheet);
 
 	const locationSheet = workbook.addWorksheet('Orte');
-	locationSheet.addRow(['Name', 'Lat', 'Lng']);
-	locationList.forEach((l) => locationSheet.addRow([l.name, l.lat ?? '', l.lng ?? '']));
+	locationSheet.addRow(['Name', 'Lat', 'Lng', 'Übergeordnet']);
+	locationList.forEach((l) =>
+		locationSheet.addRow([place(l.id), l.lat ?? '', l.lng ?? '', place(l.parentId)])
+	);
 	styleHeader(locationSheet);
 
 	// Gleiches Format wie das Mapping-Blatt der alten Google-Sheets.

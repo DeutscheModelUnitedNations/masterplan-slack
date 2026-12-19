@@ -44,6 +44,7 @@
 			title: 'Planung',
 			items: [
 				{ id: 'ablauf', label: 'Ablaufplan', icon: 'fa-calendar-days' },
+				{ id: 'lage', label: 'Lagebild', icon: 'fa-van-shuttle' },
 				{ id: 'personen', label: 'Personen', icon: 'fa-users' },
 				{ id: 'gruppen', label: 'Gruppen', icon: 'fa-people-group' },
 				{ id: 'orte', label: 'Orte', icon: 'fa-location-dot' }
@@ -56,7 +57,13 @@
 				{ id: 'daten', label: 'Veranstaltungen & Daten', icon: 'fa-file-spreadsheet' }
 			]
 		},
-		{ title: 'Verwaltung', items: [{ id: 'rollen', label: 'Rollen', icon: 'fa-user-shield' }] }
+		{
+			title: 'Verwaltung',
+			items: [
+				{ id: 'rollen', label: 'Rollen', icon: 'fa-user-shield' },
+				{ id: 'ki-zugang', label: 'KI-Zugang', icon: 'fa-robot' }
+			]
+		}
 	];
 	const shownGroups = $derived(
 		groups
@@ -73,16 +80,28 @@
 			.map((s) => s[0].toUpperCase())
 			.join('')
 	);
+
+	const carried = $derived.by(() => {
+		const keep = new URLSearchParams(
+			[...page.url.searchParams].filter(([k]) => k === 'event' || k === 'tag')
+		).toString();
+		return keep && `?${keep}`;
+	});
 </script>
 
-<aside data-theme="dark" class="bg-base-100 text-base-content flex min-h-full w-72 flex-col gap-4 pt-7 pb-6">
-	<div class="flex flex-col gap-1 px-6">
+<aside
+	data-theme="dark"
+	class="bg-base-100 text-base-content flex min-h-full w-72 flex-col gap-4 pt-5 pb-4"
+>
+	<div class="flex items-center gap-3 px-5">
 		<img
 			src="https://cdn.dmun.de/cdn/logos/{LOGO[project]}-darkmode.svg"
 			alt={projectLabel(project)}
-			class="h-14 w-auto self-start"
+			class="h-14 w-auto"
 		/>
-		<span class="text-xs tracking-widest uppercase opacity-70">TMK-Bot · Masterplan</span>
+		<span class="leading-tight">
+			<strong class="block">TMK-Bot</strong><span class="text-sm opacity-75">Masterplan</span>
+		</span>
 	</div>
 
 	{#if events.length === 1}
@@ -90,27 +109,32 @@
 	{:else if events.length > 1}
 		<EventSwitcher {events} selectedId={selectedEventId} onSelect={onSelectEvent} />
 	{:else if canCreateEvent}
-		<p class="mx-6 text-sm opacity-70">Noch keine Veranstaltung – unter „Veranstaltungen &amp; Daten“ anlegen.</p>
+		<p class="mx-6 text-sm opacity-70">
+			Noch keine Veranstaltung – unter „Veranstaltungen &amp; Daten“ anlegen.
+		</p>
 	{/if}
 
 	<nav aria-label="Navigation">
 		{#each shownGroups as group (group.title ?? 'main')}
-			<ul class="menu w-full px-3 py-1">
+			<ul class="menu w-full px-3 py-0.5">
 				{#if group.title}
-					<li class="menu-title">{group.title}</li>
+					<li class="menu-title text-base-content/75">{group.title}</li>
 				{/if}
 				{#each group.items as item (item.id)}
 					{@const active = item.id === view}
 					<li>
-						<!-- Echte Links: URL ändert sich, Zurück-Button und neuer Tab funktionieren; ?event bleibt. -->
+						<!-- Echte Links: URL ändert sich, Zurück-Button und neuer Tab funktionieren; Veranstaltung und Tag bleiben. -->
 						<a
-							href="/{item.id}{page.url.search}"
+							href="/{item.id}{carried}"
 							class="relative {active ? 'menu-active font-bold' : ''}"
 							aria-current={active ? 'page' : undefined}
 						>
 							{#if active}
 								<!-- Akzentstreifen als aktive Markierung – die einzige runde Form neben dem Radio. -->
-								<span aria-hidden="true" class="bg-accent absolute top-1/2 -left-3 h-6 w-2 -translate-y-1/2 rounded-full"></span>
+								<span
+									aria-hidden="true"
+									class="bg-accent absolute top-1/2 -left-3 h-6 w-2 -translate-y-1/2 rounded-full"
+								></span>
 							{/if}
 							<i class="fa-duotone fa-fw {item.icon}" aria-hidden="true"></i>
 							{item.label}
@@ -123,27 +147,33 @@
 
 	<div class="flex-1"></div>
 
-	<div class="border-base-content/20 mx-6 flex flex-col gap-3 border-t pt-5 text-sm">
-		<div class="flex items-center gap-3">
-			<span class="bg-accent text-accent-content flex size-10 shrink-0 items-center justify-center rounded-full font-bold">
-				{initials}
-			</span>
-			<span class="flex min-w-0 flex-col">
-				<span class="truncate font-bold">{email ?? 'Nicht angemeldet'}</span>
-				<span class="opacity-70">{roleLabel}</span>
-			</span>
-		</div>
+	<div class="border-base-content/20 mx-5 flex items-center gap-2 border-t pt-4 text-sm">
+		<span
+			class="bg-accent text-accent-content flex size-9 shrink-0 items-center justify-center rounded-full font-bold"
+			aria-hidden="true"
+		>
+			{initials}
+		</span>
+		<span class="flex min-w-0 flex-1 flex-col leading-tight">
+			<span class="truncate font-bold" title={email}>{email ?? 'Nicht angemeldet'}</span>
+			<span class="opacity-75">{roleLabel}</span>
+		</span>
 		<button
-			class="btn btn-ghost btn-sm self-start"
+			class="btn btn-ghost btn-sm btn-square"
 			onclick={() => theme.toggle()}
-			aria-label="Hell/Dunkel umschalten"
+			aria-label={theme.resolved === 'dark' ? 'Helles Design' : 'Dunkles Design'}
+			title={theme.resolved === 'dark' ? 'Helles Design' : 'Dunkles Design'}
 		>
 			<i class="fa-solid {theme.resolved === 'dark' ? 'fa-sun' : 'fa-moon'}" aria-hidden="true"></i>
-			{theme.resolved === 'dark' ? 'Helles Design' : 'Dunkles Design'}
 		</button>
-		<a class="btn btn-ghost btn-sm self-start" href="/logout" data-sveltekit-reload>
+		<a
+			class="btn btn-ghost btn-sm btn-square"
+			href="/logout"
+			data-sveltekit-reload
+			aria-label="Abmelden"
+			title="Abmelden"
+		>
 			<i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
-			Abmelden
 		</a>
 	</div>
 </aside>

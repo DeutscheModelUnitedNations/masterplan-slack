@@ -1,12 +1,33 @@
 // Slack: Status, Nutzerliste, Nachrichten bauen und versenden. Der Workspace folgt dem Projekt der
 // Veranstaltung; die Seite schickt ihn mit (von Hand gewählt gilt er nur für die Anfrage).
 import type { MessageEntry, SlackStatus, SlackUser } from '$lib/types';
+import { error } from '@sveltejs/kit';
 import { workspaceOf } from '$lib/types';
 import { schemaBuilder } from '$api/rumble';
+import { mcpTool } from '$api/mcp/mcpTool';
 import { getEvent } from '$api/services/events';
-import { requireOn, requirePermission, requireSomewhere } from '$api/services/guard';
-import { buildMessagesForDay } from '$api/services/schedule';
-import { getStatus, getUsers, refreshSlackData, sendMessages, summarizeSend } from '$api/services/slack';
+import {
+	requireOn,
+	requirePermission,
+	requireSameEvent,
+	requireSomewhere
+} from '$api/services/guard';
+import { setPersonSlack } from '$api/services/people';
+import {
+	buildMessagesForDay,
+	getDay,
+	outdatedPlans,
+	rememberSentPlan
+} from '$api/services/schedule';
+import { requirePeopleOfEvent } from '$api/services/shuttles';
+import {
+	getStatus,
+	getUsers,
+	slackIdsByEmail,
+	refreshSlackData,
+	sendMessages,
+	summarizeSend
+} from '$api/services/slack';
 import { workspaceParam } from '$api/services/slackParams';
 
 const StatusRef = schemaBuilder.objectRef<SlackStatus>('SlackStatus').implement({
@@ -19,11 +40,20 @@ const StatusRef = schemaBuilder.objectRef<SlackStatus>('SlackStatus').implement(
 	})
 });
 const UserRef = schemaBuilder.objectRef<SlackUser>('SlackUser').implement({
-	fields: (t) => ({ id: t.exposeString('id'), realName: t.exposeString('realName') })
+	fields: (t) => ({
+		id: t.exposeString('id'),
+		realName: t.exposeString('realName'),
+		label: t.exposeString('label')
+	})
 });
 const MessageRef = schemaBuilder.objectRef<MessageEntry>('MessageEntry').implement({
 	fields: (t) => ({
+		personId: t.exposeInt('personId'),
+		kind: t.exposeString('kind'),
+		plan: t.exposeString('plan'),
 		personName: t.exposeString('personName'),
+		slackId: t.exposeString('slackId', { nullable: true }),
+		matchedBy: t.exposeString('matchedBy'),
 		nameSlack: t.exposeString('nameSlack', { nullable: true }),
 		matchScore: t.exposeFloat('matchScore'),
 		matchQuality: t.exposeString('matchQuality'),
@@ -34,7 +64,15 @@ const MessageRef = schemaBuilder.objectRef<MessageEntry>('MessageEntry').impleme
 	})
 });
 const SendEntry = schemaBuilder.inputType('SendEntry', {
-	fields: (t) => ({ recipient: t.string({ required: true }), text: t.string({ required: true }) })
+	fields: (t) => ({
+		recipient: t.string({ required: true }),
+		slackId: t.string(),
+		text: t.string({ required: true }),
+		personId: t.int(),
+		plan: t.string(),
+		// Konto ist bestätigt (von Hand gewählt, gespeichert oder sicherer Treffer): nach echtem Versand merken
+		confirmed: t.boolean()
+	})
 });
 
 // Ohne Angabe: DMUN (Status und Nutzerliste haben keinen Veranstaltungsbezug).
@@ -57,20 +95,40 @@ schemaBuilder.queryFields((t) => ({
 			return getUsers(ws(workspace));
 		}
 	}),
+	// Tage, an denen Personen seit dem letzten echten Versand einen anderen Plan haben.
+	outdatedPlans: t.field({
+		type: 'JSON',
+		args: { eventId: t.arg.int({ required: true }) },
+		resolve: (_root, { eventId }, ctx) => {
+			requirePermission(ctx.access, 'slack.send_test', eventId);
+			return outdatedPlans(eventId);
+		}
+	}),
 	// Pro Person der Auszug für einen Tag, mit dem besten Slack-Treffer zum Namen.
+	// Was zu Shuttles dazugeschrieben wird, steht am Shuttle selbst (shuttleDetail).
 	buildMessages: t.field({
 		type: [MessageRef],
-		args: { dayId: t.arg.int({ required: true }), workspace: t.arg.string() },
-		resolve: async (_root, { dayId, workspace }, ctx) => {
+		// changesSince 'test' | 'live': nur Änderungen seit dem letzten Versand dieser Art
+		args: {
+			dayId: t.arg.int({ required: true }),
+			workspace: t.arg.string(),
+			changesSince: t.arg.string()
+		},
+		resolve: async (_root, { dayId, workspace, changesSince }, ctx) => {
 			const eventId = await requireOn(ctx.access, 'slack.send_test', 'day', dayId);
 			const w = workspaceParam(workspace) ?? workspaceOf((await getEvent(eventId)).project);
-			return buildMessagesForDay(dayId, await getUsers(w));
+			return buildMessagesForDay(
+				dayId,
+				{ workspace: w, users: await getUsers(w), byEmail: await slackIdsByEmail(w) },
+				changesSince === 'test' || changesSince === 'live' ? changesSince : undefined
+			);
 		}
 	})
 }));
 
 schemaBuilder.mutationFields((t) => ({
 	refreshSlack: t.field({
+		extensions: mcpTool({ textArguments: ['workspace'] }),
 		type: StatusRef,
 		args: { workspace: t.arg.string() },
 		resolve: (_root, { workspace }, ctx) => {
@@ -80,20 +138,63 @@ schemaBuilder.mutationFields((t) => ({
 	}),
 	// Echter Versand braucht slack.send_live für die Veranstaltung, deren Plan verschickt wird;
 	// test (Standard) schickt alles an den Test-Channel des Workspaces.
+	// Liefert { message, failed: personId[] }; recipient ist nur der Anzeigename, es zählt slackId.
 	sendMessages: t.field({
-		type: 'String',
+		type: 'JSON',
 		args: {
 			eventId: t.arg.int({ required: true }),
 			entries: t.arg({ type: [SendEntry], required: true }),
+			// Welcher Tag verschickt wird; mit personId/plan je Eintrag merkt sich der Server den Stand
+			dayId: t.arg.int({ required: true }),
 			test: t.arg.boolean({ defaultValue: true }),
 			workspace: t.arg.string()
 		},
-		resolve: async (_root, { eventId, entries, test, workspace }, ctx) => {
+		resolve: async (_root, { eventId, dayId, entries, test, workspace }, ctx) => {
 			const live = test === false;
 			requirePermission(ctx.access, live ? 'slack.send_live' : 'slack.send_test', eventId);
-			if (entries.length === 0) return 'Es sind keine Empfänger zum Senden ausgewählt.';
+			if (entries.length === 0)
+				return { message: 'Es sind keine Personen zum Senden ausgewählt.', failed: [] };
 			const w = workspaceParam(workspace) ?? workspaceOf((await getEvent(eventId)).project);
-			return summarizeSend(await sendMessages(w, entries, !live));
+			await requireSameEvent('day', dayId, eventId);
+			await requirePeopleOfEvent([...new Set(entries.flatMap((e) => e.personId ?? []))], eventId);
+			if (live && (await getDay(dayId)).planning)
+				error(
+					400,
+					'Der Tag ist im Planungsmodus. Erst im Ablaufplan sichtbar schalten, dann versenden.'
+				);
+			const results = await sendMessages(
+				w,
+				entries,
+				!live,
+				async ({ personId, plan, slackId, confirmed }) => {
+					if (personId != null && plan) await rememberSentPlan(personId, dayId, !live, plan);
+					if (live && confirmed && personId != null && slackId)
+						await setPersonSlack(personId, w, slackId);
+				}
+			);
+			return {
+				message: summarizeSend(results),
+				failed: results.filter((r) => !r.ok).map((r) => r.personId)
+			};
+		}
+	}),
+	// Slack-Konto einer Person bestätigen (von Hand gewählt) oder lösen (slackId leer).
+	setPersonSlack: t.field({
+		type: 'Boolean',
+		args: {
+			eventId: t.arg.int({ required: true }),
+			personId: t.arg.int({ required: true }),
+			workspace: t.arg.string(),
+			slackId: t.arg.string()
+		},
+		resolve: async (_root, { eventId, personId, workspace, slackId }, ctx) => {
+			requirePermission(ctx.access, 'slack.send_test', eventId);
+			await requirePeopleOfEvent([personId], eventId);
+			const w = workspaceParam(workspace) ?? workspaceOf((await getEvent(eventId)).project);
+			if (slackId && !(await getUsers(w)).some((u) => u.id === slackId))
+				error(400, 'Dieses Slack-Konto gibt es im Workspace nicht.');
+			await setPersonSlack(personId, w, slackId || null);
+			return true;
 		}
 	})
 }));

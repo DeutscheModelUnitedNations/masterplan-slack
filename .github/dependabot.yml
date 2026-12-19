@@ -1,0 +1,20 @@
+# Wöchentlich gesammelte Updates als Pull Requests. rumble (vor 1.0, Brüche in Minor-Versionen) bleibt fest auf 0.36.3 und wird von Hand mit check:all aktualisiert.
+version: 2
+updates:
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: '@m1212e/rumble'
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

@@ -1,76 +1,248 @@
+<!-- Das Team eines Jahrgangs: suchen, fehlende E-Mails finden, im Seitenpanel bearbeiten. -->
 <script lang="ts">
+	import { change } from '$lib/api/raw';
 	import { client } from '$lib/api/rumbleClient/client';
-	import { act, errorMessage } from '$lib/api/call';
-	import type { Person } from '$lib/types';
+	import { act } from '$lib/api/call';
+	import type { Group, Person, Workspace } from '$lib/types';
+	import { toast } from 'svelte-sonner';
 	import { expectedLocalPart, nameSimilarity } from '$lib/matching';
+	import { fromRow, presencesLabel, rowError, toRow, type PresenceRow } from '$lib/presence';
+	import { confirmDialog } from '$lib/utils/dialogs.svelte';
+	import { leavePanel } from '$lib/utils/panel';
+	import { navigate, param, useOpen } from '$lib/utils/url.svelte';
+	import History from './History.svelte';
+	import TrashMenu from './TrashMenu.svelte';
+	import PageHead from './PageHead.svelte';
+	import PeoplePicker from './PeoplePicker.svelte';
+	import PresenceEditor from './PresenceEditor.svelte';
+	import PresenceOverview from './PresenceOverview.svelte';
+	import { fetchDays } from '$lib/api/schedule';
+	import type { ScheduleDay } from '$lib/types';
+	import Segmented from './Segmented.svelte';
+	import SidePanel from './SidePanel.svelte';
 
 	let {
 		people,
+		groups = [],
 		eventId,
 		canEdit,
+		canEditGroups = false,
+		canSlack = false,
+		workspace = 'DMUN',
 		reload
-	}: { people: Person[]; eventId: number | null; canEdit: boolean; reload: () => void } = $props();
+	}: {
+		people: Person[];
+		groups?: Group[];
+		eventId: number | null;
+		canEdit: boolean;
+		// Gruppen im Panel ändern (groups.edit)
+		canEditGroups?: boolean;
+		// Slack-Konto zeigen und ändern (slack.send_test)
+		canSlack?: boolean;
+		workspace?: Workspace;
+		reload: () => void;
+	} = $props();
 
-	let newName = $state('');
-	let newEmail = $state('');
-	let saving = $state(false);
-	// Sobald die E-Mail manuell angefasst wurde, nicht mehr durch den Namens-Vorschlag ueberschreiben.
-	let emailTouched = $state(false);
-
-	let editingId = $state<number | null>(null);
-	let editName = $state('');
-	let editEmail = $state('');
-
+	let query = $state('');
+	// Liste oder Anwesenheitsübersicht (steht in der URL)
+	const overview = $derived(param('ansicht') === 'anwesenheit');
+	let days = $state<ScheduleDay[]>([]);
 	$effect(() => {
-		if (emailTouched) return;
-		const local = expectedLocalPart(newName);
-		newEmail = local ? `${local}@dmun.de` : '';
+		if (overview && eventId) fetchDays(eventId).then((d) => (days = d));
 	});
+	let filter = $state<'all' | 'no_email'>('all');
+	const withoutEmail = $derived(people.filter((p) => !p.email).length);
+	// Ist die letzte Lücke gefüllt, verschwindet der Filter und mit ihm seine Wirkung.
+	const onlyMissing = $derived(filter === 'no_email' && withoutEmail > 0);
+	const shown = $derived.by(() => {
+		const q = query.trim().toLowerCase();
+		return people.filter(
+			(p) =>
+				(!onlyMissing || !p.email) &&
+				(!q || p.name.toLowerCase().includes(q) || p.email?.includes(q))
+		);
+	});
+	const groupsOf = (id: number) =>
+		groups
+			.filter((g) => g.personIds.includes(id))
+			.map((g) => g.name)
+			.join(', ');
 
-	// Einfache Formatpruefung, kein Anspruch auf vollstaendige RFC5322-Konformitaet -
-	// soll nur Tippfehler abfangen. E-Mail ist optional, ein leeres Feld ist also gueltig.
+	// ---- Seitenpanel: person null = neu ----------------------------------------
+	let form = $state<{
+		person: Person | null;
+		name: string;
+		email: string;
+		noDriving: boolean;
+		presences: PresenceRow[];
+		groupIds: number[];
+	} | null>(null);
+	const memberOf = (id: number | undefined) =>
+		id == null ? [] : groups.filter((g) => g.personIds.includes(id)).map((g) => g.id);
+	const groupsChanged = () =>
+		form != null && [...form.groupIds].sort().join() !== memberOf(form.person?.id).sort().join();
+	let saving = $state(false);
+	// Nur ein Vorschlag auf Knopfdruck - die Adresse entscheidet, wer den Plan sieht.
+	const suggestion = $derived.by(() => {
+		const local = form ? expectedLocalPart(form.name) : '';
+		return local && !form?.email.trim() ? `${local}@dmun.de` : '';
+	});
+	const presencesChanged = () =>
+		form != null &&
+		JSON.stringify(form.presences) !== JSON.stringify((form.person?.presences ?? []).map(toRow));
+	const dirty = $derived(
+		form != null &&
+			!saving &&
+			(form.name !== (form.person?.name ?? '') ||
+				form.email !== (form.person?.email ?? '') ||
+				form.noDriving !== (form.person?.noDriving ?? false) ||
+				presencesChanged() ||
+				groupsChanged())
+	);
+
+	// Einfache Formatprüfung gegen Tippfehler; ein leeres Feld ist gültig.
 	const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-	function isValidEmail(value: string): boolean {
-		return value.trim() === '' || EMAIL_RE.test(value.trim());
+	const emailValid = $derived(!form?.email.trim() || EMAIL_RE.test(form.email.trim()));
+
+	async function open(person: Person | null) {
+		if (!(await leavePanel())) return;
+		mergeIntoId = null;
+		form = {
+			person,
+			name: person?.name ?? '',
+			email: person?.email ?? '',
+			noDriving: person?.noDriving ?? false,
+			presences: (person?.presences ?? []).map(toRow),
+			groupIds: memberOf(person?.id)
+		};
+		if (person && canSlack) loadSlackUsers();
+		navigate({ offen: person?.id ?? null });
 	}
 
-	let newEmailValid = $derived(isValidEmail(newEmail));
-	let editEmailValid = $derived(isValidEmail(editEmail));
+	function close() {
+		form = null;
+		navigate({ offen: null });
+	}
+	useOpen(
+		() => (canEdit ? people : []),
+		() => form?.person?.id,
+		open
+	);
 
-	async function addPerson() {
-		if (!newName.trim() || !eventId || !newEmailValid) return;
-		saving = true;
+	async function save() {
+		if (
+			!form?.name.trim() ||
+			!eventId ||
+			!emailValid ||
+			form.presences.some((r) => rowError(r)) ||
+			saving
+		)
+			return;
+		const { person, name, email } = form;
+		const presences = presencesChanged() ? form.presences.map(fromRow) : null;
+		const was = memberOf(person?.id);
+		const groupIds = form.groupIds;
 		const id = eventId;
-		const ok = await act(() => client.mutate.createPerson({ __args: { eventId: id, name: newName.trim(), email: newEmail.trim() || null }, id: true }));
+		const input = { name: name.trim(), email: email.trim() || null, noDriving: form.noDriving };
+		saving = true;
+		const ok = await act(async () => {
+			let personId = person?.id;
+			if (person) await client.mutate.updatePerson({ __args: { id: person.id, ...input } });
+			else
+				personId = (await client.mutate.createPerson({
+					__args: { eventId: id, ...input },
+					id: true
+				}))!.id;
+			if (presences) await setPresences([personId!], presences);
+			for (const g of groups) {
+				const member = groupIds.includes(g.id);
+				if (member !== was.includes(g.id))
+					await client.mutate.setGroupMember({
+						__args: { groupId: g.id, personId: personId!, member }
+					});
+			}
+		});
+		if (ok) close();
 		saving = false;
+		if (ok) reload();
+	}
+
+	// ---- Slack-Konto ------------------------------------------------------------
+	let slackUsers = $state<{ id: string; label: string }[] | null>(null);
+	let slackUsersOf = '';
+	async function loadSlackUsers() {
+		if (slackUsersOf === workspace) return;
+		slackUsersOf = workspace;
+		try {
+			slackUsers = (
+				await client.query.slackUsers({ __args: { workspace }, id: true, label: true })
+			).toSorted((a, b) => a.label.localeCompare(b.label, 'de'));
+		} catch {
+			slackUsers = [];
+		}
+	}
+	async function setSlack(person: Person, slackId: string | null) {
+		const ok = await act(() =>
+			change('setPersonSlack', { eventId: eventId!, personId: person.id, workspace, slackId })
+		);
 		if (!ok) return;
-		newName = '';
-		newEmail = '';
-		emailTouched = false;
+		toast.success(
+			slackId
+				? `Slack-Konto für ${person.name} gespeichert.`
+				: `Slack-Konto von ${person.name} gelöst.`
+		);
+		person.slackId = slackId;
+		person.slackWorkspace = slackId ? workspace : null;
 		reload();
 	}
 
-	function startEdit(p: Person) {
-		editingId = p.id;
-		editName = p.name;
-		editEmail = p.email ?? '';
+	const setPresences = (personIds: number[], presences: ReturnType<typeof fromRow>[]) =>
+		change('setPresences', { personIds, eventId: eventId!, presences });
+
+	// ---- Anwesenheit für mehrere auf einmal ------------------------------------
+	let bulk = $state<{ ids: Set<number>; rows: PresenceRow[] } | null>(null);
+	async function openBulk() {
+		if (await leavePanel()) bulk = { ids: new Set(), rows: [] };
+	}
+	function setBulk(ids: number[], on: boolean) {
+		const next = new Set(bulk!.ids);
+		for (const id of ids) on ? next.add(id) : next.delete(id);
+		bulk!.ids = next;
+	}
+	// Schon Eingetragenes würde ersetzt
+	const overwritten = $derived(
+		bulk ? people.filter((p) => bulk!.ids.has(p.id) && p.presences.length).length : 0
+	);
+	async function saveBulk() {
+		if (!bulk) return;
+		const { ids, rows } = bulk;
+		saving = true;
+		const ok = await act(() => setPresences([...ids], rows.map(fromRow)));
+		if (ok) bulk = null;
+		saving = false;
+		if (ok) reload();
 	}
 
-	async function saveEdit() {
-		if (editingId == null || !editEmailValid) return;
-		const id = editingId;
-		if (!(await act(() => client.mutate.updatePerson({ __args: { id, name: editName.trim(), email: editEmail.trim() || null } })))) return;
-		editingId = null;
+	async function remove(person: Person) {
+		if (
+			!(await confirmDialog({
+				title: `„${person.name}“ löschen?`,
+				text: 'Alle Einteilungen im Ablaufplan gehen dabei verloren.',
+				confirmLabel: 'Löschen',
+				danger: true
+			}))
+		)
+			return;
+		if (!(await act(() => client.mutate.deletePerson({ __args: { id: person.id } })))) return;
+		close();
 		reload();
 	}
 
 	// ---- Zusammenführen (doppelt angelegte Person, z.B. Tippfehler im Import) ----
-	let mergingId = $state<number | null>(null);
 	let mergeIntoId = $state<number | null>(null);
-	let mergeError = $state('');
-	// Ähnlichste Namen zuerst - der Doppelgänger steht so meist ganz oben und ist vorausgewählt.
+	// Ähnlichste Namen zuerst - der Doppelgänger steht so meist ganz oben.
 	const mergeCandidates = $derived.by(() => {
-		const source = people.find((p) => p.id === mergingId);
+		const source = form?.person;
 		if (!source) return [];
 		return people
 			.filter((p) => p.id !== source.id)
@@ -78,134 +250,366 @@
 			.sort((a, b) => b.score - a.score);
 	});
 
-	function startMerge(p: Person) {
-		mergingId = p.id;
-		mergeError = '';
-		editingId = null;
-		mergeIntoId = mergeCandidates[0]?.id ?? null;
-	}
-
-	async function confirmMerge() {
-		const source = people.find((p) => p.id === mergingId);
+	async function merge(source: Person) {
 		const target = people.find((p) => p.id === mergeIntoId);
-		if (!source || !target) return;
-		if (!confirm(`„${source.name}“ in „${target.name}“ zusammenführen? Einteilungen und Gruppen gehen auf „${target.name}“ über, „${source.name}“ wird gelöscht.`)) return;
-		try {
-			await client.mutate.mergePerson({ __args: { id: source.id, intoId: target.id } });
-		} catch (e) {
-			mergeError = errorMessage(e, 'Zusammenführen fehlgeschlagen.');
+		if (!target) return;
+		if (
+			!(await confirmDialog({
+				title: `„${source.name}“ in „${target.name}“ zusammenführen?`,
+				text: `Einteilungen und Gruppen gehen auf „${target.name}“ über, „${source.name}“ wird gelöscht.`,
+				confirmLabel: 'Zusammenführen',
+				danger: true
+			}))
+		)
 			return;
-		}
-		mergingId = null;
+		if (
+			!(await act(() =>
+				client.mutate.mergePerson({ __args: { id: source.id, intoId: target.id } })
+			))
+		)
+			return;
+		close();
 		reload();
-	}
-
-	async function removePerson(id: number) {
-		if (!confirm('Person wirklich löschen? Zuordnungen im Zeitplan gehen dabei verloren.')) return;
-		if (await act(() => client.mutate.deletePerson({ __args: { id } }))) reload();
 	}
 </script>
 
-<div class="flex flex-col">
+<PageHead
+	help="personen"
+	title="Personen"
+	text="Das Team dieses Jahrgangs. Nur mit hinterlegter E-Mail sieht jemand nach dem Login den eigenen Plan."
+>
+	{#if eventId}<a
+			class="btn btn-outline btn-sm"
+			href="/druck?event={eventId}&art=person"
+			target="_blank"
+			rel="noopener"
+		>
+			<i class="fa-solid fa-print" aria-hidden="true"></i> Pläne drucken
+		</a>{/if}
+	{#if canEdit && eventId}<TrashMenu kind="person" {eventId} onRestored={reload} />{/if}
+	{#if canEdit}
+		<button class="btn btn-outline btn-sm" onclick={openBulk} disabled={!people.length}>
+			Anwesenheit festlegen
+		</button>
+		<button class="btn btn-primary btn-sm" onclick={() => open(null)} disabled={!eventId}>
+			<i class="fa-solid fa-plus" aria-hidden="true"></i> Person
+		</button>
+	{/if}
+</PageHead>
+
+{#if !eventId}
+	<p class="text-base-content/70 text-sm">Wähle zuerst links eine Veranstaltung.</p>
+{:else if !people.length}
+	<p class="bg-base-200 p-6">
+		Noch keine Personen. {canEdit
+			? 'Lege sie einzeln an oder importiere einen Masterplan unter „Veranstaltungen & Daten“.'
+			: ''}
+	</p>
+{:else}
 	<div class="flex flex-col gap-4">
-
-		<div class="flex flex-col gap-2 max-h-72 overflow-auto">
-			{#each people as p (p.id)}
-				<div class="flex items-center gap-2 text-sm">
-					{#if editingId === p.id}
-						<input class="input input-bordered input-sm flex-1" bind:value={editName} />
-						<input
-							class="input input-bordered input-sm flex-1 {editEmailValid ? '' : 'input-error'}"
-							placeholder="E-Mail (optional)"
-							bind:value={editEmail}
-						/>
-						<button
-							class="btn btn-primary btn-xs"
-							onclick={saveEdit}
-							disabled={!editEmailValid}
-							aria-label="Speichern"
-						>
-							<i class="fa-solid fa-check"></i>
-						</button>
-						<button class="btn btn-ghost btn-xs" onclick={() => (editingId = null)} aria-label="Abbrechen">
-							<i class="fa-solid fa-xmark"></i>
-						</button>
-					{:else}
-						<span class="flex-1 truncate">{p.name}</span>
-						<span class="text-xs text-base-content/50 truncate">{p.email ?? ''}</span>
-						{#if canEdit}
-							<button
-								class="btn btn-ghost btn-xs"
-								onclick={() => startMerge(p)}
-								aria-label="Mit anderer Person zusammenführen"
-								title="Mit anderer Person zusammenführen"
-							>
-								<i class="fa-solid fa-code-merge"></i>
-							</button>
-							<button class="btn btn-ghost btn-xs" onclick={() => startEdit(p)} aria-label="Bearbeiten">
-								<i class="fa-solid fa-pen"></i>
-							</button>
-							<button
-								class="btn btn-ghost btn-xs text-error"
-								onclick={() => removePerson(p.id)}
-								aria-label="Löschen"
-							>
-								<i class="fa-solid fa-trash"></i>
-							</button>
-						{/if}
-					{/if}
-				</div>
-				{#if mergingId === p.id}
-					<div class="bg-base-200 flex flex-wrap items-center gap-2 p-2 text-sm">
-						<span>„{p.name}“ zusammenführen in</span>
-						<select class="select select-bordered select-sm flex-1" bind:value={mergeIntoId} aria-label="Zielperson">
-							{#each mergeCandidates as c (c.id)}
-								<option value={c.id}>{c.name}{c.email ? ` · ${c.email}` : ''}</option>
-							{/each}
-						</select>
-						<button class="btn btn-primary btn-xs" onclick={confirmMerge} disabled={mergeIntoId == null}>Zusammenführen</button>
-						<button class="btn btn-ghost btn-xs" onclick={() => (mergingId = null)} aria-label="Abbrechen">
-							<i class="fa-solid fa-xmark"></i>
-						</button>
-						{#if mergeError}<p class="text-error w-full text-xs">{mergeError}</p>{/if}
-					</div>
-				{/if}
-			{:else}
-				<p class="text-sm text-base-content/60">
-					{eventId ? 'Noch keine Personen angelegt.' : 'Erst eine Veranstaltung auswählen.'}
-				</p>
-			{/each}
-		</div>
-
-		{#if canEdit}
-		<div class="flex gap-2">
-			<input class="input input-bordered input-sm flex-1" placeholder="Name" bind:value={newName} disabled={!eventId} />
-			<input
-				class="input input-bordered input-sm flex-1 {newEmailValid ? '' : 'input-error'}"
-				placeholder="E-Mail (optional)"
-				value={newEmail}
-				oninput={(e) => {
-					emailTouched = true;
-					newEmail = (e.target as HTMLInputElement).value;
-				}}
-				disabled={!eventId}
+		<div class="flex flex-wrap items-center gap-3">
+			<Segmented
+				label="Ansicht"
+				value={overview ? 'presence' : 'list'}
+				onchange={(v) => navigate({ ansicht: v === 'presence' ? 'anwesenheit' : null })}
+				options={[
+					{ id: 'list', label: 'Liste', icon: 'fa-list' },
+					{ id: 'presence', label: 'Anwesenheit', icon: 'fa-calendar-check' }
+				]}
 			/>
-			<button
-				class="btn btn-primary btn-sm"
-				onclick={addPerson}
-				disabled={saving || !newName.trim() || !eventId || !newEmailValid}
-				aria-label="Person hinzufügen"
-			>
-				<i class="fa-solid fa-plus"></i>
-			</button>
+			<label class="input input-sm w-72 max-w-full">
+				<i class="fa-solid fa-magnifying-glass opacity-50" aria-hidden="true"></i>
+				<input
+					type="search"
+					placeholder="Name oder E-Mail"
+					aria-label="Personen suchen"
+					bind:value={query}
+				/>
+			</label>
+			{#if withoutEmail}
+				<Segmented
+					label="Filter"
+					bind:value={filter}
+					options={[
+						{ id: 'all', label: `Alle ${people.length}` },
+						{ id: 'no_email', label: `Ohne E-Mail ${withoutEmail}` }
+					]}
+				/>
+			{:else}
+				<span class="text-base-content/70 text-sm">{people.length} Personen, alle mit E-Mail</span>
+			{/if}
 		</div>
-		{#if !newEmailValid}
-			<p class="text-xs text-error">Das sieht nicht nach einer gültigen E-Mail-Adresse aus.</p>
-		{/if}
-		<p class="text-xs text-base-content/60">
-			Ohne E-Mail sieht die Person beim Login keinen Zeitplan – nur eine hier hinterlegte Adresse zählt
-			(Vorschlag nach dem Schema <code>v.nachname@dmun.de</code>).
-		</p>
+
+		{#if overview}
+			<PresenceOverview people={shown} {days} onOpen={canEdit ? open : undefined} />
+		{:else}
+			<div class="@container">
+				<ul class="border-base-300/70 gap-x-8 border-t @4xl:columns-2">
+					{#each shown as p (p.id)}
+						{@const on = form?.person?.id === p.id}
+						<li class="border-base-300/70 break-inside-avoid border-b">
+							<svelte:element
+								this={canEdit ? 'button' : 'div'}
+								class="relative grid w-full grid-cols-2 gap-x-3 py-1 text-sm leading-5 pointer-coarse:py-2.5 pr-2 pl-3 text-left sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,0.6fr)] {on
+									? 'bg-base-200'
+									: ''} {canEdit ? 'hover:bg-base-200 cursor-pointer' : ''}"
+								role={canEdit ? 'button' : undefined}
+								type={canEdit ? 'button' : undefined}
+								onclick={canEdit ? () => open(p) : undefined}
+							>
+								{#if on}<span
+										aria-hidden="true"
+										class="bg-accent absolute inset-y-1 left-0.5 w-1.5 rounded-full"
+									></span>{/if}
+								<span class="truncate font-medium">
+									{p.name}{#if p.presences.length}<i
+											class="fa-solid fa-clock text-base-content/50 ml-1.5 text-xs"
+											title="Da: {presencesLabel(p.presences)}"
+											aria-label="Da: {presencesLabel(p.presences)}"
+										></i>{/if}
+								</span>
+								{#if p.email}
+									<span class="text-base-content/75 truncate">{p.email}</span>
+								{:else}
+									<span class="text-caution">E-Mail fehlt</span>
+								{/if}
+								<span class="text-base-content/70 col-span-2 truncate empty:hidden sm:col-span-1">
+									{groupsOf(p.id)}
+								</span>
+							</svelte:element>
+						</li>
+					{:else}
+						<li class="text-base-content/70 border-base-300/70 border-b py-6 text-sm">
+							Niemand gefunden.
+						</li>
+					{/each}
+				</ul>
+			</div>
 		{/if}
 	</div>
-</div>
+{/if}
+
+{#if form}
+	{#key form.person?.id}
+		<SidePanel title={form.person?.name ?? 'Neue Person'} {dirty} onClose={close}>
+			<label class="flex flex-col gap-1">
+				<span class="text-sm font-bold">Name</span>
+				<input
+					class="input w-full"
+					bind:value={form.name}
+					data-autofocus
+					onkeydown={(e) => e.key === 'Enter' && save()}
+				/>
+			</label>
+			<div class="flex flex-col gap-1">
+				<label class="flex flex-col gap-1">
+					<span class="text-sm font-bold">E-Mail fürs Login</span>
+					<input
+						class="input w-full {emailValid ? '' : 'input-error'}"
+						type="email"
+						bind:value={form.email}
+						aria-invalid={!emailValid}
+						onkeydown={(e) => e.key === 'Enter' && save()}
+					/>
+				</label>
+				{#if !emailValid}
+					<p class="text-danger text-sm">Das ist keine gültige E-Mail-Adresse.</p>
+				{:else if suggestion}
+					<p class="text-sm">
+						<button
+							type="button"
+							class="btn btn-outline btn-xs"
+							onclick={() => form && (form.email = suggestion)}
+						>
+							{suggestion} übernehmen
+						</button>
+					</p>
+				{/if}
+				<p class="text-base-content/70 text-sm">
+					Wer sich mit genau dieser Adresse anmeldet, sieht den Plan dieser Person. Auch
+					Slack-Nachrichten gehen zuerst an sie.
+				</p>
+			</div>
+
+			<label class="flex cursor-pointer items-start gap-2 text-sm">
+				<input
+					type="checkbox"
+					class="checkbox checkbox-sm checkbox-primary mt-0.5"
+					bind:checked={form.noDriving}
+				/>
+				<span class="flex flex-col">
+					<span>Kann/Will nicht fahren</span><span class="text-base-content/70">
+						Am Steuer eines Shuttles gibt es dann eine Warnung.
+					</span>
+				</span>
+			</label>
+
+			<div class="flex flex-col gap-2">
+				<h3 class="text-sm font-bold">
+					Anwesenheit <span class="text-base-content/70 font-normal">in dieser Veranstaltung</span>
+				</h3>
+				<PresenceEditor bind:rows={form.presences} />
+			</div>
+
+			{#if form.person}
+				{@const person = form.person}
+				{#if canSlack}
+					{@const saved = person.slackWorkspace === workspace ? person.slackId : null}
+					{@const label = saved ? slackUsers?.find((u) => u.id === saved)?.label : null}
+					<div class="flex flex-col gap-1 text-sm">
+						<h3 class="font-bold">Slack <span class="font-normal">({workspace})</span></h3>
+						{#if saved}
+							<p class="flex flex-wrap items-baseline gap-x-3">
+								<span>
+									<i class="fa-brands fa-slack" aria-hidden="true"></i>
+									{label ?? (slackUsers ? 'Konto nicht mehr im Workspace' : 'Lädt …')}
+								</span>
+								<button
+									type="button"
+									class="link link-hover"
+									onclick={() => setSlack(person, null)}
+								>
+									Lösen
+								</button>
+							</p>
+						{:else}
+							<p class="text-base-content/70">
+								Kein Konto gespeichert. Beim Versand wird es über E-Mail oder Namen gesucht.
+							</p>
+						{/if}
+						{#if slackUsers?.length}
+							<label class="flex flex-col gap-1">
+								<span class="sr-only">Slack-Konto wählen</span>
+								<input
+									class="input input-sm w-full"
+									list="people-slack-users"
+									placeholder={saved ? 'Anderes Konto wählen' : 'Konto wählen'}
+									onchange={(e) => {
+										const u = slackUsers?.find((x) => x.label === e.currentTarget.value);
+										if (u) setSlack(person, u.id);
+									}}
+								/>
+							</label>
+							<datalist id="people-slack-users">
+								{#each slackUsers as u (u.id)}<option value={u.label}></option>{/each}
+							</datalist>
+						{/if}
+					</div>
+				{/if}
+				{#if canEditGroups && groups.length}
+					<fieldset class="flex flex-col gap-1 text-sm">
+						<legend class="mb-1 font-bold">Gruppen</legend>
+						<div class="grid grid-cols-2 gap-x-4 gap-y-1">
+							{#each groups as g (g.id)}
+								<label class="flex items-center gap-2">
+									<input
+										type="checkbox"
+										class="checkbox checkbox-sm checkbox-primary"
+										checked={form.groupIds.includes(g.id)}
+										onchange={(e) =>
+											form &&
+											(form.groupIds = e.currentTarget.checked
+												? [...form.groupIds, g.id]
+												: form.groupIds.filter((id) => id !== g.id))}
+									/>
+									{g.name}
+								</label>
+							{/each}
+						</div>
+					</fieldset>
+				{:else if groupsOf(person.id)}
+					<p class="text-sm"><strong>Gruppen:</strong> {groupsOf(person.id)}</p>
+				{/if}
+				{#if mergeCandidates.length}
+					<details class="border-base-300 border-t pt-4">
+						<summary class="text-primary w-fit cursor-pointer text-sm">
+							Doppelt angelegt? Zusammenführen
+						</summary>
+						<div class="mt-3 flex flex-col gap-2">
+							<label class="flex flex-col gap-1 text-sm">
+								<span>Einteilungen und Gruppen übertragen auf</span>
+								<select class="select select-sm w-full" bind:value={mergeIntoId}>
+									<option value={null}>Person wählen</option>
+									{#each mergeCandidates as c (c.id)}<option value={c.id}>
+											{c.name}{c.email ? ` (${c.email})` : ''}
+										</option>{/each}
+								</select>
+							</label>
+							<button
+								class="btn btn-outline btn-sm self-start"
+								onclick={() => merge(person)}
+								disabled={mergeIntoId == null}
+							>
+								Zusammenführen
+							</button>
+						</div>
+					</details>
+				{/if}
+			{/if}
+			{#if form?.person && eventId}<a
+					class="btn btn-ghost btn-sm self-start"
+					href="/druck?event={eventId}&art=person&id={form.person.id}"
+					target="_blank"
+					rel="noopener"
+				>
+					<i class="fa-solid fa-print" aria-hidden="true"></i> Plan drucken
+				</a>{/if}
+			{#if form?.person}<History kind="person" id={form.person.id} />{/if}
+
+			{#snippet footer()}
+				{#if form?.person}<button
+						class="btn btn-ghost btn-sm text-danger"
+						onclick={() => remove(form!.person!)}
+					>
+						Löschen
+					</button>{/if}
+				<button
+					class="btn btn-primary ml-auto"
+					onclick={save}
+					disabled={saving ||
+						!form?.name.trim() ||
+						!emailValid ||
+						form.presences.some((r) => rowError(r))}
+				>
+					{form?.person ? 'Speichern' : 'Anlegen'}
+				</button>
+			{/snippet}
+		</SidePanel>
+	{/key}
+{/if}
+
+{#if bulk}
+	<SidePanel
+		title="Anwesenheit festlegen"
+		subtitle="Nur für diese Veranstaltung"
+		dirty={!saving && (bulk.ids.size > 0 || bulk.rows.length > 0)}
+		onClose={() => (bulk = null)}
+	>
+		<PresenceEditor bind:rows={bulk.rows} />
+		{#if overwritten}
+			<p role="status" class="bg-warning/15 px-3 py-2 text-sm">
+				Bei {overwritten}
+				{overwritten === 1 ? 'Person' : 'Personen'} wird die bisherige Anwesenheit ersetzt.
+			</p>
+		{/if}
+		<PeoplePicker
+			{people}
+			{groups}
+			selected={bulk.ids}
+			onToggle={(id) => setBulk([id], !bulk!.ids.has(id))}
+			onSet={setBulk}
+		/>
+		{#snippet footer()}
+			<button class="btn btn-ghost" onclick={leavePanel}>Abbrechen</button>
+			<button
+				class="btn btn-primary ml-auto"
+				onclick={saveBulk}
+				disabled={saving || !bulk?.ids.size || bulk.rows.some((r) => rowError(r))}
+			>
+				{bulk?.ids.size
+					? `Für ${bulk.ids.size} ${bulk.ids.size === 1 ? 'Person' : 'Personen'} speichern`
+					: 'Speichern'}
+			</button>
+		{/snippet}
+	</SidePanel>
+{/if}

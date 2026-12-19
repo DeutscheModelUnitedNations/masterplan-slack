@@ -2,7 +2,8 @@ import { error } from '@sveltejs/kit';
 import { and, eq, or, sql, type SQL } from 'drizzle-orm';
 import { db, schema, type Executor } from '$api/db/db';
 
-const { events, editions, groups, locations, people, scheduleDays, scheduleItems } = schema;
+const { events, editions, groups, locations, people, scheduleDays, scheduleItems, vehicles } =
+	schema;
 
 export interface Viewer {
 	id: number;
@@ -35,7 +36,7 @@ export function visibleTo(table: typeof locations | typeof groups, v: Viewer): S
 // Zu welchen Veranstaltungen ein Datensatz gehört - für die Berechtigungsprüfung pro Veranstaltung.
 // Personen gehören zu allen Veranstaltungen ihres Jahrgangs, Orte/Gruppen mit Reichweite zu allen,
 // in denen sie sichtbar sind (die eigene zuerst).
-export type OwnedKind = 'person' | 'day' | 'item' | 'location' | 'group';
+export type OwnedKind = 'person' | 'day' | 'item' | 'location' | 'group' | 'vehicle';
 
 export async function eventIdsOf(kind: OwnedKind, id: number): Promise<number[]> {
 	let rows: { id: number }[];
@@ -46,9 +47,17 @@ export async function eventIdsOf(kind: OwnedKind, id: number): Promise<number[]>
 			.innerJoin(events, eq(events.editionId, people.editionId))
 			.where(eq(people.id, id));
 	} else if (kind === 'day') {
-		rows = await db.select({ id: scheduleDays.eventId }).from(scheduleDays).where(eq(scheduleDays.id, id));
+		rows = await db
+			.select({ id: scheduleDays.eventId })
+			.from(scheduleDays)
+			.where(eq(scheduleDays.id, id));
 	} else if (kind === 'item') {
-		rows = await db.select({ id: scheduleItems.eventId }).from(scheduleItems).where(eq(scheduleItems.id, id));
+		rows = await db
+			.select({ id: scheduleItems.eventId })
+			.from(scheduleItems)
+			.where(eq(scheduleItems.id, id));
+	} else if (kind === 'vehicle') {
+		rows = await db.select({ id: vehicles.eventId }).from(vehicles).where(eq(vehicles.id, id));
 	} else {
 		const table = kind === 'location' ? locations : groups;
 		// Besitzer o (mit Jahrgang oe), mögliche Betrachter v (mit Jahrgang ve)

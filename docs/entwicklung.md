@@ -1,0 +1,99 @@
+# Entwicklung
+
+Für alle, die am Code arbeiten. Eine Übersicht über Aufbau und Datenmodell steht in
+[`CLAUDE.md`](../CLAUDE.md) (englisch, auch für KI-Assistenten gedacht).
+
+## Lokal starten
+
+```bash
+bun install
+bun run dev:oidc       # Postgres + Mock-Login + Migrationen + Dev-Server auf http://localhost:8888
+bun run db:seed:demo   # einmalig: Demo-Veranstaltung DMUN 2089 mit erfundenen Daten
+```
+
+`dev:oidc` startet PostgreSQL (Port 5434) und einen Mock-OIDC-Provider (Port 9400) aus
+`docker-compose.dev.yaml` und die App mit den Werten aus `.env.oidc`. Auf der Login-Seite des Mocks
+eine beliebige E-Mail eingeben oder eine Test-Person anklicken; `admin@dev.test` ist Global Admin, die
+übrigen über die Ansicht „Rollen“ berechtigen.
+
+Die **Demo-Daten** (`scripts/demoData.ts`) sind erfunden: 20 Personen mit Bäumen als Nachnamen und
+E-Mails auf `@example.invalid`, drei Orte, drei Gruppen, zwei Busse und drei Tage mit Shuttles. Als
+Teilnehmende*r ansehen: mit z.B. `alma.ahorn@example.invalid` anmelden. Wegräumen: die Veranstaltung
+unter „Veranstaltungen & Daten“ löschen.
+
+## Prüfen
+
+```bash
+bun run check:all     # alles, in einer eigenen Umgebung (ca. 2 Minuten)
+bun run check:quick   # nur Typen, Lint und die Selbsttests ohne Server (ca. 15 Sekunden)
+bun run lint          # Prettier + ESLint;  bun run format  formatiert
+```
+
+`check:all` baut sich eine eigene Umgebung: Postgres und Mock-OIDC als Compose-Projekt `tmk-check`
+(Ports 5435/9401), einen Fake-Slack (9402) und die gebaute App (`node build`, Port 8889) mit
+Demo-Daten. Dagegen laufen die Zugriffsregeln (`check-abilities`), der MCP-Server (`check-mcp`) und
+die Browser-Tests (`check-ui`, `check-flows`) und die Barrierefreiheit (`check-a11y`: jede Ansicht hell
+und dunkel mit axe-core, WCAG 2.1 AA; ernste Verstöße lassen den Check scheitern); danach wird alles abgebaut. `.env` liest es nie – dort
+stehen echte Slack-Tokens –, der Dev-Server und seine Daten bleiben unberührt. Mit
+`bun run check:all --keep` bleibt die Umgebung zum Nachsehen stehen (Strg+C räumt auf).
+
+Die Browser-Tests brauchen einen Chromium für Playwright:
+`bunx playwright-core install chromium-headless-shell` (oder einen eigenen über `CHROMIUM_PATH`).
+
+Einzeln gegen den Dev-Server gehen `check:abilities`, `check:mcp` und `check:ui`; sie legen eigene
+Testdaten an (Jahre 2091/2092) und löschen sie danach. `check:flows` versendet echt und läuft deshalb
+nur gegen eine App, die mit dem Fake-Slack spricht (`bun scripts/fakeSlack.ts`, die App mit
+`SLACK_API_URL=http://localhost:9402/api/`).
+
+**CI:** Jeder Push führt `check:all` aus (`.github/workflows/publish-image.yml`); das Image entsteht
+nur, wenn alles durchläuft. Dependabot schlägt wöchentlich Updates vor (`rumble` bleibt fest auf
+0.36.3).
+
+## Fake-Slack
+
+`scripts/fakeSlack.ts` beantwortet die Slack-Aufrufe der App (`auth.test`, `users.list`,
+`chat.postMessage` …) und merkt sich gesendete Nachrichten (`GET /_sent`, `POST /_reset`). Seine
+Nutzer sind die Demo-Personen: die meisten mit derselben E-Mail, „Jonas Kiefer“ nur als ähnlicher Name
+„Joachim Kiefer“, die letzten zwei gar nicht.
+
+## Technik
+
+SvelteKit mit einer GraphQL-API unter `/api/graphql` (rumble = Drizzle + Pothos, Zugriffsregeln in
+`src/api/rules.ts`), PostgreSQL über Drizzle (Schema `src/api/db/schema.ts`, Migrationen in
+`drizzle/`, neue per `bun run db:generate`). Nur Datei-Upload (`/api/import/read`), der xlsx-Export
+(`/api/export`), `/healthz` und die MCP-/OAuth-Routen sind normale HTTP-Routen.
+
+`src/routes/[[view=view]]/+page.svelte` wählt nur die Ansicht; die Ansichten selbst liegen in
+`src/lib/components/` (z.B. `MyPlan.svelte`, `SlackSend.svelte`, `Lagebild.svelte`).
+
+## KI-Assistenten (MCP)
+
+Der Server liegt in `src/api/mcp/`. Was Nutzende davon sehen, steht in
+[bedienung.md](bedienung.md#ki-assistenten), die Einrichtung in [betrieb.md](betrieb.md#ki-assistenten-mcp).
+
+- **Tools:** `whoami`, `graphql_query` (nur lesen), `graphql_schema`, `send_day_plans` (Tagesplan per
+  Slack; die Texte baut der Server) und je ein Tool pro freigegebener Mutation. Freigegeben wird mit
+  `extensions: mcpTool({ … })` am Feld: `textArguments` für Text über Dinge (Titel, Ortsnamen),
+  `outward` für alles, was Teilnehmende erreicht: dann legt das Tool nur eine Freigabe an
+  (`src/api/mcp/approval.ts`, Tabelle `mcp_approvals`) und antwortet mit dem Link; ausgeführt wird erst,
+  wenn die Person sie unter `/freigabe/<id>` mit ihrer eigenen Sitzung freigibt. So hilft es nicht, wenn
+  ein Assistent (etwa im „Code Mode“) Vorschau und Bestätigung in einem Skript aufruft. Für neue
+  `outward`-Tools in `summarize()` eine lesbare Beschreibung und die Rechteprüfung ergänzen.
+  Nie Argumente freigeben, die Namen oder E-Mails tragen.
+- **Schwärzung:** `src/api/mcp/redact.ts` arbeitet nach Liste: Ein neues Text-Feld ist geschwärzt, bis
+  es dort als sichtbar steht. Filtern und Sortieren nach Personendaten ist gesperrt.
+- **Grenzen:** Jeder Aufruf bekommt eine eigene Kopie des Requests mit Rechten nur für den Jahrgang
+  (`narrowAccess` in `src/lib/permissions.ts`); Regeln und Guards greifen dadurch von selbst.
+
+Lokal ist `MCP_SECRET` in `.env.oidc` gesetzt: `claude mcp add --transport http tmk-bot
+http://localhost:8888/mcp`, dann in Claude Code `/mcp` und über den Mock anmelden.
+
+## Regeln
+
+- **Keine echten Personendaten ins Repository:** keine Namen, E-Mails, Masterplan-Exporte oder
+  Datenbank-Dumps. Erlaubt sind nur erfundene Daten wie in `scripts/demoData.ts`
+  (`@example.invalid`). Echte Testdaten liegen in `dev/` und sind per `.gitignore` ausgeschlossen.
+- **Geschlechtergerechte Sprache** in allen Texten der App: „Fahrer\*in“, „Mitfahrende“.
+- **Keine Browser-Dialoge** (`confirm()`, `alert()`): Rückfragen über `confirmDialog`, Meldungen als
+  Toast.
+- **Nach jedem Schritt:** `bun run check:quick`, vor dem Push `bun run check:all`.

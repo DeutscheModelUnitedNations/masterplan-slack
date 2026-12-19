@@ -1,3 +1,5 @@
+import type { Presence } from './presence';
+
 export type Workspace = 'DMUN' | 'MUN-SH' | 'MUNBW';
 
 export const WORKSPACES: Workspace[] = ['DMUN', 'MUN-SH', 'MUNBW'];
@@ -13,13 +15,24 @@ export interface SlackStatus {
 export interface SlackUser {
 	id: string;
 	realName: string;
+	// Eindeutig für die Auswahl: bei gleichen Namen mit E-Mail dahinter
+	label: string;
 }
 
 export type MatchQuality = 'good' | 'weak' | 'poor';
 
 export interface MessageEntry {
+	personId: number;
+	// Nur bei „Nur Änderungen“: 'changes', oder 'new' = noch nie gesendet, deshalb der ganze Plan
+	kind: 'plan' | 'changes' | 'new';
+	// Stand des Plans in dieser Nachricht (PlanRow[] als JSON), geht beim Senden zurück
+	plan: string;
 	personName: string;
+	// Vorgeschlagener Empfänger: über die hinterlegte E-Mail, sonst der ähnlichste Name
+	slackId: string | null;
 	nameSlack: string | null;
+	// saved = bestätigtes Konto an der Person (siehe people.slackId)
+	matchedBy: 'saved' | 'email' | 'name';
 	matchScore: number;
 	matchQuality: MatchQuality;
 	nItems: number;
@@ -66,7 +79,8 @@ export function editionLabel(e: Pick<Event, 'project' | 'year'>): string {
 // Anzeigename: eigener Name oder "MUNBW 2027" / "MUNBW 2027 VBT".
 export function eventLabel(e: Pick<Event, 'project' | 'year' | 'kind' | 'name'>): string {
 	if (e.name?.trim()) return e.name.trim();
-	const kind = e.kind === 'konferenz' ? '' : ` ${EVENT_KINDS.find((k) => k.id === e.kind)?.label ?? ''}`;
+	const kind =
+		e.kind === 'konferenz' ? '' : ` ${EVENT_KINDS.find((k) => k.id === e.kind)?.label ?? ''}`;
 	return `${editionLabel(e)}${kind}`;
 }
 
@@ -77,7 +91,29 @@ export interface Person {
 	// Einziger Schlüssel fürs Login: nur wer hier genau seine Login-E-Mail hinterlegt hat, sieht
 	// diesen Zeitplan - siehe findPeopleForEmail(). Immer klein geschrieben.
 	email: string | null;
+	// Zeiträume, in denen die Person in der gewählten Veranstaltung da ist; leer = immer
+	presences: Presence[];
+	// „Kann/Will nicht fahren“
+	noDriving: boolean;
+	// Bestätigtes Slack-Konto (siehe Schema), nur im genannten Workspace
+	slackId?: string | null;
+	slackWorkspace?: string | null;
 }
+
+// Fahrzeug für Shuttles; seats zählt alle Eingeteilten
+export interface Vehicle {
+	id: number;
+	eventId: number;
+	name: string;
+	seats: number;
+	plate: string | null;
+	// Mietzeitraum, Ortszeit „2026-03-09T10:00“; null = unbegrenzt
+	availableFrom: string | null;
+	availableUntil: string | null;
+}
+
+export const vehicleLabel = (v: Pick<Vehicle, 'name' | 'plate'>) =>
+	v.plate ? `${v.name} (${v.plate})` : v.name;
 
 export interface ScheduleDay {
 	id: number;
@@ -86,6 +122,8 @@ export interface ScheduleDay {
 	// ISO-Datum (YYYY-MM-DD) oder null, wenn der Tag (noch) keinem Kalendertag zugeordnet ist.
 	date: string | null;
 	sortOrder: number;
+	// Planungsmodus: in „Mein Plan“ ausgeblendet
+	planning: boolean;
 }
 
 // Reichweite von Gruppen und Orten: nur diese Veranstaltung, alle des Jahrgangs
@@ -104,6 +142,10 @@ export interface Location {
 	scope: Scope;
 	lat: number | null;
 	lng: number | null;
+	// Postanschrift (aus der Adresssuche), sonst geerbt wie die Koordinaten
+	address: string | null;
+	// Übergeordneter Ort (Landtag › Plenarsaal), siehe $lib/locations
+	parentId: number | null;
 }
 
 export interface ScheduleItem {
@@ -116,10 +158,38 @@ export interface ScheduleItem {
 	timeNote: string | null;
 	title: string;
 	locationId: number | null;
+	// Koordinaten ggf. vom Eltern-Ort geerbt
 	location: Location | null;
+	// Gesetzt = Shuttle von hier nach locationId (siehe $lib/shuttles)
+	fromLocationId: number | null;
+	// Was die Slack-Nachricht zu diesem Shuttle nennt (siehe SHUTTLE_DETAILS)
+	shuttleDetail: 'line' | 'driver' | 'roles' | 'all';
+	// Nur bei Shuttles
+	vehicleId: number | null;
+	// Teilfahrten einer aufgeteilten Fahrt teilen diese Nummer
+	splitId: number | null;
+	vehicle: Vehicle | null;
+	// Voller Pfad "Landtag › Plenarsaal" bzw. bei Shuttles "Hotel → Landtag", für Anzeige und Slack
+	locationLabel: string | null;
 	teamInfo: boolean;
+	// Nur in „Mein Plan“ und nur bei Team-Info: wer außer einem selbst eingeteilt ist
+	team?: string[];
+	// Nur in „Mein Plan“ und nur bei Shuttles: Namen der Fahrer*innen
+	drivers?: string[];
+	// Hinweis (nur zur Info) statt Termin; Shuttles sind immer Termine
+	info: boolean;
 	sortOrder: number;
 	personIds: number[];
+	// Teilmenge von personIds: fahren das Shuttle
+	driverIds: number[];
+	// Shuttle-Status; missedIds: „nicht mitgefahren“
+	departedAt: Date | null;
+	arrivedAt: Date | null;
+	// Gemeldete Verspätung in Minuten, 0 = pünktlich
+	delayMinutes: number;
+	missedIds: number[];
+	// nachträglich über „Person hinzufügen“ dazugekommen
+	addedIds: number[];
 }
 
 // Uhrzeit-Spalte für Anzeige und Slack-Nachricht: "09:00–10:30", "danach", "09:00 (danach)".
@@ -138,5 +208,16 @@ export interface Group {
 }
 
 // Ansichten der Seite; jede hat ihren eigenen Pfad (/ablauf, /personen, ...), siehe src/params/view.ts.
-export const VIEW_IDS = ['plan', 'ablauf', 'personen', 'gruppen', 'orte', 'versand', 'daten', 'rollen'] as const;
+export const VIEW_IDS = [
+	'plan',
+	'ablauf',
+	'lage',
+	'personen',
+	'gruppen',
+	'orte',
+	'versand',
+	'daten',
+	'rollen',
+	'ki-zugang'
+] as const;
 export type View = (typeof VIEW_IDS)[number];

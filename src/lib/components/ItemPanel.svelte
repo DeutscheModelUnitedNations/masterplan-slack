@@ -1,0 +1,982 @@
+<!--
+	Seitenpanel „Programmpunkt bearbeiten / neu“ - genutzt im Ablaufplan und (Stift) im Lagebild.
+	Liest seine Startwerte einmal beim Öffnen; nach dem Speichern onSaved, dann schließen.
+-->
+<script lang="ts">
+	import { ask, change } from '$lib/api/raw';
+	import { tick } from 'svelte';
+	import { untrack } from 'svelte';
+	import {
+		vehicleLabel,
+		type Group,
+		type Location,
+		type Person,
+		type ScheduleDay,
+		type ScheduleItem,
+		type Vehicle
+	} from '$lib/types';
+	import LocationMap from './LocationMap.svelte';
+	import LocationPicker from './LocationPicker.svelte';
+	import PeoplePicker from './PeoplePicker.svelte';
+	import Segmented from './Segmented.svelte';
+	import History from './History.svelte';
+	import SidePanel from './SidePanel.svelte';
+	import SplitTrip from './SplitTrip.svelte';
+	import { confirmDialog } from '$lib/utils/dialogs.svelte';
+	import { navigate } from '$lib/utils/url.svelte';
+	import { availability } from '$lib/presence';
+	import { parseMinutes, formatMinutes } from '$lib/utils/dates';
+	import { indexLocations, locationCoords, locationPath } from '$lib/locations';
+	import {
+		DEFAULT_SHUTTLE_DETAIL,
+		SHUTTLE_DETAILS,
+		isShuttle,
+		momentLabel,
+		overlaps,
+		type ShuttleDetail,
+		type VehicleTrip
+	} from '$lib/shuttles';
+	import { doubleBooked } from '$lib/positions';
+	import {
+		placesAt,
+		splitChanges,
+		splitSiblings,
+		suggestVehicle,
+		vehicleNote,
+		type TripDraft
+	} from '$lib/itemPanel';
+	import { client } from '$lib/api/rumbleClient/client';
+	import { act } from '$lib/api/call';
+	import { fetchRoute, type Route } from '$lib/api/places';
+	import {
+		describeChanges,
+		mergeStates,
+		stateOf,
+		type ItemConflict,
+		type ItemState,
+		type Names
+	} from '$lib/itemState';
+
+	let {
+		item,
+		newTime = null,
+		draft = null,
+		dayId,
+		days,
+		dayItems,
+		plan,
+		people,
+		groups,
+		locations,
+		onClose,
+		onSaved,
+		onDelete
+	}: {
+		// null = neuer Programmpunkt
+		item: ScheduleItem | null;
+		// Vorgabe für „Von“ bei einem neuen Punkt (im Kalender angeklickte Zeit)
+		newTime?: string | null;
+		// Vorgaben für einen neuen Punkt, z. B. die vorausgefüllte Leerfahrt
+		draft?: Partial<ScheduleItem> | null;
+		dayId: number;
+		days: ScheduleDay[];
+		// Punkte desselben Tags (für „sitzt schon in einem anderen Shuttle“)
+		dayItems: ScheduleItem[];
+		// Tagesbeginn je Person und Shuttles des Tages aus dem Lagebild (für „ist laut Lagebild woanders“)
+		plan: { starts: Map<number, number | null>; shuttles: ScheduleItem[] } | null;
+		people: Person[];
+		groups: Group[];
+		locations: Location[];
+		onClose: () => void;
+		onSaved: () => void;
+		// ohne = kein Löschen anbieten
+		onDelete?: (id: number) => void;
+	} = $props();
+
+	// Startwerte: der Punkt selbst, bei einem neuen die Vorgaben
+	const start = untrack(() => item ?? draft);
+	let itemTime = $state(start?.time ?? untrack(() => newTime) ?? '');
+	let itemEndTime = $state(start?.endTime ?? '');
+	let itemTimeNote = $state(start?.timeNote ?? '');
+	let itemTitle = $state(start?.title ?? '');
+	let itemLocationId = $state<number | null>(start?.locationId ?? null);
+	let itemShuttle = $state(start ? start.fromLocationId != null : false);
+	let itemFromLocationId = $state<number | null>(start?.fromLocationId ?? null);
+	let itemShuttleDetail = $state<ShuttleDetail>(start?.shuttleDetail ?? DEFAULT_SHUTTLE_DETAIL);
+	let itemVehicleId = $state<number | null>(start?.vehicleId ?? null);
+	let vehicles = $state<Vehicle[]>([]);
+	// Einmal je Veranstaltung laden, sobald es ein Shuttle ist (nicht an vehicles hängen: leer bliebe es eine Schleife).
+	let vehiclesOf: number | null = null;
+	$effect(() => {
+		const eventId = days[0]?.eventId;
+		if (!itemShuttle || !eventId || vehiclesOf === eventId) return;
+		vehiclesOf = eventId;
+		client.query
+			.vehicles({
+				__args: { eventId },
+				id: true,
+				eventId: true,
+				name: true,
+				seats: true,
+				plate: true,
+				availableFrom: true,
+				availableUntil: true
+			})
+			.then((v) => (vehicles = v));
+		ask<VehicleTrip[]>('vehicleTrips', { eventId }).then((t) => (vehicleTrips = t));
+	});
+	let vehicleTrips = $state<VehicleTrip[]>([]);
+	// Fahrt aufteilen: Teilfahrten derselben Aufteilung (gleicher Tag)
+	let splitting = $state(false);
+	let splitItem = $state<ScheduleItem | null>(null);
+	const split = $derived(splitSiblings(dayItems, item));
+	const siblings = $derived(split.siblings);
+	const splitNo = $derived(split.no);
+	async function openSibling(id: number) {
+		if (
+			dirty &&
+			!(await confirmDialog({
+				title: 'Änderungen verwerfen?',
+				text: 'Diese Teilfahrt ist noch nicht gespeichert.',
+				confirmLabel: 'Verwerfen',
+				danger: true
+			}))
+		)
+			return;
+		saved = true;
+		onClose();
+		await tick();
+		navigate({ offen: id });
+	}
+	const span = (t: VehicleTrip) => (t.endTime ? `${t.time}–${t.endTime}` : `ab ${t.time}`);
+	const placeName = (id: number) => locationIndex.get(id)?.name ?? '?';
+	function vehicleHint(id: number): string {
+		const { busy, at, out } = vehicleNoteOf(id);
+		return [
+			out && 'nicht verfügbar',
+			busy && `belegt ${span(busy)}`,
+			at != null && `steht in ${placeName(at)}`
+		]
+			.filter(Boolean)
+			.join(', ');
+	}
+	const vehicle = $derived(vehicles.find((v) => v.id === itemVehicleId) ?? null);
+	// „+ Neues Fahrzeug“ in der Auswahl: kleines Formular, angelegt wird sofort (nicht erst beim Speichern)
+	let newVehicle = $state<{ name: string; seats: number; plate: string } | null>(null);
+	async function addVehicle() {
+		const eventId = days[0]?.eventId;
+		if (!newVehicle?.name.trim() || !eventId) return;
+		const { name, seats, plate } = newVehicle;
+		let id = 0;
+		if (
+			!(await act(
+				async () =>
+					(id = await change<number>('createVehicle', {
+						eventId,
+						name,
+						seats: Number(seats),
+						plate: plate || null
+					}))
+			))
+		)
+			return;
+		// Direkt einfügen: eine gleiche Abfrage gleich danach liefert noch die alte Liste
+		vehicles = [
+			...vehicles,
+			{
+				id,
+				eventId,
+				name: name.trim(),
+				seats: Number(seats),
+				plate: plate.trim() || null,
+				availableFrom: null,
+				availableUntil: null
+			}
+		].sort((a, b) => a.name.localeCompare(b.name));
+		newVehicle = null;
+		// Erst wenn die Option im DOM steht, sonst bleibt die Auswahl leer
+		await tick();
+		itemVehicleId = id;
+	}
+	let itemDriverIds = $state<Set<number>>(new Set(start?.driverIds ?? []));
+	let itemTeamInfo = $state(start?.teamInfo ?? false);
+	let itemInfo = $state(start?.info ?? false);
+	let itemPersonIds = $state<Set<number>>(new Set(start?.personIds ?? []));
+	// Wiederkehrende Ereignisse: beim Neuanlegen zusaetzlich auf diesen Tagen anlegen.
+	let repeatOnDayIds = $state<Set<number>>(new Set());
+
+	// Termin, Hinweis und Shuttle schließen sich aus.
+	const kind = $derived(itemShuttle ? 'shuttle' : itemInfo ? 'info' : 'termin');
+	function setKind(next: 'termin' | 'info' | 'shuttle') {
+		itemShuttle = next === 'shuttle';
+		itemInfo = next === 'info';
+	}
+
+	function toggleRepeatDay(id: number) {
+		const next = new Set(repeatOnDayIds);
+		if (next.has(id)) next.delete(id);
+		else next.add(id);
+		repeatOnDayIds = next;
+	}
+
+	function togglePerson(id: number) {
+		const next = new Set(itemPersonIds);
+		if (next.has(id)) {
+			next.delete(id);
+			toggleDriver(id, false);
+		} else next.add(id);
+		itemPersonIds = next;
+	}
+
+	// Eine ganze Gruppe; wer rausfliegt, sitzt auch nicht mehr am Steuer.
+	function setPeople(ids: number[], on: boolean) {
+		const next = new Set(itemPersonIds);
+		for (const id of ids) on ? next.add(id) : next.delete(id);
+		itemPersonIds = next;
+		itemDriverIds = new Set([...itemDriverIds].filter((id) => next.has(id)));
+	}
+
+	function toggleDriver(id: number, on = !itemDriverIds.has(id)) {
+		const next = new Set(itemDriverIds);
+		if (on) next.add(id);
+		else next.delete(id);
+		itemDriverIds = next;
+		if (on && !itemPersonIds.has(id)) itemPersonIds = new Set([...itemPersonIds, id]);
+	}
+
+	// Wer ist am selben Tag zur gleichen Zeit schon bei einem anderen Termin oder in einem anderen Shuttle?
+	const overlapping = $derived.by(() => {
+		const out = new Map<number, ScheduleItem>();
+		const self = {
+			time: itemTime || null,
+			endTime: itemEndTime || null,
+			info: !itemShuttle && itemInfo,
+			fromLocationId: itemShuttle ? (itemFromLocationId ?? -1) : null
+		};
+		for (const other of dayItems) {
+			if (
+				other.id === item?.id ||
+				!(itemShuttle && isShuttle(other) ? overlaps(self, other) : doubleBooked(self, other))
+			)
+				continue;
+			for (const p of other.personIds) if (!out.has(p)) out.set(p, other);
+		}
+		return out;
+	});
+	// Wer ist laut Plan zu Beginn am Ort (beim Shuttle: am Start), wer woanders? Für alle, nicht nur
+	// Ausgewählte: der Hinweis hilft schon beim Auswählen; „Alle an diesem Ort“ hakt die einen an.
+	const locationIndex = $derived(indexLocations(locations));
+	const places = $derived(
+		placesAt(
+			plan,
+			people.map((p) => p.id),
+			{
+				itemId: item?.id ?? null,
+				target: itemShuttle ? itemFromLocationId : itemLocationId,
+				time: itemTime || null,
+				shuttle: itemShuttle
+			},
+			locationIndex
+		)
+	);
+	const elsewhere = $derived(places.elsewhere);
+	const hereGroup = $derived<Group[]>(
+		plan &&
+			parseMinutes(itemTime || null) != null &&
+			(itemShuttle ? itemFromLocationId : itemLocationId) != null
+			? [
+					{
+						id: -1,
+						eventId: days[0]?.eventId ?? 0,
+						name: 'Alle an diesem Ort',
+						scope: 'event',
+						personIds: places.here
+					}
+				]
+			: []
+	);
+	const driverCount = $derived([...itemDriverIds].filter((id) => itemPersonIds.has(id)).length);
+
+	// Ohne eigene Koordinate die des Eltern-Orts (Plenarsaal -> Landtag).
+	let selectedCoords = $derived(
+		itemLocationId != null ? locationCoords(itemLocationId, locationIndex) : null
+	);
+	const fromCoords = $derived(
+		itemShuttle && itemFromLocationId != null
+			? locationCoords(itemFromLocationId, locationIndex)
+			: null
+	);
+
+	// Shuttle: Autoroute zwischen Start und Ziel (über den Server, OSRM) für Karte und Fahrtzeit.
+	let route = $state<Route | null>(null);
+	let routeState = $state<'idle' | 'loading' | 'none'>('idle');
+	$effect(() => {
+		const a = fromCoords;
+		const b = selectedCoords;
+		route = null;
+		routeState = 'idle';
+		if (!a || !b) return;
+		let stale = false;
+		routeState = 'loading';
+		const timer = setTimeout(async () => {
+			const r = await fetchRoute(a, b);
+			if (stale) return;
+			route = r;
+			routeState = r ? 'idle' : 'none';
+		}, 300);
+		return () => {
+			stale = true;
+			clearTimeout(timer);
+		};
+	});
+	const driveMinutes = $derived(route ? Math.max(1, Math.round(route.duration / 60)) : null);
+	// „Bis“ = Abfahrt + Fahrtzeit, auf 5 Minuten aufgerundet.
+	function takeEndTime() {
+		const startMin = parseMinutes(itemTime || null);
+		if (startMin == null || driveMinutes == null) return;
+		const end = Math.min(24 * 60 - 1, Math.ceil((startMin + driveMinutes) / 5) * 5);
+		itemEndTime = formatMinutes(end);
+	}
+
+	// ---- Speichern mit Überschreibschutz ($lib/itemState) ----------------------
+	// Der Stand, auf dem diese Bearbeitung aufsetzt.
+	let base = $state.raw<ItemState | null>(untrack(() => item) && stateOf(start as ScheduleItem));
+	let conflict = $state.raw<ItemConflict | null>(null);
+	let saving = $state(false);
+
+	const names: Names = {
+		person: (id) => people.find((p) => p.id === id)?.name ?? '?',
+		location: (id) => locationPath(id, locationIndex) ?? '?',
+		day: (id) => days.find((d) => d.id === id)?.label ?? '?',
+		vehicle: (id) => vehicles.find((v) => v.id === id)?.name ?? '?'
+	};
+
+	const mine = (): ItemState => ({
+		dayId: base?.dayId ?? dayId,
+		time: itemTime || null,
+		endTime: itemEndTime || null,
+		timeNote: itemTimeNote.trim() || null,
+		title: itemTitle.trim(),
+		locationId: itemLocationId,
+		fromLocationId: itemShuttle ? itemFromLocationId : null,
+		shuttleDetail: itemShuttleDetail,
+		vehicleId: itemShuttle ? itemVehicleId : null,
+		teamInfo: itemTeamInfo,
+		info: !itemShuttle && itemInfo,
+		people: [...itemPersonIds].map((id) => ({ id, driver: itemShuttle && itemDriverIds.has(id) }))
+	});
+
+	// Ungespeichert? Verglichen wird mit dem Stand beim Öffnen (bzw. nach „Deren Stand laden“).
+	const fingerprint = () => {
+		const m = mine();
+		return JSON.stringify([
+			{ ...m, people: m.people.sort((a, b) => a.id - b.id) },
+			[...repeatOnDayIds]
+		]);
+	};
+	let clean = $state(untrack(fingerprint));
+	let saved = $state(false);
+	const dirty = $derived(!saved && fingerprint() !== clean);
+
+	function fill(s: ItemState) {
+		itemTime = s.time ?? '';
+		itemEndTime = s.endTime ?? '';
+		itemTimeNote = s.timeNote ?? '';
+		itemTitle = s.title;
+		itemLocationId = s.locationId;
+		itemShuttle = s.fromLocationId != null;
+		itemFromLocationId = s.fromLocationId;
+		itemShuttleDetail = s.shuttleDetail;
+		itemVehicleId = s.vehicleId;
+		itemTeamInfo = s.teamInfo;
+		itemInfo = s.info;
+		itemPersonIds = new Set(s.people.map((p) => p.id));
+		itemDriverIds = new Set(s.people.filter((p) => p.driver).map((p) => p.id));
+	}
+
+	// split: nach dem Speichern direkt aufteilen (auch bei einem neuen Punkt); der Stand für SplitTrip
+	// kommt aus dem Formular, `item` ist dann veraltet bzw. fehlt.
+	async function saveItem(split = false) {
+		if (saving) return;
+		saving = true;
+		const state = mine();
+		const before = base;
+		const { dayId: onDay, ...input } = state;
+		let result: ItemConflict | null = null;
+		let id = item?.id ?? null;
+		const ok = await act(async () => {
+			if (item)
+				result = await change<ItemConflict | null>('updateItem', {
+					id: item.id,
+					dayId: onDay,
+					base,
+					...input
+				});
+			else
+				[id] = await change<number[]>('createItem', {
+					dayIds: [onDay, ...[...repeatOnDayIds].filter((d) => d !== onDay)],
+					...input
+				});
+		});
+		saving = false;
+		if (!ok) return;
+		conflict = result;
+		if (conflict) return;
+		saved = true;
+		if (item && siblings.length && before) await offerSync(item.id, before, state);
+		onSaved();
+		if (split && id != null) {
+			const people = state.people;
+			splitItem = {
+				...(item ?? {}),
+				id,
+				title: state.title,
+				vehicleId: state.vehicleId,
+				personIds: people.map((p) => p.id),
+				driverIds: people.filter((p) => p.driver).map((p) => p.id)
+			} as ScheduleItem;
+			splitting = true;
+			return;
+		}
+		onClose();
+	}
+
+	// Teilfahrt geändert: dieselbe Änderung für die anderen Teilfahrten übernehmen? (Zeit: um dieselbe Differenz)
+	async function offerSync(id: number, was: ItemState, now: ItemState) {
+		const { fields, labels, shift } = splitChanges(was, now);
+		if (!fields.length) return;
+		const n = siblings.length;
+		const ok = await confirmDialog({
+			title: `Auch für ${n === 1 ? 'die andere Teilfahrt' : `die anderen ${n} Teilfahrten`} übernehmen?`,
+			text: `Geändert: ${labels.join(', ')}.`,
+			confirmLabel: 'Für alle übernehmen',
+			cancelLabel: 'Nur diese Fahrt'
+		});
+		if (ok) await act(() => client.mutate.syncSplit({ __args: { itemId: id, fields, shift } }));
+	}
+
+	const merge = $derived(
+		conflict && base ? mergeStates(base, mine(), conflict.current, names) : null
+	);
+	function keepMine() {
+		if (!merge || !conflict) return;
+		const { merged } = merge;
+		base = conflict.current;
+		fill(merged);
+		saveItem();
+	}
+	function takeTheirs() {
+		if (!conflict) return;
+		base = conflict.current;
+		fill(conflict.current);
+		clean = fingerprint();
+		conflict = null;
+		onSaved();
+	}
+
+	const missingText = $derived(
+		!itemTitle.trim()
+			? 'Es fehlt noch der Name des Programmpunkts.'
+			: itemShuttle && (itemFromLocationId == null || itemLocationId == null)
+				? 'Ein Shuttle braucht Start und Ziel.'
+				: !itemPersonIds.size
+					? 'Es ist noch niemand eingeteilt.'
+					: ''
+	);
+	const day = $derived(days.find((d) => d.id === (base?.dayId ?? dayId)));
+	// Fahrzeug-Hinweise, Vorschlag und wer welches Fahrzeug zuletzt fuhr ($lib/itemPanel)
+	const draftTrip = $derived<TripDraft>({
+		id: item?.id ?? null,
+		date: day?.date ?? null,
+		time: itemTime || null,
+		endTime: itemEndTime || null,
+		fromLocationId: itemFromLocationId
+	});
+	const notes = $derived(
+		new Map(vehicles.map((v) => [v.id, vehicleNote(v, vehicleTrips, draftTrip, locationIndex)]))
+	);
+	const vehicleNoteOf = (id: number) =>
+		notes.get(id) ?? { busy: null, at: null, atStart: false, out: null, last: null };
+	const suggestion = $derived(
+		itemShuttle
+			? suggestVehicle(
+					vehicles,
+					vehicleTrips,
+					draftTrip,
+					itemPersonIds.size,
+					itemVehicleId,
+					locationIndex
+				)
+			: null
+	);
+	const lastDrivers = $derived(
+		new Map(vehicles.map((v) => [v.id, vehicleNoteOf(v.id).last?.driverIds ?? []]))
+	);
+	const dayLabel = $derived(day?.label ?? '');
+	const availabilityOf = (p: Person) =>
+		availability(p.presences, day?.date ?? null, itemTime || null, itemEndTime || null);
+	// Selten Gebrauchtes ist zugeklappt, außer es ist schon etwas eingetragen.
+	const moreOpen = untrack(
+		() => !!itemTimeNote || (itemShuttle && itemShuttleDetail !== DEFAULT_SHUTTLE_DETAIL)
+	);
+	let mapOpen = $state(false);
+</script>
+
+<SidePanel
+	title={item ? 'Programmpunkt bearbeiten' : 'Neuer Programmpunkt'}
+	subtitle={dayLabel}
+	{dirty}
+	{onClose}
+>
+	{#if splitting && (splitItem ?? item)}
+		<SplitTrip
+			item={(splitItem ?? item)!}
+			{people}
+			{groups}
+			{vehicles}
+			hint={vehicleHint}
+			{lastDrivers}
+			onCancel={() => (splitItem ? onClose() : (splitting = false))}
+			onDone={() => ((saved = true), onSaved(), onClose())}
+		/>
+	{:else}
+		{#if conflict && base && merge}
+			<div role="alert" class="bg-warning/15 flex flex-col gap-2 px-4 py-3 text-sm">
+				<p class="font-semibold">
+					<i class="fa-solid fa-triangle-exclamation text-caution" aria-hidden="true"></i>
+					Noch nicht gespeichert: {conflict.by ?? 'Jemand anderes'} hat diesen Punkt inzwischen geändert{conflict.at
+						? ` (${new Date(conflict.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr)`
+						: ''}.
+				</p>
+				<ul class="list-disc pl-5">
+					{#each describeChanges(base, conflict.current, names) as line (line)}<li>
+							{line}
+						</li>{/each}
+				</ul>
+				{#if merge.clashes.length}
+					<p>
+						<strong>Auch von dir geändert: {merge.clashes.join(', ')}.</strong> Wenn du speicherst, gilt
+						dort deine Version.
+					</p>
+				{:else}
+					<p>Das betrifft andere Angaben als deine. Wenn du speicherst, bleibt beides erhalten.</p>
+				{/if}
+				<div class="flex flex-wrap gap-2">
+					<button class="btn btn-primary btn-sm" onclick={keepMine} disabled={saving}>
+						Meine Änderungen trotzdem speichern
+					</button>
+					<button class="btn btn-sm" onclick={takeTheirs} disabled={saving}>
+						Deren Stand laden
+					</button>
+				</div>
+			</div>
+		{/if}
+
+		<Segmented
+			label="Art"
+			value={kind}
+			options={[
+				{ id: 'termin', label: 'Termin' },
+				{ id: 'info', label: 'Hinweis' },
+				{ id: 'shuttle', label: 'Shuttle', icon: 'fa-van-shuttle' }
+			]}
+			onchange={setKind}
+		/>
+		{#if kind !== 'termin'}
+			<p class="text-base-content/70 -mt-3 text-sm">
+				{kind === 'info'
+					? 'Nur zur Info, niemand muss da sein. Löst keine Warnungen aus.'
+					: 'Bringt die eingeteilten Personen von einem Ort zum anderen.'}
+			</p>
+		{/if}
+
+		<label class="flex flex-col gap-1">
+			<span class="text-sm font-bold">Programmpunkt</span>
+			<input class="input w-full" bind:value={itemTitle} data-autofocus={item ? undefined : true} />
+		</label>
+
+		<div class="grid grid-cols-2 gap-3">
+			<label class="flex flex-col gap-1">
+				<span class="text-sm font-bold">{itemShuttle ? 'Abfahrt' : 'Von'}</span>
+				<input class="input w-full" type="time" bind:value={itemTime} />
+			</label>
+			<label class="flex flex-col gap-1">
+				<span class="text-sm font-bold">
+					{itemShuttle ? 'Ankunft' : 'Bis'}
+					<span class="text-base-content/70 font-normal">(optional)</span>
+				</span>
+				<input class="input w-full" type="time" bind:value={itemEndTime} />
+			</label>
+		</div>
+
+		{#if itemShuttle}
+			<div class="flex flex-col gap-1">
+				<span class="text-sm font-bold">Start</span>
+				<LocationPicker
+					{locations}
+					bind:value={itemFromLocationId}
+					placeholder="Startort wählen"
+					label="Start"
+				/>
+			</div>
+		{/if}
+		<div class="flex flex-col gap-1">
+			<span class="text-sm font-bold">
+				{itemShuttle ? 'Ziel' : 'Ort'}{#if !itemShuttle}<span
+						class="text-base-content/70 font-normal"
+					>
+						{' '}(optional)
+					</span>{/if}
+			</span>
+			<LocationPicker
+				{locations}
+				bind:value={itemLocationId}
+				noneLabel={itemShuttle ? null : 'Kein Ort'}
+				placeholder={itemShuttle ? 'Ziel wählen' : undefined}
+				label={itemShuttle ? 'Ziel' : 'Ort'}
+			/>
+			{#if itemShuttle && fromCoords && selectedCoords}
+				<div
+					class="mt-1 flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 text-sm"
+					aria-live="polite"
+				>
+					{#if routeState === 'loading'}
+						<span class="loading loading-spinner loading-xs"></span><span
+							class="text-base-content/70"
+						>
+							Route wird berechnet…
+						</span>
+					{:else if route && driveMinutes != null}
+						<span>
+							Fahrtzeit ca. <strong>{driveMinutes} Min.</strong>, {(
+								route.distance / 1000
+							).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km
+						</span>
+						{#if itemTime}
+							<button
+								type="button"
+								class="btn btn-outline btn-xs"
+								onclick={takeEndTime}
+								title="Abfahrt + Fahrtzeit, auf 5 Minuten aufgerundet"
+							>
+								Als Ankunft übernehmen
+							</button>
+						{/if}
+					{:else if routeState === 'none'}
+						<span class="text-base-content/70">Keine Route gefunden.</span>
+					{/if}
+				</div>
+			{:else if itemShuttle && itemFromLocationId != null && itemLocationId != null}
+				<p class="text-base-content/70 mt-1 text-sm">
+					Für Route und Fahrtzeit brauchen Start und Ziel eine Kartenposition (unter „Orte“).
+				</p>
+			{/if}
+			{#if selectedCoords}
+				<details bind:open={mapOpen}>
+					<summary class="text-primary mt-1 w-fit cursor-pointer text-sm">Karte</summary>
+					{#if mapOpen}
+						<div class="mt-2">
+							<LocationMap
+								lat={selectedCoords.lat}
+								lng={selectedCoords.lng}
+								height="200px"
+								from={fromCoords}
+								line={route?.coordinates ?? null}
+							/>
+						</div>
+					{/if}
+				</details>
+			{/if}
+		</div>
+
+		{#if itemShuttle}
+			<div class="flex flex-col gap-1">
+				<label class="text-sm font-bold" for="item-vehicle">
+					Fahrzeug <span class="text-base-content/70 font-normal">(optional)</span>
+				</label>
+				<select
+					id="item-vehicle"
+					class="select w-full"
+					bind:value={
+						() => (newVehicle ? -1 : itemVehicleId),
+						(v) =>
+							v === -1
+								? (newVehicle = { name: '', seats: 8, plate: '' })
+								: ((newVehicle = null), (itemVehicleId = v))
+					}
+				>
+					<option value={null}>Kein Fahrzeug</option>
+					{#each vehicles as v (v.id)}{@const hint = vehicleHint(v.id)}<option value={v.id}>
+							{vehicleLabel(v)}, {v.seats} Plätze{hint ? ` (${hint})` : ''}
+						</option>{/each}
+					<option value={-1}>+ Neues Fahrzeug …</option>
+				</select>
+				{#if newVehicle}
+					<div
+						class="bg-base-200 mt-1 grid grid-cols-[minmax(0,1fr)_4.5rem_minmax(0,0.8fr)] gap-2 p-3"
+					>
+						<!-- svelte-ignore a11y_autofocus -->
+						<input
+							class="input input-sm w-full"
+							placeholder="Name, z.B. Bus 1"
+							aria-label="Name des neuen Fahrzeugs"
+							bind:value={newVehicle.name}
+							autofocus
+							onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), addVehicle())}
+						/>
+						<input
+							class="input input-sm w-full"
+							type="number"
+							min="1"
+							max="99"
+							aria-label="Sitzplätze des neuen Fahrzeugs"
+							bind:value={newVehicle.seats}
+						/>
+						<input
+							class="input input-sm w-full"
+							placeholder="Kennzeichen"
+							aria-label="Kennzeichen des neuen Fahrzeugs"
+							bind:value={newVehicle.plate}
+						/>
+						<div class="col-span-3 flex gap-2">
+							<button
+								type="button"
+								class="btn btn-primary btn-sm"
+								onclick={addVehicle}
+								disabled={!newVehicle.name.trim()}
+							>
+								Fahrzeug anlegen
+							</button>
+							<button
+								type="button"
+								class="btn btn-ghost btn-sm"
+								onclick={() => (newVehicle = null)}
+							>
+								Abbrechen
+							</button>
+						</div>
+					</div>
+				{/if}
+				{#if vehicle}
+					{@const note = vehicleNoteOf(vehicle.id)}
+					{#if note.busy}<span class="text-caution text-sm" role="status">
+							<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+							{vehicle.name} ist zur gleichen Zeit verplant: {span(note.busy)} „{note.busy.title}“.
+						</span>{/if}
+					{#if note.out}<span class="text-caution text-sm" role="status">
+							<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+							{vehicle.name} ist {note.out === 'from'
+								? `erst ab ${momentLabel(vehicle.availableFrom!)}`
+								: `nur bis ${momentLabel(vehicle.availableUntil!)}`} verfügbar.
+						</span>{/if}
+					{#if note.at != null}<span class="text-caution text-sm" role="status">
+							<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+							{vehicle.name} steht laut Plan in {placeName(note.at)}, nicht am Start.
+						</span>{/if}
+				{/if}
+				{#if vehicle && itemPersonIds.size > vehicle.seats}
+					<span class="text-caution text-sm" role="status">
+						<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Überbucht: {itemPersonIds.size}
+						Personen, {vehicle.seats} Plätze.
+					</span>
+				{/if}
+				{#if suggestion && !newVehicle}
+					{@const { v, n } = suggestion}
+					<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+						<span>
+							<i class="fa-solid fa-lightbulb text-primary mr-1" aria-hidden="true"></i>Vorschlag:
+							<strong>{v.name}</strong>, frei{n.atStart && itemFromLocationId != null
+								? `, steht in ${placeName(itemFromLocationId)}`
+								: ''}, {v.seats} Plätze
+						</span>
+						<button
+							type="button"
+							class="btn btn-outline btn-xs"
+							aria-label="{v.name} übernehmen"
+							onclick={() => (itemVehicleId = v.id)}
+						>
+							Übernehmen
+						</button>
+					</p>
+				{/if}
+				{#if item && siblings.length}
+					<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+						<span class="text-base-content/75">
+							Teil {splitNo} von {siblings.length + 1}, die anderen:
+						</span>
+						{#each siblings as o (o.id)}<button
+								type="button"
+								class="link link-primary"
+								onclick={() => openSibling(o.id)}
+							>
+								{o.time ?? ''}
+								{o.vehicle?.name ?? o.title}
+							</button>{/each}
+					</p>
+				{/if}
+				{#if itemPersonIds.size > 1 && (item || repeatOnDayIds.size === 0)}
+					{@const pending = !item || dirty}
+					<div class="flex flex-wrap items-center gap-2">
+						<button
+							type="button"
+							class="btn btn-sm {vehicle && itemPersonIds.size > vehicle.seats
+								? 'btn-primary'
+								: 'btn-outline'}"
+							onclick={() => (pending ? saveItem(true) : (splitting = true))}
+							disabled={saving || conflict != null || !!missingText}
+						>
+							<i class="fa-solid fa-code-branch" aria-hidden="true"></i>
+							{!item
+								? 'Anlegen und aufteilen'
+								: dirty
+									? 'Speichern und aufteilen'
+									: 'Auf Fahrzeuge aufteilen'}
+						</button>
+					</div>
+				{/if}
+			</div>
+		{/if}
+
+		<label class="flex cursor-pointer items-center gap-2 text-sm">
+			<input
+				type="checkbox"
+				class="checkbox checkbox-sm checkbox-primary"
+				bind:checked={itemTeamInfo}
+			/> Team-Info: Eingeteilte sehen, wer noch dabei ist
+		</label>
+
+		{#if !item && days.length > 1}
+			<details>
+				<summary class="text-primary w-fit cursor-pointer text-sm">
+					Auch an anderen Tagen anlegen{repeatOnDayIds.size ? ` (${repeatOnDayIds.size})` : ''}
+				</summary>
+				<div class="mt-2 grid grid-cols-2 gap-x-4">
+					{#each days.filter((d) => d.id !== dayId) as day (day.id)}
+						<label class="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
+							<input
+								type="checkbox"
+								class="checkbox checkbox-sm checkbox-primary"
+								checked={repeatOnDayIds.has(day.id)}
+								onchange={() => toggleRepeatDay(day.id)}
+							/>
+							{day.label}
+						</label>
+					{/each}
+				</div>
+			</details>
+		{/if}
+
+		<details open={moreOpen}>
+			<summary class="text-primary w-fit cursor-pointer text-sm">Weitere Angaben</summary>
+			<div class="mt-3 flex flex-col gap-4">
+				<label class="flex flex-col gap-1">
+					<span class="text-sm font-bold">Zeit-Hinweis</span>
+					<input
+						class="input w-full"
+						placeholder="z.B. danach, open end"
+						bind:value={itemTimeNote}
+					/>
+				</label>
+				{#if itemShuttle}
+					<label class="flex flex-col gap-1">
+						<span class="text-sm font-bold">Namen in der Slack-Nachricht</span>
+						<select class="select w-full" bind:value={itemShuttleDetail}>
+							{#each SHUTTLE_DETAILS as d (d.id)}<option value={d.id}>{d.label}</option>{/each}
+						</select>
+					</label>
+				{/if}
+			</div>
+		</details>
+
+		<div class="border-base-300 border-t pt-5">
+			<PeoplePicker
+				{people}
+				groups={[...hereGroup, ...groups]}
+				selected={itemPersonIds}
+				onToggle={togglePerson}
+				onSet={setPeople}
+				{availabilityOf}
+				summary={itemShuttle
+					? `${driverCount} am Steuer, ${itemPersonIds.size - driverCount} Mitfahrende${vehicle ? `, ${itemPersonIds.size} von ${vehicle.seats} Plätzen` : ''}`
+					: undefined}
+			>
+				{#snippet extra(p)}
+					{@const clash = overlapping.get(p.id)}
+					{@const away = elsewhere.get(p.id)}
+					{#if item?.addedIds.includes(p.id)}<i
+							class="fa-solid fa-plus text-sm opacity-70"
+							title="nachträglich hinzugefügt"
+							aria-label="nachträglich hinzugefügt"
+						></i>{/if}
+					{#if clash}
+						<i
+							class="fa-solid fa-triangle-exclamation text-caution text-sm"
+							title="{clash.time ?? ''}{clash.endTime ? `–${clash.endTime}` : ''} schon {isShuttle(
+								clash
+							)
+								? `im Shuttle ${clash.locationLabel ?? clash.title}`
+								: `bei „${clash.title}“`}"
+							aria-label="Zur gleichen Zeit schon eingeteilt: {clash.title}"
+						></i>
+					{/if}
+					{#if away != null && availabilityOf(p) !== 'away'}
+						<i
+							class="fa-solid fa-location-dot text-caution text-sm"
+							title="Ist laut Lagebild dann in {locationPath(away, locationIndex)}"
+							aria-label="Ist laut Lagebild dann in {locationPath(away, locationIndex)}"
+						></i>
+					{/if}
+					{#if itemShuttle}
+						<button
+							type="button"
+							class="btn btn-sm btn-square {itemDriverIds.has(p.id)
+								? p.noDriving
+									? 'btn-error'
+									: 'btn-primary'
+								: p.noDriving
+									? 'btn-ghost text-error'
+									: 'btn-ghost opacity-50'}"
+							title={p.noDriving ? 'Kann/Will nicht fahren' : 'Fährt dieses Shuttle'}
+							aria-label="{p.name} fährt{p.noDriving ? ' (kann/will nicht fahren)' : ''}"
+							aria-pressed={itemDriverIds.has(p.id)}
+							onclick={() => toggleDriver(p.id)}
+						>
+							<i class="fa-solid fa-steering-wheel" aria-hidden="true"></i>
+						</button>
+					{/if}
+				{/snippet}
+			</PeoplePicker>
+		</div>
+		{#if item}<History
+				kind="item"
+				id={item.id}
+				onReverted={() => ((saved = true), onSaved(), onClose())}
+			/>{/if}
+	{/if}
+
+	{#snippet footer()}
+		{#if splitting}{:else}
+			{#if item && onDelete}
+				<button
+					type="button"
+					class="btn btn-ghost btn-sm text-danger"
+					onclick={() => onDelete(item.id)}
+				>
+					Löschen
+				</button>
+			{/if}
+			{#if missingText}<span class="text-base-content/70 ml-auto text-right text-xs">
+					{missingText}
+				</span>{/if}
+			<button
+				type="button"
+				class="btn btn-primary {missingText ? '' : 'ml-auto'}"
+				onclick={() => saveItem()}
+				disabled={saving || conflict != null || !!missingText}
+			>
+				{#if saving}<span class="loading loading-spinner loading-sm"></span>{/if}
+				{item ? 'Speichern' : 'Anlegen'}
+			</button>
+		{/if}
+	{/snippet}
+</SidePanel>

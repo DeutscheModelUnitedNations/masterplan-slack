@@ -27,7 +27,11 @@ export function parsePermissions(list: unknown): Permission[] {
 export async function loadAccess(email: string | null): Promise<Access> {
 	if (!email) return NO_ACCESS;
 	const rows = await db
-		.select({ editionId: roleAssignments.editionId, eventId: events.id, permissions: roles.permissions })
+		.select({
+			editionId: roleAssignments.editionId,
+			eventId: events.id,
+			permissions: roles.permissions
+		})
 		.from(roleAssignments)
 		.innerJoin(roles, eq(roles.id, roleAssignments.roleId))
 		.leftJoin(events, eq(events.editionId, roleAssignments.editionId))

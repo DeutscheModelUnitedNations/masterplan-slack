@@ -13,7 +13,7 @@ WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production
 
-FROM node:22-alpine
+FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app/build ./build
@@ -26,4 +26,5 @@ ENV PORT=8888
 # Standard sind 512K - zu knapp fuer hochgeladene Masterplan-Tabellen (Import).
 ENV BODY_SIZE_LIMIT=10M
 EXPOSE 8888
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD wget -qO- http://localhost:8888/healthz || exit 1
 CMD ["./docker-entrypoint.sh"]

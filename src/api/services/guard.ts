@@ -15,7 +15,12 @@ export function requireSomewhere(access: Access, perm: Permission): void {
 
 // Für Datensätze mit ID: Veranstaltung nachschlagen, prüfen, eine Veranstaltung mit Recht zurückgeben.
 // Personen/Orte/Gruppen gehören zu mehreren Veranstaltungen - eine davon mit Recht reicht.
-export async function requireOn(access: Access, perm: Permission, kind: OwnedKind, id: number): Promise<number> {
+export async function requireOn(
+	access: Access,
+	perm: Permission,
+	kind: OwnedKind,
+	id: number
+): Promise<number> {
 	const eventId = (await eventIdsOf(kind, id)).find((e) => can(access, perm, e));
 	if (eventId == null) error(403, DENIED);
 	return eventId;
@@ -23,8 +28,13 @@ export async function requireOn(access: Access, perm: Permission, kind: OwnedKin
 
 // Verweise (Person, Tag, Ort) müssen zur selben Veranstaltung gehören - sonst könnte man mit
 // Rechten für A Daten von B verknüpfen.
-export async function requireSameEvent(kind: OwnedKind, id: number, eventId: number): Promise<void> {
-	if (!(await eventIdsOf(kind, id)).includes(eventId)) error(400, 'Gehört zu einer anderen Veranstaltung.');
+export async function requireSameEvent(
+	kind: OwnedKind,
+	id: number,
+	eventId: number
+): Promise<void> {
+	if (!(await eventIdsOf(kind, id)).includes(eventId))
+		error(400, 'Gehört zu einer anderen Veranstaltung.');
 }
 
 export function idParam(value: unknown, name = 'id'): number {

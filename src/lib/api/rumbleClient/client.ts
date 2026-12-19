@@ -186,8 +186,24 @@ export type Events = {
     orderBy?: LocationsOrderInputArgument | null | undefined,
     where?: LocationsWhereInputArgument | null | undefined
   }) => Locations[],
+  mutedWarnings: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: MutedwarningsOrderInputArgument | null | undefined,
+    where?: MutedwarningsWhereInputArgument | null | undefined
+  }) => Mutedwarnings[],
   name: String | null,
   project: String,
+  shuttleAlertChannel: String | null,
+  shuttleLateMinutes: Int,
+  shuttleSlack: ShuttleslackEnum,
+  shuttleSlackLead: Int,
+  vehicles: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: VehiclesOrderInputArgument | null | undefined,
+    where?: VehiclesWhereInputArgument | null | undefined
+  }) => Vehicles[],
   year: Int    
 };
 		
@@ -195,7 +211,11 @@ export type EventsOrderInputArgument = {
   editionId?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
   kind?: SortingParameter | null | undefined,
-  name?: SortingParameter | null | undefined    
+  name?: SortingParameter | null | undefined,
+  shuttleAlertChannel?: SortingParameter | null | undefined,
+  shuttleLateMinutes?: SortingParameter | null | undefined,
+  shuttleSlack?: SortingParameter | null | undefined,
+  shuttleSlackLead?: SortingParameter | null | undefined    
 };
 		
 export type EventsWhereInputArgument = {
@@ -210,7 +230,13 @@ export type EventsWhereInputArgument = {
   items?: ScheduleitemsWhereInputArgument | null | undefined,
   kind?: EventkindEnum | null | undefined,
   locations?: LocationsWhereInputArgument | null | undefined,
-  name?: StringWhereInputArgument | null | undefined    
+  mutedWarnings?: MutedwarningsWhereInputArgument | null | undefined,
+  name?: StringWhereInputArgument | null | undefined,
+  shuttleAlertChannel?: StringWhereInputArgument | null | undefined,
+  shuttleLateMinutes?: IntWhereInputArgument | null | undefined,
+  shuttleSlack?: ShuttleslackEnum | null | undefined,
+  shuttleSlackLead?: IntWhereInputArgument | null | undefined,
+  vehicles?: VehiclesWhereInputArgument | null | undefined    
 };
 		
 export type Float = number;
@@ -361,6 +387,11 @@ export type IntWhereInputArgument = {
   notLike?: String | null | undefined    
 };
 		
+export type ItemPerson = {
+  driver?: Boolean | null | undefined,
+  id: Int    
+};
+		
 export type JSON = any;
 		
 export type JSONWhereInputArgument = {
@@ -381,6 +412,19 @@ export type JSONWhereInputArgument = {
 export type Locale = string;
 		
 export type Locations = {
+  address: String | null,
+  children: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: LocationsOrderInputArgument | null | undefined,
+    where?: LocationsWhereInputArgument | null | undefined
+  }) => Locations[],
+  dayStarts: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: PersondaystartsOrderInputArgument | null | undefined,
+    where?: PersondaystartsWhereInputArgument | null | undefined
+  }) => Persondaystarts[],
   event: (p?: {
     orderBy?: EventsOrderInputArgument | null | undefined,
     where?: EventsWhereInputArgument | null | undefined
@@ -396,15 +440,28 @@ export type Locations = {
   lat: Float | null,
   lng: Float | null,
   name: String,
-  scope: ScopeEnum    
+  parent: (p?: {
+    orderBy?: LocationsOrderInputArgument | null | undefined,
+    where?: LocationsWhereInputArgument | null | undefined
+  }) => Locations | null,
+  parentId: Int | null,
+  scope: ScopeEnum,
+  shuttlesFrom: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: ScheduleitemsOrderInputArgument | null | undefined,
+    where?: ScheduleitemsWhereInputArgument | null | undefined
+  }) => Scheduleitems[]    
 };
 		
 export type LocationsOrderInputArgument = {
+  address?: SortingParameter | null | undefined,
   eventId?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
   lat?: SortingParameter | null | undefined,
   lng?: SortingParameter | null | undefined,
   name?: SortingParameter | null | undefined,
+  parentId?: SortingParameter | null | undefined,
   scope?: SortingParameter | null | undefined    
 };
 		
@@ -412,6 +469,9 @@ export type LocationsWhereInputArgument = {
   AND?: LocationsWhereInputArgument[] | undefined,
   NOT?: LocationsWhereInputArgument | null | undefined,
   OR?: LocationsWhereInputArgument[] | undefined,
+  address?: StringWhereInputArgument | null | undefined,
+  children?: LocationsWhereInputArgument | null | undefined,
+  dayStarts?: PersondaystartsWhereInputArgument | null | undefined,
   event?: EventsWhereInputArgument | null | undefined,
   eventId?: IntWhereInputArgument | null | undefined,
   id?: IntWhereInputArgument | null | undefined,
@@ -419,21 +479,45 @@ export type LocationsWhereInputArgument = {
   lat?: FloatWhereInputArgument | null | undefined,
   lng?: FloatWhereInputArgument | null | undefined,
   name?: StringWhereInputArgument | null | undefined,
-  scope?: ScopeEnum | null | undefined    
+  parent?: LocationsWhereInputArgument | null | undefined,
+  parentId?: IntWhereInputArgument | null | undefined,
+  scope?: ScopeEnum | null | undefined,
+  shuttlesFrom?: ScheduleitemsWhereInputArgument | null | undefined    
 };
 		
 export type MessageEntry = {
   include: Boolean,
+  kind: String,
   matchQuality: String,
   matchScore: Float,
+  matchedBy: String,
   messageBody: String,
   messageHead: String,
   nItems: Int,
   nameSlack: String | null,
-  personName: String    
+  personId: Int,
+  personName: String,
+  plan: String,
+  slackId: String | null    
 };
 		
 export type Mutation = {
+  copyDayStarts: (p: {
+    fromDayId: Int,
+    toDayId: Int
+  }) => Boolean,
+  copyEvent: (p: {
+    days: Int,
+    kind: String,
+    name?: String | null | undefined,
+    project: String,
+    sourceId: Int,
+    withPeople: Boolean,
+    year: Int
+  }) => Events,
+  createCalendarLink: (p: {
+    eventId: Int
+  }) => String,
   createDay: (p: {
     date?: String | null | undefined,
     eventId: Int,
@@ -452,13 +536,19 @@ export type Mutation = {
   createItem: (p: {
     dayIds: Int[],
     endTime?: String | null | undefined,
+    fromLocationId?: Int | null | undefined,
+    info?: Boolean | null | undefined,
     locationId?: Int | null | undefined,
+    people?: ItemPerson[] | null | undefined,
+    shuttleDetail?: String | null | undefined,
     teamInfo?: Boolean | null | undefined,
     time?: String | null | undefined,
     timeNote?: String | null | undefined,
-    title: String
+    title: String,
+    vehicleId?: Int | null | undefined
   }) => Int[],
   createLocation: (p: {
+    address?: String | null | undefined,
     eventId: Int,
     lat?: Float | null | undefined,
     lng?: Float | null | undefined,
@@ -467,7 +557,8 @@ export type Mutation = {
   createPerson: (p: {
     email?: String | null | undefined,
     eventId: Int,
-    name: String
+    name: String,
+    noDriving?: Boolean | null | undefined
   }) => People,
   createRole: (p: {
     name: String,
@@ -478,6 +569,15 @@ export type Mutation = {
     email: String,
     roleId: Int
   }) => Roleassignments,
+  createVehicle: (p: {
+    eventId: Int,
+    name: String,
+    plate?: String | null | undefined,
+    seats: Int
+  }) => Int,
+  deleteCalendarLink: (p: {
+    eventId: Int
+  }) => Boolean,
   deleteDay: (p: {
     id: Int
   }) => Boolean,
@@ -488,6 +588,7 @@ export type Mutation = {
     id: Int
   }) => Boolean,
   deleteItem: (p: {
+    all?: Boolean | null | undefined,
     id: Int
   }) => Boolean,
   deleteLocation: (p: {
@@ -502,6 +603,9 @@ export type Mutation = {
   deleteRoleAssignment: (p: {
     id: Int
   }) => Boolean,
+  deleteVehicle: (p: {
+    id: Int
+  }) => Boolean,
   importMasterplan: (p: {
     eventId: Int,
     payload: JSON
@@ -510,6 +614,11 @@ export type Mutation = {
     id: Int,
     intoId: Int
   }) => Boolean,
+  muteWarning: (p: {
+    eventId: Int,
+    key: String,
+    muted: Boolean
+  }) => Boolean,
   refreshSlack: (p?: {
     workspace?: String | null | undefined
   }) => SlackStatus,
@@ -517,16 +626,44 @@ export type Mutation = {
     id: Int,
     name: String
   }) => Boolean,
+  restoreFromTrash: (p: {
+    eventId: Int,
+    id: Int
+  }) => Boolean,
+  revertHistory: (p: {
+    id: Int
+  }) => Int,
+  revokeAiConnection: (p: {
+    id: Int
+  }) => Boolean,
   sendMessages: (p: {
+    dayId: Int,
     entries: SendEntry[],
     eventId: Int,
     test?: Boolean | null | undefined,
     workspace?: String | null | undefined
-  }) => String,
+  }) => JSON,
+  sendShuttleAlertTest: (p: {
+    dayId: Int
+  }) => Int,
+  sendShuttleTest: (p: {
+    itemId: Int,
+    kind: String
+  }) => Boolean,
   setAssignment: (p: {
     assigned: Boolean,
+    driver?: Boolean | null | undefined,
     itemId: Int,
     personId: Int
+  }) => Boolean,
+  setDayPlanning: (p: {
+    id: Int,
+    planning: Boolean
+  }) => Boolean,
+  setDayStarts: (p: {
+    dayId: Int,
+    locationId?: Int | null | undefined,
+    personIds: Int[]
   }) => Boolean,
   setGroupMember: (p: {
     groupId: Int,
@@ -537,9 +674,68 @@ export type Mutation = {
     id: Int,
     scope: String
   }) => Boolean,
+  setLocationParent: (p: {
+    id: Int,
+    parentId?: Int | null | undefined
+  }) => Boolean,
   setLocationScope: (p: {
     id: Int,
     scope: String
+  }) => Boolean,
+  setPersonSlack: (p: {
+    eventId: Int,
+    personId: Int,
+    slackId?: String | null | undefined,
+    workspace?: String | null | undefined
+  }) => Boolean,
+  setPresences: (p: {
+    eventId: Int,
+    personIds: Int[],
+    presences: JSON
+  }) => Boolean,
+  setShuttleAlertChannel: (p: {
+    channel: String,
+    eventId: Int
+  }) => Boolean,
+  setShuttleArrived: (p: {
+    arrived: Boolean,
+    itemId: Int
+  }) => Boolean,
+  setShuttleDelay: (p: {
+    itemId: Int,
+    minutes: Int
+  }) => Boolean,
+  setShuttleDeparted: (p: {
+    departed: Boolean,
+    itemId: Int
+  }) => Boolean,
+  setShuttleLateMinutes: (p: {
+    eventId: Int,
+    minutes: Int
+  }) => Boolean,
+  setShuttleMissed: (p: {
+    itemId: Int,
+    missed: Boolean,
+    personId: Int
+  }) => Boolean,
+  setShuttlePassenger: (p: {
+    assigned: Boolean,
+    itemId: Int,
+    personId: Int
+  }) => Boolean,
+  setShuttleSlack: (p: {
+    eventId: Int,
+    leadMinutes: Int,
+    mode: String
+  }) => Boolean,
+  splitTrip: (p: {
+    itemId: Int,
+    parts: SplitPartInput[]
+  }) => Int[],
+  syncSplit: (p: {
+    fields: String[],
+    itemId: Int,
+    shift: Int
   }) => Boolean,
   updateDay: (p: {
     date?: String | null | undefined,
@@ -554,16 +750,23 @@ export type Mutation = {
     year: Int
   }) => Boolean,
   updateItem: (p: {
+    base?: JSON | null | undefined,
     dayId: Int,
     endTime?: String | null | undefined,
+    fromLocationId?: Int | null | undefined,
     id: Int,
+    info?: Boolean | null | undefined,
     locationId?: Int | null | undefined,
+    people?: ItemPerson[] | null | undefined,
+    shuttleDetail?: String | null | undefined,
     teamInfo?: Boolean | null | undefined,
     time?: String | null | undefined,
     timeNote?: String | null | undefined,
-    title: String
-  }) => Boolean,
+    title: String,
+    vehicleId?: Int | null | undefined
+  }) => JSON | null,
   updateLocation: (p: {
+    address?: String | null | undefined,
     id: Int,
     lat?: Float | null | undefined,
     lng?: Float | null | undefined,
@@ -572,13 +775,54 @@ export type Mutation = {
   updatePerson: (p: {
     email?: String | null | undefined,
     id: Int,
-    name: String
+    name: String,
+    noDriving?: Boolean | null | undefined
   }) => Boolean,
   updateRole: (p: {
     id: Int,
     name: String,
     permissions: String[]
+  }) => Boolean,
+  updateVehicle: (p: {
+    availableFrom?: String | null | undefined,
+    availableUntil?: String | null | undefined,
+    id: Int,
+    name: String,
+    plate?: String | null | undefined,
+    seats: Int
   }) => Boolean    
+};
+		
+export type Mutedwarnings = {
+  event: (p?: {
+    orderBy?: EventsOrderInputArgument | null | undefined,
+    where?: EventsWhereInputArgument | null | undefined
+  }) => Events,
+  eventId: Int,
+  id: Int,
+  key: String,
+  mutedAt: DateTime,
+  mutedBy: String | null    
+};
+		
+export type MutedwarningsOrderInputArgument = {
+  eventId?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  key?: SortingParameter | null | undefined,
+  mutedAt?: SortingParameter | null | undefined,
+  mutedBy?: SortingParameter | null | undefined    
+};
+		
+export type MutedwarningsWhereInputArgument = {
+  AND?: MutedwarningsWhereInputArgument[] | undefined,
+  NOT?: MutedwarningsWhereInputArgument | null | undefined,
+  OR?: MutedwarningsWhereInputArgument[] | undefined,
+  event?: EventsWhereInputArgument | null | undefined,
+  eventId?: IntWhereInputArgument | null | undefined,
+  id?: IntWhereInputArgument | null | undefined,
+  key?: StringWhereInputArgument | null | undefined,
+  mutedAt?: DateTimeWhereInputArgument | null | undefined,
+  mutedBy?: StringWhereInputArgument | null | undefined    
 };
 		
 export type People = {
@@ -588,6 +832,12 @@ export type People = {
     orderBy?: ScheduleassignmentsOrderInputArgument | null | undefined,
     where?: ScheduleassignmentsWhereInputArgument | null | undefined
   }) => Scheduleassignments[],
+  dayStarts: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: PersondaystartsOrderInputArgument | null | undefined,
+    where?: PersondaystartsWhereInputArgument | null | undefined
+  }) => Persondaystarts[],
   edition: (p?: {
     orderBy?: EditionsOrderInputArgument | null | undefined,
     where?: EditionsWhereInputArgument | null | undefined
@@ -601,14 +851,22 @@ export type People = {
     orderBy?: GroupmembersOrderInputArgument | null | undefined,
     where?: GroupmembersWhereInputArgument | null | undefined
   }) => Groupmembers[],
-  name: String    
+  name: String,
+  noDriving: Boolean,
+  presences: JSON,
+  slackId: ID | null,
+  slackWorkspace: String | null    
 };
 		
 export type PeopleOrderInputArgument = {
   editionId?: SortingParameter | null | undefined,
   email?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
-  name?: SortingParameter | null | undefined    
+  name?: SortingParameter | null | undefined,
+  noDriving?: SortingParameter | null | undefined,
+  presences?: SortingParameter | null | undefined,
+  slackId?: SortingParameter | null | undefined,
+  slackWorkspace?: SortingParameter | null | undefined    
 };
 		
 export type PeopleWhereInputArgument = {
@@ -616,28 +874,87 @@ export type PeopleWhereInputArgument = {
   NOT?: PeopleWhereInputArgument | null | undefined,
   OR?: PeopleWhereInputArgument[] | undefined,
   assignments?: ScheduleassignmentsWhereInputArgument | null | undefined,
+  dayStarts?: PersondaystartsWhereInputArgument | null | undefined,
   edition?: EditionsWhereInputArgument | null | undefined,
   editionId?: IntWhereInputArgument | null | undefined,
   email?: StringWhereInputArgument | null | undefined,
   id?: IntWhereInputArgument | null | undefined,
   memberships?: GroupmembersWhereInputArgument | null | undefined,
-  name?: StringWhereInputArgument | null | undefined    
+  name?: StringWhereInputArgument | null | undefined,
+  noDriving?: BooleanWhereInputArgument | null | undefined,
+  presences?: JSONWhereInputArgument | null | undefined,
+  slackId?: IDWhereInputArgument | null | undefined,
+  slackWorkspace?: StringWhereInputArgument | null | undefined    
 };
 		
 export type PersonName = string;
+		
+export type Persondaystarts = {
+  day: (p?: {
+    orderBy?: ScheduledaysOrderInputArgument | null | undefined,
+    where?: ScheduledaysWhereInputArgument | null | undefined
+  }) => Scheduledays,
+  dayId: Int,
+  id: Int,
+  location: (p?: {
+    orderBy?: LocationsOrderInputArgument | null | undefined,
+    where?: LocationsWhereInputArgument | null | undefined
+  }) => Locations,
+  locationId: Int,
+  person: (p?: {
+    orderBy?: PeopleOrderInputArgument | null | undefined,
+    where?: PeopleWhereInputArgument | null | undefined
+  }) => People,
+  personId: Int    
+};
+		
+export type PersondaystartsOrderInputArgument = {
+  dayId?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  locationId?: SortingParameter | null | undefined,
+  personId?: SortingParameter | null | undefined    
+};
+		
+export type PersondaystartsWhereInputArgument = {
+  AND?: PersondaystartsWhereInputArgument[] | undefined,
+  NOT?: PersondaystartsWhereInputArgument | null | undefined,
+  OR?: PersondaystartsWhereInputArgument[] | undefined,
+  day?: ScheduledaysWhereInputArgument | null | undefined,
+  dayId?: IntWhereInputArgument | null | undefined,
+  id?: IntWhereInputArgument | null | undefined,
+  location?: LocationsWhereInputArgument | null | undefined,
+  locationId?: IntWhereInputArgument | null | undefined,
+  person?: PeopleWhereInputArgument | null | undefined,
+  personId?: IntWhereInputArgument | null | undefined    
+};
 		
 export type PhoneNumber = string;
 		
 export type ProjectEnum = "dmun" | "munbw" | "munsh";
 		
 export type Query = {
+  aiCalls: (p: {
+    all?: Boolean | null | undefined,
+    eventId: Int
+  }) => JSON,
+  aiConnections: JSON,
   buildMessages: (p: {
+    changesSince?: String | null | undefined,
     dayId: Int,
     workspace?: String | null | undefined
   }) => MessageEntry[],
+  dayStarts: (p: {
+    dayId: Int
+  }) => Persondaystarts[],
   days: (p: {
     eventId: Int
   }) => Scheduledays[],
+  drivingRoute: (p: {
+    fromLat: Float,
+    fromLng: Float,
+    toLat: Float,
+    toLng: Float
+  }) => JSON | null,
   edition: (p: {
     id: ID
   }) => Editions,
@@ -655,26 +972,53 @@ export type Query = {
   groups: (p: {
     eventId: Int
   }) => Groups[],
+  history: (p: {
+    id: Int,
+    kind: String
+  }) => JSON,
   items: (p: {
     dayId: Int
   }) => Scheduleitems[],
+  lagebild: (p: {
+    dayId: Int,
+    minutes: Int,
+    today: String
+  }) => JSON,
   locations: (p: {
     eventId: Int
   }) => Locations[],
   mySchedule: (p?: {
     eventId?: Int | null | undefined
   }) => JSON,
+  outdatedPlans: (p: {
+    eventId: Int
+  }) => JSON,
   people: (p: {
     eventId: Int
   }) => People[],
   roleAssignments: () => Roleassignments[],
   roles: () => Roles[],
+  shuttlePeople: (p: {
+    itemId: Int
+  }) => JSON,
   slackStatus: (p?: {
     workspace?: String | null | undefined
   }) => SlackStatus,
   slackUsers: (p?: {
     workspace?: String | null | undefined
-  }) => SlackUser[]    
+  }) => SlackUser[],
+  transferDraft: (p: {
+    itemId: Int
+  }) => JSON,
+  trash: (p: {
+    eventId: Int
+  }) => JSON,
+  vehicleTrips: (p: {
+    eventId: Int
+  }) => JSON,
+  vehicles: (p: {
+    eventId: Int
+  }) => Vehicles[]    
 };
 		
 export type Roleassignments = {
@@ -740,12 +1084,15 @@ export type RolesWhereInputArgument = {
 };
 		
 export type Scheduleassignments = {
+  addedLive: Boolean,
+  driver: Boolean,
   id: Int,
   item: (p?: {
     orderBy?: ScheduleitemsOrderInputArgument | null | undefined,
     where?: ScheduleitemsWhereInputArgument | null | undefined
   }) => Scheduleitems,
   itemId: Int,
+  missed: Boolean,
   person: (p?: {
     orderBy?: PeopleOrderInputArgument | null | undefined,
     where?: PeopleWhereInputArgument | null | undefined
@@ -754,8 +1101,11 @@ export type Scheduleassignments = {
 };
 		
 export type ScheduleassignmentsOrderInputArgument = {
+  addedLive?: SortingParameter | null | undefined,
+  driver?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
   itemId?: SortingParameter | null | undefined,
+  missed?: SortingParameter | null | undefined,
   personId?: SortingParameter | null | undefined    
 };
 		
@@ -763,9 +1113,12 @@ export type ScheduleassignmentsWhereInputArgument = {
   AND?: ScheduleassignmentsWhereInputArgument[] | undefined,
   NOT?: ScheduleassignmentsWhereInputArgument | null | undefined,
   OR?: ScheduleassignmentsWhereInputArgument[] | undefined,
+  addedLive?: BooleanWhereInputArgument | null | undefined,
+  driver?: BooleanWhereInputArgument | null | undefined,
   id?: IntWhereInputArgument | null | undefined,
   item?: ScheduleitemsWhereInputArgument | null | undefined,
   itemId?: IntWhereInputArgument | null | undefined,
+  missed?: BooleanWhereInputArgument | null | undefined,
   person?: PeopleWhereInputArgument | null | undefined,
   personId?: IntWhereInputArgument | null | undefined    
 };
@@ -785,7 +1138,14 @@ export type Scheduledays = {
     where?: ScheduleitemsWhereInputArgument | null | undefined
   }) => Scheduleitems[],
   label: String,
-  sortOrder: Int    
+  planning: Boolean,
+  sortOrder: Int,
+  starts: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: PersondaystartsOrderInputArgument | null | undefined,
+    where?: PersondaystartsWhereInputArgument | null | undefined
+  }) => Persondaystarts[]    
 };
 		
 export type ScheduledaysOrderInputArgument = {
@@ -793,6 +1153,7 @@ export type ScheduledaysOrderInputArgument = {
   eventId?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
   label?: SortingParameter | null | undefined,
+  planning?: SortingParameter | null | undefined,
   sortOrder?: SortingParameter | null | undefined    
 };
 		
@@ -806,10 +1167,14 @@ export type ScheduledaysWhereInputArgument = {
   id?: IntWhereInputArgument | null | undefined,
   items?: ScheduleitemsWhereInputArgument | null | undefined,
   label?: StringWhereInputArgument | null | undefined,
-  sortOrder?: IntWhereInputArgument | null | undefined    
+  planning?: BooleanWhereInputArgument | null | undefined,
+  sortOrder?: IntWhereInputArgument | null | undefined,
+  starts?: PersondaystartsWhereInputArgument | null | undefined    
 };
 		
 export type Scheduleitems = {
+  arrivedAt: DateTime | null,
+  arrivedBy: String | null,
   assignments: (p?: {
     limit?: Int | null | undefined,
     offset?: Int | null | undefined,
@@ -821,64 +1186,116 @@ export type Scheduleitems = {
     where?: ScheduledaysWhereInputArgument | null | undefined
   }) => Scheduledays,
   dayId: Int,
+  delayMinutes: Int,
+  departedAt: DateTime | null,
+  departedBy: String | null,
   endTime: String | null,
   event: (p?: {
     orderBy?: EventsOrderInputArgument | null | undefined,
     where?: EventsWhereInputArgument | null | undefined
   }) => Events,
   eventId: Int,
+  fromLocation: (p?: {
+    orderBy?: LocationsOrderInputArgument | null | undefined,
+    where?: LocationsWhereInputArgument | null | undefined
+  }) => Locations | null,
+  fromLocationId: Int | null,
   id: Int,
+  info: Boolean,
   location: (p?: {
     orderBy?: LocationsOrderInputArgument | null | undefined,
     where?: LocationsWhereInputArgument | null | undefined
   }) => Locations | null,
   locationId: Int | null,
+  shuttleDetail: ShuttledetailEnum,
   sortOrder: Int,
+  splitId: Int | null,
   teamInfo: Boolean,
   time: String | null,
   timeNote: String | null,
-  title: String    
+  title: String,
+  updatedAt: DateTime | null,
+  updatedBy: String | null,
+  vehicle: (p?: {
+    orderBy?: VehiclesOrderInputArgument | null | undefined,
+    where?: VehiclesWhereInputArgument | null | undefined
+  }) => Vehicles | null,
+  vehicleId: Int | null    
 };
 		
 export type ScheduleitemsOrderInputArgument = {
+  arrivedAt?: SortingParameter | null | undefined,
+  arrivedBy?: SortingParameter | null | undefined,
   dayId?: SortingParameter | null | undefined,
+  delayMinutes?: SortingParameter | null | undefined,
+  departedAt?: SortingParameter | null | undefined,
+  departedBy?: SortingParameter | null | undefined,
   endTime?: SortingParameter | null | undefined,
   eventId?: SortingParameter | null | undefined,
+  fromLocationId?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
+  info?: SortingParameter | null | undefined,
   locationId?: SortingParameter | null | undefined,
+  shuttleDetail?: SortingParameter | null | undefined,
   sortOrder?: SortingParameter | null | undefined,
+  splitId?: SortingParameter | null | undefined,
   teamInfo?: SortingParameter | null | undefined,
   time?: SortingParameter | null | undefined,
   timeNote?: SortingParameter | null | undefined,
-  title?: SortingParameter | null | undefined    
+  title?: SortingParameter | null | undefined,
+  updatedAt?: SortingParameter | null | undefined,
+  updatedBy?: SortingParameter | null | undefined,
+  vehicleId?: SortingParameter | null | undefined    
 };
 		
 export type ScheduleitemsWhereInputArgument = {
   AND?: ScheduleitemsWhereInputArgument[] | undefined,
   NOT?: ScheduleitemsWhereInputArgument | null | undefined,
   OR?: ScheduleitemsWhereInputArgument[] | undefined,
+  arrivedAt?: DateTimeWhereInputArgument | null | undefined,
+  arrivedBy?: StringWhereInputArgument | null | undefined,
   assignments?: ScheduleassignmentsWhereInputArgument | null | undefined,
   day?: ScheduledaysWhereInputArgument | null | undefined,
   dayId?: IntWhereInputArgument | null | undefined,
+  delayMinutes?: IntWhereInputArgument | null | undefined,
+  departedAt?: DateTimeWhereInputArgument | null | undefined,
+  departedBy?: StringWhereInputArgument | null | undefined,
   endTime?: StringWhereInputArgument | null | undefined,
   event?: EventsWhereInputArgument | null | undefined,
   eventId?: IntWhereInputArgument | null | undefined,
+  fromLocation?: LocationsWhereInputArgument | null | undefined,
+  fromLocationId?: IntWhereInputArgument | null | undefined,
   id?: IntWhereInputArgument | null | undefined,
+  info?: BooleanWhereInputArgument | null | undefined,
   location?: LocationsWhereInputArgument | null | undefined,
   locationId?: IntWhereInputArgument | null | undefined,
+  shuttleDetail?: ShuttledetailEnum | null | undefined,
   sortOrder?: IntWhereInputArgument | null | undefined,
+  splitId?: IntWhereInputArgument | null | undefined,
   teamInfo?: BooleanWhereInputArgument | null | undefined,
   time?: StringWhereInputArgument | null | undefined,
   timeNote?: StringWhereInputArgument | null | undefined,
-  title?: StringWhereInputArgument | null | undefined    
+  title?: StringWhereInputArgument | null | undefined,
+  updatedAt?: DateTimeWhereInputArgument | null | undefined,
+  updatedBy?: StringWhereInputArgument | null | undefined,
+  vehicle?: VehiclesWhereInputArgument | null | undefined,
+  vehicleId?: IntWhereInputArgument | null | undefined    
 };
 		
 export type ScopeEnum = "event" | "project" | "year";
 		
 export type SendEntry = {
+  confirmed?: Boolean | null | undefined,
+  personId?: Int | null | undefined,
+  plan?: String | null | undefined,
   recipient: String,
+  slackId?: String | null | undefined,
   text: String    
 };
+		
+export type ShuttledetailEnum = "all" | "driver" | "line" | "roles";
+		
+export type ShuttleslackEnum = "live" | "off" | "test";
 		
 export type SlackStatus = {
   age: String | null,
@@ -890,10 +1307,17 @@ export type SlackStatus = {
 		
 export type SlackUser = {
   id: String,
+  label: String,
   realName: String    
 };
 		
 export type SortingParameter = "asc" | "desc";
+		
+export type SplitPartInput = {
+  driverIds?: Int[] | undefined,
+  personIds?: Int[] | undefined,
+  vehicleId: Int    
+};
 		
 export type String = string;
 		
@@ -936,6 +1360,7 @@ export type StringWhereInputArgument = {
 };
 		
 export type Subscription = {
+  dataChanged: Boolean,
   edition: (p: {
     id: ID
   }) => Editions,
@@ -945,6 +1370,51 @@ export type Subscription = {
     orderBy?: EditionsOrderInputArgument | null | undefined,
     where?: EditionsWhereInputArgument | null | undefined
   }) => Editions[]    
+};
+		
+export type Vehicles = {
+  availableFrom: String | null,
+  availableUntil: String | null,
+  event: (p?: {
+    orderBy?: EventsOrderInputArgument | null | undefined,
+    where?: EventsWhereInputArgument | null | undefined
+  }) => Events,
+  eventId: Int,
+  id: Int,
+  items: (p?: {
+    limit?: Int | null | undefined,
+    offset?: Int | null | undefined,
+    orderBy?: ScheduleitemsOrderInputArgument | null | undefined,
+    where?: ScheduleitemsWhereInputArgument | null | undefined
+  }) => Scheduleitems[],
+  name: String,
+  plate: String | null,
+  seats: Int    
+};
+		
+export type VehiclesOrderInputArgument = {
+  availableFrom?: SortingParameter | null | undefined,
+  availableUntil?: SortingParameter | null | undefined,
+  eventId?: SortingParameter | null | undefined,
+  id?: SortingParameter | null | undefined,
+  name?: SortingParameter | null | undefined,
+  plate?: SortingParameter | null | undefined,
+  seats?: SortingParameter | null | undefined    
+};
+		
+export type VehiclesWhereInputArgument = {
+  AND?: VehiclesWhereInputArgument[] | undefined,
+  NOT?: VehiclesWhereInputArgument | null | undefined,
+  OR?: VehiclesWhereInputArgument[] | undefined,
+  availableFrom?: StringWhereInputArgument | null | undefined,
+  availableUntil?: StringWhereInputArgument | null | undefined,
+  event?: EventsWhereInputArgument | null | undefined,
+  eventId?: IntWhereInputArgument | null | undefined,
+  id?: IntWhereInputArgument | null | undefined,
+  items?: ScheduleitemsWhereInputArgument | null | undefined,
+  name?: StringWhereInputArgument | null | undefined,
+  plate?: StringWhereInputArgument | null | undefined,
+  seats?: IntWhereInputArgument | null | undefined    
 };
 		
 export const defaultOptions: ConstructorParameters<Client>[0] = {
@@ -968,7 +1438,7 @@ export const client = {
    */
   liveQuery: makeLiveQuery<Query, false>({
 	  urqlClient,
-	  availableSubscriptions: new Set(["edition", "editions"]),
+	  availableSubscriptions: new Set(["dataChanged", "edition", "editions"]),
 		schema,
   }),
   /**

@@ -1,6 +1,7 @@
-import { GraphQLError } from 'graphql';
+import { getOperationAST, GraphQLError, type DocumentNode, type ExecutionResult } from 'graphql';
 import { dev } from '$app/environment';
 import { createYoga } from './rumble';
+import { announceChange } from './services/live';
 import './handlers/register';
 
 // SvelteKits HttpError ist kein Error; graphql-js macht daraus Error(JSON.stringify(body)).
@@ -19,17 +20,39 @@ const httpMessage = (e: unknown): string | null => {
 // dieser Meldung, bevor yoga unbekannte Fehler in Produktion maskiert.
 const httpErrors = {
 	onExecute: () => ({
-		onExecuteDone: ({ result, setResult }: { result: any; setResult: (r: any) => void }) => {
+		onExecuteDone: ({
+			result,
+			setResult
+		}: {
+			result: ExecutionResult;
+			setResult: (r: ExecutionResult) => void;
+		}) => {
 			if (Symbol.asyncIterator in result || !result.errors) return;
 			setResult({
 				...result,
 				errors: result.errors.map((e: GraphQLError) => {
 					const message = httpMessage(e.originalError);
-					return message ? new GraphQLError(message, { path: e.path, extensions: { code: 'BAD_REQUEST' } }) : e;
+					return message
+						? new GraphQLError(message, { path: e.path, extensions: { code: 'BAD_REQUEST' } })
+						: e;
 				})
 			});
 		}
 	})
 };
 
-export const yoga = createYoga({ graphqlEndpoint: '/api/graphql', maskedErrors: !dev, plugins: [httpErrors] });
+// Jede Mutation könnte eine Live-Ansicht betreffen (Plan, Personen, Orte, Status, Import).
+const liveSignal = {
+	onExecute: ({ args }: { args: { document: DocumentNode; operationName?: string | null } }) => ({
+		onExecuteDone: () => {
+			if (getOperationAST(args.document, args.operationName)?.operation === 'mutation')
+				announceChange();
+		}
+	})
+};
+
+export const yoga = createYoga({
+	graphqlEndpoint: '/api/graphql',
+	maskedErrors: !dev,
+	plugins: [httpErrors, liveSignal]
+});

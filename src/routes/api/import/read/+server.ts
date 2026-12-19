@@ -11,7 +11,12 @@ export async function POST({ request, locals }) {
 	const link = String(form.get('url') ?? '').trim();
 
 	try {
-		const data = file instanceof File && file.size > 0 ? await file.arrayBuffer() : link ? await fetchGoogleSheet(link) : null;
+		const data =
+			file instanceof File && file.size > 0
+				? await file.arrayBuffer()
+				: link
+					? await fetchGoogleSheet(link)
+					: null;
 		if (!data) error(400, 'Bitte eine Datei auswählen oder einen Link angeben.');
 		return json({ sheets: await readWorkbook(data) });
 	} catch (e) {

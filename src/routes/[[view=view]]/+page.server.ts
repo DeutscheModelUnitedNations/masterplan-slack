@@ -6,6 +6,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 	return {
 		email: locals.email,
 		access: locals.access,
-		googleAccount: canSomewhere(locals.access, 'data.import') ? googleServiceAccount() : null
+		googleAccount:
+			canSomewhere(locals.access, 'data.import') || canSomewhere(locals.access, 'data.export')
+				? googleServiceAccount()
+				: null
 	};
 };

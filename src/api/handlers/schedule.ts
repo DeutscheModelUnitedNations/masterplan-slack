@@ -1,9 +1,47 @@
+import { error } from '@sveltejs/kit';
 import { assertFindFirstExists } from '@m1212e/rumble';
 import { db } from '$api/db/db';
 import { schemaBuilder } from '$api/rumble';
+import { mcpTool } from '$api/mcp/mcpTool';
 import { requireOn, requirePermission, requireSameEvent } from '$api/services/guard';
-import { createDay, createItemOnDays, deleteDay, deleteItem, getDay, setAssignment, updateDay, updateItem } from '$api/services/schedule';
+import { splitTrip, syncSplit } from '$api/services/split';
+import type { SplitField } from '$lib/shuttles';
+import {
+	createDay,
+	createItemOnDays,
+	deleteDay,
+	deleteItem,
+	getDay,
+	setAssignment,
+	setDayPlanning,
+	touchItem,
+	updateDay,
+	updateItem
+} from '$api/services/schedule';
+import { requirePeopleOfEvent } from '$api/services/shuttles';
+import type { ItemState } from '$lib/itemState';
 import { DayRef, ItemRef } from './objects';
+
+const ItemPerson = schemaBuilder.inputType('ItemPerson', {
+	fields: (t) => ({ id: t.int({ required: true }), driver: t.boolean() })
+});
+// Ein Fahrzeug beim Aufteilen ($lib/shuttles SplitPart)
+const SplitPartInput = schemaBuilder.inputType('SplitPartInput', {
+	fields: (t) => ({
+		vehicleId: t.int({ required: true }),
+		personIds: t.intList({ required: true }),
+		driverIds: t.intList({ required: true })
+	})
+});
+
+// Nur grob: verglichen wird Feld für Feld, Unbekanntes gilt als anderer Stand.
+function parseBase(value: unknown): ItemState | null {
+	if (value == null) return null;
+	const people = (value as ItemState).people;
+	if (!Array.isArray(people) || people.some((p) => !Number.isInteger(p?.id)))
+		error(400, 'Ungültiger Ausgangsstand.');
+	return value as ItemState;
+}
 
 schemaBuilder.queryFields((t) => ({
 	// Datierte Tage chronologisch (asc stellt null ans Ende), undatierte in Anlage-Reihenfolge.
@@ -13,7 +51,11 @@ schemaBuilder.queryFields((t) => ({
 		args: { eventId: t.arg.int({ required: true }) },
 		resolve: async (query, _root, { eventId }, ctx) =>
 			db.query.scheduleDays.findMany(
-				query({ ...(await ctx.abilities.scheduleDays.filter('read')).merge({ where: { eventId } }).query.many, orderBy: { date: 'asc', sortOrder: 'asc', id: 'asc' } })
+				query({
+					...(await ctx.abilities.scheduleDays.filter('read')).merge({ where: { eventId } }).query
+						.many,
+					orderBy: { date: 'asc', sortOrder: 'asc', id: 'asc' }
+				})
 			)
 	}),
 	items: t.drizzleField({
@@ -21,7 +63,11 @@ schemaBuilder.queryFields((t) => ({
 		args: { dayId: t.arg.int({ required: true }) },
 		resolve: async (query, _root, { dayId }, ctx) =>
 			db.query.scheduleItems.findMany(
-				query({ ...(await ctx.abilities.scheduleItems.filter('read')).merge({ where: { dayId } }).query.many, orderBy: { sortOrder: 'asc', id: 'asc' } })
+				query({
+					...(await ctx.abilities.scheduleItems.filter('read')).merge({ where: { dayId } }).query
+						.many,
+					orderBy: { sortOrder: 'asc', id: 'asc' }
+				})
 			)
 	})
 }));
@@ -33,28 +79,85 @@ schemaBuilder.mutationFields((t) => {
 		timeNote: t.arg.string(),
 		title: t.arg.string({ required: true }),
 		locationId: t.arg.int(),
-		teamInfo: t.arg.boolean()
+		// gesetzt = Shuttle von hier nach locationId
+		fromLocationId: t.arg.int(),
+		// nur bei Shuttles: line | driver | roles | all (Standard), siehe SHUTTLE_DETAILS
+		shuttleDetail: t.arg.string(),
+		// nur bei Shuttles: Fahrzeug derselben Veranstaltung
+		vehicleId: t.arg.int(),
+		teamInfo: t.arg.boolean(),
+		// Hinweis (nur zur Info) statt Termin
+		info: t.arg.boolean(),
+		// Genau diese Einteilung; weggelassen bleibt sie (bzw. neu: niemand)
+		people: t.arg({ type: [ItemPerson] })
+	};
+	// Kein Programmpunkt ohne Person (people weggelassen beim Ändern = Einteilung bleibt)
+	const NOBODY = 'Bitte mindestens eine Person einteilen.';
+	const sameEventLocations = async (
+		input: {
+			locationId?: number | null;
+			fromLocationId?: number | null;
+			vehicleId?: number | null;
+		},
+		eventId: number
+	) => {
+		if (input.vehicleId) await requireSameEvent('vehicle', input.vehicleId, eventId);
+		if (input.locationId) await requireSameEvent('location', input.locationId, eventId);
+		if (input.fromLocationId) await requireSameEvent('location', input.fromLocationId, eventId);
 	};
 	return {
 		createDay: t.drizzleField({
+			extensions: mcpTool({ textArguments: ['label', 'date'] }),
 			type: DayRef,
-			args: { eventId: t.arg.int({ required: true }), label: t.arg.string({ required: true }), date: t.arg.string() },
+			args: {
+				eventId: t.arg.int({ required: true }),
+				label: t.arg.string({ required: true }),
+				date: t.arg.string()
+			},
 			resolve: async (query, _root, { eventId, label, date }, ctx) => {
 				requirePermission(ctx.access, 'schedule.edit', eventId);
 				const { id } = await createDay(eventId, label, date);
-				return db.query.scheduleDays.findFirst(query((await ctx.abilities.scheduleDays.filter('read')).merge({ where: { id } }).query.single)).then(assertFindFirstExists);
+				return db.query.scheduleDays
+					.findFirst(
+						query(
+							(await ctx.abilities.scheduleDays.filter('read')).merge({ where: { id } }).query
+								.single
+						)
+					)
+					.then(assertFindFirstExists);
 			}
 		}),
 		updateDay: t.field({
+			extensions: mcpTool({ textArguments: ['label', 'date'] }),
 			type: 'Boolean',
-			args: { id: t.arg.int({ required: true }), label: t.arg.string({ required: true }), date: t.arg.string() },
+			args: {
+				id: t.arg.int({ required: true }),
+				label: t.arg.string({ required: true }),
+				date: t.arg.string()
+			},
 			resolve: async (_root, { id, label, date }, ctx) => {
 				await requireOn(ctx.access, 'schedule.edit', 'day', id);
 				await updateDay(id, label, date);
 				return true;
 			}
 		}),
+		// Planungsmodus: blendet den Tag in „Mein Plan“ aus
+		setDayPlanning: t.field({
+			extensions: mcpTool({
+				outward: (a) => a.planning === false,
+				description:
+					'Planning mode on hides a day from participants ("Mein Plan") and from sending; switching it off makes the day visible to participants.'
+			}),
+			type: 'Boolean',
+			args: { id: t.arg.int({ required: true }), planning: t.arg.boolean({ required: true }) },
+			resolve: async (_root, { id, planning }, ctx) => {
+				await requireOn(ctx.access, 'schedule.edit', 'day', id);
+				await setDayPlanning(id, planning);
+				return true;
+			}
+		}),
 		deleteDay: t.field({
+			extensions: mcpTool({}),
 			type: 'Boolean',
 			args: { id: t.arg.int({ required: true }) },
 			resolve: async (_root, { id }, ctx) => {
@@ -65,45 +168,125 @@ schemaBuilder.mutationFields((t) => {
 		}),
 		// Mehrere Tage: derselbe Punkt wiederkehrend auf jedem davon. Liefert die neuen ids in Tag-Reihenfolge.
 		createItem: t.field({
+			extensions: mcpTool({
+				textArguments: ['title', 'time', 'endTime', 'timeNote', 'shuttleDetail'],
+				description:
+					'Creates a schedule item on one or more days (the same item on each, returns the new ids). time/endTime as HH:MM; timeNote is free text like "danach"; a shuttle has fromLocationId and locationId (and usually a vehicleId); people with driver: true drive. At least one person is required.'
+			}),
 			type: ['Int'],
 			args: { dayIds: t.arg.intList({ required: true }), ...itemFields },
-			resolve: async (_root, { dayIds, ...input }, ctx) => {
+			resolve: async (_root, { dayIds, people, ...input }, ctx) => {
 				const days = [...new Set(dayIds)];
 				if (days.length === 0) return [];
+				if (!people?.length) error(400, NOBODY);
 				const eventId = await requireOn(ctx.access, 'schedule.edit', 'day', days[0]);
 				for (const d of days.slice(1)) await requireSameEvent('day', d, eventId);
-				if (input.locationId) await requireSameEvent('location', input.locationId, eventId);
-				return createItemOnDays(await Promise.all(days.map(getDay)), input);
+				await sameEventLocations(input, eventId);
+				await requirePeopleOfEvent(
+					(people ?? []).map((p) => p.id),
+					eventId
+				);
+				return createItemOnDays(
+					await Promise.all(days.map(getDay)),
+					input,
+					people ?? [],
+					ctx.email
+				);
 			}
 		}),
 		// dayId: Punkt auf einen anderen Tag derselben Veranstaltung verschieben.
+		// Liefert null (gespeichert) oder, wenn base nicht mehr stimmt, einen ItemConflict ($lib/itemState).
 		updateItem: t.field({
-			type: 'Boolean',
-			args: { id: t.arg.int({ required: true }), dayId: t.arg.int({ required: true }), ...itemFields },
-			resolve: async (_root, { id, dayId, ...input }, ctx) => {
+			extensions: mcpTool({
+				textArguments: ['title', 'time', 'endTime', 'timeNote', 'shuttleDetail'],
+				description:
+					'Replaces a schedule item: pass every field it should keep (read it first with graphql_query), omitted ones are cleared. dayId moves it to another day of the same event; people omitted keeps the assignment.'
+			}),
+			type: 'JSON',
+			nullable: true,
+			args: {
+				id: t.arg.int({ required: true }),
+				dayId: t.arg.int({ required: true }),
+				base: t.arg({ type: 'JSON' }),
+				...itemFields
+			},
+			resolve: async (_root, { id, dayId, base, people, ...input }, ctx) => {
 				const eventId = await requireOn(ctx.access, 'schedule.edit', 'item', id);
+				if (people && !people.length) error(400, NOBODY);
 				await requireSameEvent('day', dayId, eventId);
-				if (input.locationId) await requireSameEvent('location', input.locationId, eventId);
-				await updateItem(id, dayId, input);
-				return true;
+				await sameEventLocations(input, eventId);
+				await requirePeopleOfEvent(
+					(people ?? []).map((p) => p.id),
+					eventId
+				);
+				return updateItem(id, dayId, input, {
+					by: ctx.email,
+					persons: people,
+					base: parseBase(base)
+				});
 			}
 		}),
 		deleteItem: t.field({
+			extensions: mcpTool({}),
 			type: 'Boolean',
-			args: { id: t.arg.int({ required: true }) },
-			resolve: async (_root, { id }, ctx) => {
+			// all: bei einer aufgeteilten Fahrt alle Teilfahrten (alle in derselben Veranstaltung)
+			args: { id: t.arg.int({ required: true }), all: t.arg.boolean() },
+			resolve: async (_root, { id, all }, ctx) => {
 				await requireOn(ctx.access, 'schedule.edit', 'item', id);
-				await deleteItem(id);
+				await deleteItem(id, all ?? false, ctx.email);
+				return true;
+			}
+		}),
+		// Shuttle-Fahrt auf Fahrzeuge aufteilen. parts: [{ vehicleId, personIds, driverIds }] (services/split.ts)
+		splitTrip: t.field({
+			extensions: mcpTool({}),
+			type: ['Int'],
+			args: {
+				itemId: t.arg.int({ required: true }),
+				parts: t.arg({ type: [SplitPartInput], required: true })
+			},
+			resolve: async (_root, { itemId, parts }, ctx) => {
+				await requireOn(ctx.access, 'schedule.edit', 'item', itemId);
+				if (parts.some((p) => !p.personIds.length))
+					error(400, 'Jedes Fahrzeug braucht mindestens eine Person.');
+				return splitTrip(itemId, parts, ctx.email);
+			}
+		}),
+		// Änderung einer Teilfahrt für die anderen übernehmen (fields: route, title, time, more)
+		syncSplit: t.field({
+			extensions: mcpTool({ textArguments: ['fields'] }),
+			type: 'Boolean',
+			args: {
+				itemId: t.arg.int({ required: true }),
+				fields: t.arg.stringList({ required: true }),
+				shift: t.arg.int({ required: true })
+			},
+			resolve: async (_root, { itemId, fields, shift }, ctx) => {
+				await requireOn(ctx.access, 'schedule.edit', 'item', itemId);
+				if (
+					!fields.every((f) => ['route', 'title', 'time', 'more'].includes(f)) ||
+					Math.abs(shift) > 1440
+				)
+					throw new Error('Ungültige Übernahme.');
+				await syncSplit(itemId, fields as SplitField[], shift, ctx.email);
 				return true;
 			}
 		}),
 		setAssignment: t.field({
+			extensions: mcpTool({}),
 			type: 'Boolean',
-			args: { itemId: t.arg.int({ required: true }), personId: t.arg.int({ required: true }), assigned: t.arg.boolean({ required: true }) },
-			resolve: async (_root, { itemId, personId, assigned }, ctx) => {
+			// driver: nur bei Shuttles sinnvoll; weggelassen bleibt die Markierung, wie sie ist.
+			args: {
+				itemId: t.arg.int({ required: true }),
+				personId: t.arg.int({ required: true }),
+				assigned: t.arg.boolean({ required: true }),
+				driver: t.arg.boolean()
+			},
+			resolve: async (_root, { itemId, personId, assigned, driver }, ctx) => {
 				const eventId = await requireOn(ctx.access, 'schedule.edit', 'item', itemId);
 				await requireSameEvent('person', personId, eventId);
-				await setAssignment(itemId, personId, assigned);
+				await setAssignment(itemId, personId, assigned, driver);
+				await touchItem(itemId, ctx.email);
 				return true;
 			}
 		})

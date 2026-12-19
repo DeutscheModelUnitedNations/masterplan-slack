@@ -1,25 +1,35 @@
 <script lang="ts">
 	import { fetchGroups, fetchLocations, fetchPeople } from '$lib/api/places';
 	import { onMount, untrack } from 'svelte';
-	import EventManager from '$lib/components/EventManager.svelte';
-	import { client } from '$lib/api/rumbleClient/client';
-	import { fetchDays, isoDate } from '$lib/api/schedule';
-	import { errorMessage } from '$lib/api/call';
-	import PeopleManager from '$lib/components/PeopleManager.svelte';
-	import LocationsManager from '$lib/components/LocationsManager.svelte';
-	import GroupsManager from '$lib/components/GroupsManager.svelte';
-	import ScheduleEditor from '$lib/components/ScheduleEditor.svelte';
-	import ScheduleCalendar from '$lib/components/ScheduleCalendar.svelte';
-	import ImportExport from '$lib/components/ImportExport.svelte';
-	import DayTabs from '$lib/components/DayTabs.svelte';
-	import NowPanel from '$lib/components/NowPanel.svelte';
-	import AppSidebar from '$lib/components/AppSidebar.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { client } from '$lib/api/rumbleClient/client';
+	import { liveReload } from '$lib/api/live';
+	import AiAccess from '$lib/components/AiAccess.svelte';
+	import AppSidebar from '$lib/components/AppSidebar.svelte';
+	import EventManager from '$lib/components/EventManager.svelte';
+	import GroupsManager from '$lib/components/GroupsManager.svelte';
+	import ImportExport from '$lib/components/ImportExport.svelte';
+	import Lagebild from '$lib/components/Lagebild.svelte';
+	import LocationsManager from '$lib/components/LocationsManager.svelte';
+	import MyPlan from '$lib/components/MyPlan.svelte';
+	import PageHead from '$lib/components/PageHead.svelte';
+	import PeopleManager from '$lib/components/PeopleManager.svelte';
 	import RolesManager from '$lib/components/RolesManager.svelte';
+	import ScheduleEditor from '$lib/components/ScheduleEditor.svelte';
+	import SlackSend from '$lib/components/SlackSend.svelte';
 	import { can, canSomewhere, isStaff, type Permission } from '$lib/permissions';
-	import { pickInitialDay } from '$lib/utils/dates';
-	import { WORKSPACES, eventLabel, workspaceOf, type Event, type Group, type Location, type MessageEntry, type Person, type ScheduleDay, type ScheduleItem, type SlackStatus, type SlackUser, type View, type Workspace } from '$lib/types';
+	import { leavePanel } from '$lib/utils/panel';
+	import { navigate, paramId } from '$lib/utils/url.svelte';
+	import {
+		eventLabel,
+		workspaceOf,
+		type Event,
+		type Group,
+		type Location,
+		type Person,
+		type View
+	} from '$lib/types';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -28,19 +38,28 @@
 	// svelte-ignore state_referenced_locally
 	const access = data.access;
 	const staff = isStaff(access);
-	const slackAllowed = canSomewhere(access, 'slack.send_test');
 	// Berechtigung für die gerade gewählte Veranstaltung.
 	const allowed = (perm: Permission) => can(access, perm, selectedEventId);
 
-
 	// ---- Veranstaltung + Personen/Orte/Gruppen (Orga-Team) -----------------
 	let events = $state<Event[]>([]);
-	let selectedEventId = $state<number | null>(null);
 	let eventsLoaded = $state(false);
+	// Aus der URL, aber nur, wenn man die Veranstaltung sehen darf; sonst die neueste.
+	const urlEvent = $derived(paramId('event'));
+	const selectedEventId = $derived(
+		!eventsLoaded || events.some((e) => e.id === urlEvent) ? urlEvent : (events[0]?.id ?? null)
+	);
+	// Ansicht im Pfad (/ablauf, /personen, ...), der Rest in den Parametern, siehe $lib/utils/url.svelte.
+	// Ohne Pfad: Orga-Team startet im Ablaufplan, alle anderen sehen nur „Mein Plan“.
+	const view = $derived<View>(
+		(page.params.view as View | undefined) ?? (staff ? 'ablauf' : 'plan')
+	);
+	// Kommen aus „Mein Plan“ (MyPlan).
+	let myEvents = $state<Event[]>([]);
+	let myEventId = $state<number | null>(null);
 	let people = $state<Person[]>([]);
 	let locations = $state<Location[]>([]);
 	let groups = $state<Group[]>([]);
-	let selectedDayId = $state<number | null>(null);
 	let scheduleRefreshKey = $state(0);
 
 	function reloadAfterImport() {
@@ -51,80 +70,38 @@
 	}
 
 	async function loadEvents() {
-		const rows = await client.query.events({ id: true, editionId: true, project: true, year: true, kind: true, name: true });
+		const rows = await client.query.events({
+			id: true,
+			editionId: true,
+			project: true,
+			year: true,
+			kind: true,
+			name: true
+		});
 		// Neuester Jahrgang zuerst, wie die Seitenleiste vorwählt.
-		events = ([...rows] as Event[]).sort((a, b) => b.year - a.year || a.project.localeCompare(b.project) || a.id - b.id);
+		events = ([...rows] as Event[]).sort(
+			(a, b) => b.year - a.year || a.project.localeCompare(b.project) || a.id - b.id
+		);
 		eventsLoaded = true;
-		// Aus der URL vorgewählt, aber nur, wenn man die Veranstaltung auch sehen darf.
-		if (!events.some((e) => e.id === selectedEventId)) selectedEventId = events[0]?.id ?? null;
 	}
 
 	async function loadPeople() {
-		if (!selectedEventId) {
-			people = [];
-			return;
-		}
-		people = await fetchPeople(selectedEventId).catch(() => []);
+		const id = selectedEventId;
+		const rows = id ? await fetchPeople(id).catch(() => []) : [];
+		if (id === selectedEventId) people = rows;
 	}
 
 	async function loadLocations() {
-		if (!selectedEventId) {
-			locations = [];
-			return;
-		}
-		locations = await fetchLocations(selectedEventId).catch(() => []);
+		const id = selectedEventId;
+		const rows = id ? await fetchLocations(id).catch(() => []) : [];
+		if (id === selectedEventId) locations = rows;
 	}
 
 	async function loadGroups() {
-		if (!selectedEventId) {
-			groups = [];
-			return;
-		}
-		groups = await fetchGroups(selectedEventId).catch(() => []);
+		const id = selectedEventId;
+		const rows = id ? await fetchGroups(id).catch(() => []) : [];
+		if (id === selectedEventId) groups = rows;
 	}
-
-	// ---- Schritt 1: Verbindung -------------------------------------------
-	// Der Workspace folgt dem Projekt der gewählten Veranstaltung; von Hand gewählt gilt er nur
-	// in dieser Sitzung im Browser und wird bei jeder Anfrage mitgeschickt.
-	let status = $state<SlackStatus | null>(null);
-	let users = $state<SlackUser[]>([]);
-	let refreshing = $state(false);
-	let showWorkspaceModal = $state(false);
-	let workspaceOverride = $state<Workspace | null>(null);
-	const workspace = $derived<Workspace>(
-		workspaceOverride ?? workspaceOf(events.find((e) => e.id === selectedEventId)?.project ?? 'dmun')
-	);
-
-	const STATUS = { connected: true, team: true, user: true, age: true, workspace: true } as const;
-
-	async function refreshStatus() {
-		status = { ...(await client.query.slackStatus({ __args: { workspace }, ...STATUS })) } as SlackStatus;
-	}
-
-	async function loadUsers() {
-		users = [...(await client.query.slackUsers({ __args: { workspace }, id: true, realName: true }))];
-	}
-
-	function changeWorkspace(ws: Workspace) {
-		showWorkspaceModal = false;
-		workspaceOverride = ws;
-	}
-
-	async function refreshSlack() {
-		refreshing = true;
-		status = { ...(await client.mutate.refreshSlack({ __args: { workspace }, ...STATUS })) } as SlackStatus;
-		await loadUsers();
-		refreshing = false;
-	}
-
-	// Bei jedem Wechsel des Workspaces Status und Nutzerliste neu holen.
-	$effect(() => {
-		workspace;
-		if (!slackAllowed || !staff) return;
-		status = null;
-		refreshStatus();
-		loadUsers();
-	});
 
 	$effect(() => {
 		selectedEventId;
@@ -138,159 +115,29 @@
 	onMount(() => {
 		if (staff) {
 			loadEvents();
-		} else {
-			loadMySchedule();
 		}
 	});
-
-	// ---- Schritt 3: Nachrichten erstellen & pruefen --------------------------
-	let messages = $state<MessageEntry[] | null>(null);
-	let picks = $state<Record<number, string>>({});
-	let includes = $state<Record<number, boolean>>({});
-	let building = $state(false);
-
-	async function build() {
-		if (!selectedDayId) return;
-		building = true;
-		try {
-			const rows = await client.query.buildMessages({
-				__args: { dayId: selectedDayId, workspace },
-				personName: true,
-				nameSlack: true,
-				matchScore: true,
-				matchQuality: true,
-				nItems: true,
-				include: true,
-				messageHead: true,
-				messageBody: true
-			});
-			messages = rows.map((m) => ({ ...m })) as MessageEntry[];
-			picks = {};
-			includes = {};
-		} finally {
-			building = false;
-		}
-	}
-
-	function recipientOf(i: number, entry: MessageEntry) {
-		return picks[i] ?? entry.nameSlack ?? '';
-	}
-
-	function includedOf(i: number, entry: MessageEntry) {
-		return includes[i] ?? entry.include;
-	}
-
-	let hasEmpty = $derived((messages ?? []).some((e) => e.nItems === 0));
-
-	function excludeEmpty() {
-		(messages ?? []).forEach((e, i) => {
-			if (e.nItems === 0) includes[i] = false;
-		});
-	}
-
-	function includedEntries() {
-		return (messages ?? []).map((entry, i) => ({ entry, i })).filter(({ entry, i }) => includedOf(i, entry));
-	}
-
-	function messageText(entry: MessageEntry) {
-		return `${entry.messageHead}\n${entry.messageBody}`;
-	}
-
-	// ---- Schritt 4: Versenden -------------------------------------------------
-	let testMode = $state(true);
-	let sending = $state(false);
-	let sendStatus = $state<string | null>(null);
-	let showConfirmModal = $state(false);
-
-	let confirmSummary = $derived.by(() => {
-		const included = includedEntries();
-		return {
-			total: included.length,
-			good: included.filter((x) => x.entry.matchQuality === 'good').length,
-			weak: included.filter((x) => x.entry.matchQuality === 'weak').length,
-			poor: included.filter((x) => x.entry.matchQuality === 'poor').length,
-			empty: included.filter((x) => x.entry.nItems === 0).length
-		};
-	});
-
-	async function doSend() {
-		const entries = includedEntries().map(({ entry, i }) => ({
-			recipient: recipientOf(i, entry),
-			text: messageText(entry)
-		}));
-		sending = true;
-		try {
-			const eventId = selectedEventId;
-			if (eventId == null) return;
-			sendStatus = (await client.mutate.sendMessages({
-				__args: { entries, test: testMode || !allowed('slack.send_live'), eventId, workspace }
-			} as never)) as unknown as string;
-		} catch (e) {
-			sendStatus = errorMessage(e, 'Versand fehlgeschlagen.');
-		} finally {
-			sending = false;
-		}
-	}
-
-	function clickSend() {
-		if (testMode) {
-			doSend();
-		} else {
-			showConfirmModal = true;
-		}
-	}
-
-	// ---- Nicht-Admin: nur der eigene Zeitplan ---------------------------------
-	let myMatch = $state<{ name: string; eventId: number } | null>(null);
-	// Alle Veranstaltungen, in deren Jahrgang die Login-E-Mail explizit hinterlegt ist - neueste zuerst.
-	let myEvents = $state<Event[]>([]);
-	let myDays = $state<{ day: ScheduleDay; items: ScheduleItem[] }[]>([]);
-	let myLoaded = $state(false);
-	let myDayId = $state<number | null>(null);
-	let mySelected = $derived(myDays.find((d) => d.day.id === myDayId) ?? null);
-
-	async function loadMySchedule(eventId?: number) {
-		const data = (await client.query.mySchedule({ __args: { eventId: eventId ?? null } } as never)) as unknown as {
-			match: { name: string; eventId: number } | null;
-			events: Event[];
-			days: { day: ScheduleDay; items: ScheduleItem[] }[];
-		};
-		myMatch = data.match;
-		myEvents = data.events;
-		// Der Date-Exchange macht aus Datumstexten im JSON Date-Objekte; die App rechnet mit "YYYY-MM-DD".
-		myDays = data.days.map((d) => ({ ...d, day: { ...d.day, date: isoDate(d.day.date) } }));
-		myDayId = pickInitialDay(myDays.map((d) => d.day))?.id ?? null;
-		myLoaded = true;
-	}
 
 	// ---- Navigation -------------------------------------------------------
-	// Die Ansicht steht im Pfad (/ablauf, /personen, ...), die Veranstaltung in ?event=ID.
-	// Ohne Pfad: Orga-Team startet im Ablaufplan, alle anderen sehen nur „Mein Plan“.
-	const view = $derived<View>((page.params.view as View | undefined) ?? (staff ? 'ablauf' : 'plan'));
-	const urlEvent = $derived(Number(page.url.searchParams.get('event')) || null);
-	// URL -> Auswahl (geteilter Link, Zurück-Button) ...
+	// Die vorgewählte Veranstaltung gehört in die URL. Nicht in „Mein Plan“: dort zählen die eigenen.
 	$effect(() => {
-		if (urlEvent && urlEvent !== untrack(() => selectedEventId)) selectedEventId = urlEvent;
-	});
-	// ... und Auswahl -> URL. Ersetzt den Verlaufseintrag: Zurück springt zwischen Ansichten, nicht Veranstaltungen.
-	$effect(() => {
-		const id = selectedEventId;
-		if (!id || id === untrack(() => urlEvent)) return;
-		const url = new URL(untrack(() => page.url));
-		url.searchParams.set('event', String(id));
-		goto(url, { replaceState: true, keepFocus: true, noScroll: true });
+		if (view !== 'plan' && eventsLoaded && selectedEventId && selectedEventId !== urlEvent)
+			navigate({ event: selectedEventId }, true);
 	});
 
 	// Welche Ansicht wofür welche Berechtigung braucht - die meisten pro gewählter Veranstaltung.
 	const visibleViews = $derived.by(() => {
 		const views: View[] = ['plan'];
 		if (allowed('schedule.read')) views.push('ablauf');
+		if (allowed('shuttles.read')) views.push('lage');
 		if (allowed('people.read')) views.push('personen');
 		if (allowed('groups.read')) views.push('gruppen');
 		if (allowed('locations.read')) views.push('orte');
 		if (allowed('slack.send_test')) views.push('versand');
-		if (allowed('events.manage') || allowed('data.import') || allowed('data.export')) views.push('daten');
+		if (allowed('events.manage') || allowed('data.import') || allowed('data.export'))
+			views.push('daten');
 		if (canSomewhere(access, 'roles.manage')) views.push('rollen');
+		if (canSomewhere(access, 'ai.use') || canSomewhere(access, 'ai.log')) views.push('ki-zugang');
 		return views;
 	});
 	// Fällt die aktuelle Ansicht beim Veranstaltungswechsel weg, zurück zur ersten erlaubten.
@@ -303,67 +150,75 @@
 	const roleLabel = access.globalAdmin ? 'Global Admin' : staff ? 'Orga-Team' : 'Teammitglied';
 	let navOpen = $state(false);
 
-	const VIEW_TEXT: Record<View, { title: string; text: string }> = {
-		plan: { title: 'Mein Plan', text: 'Dein eigener Ablauf – wann du wo sein musst und was zu tun ist.' },
-		ablauf: { title: 'Ablaufplan', text: 'Der zentrale Masterplan. Jede Person bekommt daraus ihren eigenen Auszug.' },
-		personen: { title: 'Personen', text: 'Wer im Team ist – mit Login-E-Mail, ohne die niemand den eigenen Plan sieht.' },
-		gruppen: { title: 'Gruppen', text: 'Teams, die im Ablaufplan gemeinsam eingeteilt werden.' },
-		orte: { title: 'Orte', text: 'Räume und Treffpunkte mit Kartenposition.' },
-		versand: { title: 'Slack-Versand', text: 'Jede Person bekommt ihren Auszug als Direktnachricht. Zuerst immer an den Test-Channel.' },
-		daten: { title: 'Veranstaltungen & Daten', text: 'Veranstaltungen anlegen und den Masterplan als .xlsx importieren oder exportieren.' },
-		rollen: { title: 'Rollen', text: 'Berechtigungen zu Rollen bündeln und per E-Mail zuweisen – für alle Veranstaltungen oder einen Jahrgang.' }
-	};
-
 	$effect(() => {
 		view;
 		navOpen = false;
 	});
+
+	// ---- Live: Ablaufplan und Lagebild laden nach jeder Änderung neu („Mein Plan“ selbst) ----
+	let live = $state(false);
+	const liveView = $derived(['ablauf', 'lage'].includes(view) ? view : null);
+	// Scheitert eine Abfrage, bleibt der alte Stand. Unveränderte Listen behalten ihre Identität, damit
+	// offene Dialoge nicht bei jedem Signal Karte und Route neu laden.
+	async function refreshEvent() {
+		const id = selectedEventId;
+		if (!id) return;
+		async function keep<T>(load: Promise<T>, old: T): Promise<T> {
+			const next = await load.catch(() => old);
+			return JSON.stringify(next) === JSON.stringify(old) ? old : next;
+		}
+		const [p, l, g] = await Promise.all([
+			keep(fetchPeople(id), people),
+			keep(fetchLocations(id), locations),
+			keep(fetchGroups(id), groups)
+		]);
+		if (id !== selectedEventId) return;
+		people = p;
+		locations = l;
+		groups = g;
+		scheduleRefreshKey++;
+	}
 	$effect(() => {
-		if (view === 'plan' && !myLoaded) loadMySchedule();
+		const v = liveView;
+		if (!v) return;
+		return untrack(() => liveReload(refreshEvent, (on) => (live = on)));
 	});
 
 	// In „Mein Plan“ wählt die Seitenleiste unter den eigenen Veranstaltungen, sonst unter allen.
 	const sidebarEvents = $derived(view === 'plan' ? myEvents : events);
-	const sidebarEventId = $derived(view === 'plan' ? (myMatch?.eventId ?? null) : selectedEventId);
-	function selectEvent(id: number) {
-		if (view === 'plan') loadMySchedule(id);
-		else selectedEventId = id;
+	const sidebarEventId = $derived(view === 'plan' ? myEventId : selectedEventId);
+	async function selectEvent(id: number) {
+		if (!(await leavePanel())) return;
+		navOpen = false;
+		navigate({ event: id, tag: null, offen: null });
 	}
 
 	// Akzentfarbe und Logo folgen der gerade angezeigten Veranstaltung (siehe app.css):
 	// in „Mein Plan“ der eigenen, sonst der in der Seitenleiste gewählten. Ohne Auswahl: DMUN.
 	const shownEvent = $derived(
-		view === 'plan' ? myEvents.find((e) => e.id === myMatch?.eventId) : events.find((e) => e.id === selectedEventId)
+		view === 'plan'
+			? myEvents.find((e) => e.id === myEventId)
+			: events.find((e) => e.id === selectedEventId)
 	);
 	const project = $derived(shownEvent?.project ?? 'dmun');
 	// Älterer Jahrgang eines Projekts, für das es schon einen neueren gibt – nur ein Hinweis, kein Schreibschutz.
 	const isArchived = $derived(
-		!!shownEvent && (view === 'plan' ? myEvents : events).some((e) => e.project === shownEvent.project && e.year > shownEvent.year)
+		!!shownEvent &&
+			(view === 'plan' ? myEvents : events).some(
+				(e) => e.project === shownEvent.project && e.year > shownEvent.year
+			)
 	);
 	$effect(() => {
 		document.documentElement.dataset.project = project;
 	});
-
-	// Ein von Hand gewählter Workspace gilt nur bis zum nächsten Veranstaltungswechsel.
-	$effect(() => {
-		selectedEventId;
-		workspaceOverride = null;
-	});
-
-	// Slack-Versand braucht einen Tag; die Tage kommen hier direkt, ohne den Editor.
-	let sendDays = $state<ScheduleDay[]>([]);
-	$effect(() => {
-		if (view !== 'versand' || !selectedEventId) return;
-		fetchDays(selectedEventId).then((days) => {
-				sendDays = days;
-				if (!sendDays.some((x) => x.id === selectedDayId)) selectedDayId = pickInitialDay(sendDays)?.id ?? null;
-			});
-	});
 </script>
 
-<svelte:head>
-	<title>DMUN TMK-Bot</title>
-</svelte:head>
+<!-- Offene Navigation auf dem Handy: Esc schließt sie (der Hintergrund ist nur für Maus und Touch). -->
+<svelte:window
+	onkeydown={(e) => {
+		if (e.key === 'Escape' && navOpen) navOpen = false;
+	}}
+/>
 
 <div class="drawer lg:drawer-open">
 	<input id="app-drawer" type="checkbox" class="drawer-toggle" bind:checked={navOpen} />
@@ -376,258 +231,121 @@
 			<span class="px-2 font-bold">TMK-Bot</span>
 		</div>
 
-		<main class="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 pt-8 pb-12 sm:px-12">
-			<header class="flex flex-col gap-3">
-				<span aria-hidden="true" class="bg-accent h-2 w-16 rounded-full"></span>
-				<h1 class="text-primary text-3xl leading-none font-bold">{VIEW_TEXT[view].title}</h1>
-				<p class="text-base-content/70 max-w-prose">{VIEW_TEXT[view].text}</p>
-				{#if isArchived}
-					<div role="status" class="bg-base-200 flex items-center gap-3 px-5 py-4 text-sm">
-						<i class="fa-duotone fa-box-archive text-primary text-xl" aria-hidden="true"></i>
-						<span><strong>Archiv · {shownEvent ? eventLabel(shownEvent) : ''}</strong> – es gibt bereits einen neueren Jahrgang dieses Projekts.</span>
-					</div>
-				{/if}
-			</header>
+		<main
+			class="mx-auto flex w-full max-w-[100rem] flex-col gap-6 px-4 pt-6 pb-12 sm:px-8 lg:px-10 lg:pt-8"
+		>
+			{#if isArchived && shownEvent}
+				<p role="status" class="bg-base-200 flex items-center gap-3 px-4 py-2.5 text-sm">
+					<i class="fa-solid fa-box-archive" aria-hidden="true"></i>
+					<span>
+						Du siehst <strong>{eventLabel(shownEvent)}</strong> aus dem Archiv. Es gibt schon einen neueren
+						Jahrgang.
+					</span>
+				</p>
+			{/if}
 
 			{#if view === 'plan'}
-				<section class="flex flex-col gap-4">
-			{#if !myLoaded}
-				<span class="loading loading-spinner loading-sm"></span>
-			{:else if !myMatch}
-				<p class="text-base-content/60">
-					Für {data.email} wurde kein Zeitplan gefunden. Bitte bei den Organisator:innen melden, damit diese
-					E-Mail-Adresse bei dir hinterlegt wird.
-				</p>
-			{:else}
-				<p class="text-sm text-base-content/60">
-					Zeitplan für <strong>{myMatch.name}</strong>
-					{#if myEvents.length <= 1}· {eventLabel(myEvents[0])}{/if}
-				</p>
-				{#if myDays.length === 0}
-					<p class="text-base-content/60">Noch keine Programmpunkte für dich eingetragen.</p>
-				{/if}
-				<NowPanel days={myDays} />
-				<DayTabs days={myDays.map((d) => d.day)} bind:selectedId={myDayId} />
-				{#if mySelected}
-					{#key mySelected.day.id}
-						<ScheduleCalendar
-							items={mySelected.items}
-							date={mySelected.day.date}
-							emptyMessage="Keine Programmpunkte an diesem Tag."
-						/>
-					{/key}
-				{/if}
-			{/if}
-				</section>
+				<MyPlan email={data.email} bind:events={myEvents} bind:eventId={myEventId} />
 			{:else if view === 'ablauf'}
-				<ScheduleEditor {people} {locations} {groups} eventId={selectedEventId} bind:selectedDayId refreshKey={scheduleRefreshKey} canEdit={allowed('schedule.edit')} />
+				{#key selectedEventId}
+					<ScheduleEditor
+						{people}
+						{locations}
+						{groups}
+						eventId={selectedEventId}
+						refreshKey={scheduleRefreshKey}
+						{live}
+						canEdit={allowed('schedule.edit')}
+						canSeeWarnings={allowed('shuttles.read')}
+					/>
+				{/key}
+			{:else if view === 'lage'}
+				{#key selectedEventId}
+					<Lagebild
+						{people}
+						{locations}
+						{groups}
+						eventId={selectedEventId}
+						refreshKey={scheduleRefreshKey}
+						{live}
+						canEdit={allowed('shuttles.edit')}
+						canEditSchedule={allowed('schedule.edit')}
+						canSendLive={allowed('slack.send_live')}
+						canSendTest={allowed('slack.send_test')}
+					/>
+				{/key}
 			{:else if view === 'personen'}
-				<PeopleManager {people} eventId={selectedEventId} canEdit={allowed('people.edit')} reload={loadPeople} />
+				<PeopleManager
+					{people}
+					{groups}
+					eventId={selectedEventId}
+					canEdit={allowed('people.edit')}
+					canEditGroups={allowed('groups.edit')}
+					canSlack={allowed('slack.send_test')}
+					workspace={workspaceOf(events.find((e) => e.id === selectedEventId)?.project ?? 'dmun')}
+					reload={() => (loadPeople(), loadGroups())}
+				/>
 			{:else if view === 'gruppen'}
-				<GroupsManager {groups} {people} eventId={selectedEventId} canEdit={allowed('groups.edit')} reload={loadGroups} />
+				<GroupsManager
+					{groups}
+					{people}
+					eventId={selectedEventId}
+					canEdit={allowed('groups.edit')}
+					reload={loadGroups}
+				/>
 			{:else if view === 'orte'}
-				<LocationsManager {locations} eventId={selectedEventId} canEdit={allowed('locations.edit')} reload={loadLocations} />
-			{:else if view === 'versand'}
-			<!-- Step 2 -->
-			<div class="flex flex-col">
-				<div class="flex flex-col gap-4">
-					<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">
-						Verbindung
-					</h2>
-
-					{#if status?.connected}
-						<div class="flex items-center gap-2 text-sm">
-							<span class="w-2.5 h-2.5 rounded-full bg-success"></span>
-							<span class="font-semibold">Verbunden</span>
-						</div>
-						<div class="text-sm">
-							Workspace <strong>{status.team}</strong> · User <strong>{status.user}</strong>
-						</div>
-						{#if status.age}
-							<div class="text-xs text-base-content/60">Daten aktualisiert: {status.age}</div>
-						{/if}
-					{:else if status}
-						<div class="flex items-center gap-2 text-sm">
-							<span class="w-2.5 h-2.5 rounded-full bg-error"></span>
-							<span class="font-semibold">Nicht verbunden</span>
-						</div>
-					{:else}
-						<span class="loading loading-spinner loading-sm"></span>
-					{/if}
-
-					<div class="grid gap-2">
-						<button class="btn btn-outline btn-primary btn-sm" onclick={() => (showWorkspaceModal = true)}>
-							<i class="fa-solid fa-right-left"></i> Workspace wechseln
-						</button>
-						<button class="btn btn-outline btn-secondary btn-sm" onclick={refreshSlack} disabled={refreshing}>
-							{#if refreshing}
-								<span class="loading loading-spinner loading-xs"></span>
-							{:else}
-								<i class="fa-solid fa-rotate"></i>
-							{/if}
-							Slack-Daten aktualisieren
-						</button>
-					</div>
-				</div>
-			</div>
-
-				<DayTabs days={sendDays} bind:selectedId={selectedDayId} />
-			<!-- Step 3 -->
-			<div class="flex flex-col">
-				<div class="flex flex-col gap-4">
-					<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">
-						Nachrichten erstellen & prüfen
-					</h2>
-					<p class="text-sm text-base-content/60 -mt-2">
-						Treffer prüfen, Empfänger ggf. korrigieren, dann versenden.
-					</p>
-
-					<div class="flex justify-between items-center flex-wrap gap-2 mb-2">
-						<button class="btn btn-outline btn-sm" onclick={excludeEmpty} disabled={!hasEmpty}>
-							<i class="fa-solid fa-eraser"></i> Leere Zeitpläne ausschließen
-						</button>
-						<button class="btn btn-primary" onclick={build} disabled={!selectedDayId || building}>
-							{#if building}
-								<span class="loading loading-spinner loading-sm"></span>
-							{:else}
-								<i class="fa-solid fa-wand-magic-sparkles"></i>
-							{/if}
-							Nachrichten erstellen
-						</button>
-					</div>
-
-					{#if !messages}
-						<p class="text-base-content/60">
-							Noch keine Nachrichten erstellt. Tag wählen und auf „Nachrichten erstellen" klicken.
-						</p>
-					{:else}
-						<datalist id="slack-users">
-							{#each users as u (u.id)}
-								<option value={u.realName}></option>
-							{/each}
-						</datalist>
-						<div class="flex flex-col gap-2">
-							{#each messages as entry, i (entry.personName)}
-								<div class="bg-base-200">
-									<div class="flex flex-col gap-2 p-4">
-										<div class="flex justify-between items-start flex-wrap gap-2">
-											<div>
-												<div class="font-semibold">{entry.personName}</div>
-												<div class="text-sm text-base-content/60">
-													Bester Treffer: {entry.nameSlack ?? '—'} · {Math.round(entry.matchScore * 100)}% Ähnlichkeit
-												</div>
-											</div>
-											<div class="flex gap-1">
-												{#if entry.matchQuality === 'good'}
-													<span class="badge badge-primary">Sicher</span>
-												{:else if entry.matchQuality === 'weak'}
-													<span class="badge badge-warning">Unsicher</span>
-												{:else}
-													<span class="badge badge-error">Kein guter Treffer</span>
-												{/if}
-												{#if entry.nItems === 0}
-													<span class="badge badge-ghost">Leerer Zeitplan</span>
-												{/if}
-											</div>
-										</div>
-
-										<div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-end">
-											<fieldset class="fieldset">
-												<legend class="fieldset-legend">Slack-Empfänger</legend>
-												<input
-													class="input input-bordered w-full"
-													list="slack-users"
-													value={recipientOf(i, entry)}
-													oninput={(e) => (picks[i] = (e.target as HTMLInputElement).value)}
-												/>
-											</fieldset>
-											<label class="label cursor-pointer gap-2">
-												<span class="label-text">Senden</span>
-												<input
-													type="checkbox"
-													class="toggle toggle-primary"
-													checked={includedOf(i, entry)}
-													onchange={(e) => (includes[i] = (e.target as HTMLInputElement).checked)}
-												/>
-											</label>
-										</div>
-
-										<pre class="tmk-msg text-xs bg-base-100 border border-base-300 p-3 max-h-[340px] overflow-auto whitespace-pre-wrap">{entry.messageHead}
-{entry.messageBody}</pre>
-									</div>
-								</div>
-							{/each}
-						</div>
-					{/if}
-				</div>
-			</div>
-
-			<!-- Step 4 -->
-			<div class="flex flex-col">
-				<div class="flex flex-col gap-4">
-					<h2 class="text-primary border-base-300 border-b pb-3 text-xl leading-none font-light">
-						Versenden
-					</h2>
-
-					<div class="flex flex-col sm:flex-row items-center gap-4">
-						<div class="flex-1">
-							<label class="label cursor-pointer justify-start gap-2">
-								<input type="checkbox" class="toggle" bind:checked={testMode} disabled={!allowed('slack.send_live')} />
-								<span class="label-text">An Test-Channel senden (kein Versand an echte User)</span>
-							</label>
-							<p class="text-xs text-base-content/60">
-								Test-Schalter zuerst ausschalten, um wirklich zu versenden.
-							</p>
-						</div>
-						<button
-							class="btn btn-primary btn-lg"
-							onclick={clickSend}
-							disabled={!messages || messages.length === 0 || sending}
-						>
-							{#if sending}
-								<span class="loading loading-spinner"></span>
-							{:else}
-								<i class="fa-solid fa-paper-plane"></i>
-							{/if}
-							Nachrichten versenden
-						</button>
-					</div>
-
-					{#if sendStatus}
-						<div class="alert alert-info" role="status">{sendStatus}</div>
-					{/if}
-				</div>
-			</div>
+				<LocationsManager
+					{locations}
+					eventId={selectedEventId}
+					canEdit={allowed('locations.edit')}
+					reload={loadLocations}
+				/>
+			{:else if view === 'versand' && selectedEventId}
+				{#key selectedEventId}
+					<SlackSend eventId={selectedEventId} {project} canSendLive={allowed('slack.send_live')} />
+				{/key}
 			{:else if view === 'daten'}
-				{#if allowed('events.manage') || can(access, 'events.manage')}
+				<PageHead
+					help="daten"
+					title="Veranstaltungen & Daten"
+					text="Veranstaltungen verwalten, Masterpläne importieren und exportieren."
+				/>
+				{#if events.some((e) => can(access, 'events.manage', e.id)) || can(access, 'events.manage')}
 					<EventManager
 						{events}
-						bind:selectedId={selectedEventId}
-						canEdit={allowed('events.manage')}
+						bind:selectedId={
+							() => selectedEventId, (id) => navigate({ event: id, tag: null, offen: null })
+						}
+						canEdit={(id) => can(access, 'events.manage', id)}
 						canCreate={can(access, 'events.manage')}
 						reload={loadEvents}
 					/>
 				{/if}
 				{#if allowed('data.import') || allowed('data.export')}
-				<ImportExport
-					eventId={selectedEventId}
-					eventName={(() => { const e = events.find((x) => x.id === selectedEventId); return e ? eventLabel(e) : ''; })()}
-					{people}
-					{groups}
-					googleAccount={data.googleAccount}
-					canImport={allowed('data.import')}
-					canExport={allowed('data.export')}
-					onImported={reloadAfterImport}
-				/>
+					<ImportExport
+						eventId={selectedEventId}
+						eventName={(() => {
+							const e = events.find((x) => x.id === selectedEventId);
+							return e ? eventLabel(e) : '';
+						})()}
+						{people}
+						{groups}
+						googleAccount={data.googleAccount}
+						canImport={allowed('data.import')}
+						canExport={allowed('data.export')}
+						onImported={reloadAfterImport}
+					/>
 				{/if}
 			{:else if view === 'rollen'}
 				<RolesManager {access} {events} />
+			{:else if view === 'ki-zugang'}
+				<AiAccess {access} event={events.find((e) => e.id === selectedEventId) ?? null} />
 			{/if}
 		</main>
 	</div>
 
 	<div class="drawer-side z-30">
-		<label for="app-drawer" aria-label="Navigation schließen" class="drawer-overlay"></label>
+		<label for="app-drawer" aria-hidden="true" class="drawer-overlay"></label>
 		<AppSidebar
 			{view}
 			{project}
@@ -641,55 +359,3 @@
 		/>
 	</div>
 </div>
-
-<!-- ---- Modal: Workspace wechseln ------------------------------------------ -->
-{#if showWorkspaceModal}
-	<div class="modal modal-open">
-		<div class="modal-box">
-			<h3 class="font-bold text-lg mb-4">Wähle den Workspace aus</h3>
-			<div class="flex flex-wrap gap-2">
-				{#each WORKSPACES as ws (ws)}
-					<button class="btn btn-outline" onclick={() => changeWorkspace(ws)}>{ws}</button>
-				{/each}
-			</div>
-			<div class="modal-action">
-				<button class="btn" onclick={() => (showWorkspaceModal = false)}>Abbrechen</button>
-			</div>
-		</div>
-		<button class="modal-backdrop" onclick={() => (showWorkspaceModal = false)} aria-label="Schließen"></button>
-	</div>
-{/if}
-
-<!-- ---- Modal: Bestaetigung vor echtem Versand ---------------------------------- -->
-{#if showConfirmModal}
-	<div class="modal modal-open">
-		<div class="modal-box">
-			<h3 class="font-bold text-lg mb-2">Echte Nachrichten versenden?</h3>
-			<p><strong>{confirmSummary.total}</strong> Nachricht(en) gehen an echte Slack-User – nicht an den Test-Channel.</p>
-			<ul class="list-disc list-inside text-sm mt-2 space-y-1">
-				<li>{confirmSummary.good} sichere Treffer</li>
-				<li>{confirmSummary.weak} unsichere Treffer</li>
-				<li>{confirmSummary.poor} ohne guten Treffer</li>
-				<li>{confirmSummary.empty} mit leerem Zeitplan</li>
-			</ul>
-			{#if confirmSummary.poor > 0}
-				<div class="alert alert-warning mt-3">
-					Es gibt Empfänger ohne guten Namens-Treffer. Bitte oben prüfen – diese könnten an die falsche Person gehen.
-				</div>
-			{/if}
-			<div class="modal-action">
-				<button class="btn" onclick={() => (showConfirmModal = false)}>Abbrechen</button>
-				<button
-					class="btn btn-error"
-					onclick={() => {
-						showConfirmModal = false;
-						doSend();
-					}}
-				>
-					Senden bestätigen
-				</button>
-			</div>
-		</div>
-		<button class="modal-backdrop" onclick={() => (showConfirmModal = false)} aria-label="Schließen"></button>
-	</div>
-{/if}

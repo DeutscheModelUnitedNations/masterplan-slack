@@ -6,6 +6,9 @@ services:
       - SLACK_TOKEN_MUNBW=${SLACK_TOKEN_MUNBW}
       - SLACK_TOKEN_MUNSH=${SLACK_TOKEN_MUNSH}
       - SLACK_TOKEN_DMUN=${SLACK_TOKEN_DMUN}
+      - SLACK_SIGNING_SECRET_MUNBW=${SLACK_SIGNING_SECRET_MUNBW:-}
+      - SLACK_SIGNING_SECRET_MUNSH=${SLACK_SIGNING_SECRET_MUNSH:-}
+      - SLACK_SIGNING_SECRET_DMUN=${SLACK_SIGNING_SECRET_DMUN:-}
       - TEST_CHANNEL_MUNBW=${TEST_CHANNEL_MUNBW}
       - TEST_CHANNEL_MUNSH=${TEST_CHANNEL_MUNSH}
       - TEST_CHANNEL_DMUN=${TEST_CHANNEL_DMUN}
@@ -17,6 +20,7 @@ services:
       - AUTH_GOOGLE_SECRET=${AUTH_GOOGLE_SECRET:-}
       - AUTH_GOOGLE_HOSTED_DOMAIN=${AUTH_GOOGLE_HOSTED_DOMAIN:-}
       - AUTH_SECRET=${AUTH_SECRET}
+      - MCP_SECRET=${MCP_SECRET:-}
       - ORIGIN=${ORIGIN:-http://localhost:8080}
       - ADMIN_EMAILS=${ADMIN_EMAILS}
       - GOOGLEAUTH_EMAIL=${GOOGLEAUTH_EMAIL:-}
@@ -36,7 +40,7 @@ services:
       - POSTGRES_USER=masterplan
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U masterplan"]
+      test: ['CMD-SHELL', 'pg_isready -U masterplan']
       interval: 5s
       retries: 10
     volumes:
