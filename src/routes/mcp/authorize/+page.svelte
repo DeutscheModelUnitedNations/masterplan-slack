@@ -45,7 +45,8 @@
 							darfst
 						</li>
 						<li>
-							Slack-Nachrichten vorbereiten – echt verschickt wird erst, wenn du im Chat zustimmst
+							Slack-Nachrichten vorbereiten – echt verschickt wird erst, wenn du es in TMK-Bot
+							freigibst
 						</li>
 					</ul>
 				</div>

@@ -2,7 +2,7 @@
   "type": "base",
   "version": "9",
   "dialect": "postgres",
-  "id": "c2c3ec82-c598-44f4-833a-d825978662c8",
+  "id": "47c6e36b-110e-4afd-b3be-6db63ca75b52",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -250,6 +250,25 @@
       "reads": [
         "n|sch|public",
         "n|enum|public.scope"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "mcp_approvals"
+      ],
+      "writes": [
+        "s|tbl|public.mcp_approvals",
+        "n|tbl|public.mcp_approvals",
+        "e|tbl|public.mcp_approvals",
+        "n|rel|public.mcp_approvals",
+        "n|type|public.mcp_approvals",
+        "n|rel|public.mcp_approvals_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
       ]
     },
     {
@@ -1126,6 +1145,29 @@
       "statementTarget": [
         "table",
         "public",
+        "mcp_approvals"
+      ],
+      "writes": [
+        "s|fk|public.mcp_approvals.mcp_approvals_event_id_events_id_fkey",
+        "n|fk|public.mcp_approvals.mcp_approvals_event_id_events_id_fkey",
+        "e|fk|public.mcp_approvals.mcp_approvals_event_id_events_id_fkey",
+        "n|con|public.mcp_approvals.mcp_approvals_event_id_events_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.mcp_approvals",
+        "n|sch|public",
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|col|public.mcp_approvals.event_id",
+        "n|col|public.events.id",
+        "e|uniqueness|public.events.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
         "mcp_calls"
       ],
       "writes": [
@@ -1739,6 +1781,12 @@
     {
       "schema": "public",
       "name": "locations",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "mcp_approvals",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -2474,6 +2522,175 @@
       "table": "locations",
       "name": "parent_id",
       "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "mcp_approvals",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "mcp_approvals",
+      "name": "event_id",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "mcp_approvals",
+      "name": "email",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "mcp_approvals",
+      "name": "client",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "mcp_approvals",
+      "name": "tool",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "mcp_approvals",
+      "name": "arguments",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "mcp_approvals",
+      "name": "summary",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "mcp_approvals",
+      "name": "person_ids",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 1,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "mcp_approvals",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "mcp_approvals",
+      "name": "expires_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "mcp_approvals",
+      "name": "decision",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "mcp_approvals",
+      "name": "decided_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "mcp_approvals",
+      "name": "result",
+      "type": "jsonb",
       "typeSchema": null,
       "notNull": false,
       "dimensions": 0,
@@ -4626,6 +4843,23 @@
     },
     {
       "schema": "public",
+      "table": "mcp_approvals",
+      "name": "mcp_approvals_event_id_events_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "event_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "events",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
       "table": "mcp_calls",
       "name": "mcp_calls_edition_id_editions_id_fkey",
       "nameExplicit": false,
@@ -5115,6 +5349,16 @@
       "schema": "public",
       "table": "locations",
       "name": "locations_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "mcp_approvals",
+      "name": "mcp_approvals_pkey",
       "columns": [
         "id"
       ],

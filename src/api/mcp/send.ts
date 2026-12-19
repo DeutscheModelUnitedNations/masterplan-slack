@@ -1,7 +1,8 @@
 // send_day_plans: der Slack-Versand eines Tages für KI-Assistenten. Die Nachrichten baut der Server
 // (wie die Versand-Ansicht), der Assistent nennt nur Tag, Art und auf Wunsch die Personen - Texte mit
 // Namen gehen nie durch ihn hindurch. Echt (live) gehen sie nur an Personen mit sicherem Slack-Treffer;
-// unsichere stehen in der Antwort und werden in der App geprüft. Live braucht erst eine Vorschau.
+// unsichere stehen in der Antwort und werden in der App geprüft. Live liefert ohne confirm nur eine
+// Vorschau; confirm setzt allein die Freigabe in TMK-Bot (approval.ts), nie der Assistent.
 import { error } from '@sveltejs/kit';
 import type { Access } from '$lib/permissions';
 import { workspaceOf } from '$lib/types';
@@ -56,7 +57,6 @@ export async function sendDayPlans(access: Access, eventId: number, input: SendI
 	if (live && !input.confirm)
 		return {
 			preview: true,
-			message: `Nothing sent yet. ${sendable.length} people would get their plan as a Slack DM. Show the user this list and call again with confirm: true once they agreed.`,
 			workspace: ws,
 			recipients,
 			notSentUncertainSlackMatch: unsure,

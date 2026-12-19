@@ -1,6 +1,7 @@
 // Die Tools aus den freigegebenen Mutationen (mcpTool.ts): jedes nimmt eventId (die Veranstaltung,
 // um die es geht; hat die Mutation selbst eine eventId, ist es dieselbe), die Argumente der Mutation
-// ohne Personendaten und - wo die Änderung Leute außerhalb des Teams erreicht - confirm.
+// ohne Personendaten. Wo die Änderung Leute außerhalb des Teams erreicht, braucht sie eine Freigabe
+// in TMK-Bot (approval.ts).
 import {
 	getNamedType,
 	isEnumType,
@@ -92,7 +93,7 @@ export function mutationTools(schema: GraphQLSchema): {
 				options.description ?? field.description ?? field.name,
 				hidden.length ? `Not available to assistants: ${hidden.join(', ')}.` : '',
 				options.outward
-					? 'This can reach people outside the team: without confirm: true it only answers a preview.'
+					? 'This can reach people outside the team: then nothing happens until the user approves it in TMK-Bot (the answer has the link).'
 					: ''
 			]
 				.filter(Boolean)
@@ -101,16 +102,7 @@ export function mutationTools(schema: GraphQLSchema): {
 				type: 'object',
 				properties: {
 					eventId: { type: 'integer', description: 'The event this change is about (see whoami).' },
-					...Object.fromEntries(own.map((a) => [a.name, nullable(a)])),
-					...(options.outward
-						? {
-								confirm: {
-									type: 'boolean',
-									description:
-										'Leave it out first to get a preview; set it to true only after the user agreed to exactly this change.'
-								}
-							}
-						: {})
+					...Object.fromEntries(own.map((a) => [a.name, nullable(a)]))
 				},
 				required: ['eventId', ...own.filter((a) => isNonNullType(a.type)).map((a) => a.name)],
 				additionalProperties: false
@@ -123,8 +115,8 @@ export function mutationTools(schema: GraphQLSchema): {
 	return { tools, problems };
 }
 
-/** Ob der Aufruf erst eine Vorschau braucht. */
-export const needsConfirm = (tool: MutationTool, args: Record<string, unknown>) =>
+/** Ob der Aufruf erst in TMK-Bot freigegeben werden muss. */
+export const needsApproval = (tool: MutationTool, args: Record<string, unknown>) =>
 	tool.options.outward === true ||
 	(typeof tool.options.outward === 'function' && tool.options.outward(args));
 

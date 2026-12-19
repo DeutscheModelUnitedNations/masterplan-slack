@@ -74,7 +74,11 @@ Der Server liegt in `src/api/mcp/`. Was Nutzende davon sehen, steht in
 - **Tools:** `whoami`, `graphql_query` (nur lesen), `graphql_schema`, `send_day_plans` (Tagesplan per
   Slack; die Texte baut der Server) und je ein Tool pro freigegebener Mutation. Freigegeben wird mit
   `extensions: mcpTool({ … })` am Feld: `textArguments` für Text über Dinge (Titel, Ortsnamen),
-  `outward` für alles, was Teilnehmende erreicht (dann erst Vorschau, ausgeführt mit `confirm: true`).
+  `outward` für alles, was Teilnehmende erreicht: dann legt das Tool nur eine Freigabe an
+  (`src/api/mcp/approval.ts`, Tabelle `mcp_approvals`) und antwortet mit dem Link; ausgeführt wird erst,
+  wenn die Person sie unter `/freigabe/<id>` mit ihrer eigenen Sitzung freigibt. So hilft es nicht, wenn
+  ein Assistent (etwa im „Code Mode“) Vorschau und Bestätigung in einem Skript aufruft. Für neue
+  `outward`-Tools in `summarize()` eine lesbare Beschreibung und die Rechteprüfung ergänzen.
   Nie Argumente freigeben, die Namen oder E-Mails tragen.
 - **Schwärzung:** `src/api/mcp/redact.ts` arbeitet nach Liste: Ein neues Text-Feld ist geschwärzt, bis
   es dort als sichtbar steht. Filtern und Sortieren nach Personendaten ist gesperrt.

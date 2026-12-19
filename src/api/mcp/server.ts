@@ -9,13 +9,15 @@ import {
 	type JsonSchemaType
 } from '@modelcontextprotocol/server';
 import type { RequestEvent } from '@sveltejs/kit';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { can, narrowAccess, PERMISSIONS, type Access } from '$lib/permissions';
 import { eventLabel } from '$lib/types';
 import { listEvents } from '$api/services/events';
 import { db, schema } from '$api/db/db';
 import { describe, McpRefusal, run, runQuery, schemaOf } from './graphql';
-import { mutationDocument, mutationTools, needsConfirm } from './mutations';
+import { requestApproval, statusOf } from './approval';
+import { mutationDocument, mutationTools, needsApproval } from './mutations';
 import { sendDayPlans } from './send';
 import type { McpPrincipal } from './oauth';
 
@@ -27,7 +29,7 @@ Start with whoami: it lists the events you can work in and the person's permissi
 
 Personal data is limited: people's names read as first names plus the initial of the last name ("Anna Maria M."); emails, Slack ids and who changed something read "[redacted]". Tools never take names or emails, and you cannot filter by them. Do not ask the user to paste personal data into the conversation. Creating, renaming and merging people, roles, imports and deleting events are done in the app.
 
-Changes that reach people outside the team (live Slack messages, making a planned day visible to participants) answer with a preview first: show it to the user and call again with confirm: true only once they agreed.
+Changes that reach people outside the team (live Slack messages, making a planned day visible to participants) never happen through you: the tool answers with an approvalUrl, and the user approves or rejects it in TMK-Bot themselves. Give them the link; approval_status tells you how it ended.
 
 Answer the user in their language (usually German).`;
 
@@ -202,28 +204,18 @@ export function createMcpServer(call: ToolCall) {
 				}
 			},
 			(input) => {
-				const { eventId, confirm, ...args } = input as {
-					eventId: number;
-					confirm?: boolean;
-				} & Record<string, unknown>;
-				return aboutEvent(
-					call,
-					tool.name,
-					eventId,
-					{ ...args, ...(confirm ? { confirm } : {}) },
-					async (event) => {
-						if (needsConfirm(tool, args) && confirm !== true)
-							return {
-								preview: true,
-								message:
-									'Nothing changed yet. This reaches people outside the team. Tell the user exactly what will change and call again with confirm: true once they agreed.',
-								tool: tool.name,
-								arguments: args
-							};
-						const { document, variables } = mutationDocument(tool, args, eventId);
-						return (await run(event, document, variables, 'mutation'))[tool.name];
-					}
-				);
+				const { eventId, ...args } = input as { eventId: number } & Record<string, unknown>;
+				return aboutEvent(call, tool.name, eventId, args, async (event) => {
+					if (needsApproval(tool, args))
+						return requestApproval(event, {
+							eventId,
+							tool: tool.name,
+							args,
+							client: call.principal.clientName
+						});
+					const { document, variables } = mutationDocument(tool, args, eventId);
+					return (await run(event, document, variables, 'mutation'))[tool.name];
+				});
 			}
 		);
 	}
@@ -232,21 +224,62 @@ export function createMcpServer(call: ToolCall) {
 		'send_day_plans',
 		{
 			description:
-				'Sends each person their plan for a day as a Slack message, built by the server like the app\'s "Slack-Versand". live false (default): everything goes to the workspace\'s test channel. live true: direct messages, only to people with a certain Slack match; answers a preview first and sends only when called again with confirm: true after the user agreed. onlyChanges: only what changed since the last send of that kind. personIds: only these people.',
+				'Sends each person their plan for a day as a Slack message, built by the server like the app\'s "Slack-Versand". live false (default): everything goes to the workspace\'s test channel. live true: direct messages, only to people with a certain Slack match; nothing is sent until the user approves it in TMK-Bot (the answer has the link and who would get a message). onlyChanges: only what changed since the last send of that kind. personIds: only these people.',
 			inputSchema: z.object({
 				eventId: eventIdSchema,
 				dayId: z.number().int().positive(),
 				live: z.boolean().optional(),
 				onlyChanges: z.boolean().optional(),
-				personIds: z.array(z.number().int().positive()).optional(),
-				confirm: z.boolean().optional()
+				personIds: z.array(z.number().int().positive()).optional()
 			}),
 			annotations: { readOnlyHint: false, openWorldHint: true }
 		},
 		({ eventId, ...input }) =>
-			aboutEvent(call, 'send_day_plans', eventId, input, (event) =>
-				sendDayPlans(event.locals.access, eventId, input)
-			)
+			aboutEvent(call, 'send_day_plans', eventId, input, async (event) => {
+				const out = await sendDayPlans(event.locals.access, eventId, input);
+				if (!('preview' in out)) return out;
+				const { notSentUncertainSlackMatch, hint } = out;
+				const recipients = out.recipients ?? [];
+				if (!recipients.length)
+					return {
+						sent: 0,
+						message: 'Nobody to send to (no included people, or none with a certain Slack match).',
+						notSentUncertainSlackMatch
+					};
+				// Freigegeben wird genau diese Liste, nicht wer bis dahin noch dazukommt.
+				const args = { ...input, personIds: recipients.map((r) => r.personId) };
+				return {
+					...(await requestApproval(event, {
+						eventId,
+						tool: 'send_day_plans',
+						args,
+						client: call.principal.clientName
+					})),
+					recipients,
+					notSentUncertainSlackMatch,
+					hint
+				};
+			})
+	);
+
+	server.registerTool(
+		'approval_status',
+		{
+			description:
+				'How an approval from a change that reaches people outside the team ended: pending, approved (with the result), rejected or expired.',
+			inputSchema: z.object({ eventId: eventIdSchema, approvalId: z.string().uuid() }),
+			annotations: READ_ONLY
+		},
+		({ eventId, approvalId }) =>
+			aboutEvent(call, 'approval_status', eventId, { approvalId }, async () => {
+				const [row] = await db
+					.select()
+					.from(schema.mcpApprovals)
+					.where(eq(schema.mcpApprovals.id, approvalId));
+				if (!row || row.email !== call.principal.email || row.eventId !== eventId)
+					throw new McpRefusal('There is no such approval for this event.');
+				return { status: statusOf(row), summary: row.summary, result: row.result ?? undefined };
+			})
 	);
 
 	return server;

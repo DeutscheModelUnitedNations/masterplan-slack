@@ -401,7 +401,7 @@ async function mcpChecks(c: Ctx) {
 }
 
 // ---- Ändern: nur freigegebene Mutationen, im Jahrgang, mit Vorschau wo nötig ----
-async function changeChecks({ access, ai, dmun, munbw }: Ctx) {
+async function changeChecks({ access, ai, dmun, dmunVbt, munbw }: Ctx) {
 	const { body } = await mcp(access, 'tools/list');
 	const tools = (body?.result?.tools ?? []) as {
 		name: string;
@@ -488,26 +488,89 @@ async function changeChecks({ access, ai, dmun, munbw }: Ctx) {
 			await must(admin, `query($e: Int!) { days(eventId: $e) { id planning } }`, { e: dmun.id })
 		).days.find((d: { id: number }) => d.id === dayId)?.planning;
 	check('Vorschau: Planungsmodus einschalten geht direkt', (await planning()) === true);
-	const preview = await tool(access, 'setDayPlanning', {
-		eventId: dmun.id,
-		id: dayId,
-		planning: false
-	});
+	// ---- Freigabe: was Teilnehmende erreicht, passiert erst nach dem Klick in TMK-Bot ----
+	const makeVisible = () =>
+		tool(access, 'setDayPlanning', { eventId: dmun.id, id: dayId, planning: false });
+	const asked = await makeVisible();
+	const approvalId: string = asked.value?.approvalId;
 	check(
-		'Vorschau: ausschalten erreicht Teilnehmende, erst Vorschau',
-		preview.value?.preview === true && (await planning()) === true,
-		preview.text
+		'Freigabe: ausschalten erreicht Teilnehmende, nur Link, nichts geändert',
+		asked.value?.pending === true &&
+			String(asked.value?.approvalUrl).endsWith(`/freigabe/${approvalId}`) &&
+			(await planning()) === true,
+		asked.text
 	);
-	const confirmed = await tool(access, 'setDayPlanning', {
+	const selfConfirm = await tool(access, 'setDayPlanning', {
 		eventId: dmun.id,
 		id: dayId,
 		planning: false,
 		confirm: true
 	});
 	check(
-		'Vorschau: mit confirm ausgeführt',
-		!confirmed.isError && (await planning()) === false,
-		confirmed.text
+		'Freigabe: confirm vom Assistenten gibt es nicht mehr',
+		selfConfirm.isError && (await planning()) === true,
+		selfConfirm.text
+	);
+	const status = async (id: string) =>
+		(await tool(access, 'approval_status', { eventId: dmun.id, approvalId: id })).value?.status;
+	check('Freigabe: Status offen', (await status(approvalId)) === 'pending');
+
+	const approvalPage = (id: string) => `${BASE}/freigabe/${id}`;
+	const press = (sess: Session, id: string, action: 'approve' | 'reject') =>
+		request(sess, `${approvalPage(id)}?/${action}`, {
+			method: 'POST',
+			headers: {
+				'content-type': 'application/x-www-form-urlencoded',
+				accept: 'text/html',
+				origin: BASE
+			},
+			body: ''
+		});
+	const stranger = await login('check.noai@example.invalid');
+	check(
+		'Freigabe: andere Person sieht die Anfrage nicht und kann sie nicht freigeben',
+		(await request(stranger, approvalPage(approvalId))).status === 404 &&
+			(await press(stranger, approvalId, 'approve')).status === 404 &&
+			(await planning()) === true
+	);
+	const crossSite = await request(ai, `${approvalPage(approvalId)}?/approve`, {
+		method: 'POST',
+		headers: {
+			'content-type': 'application/x-www-form-urlencoded',
+			origin: 'https://evil.example'
+		},
+		body: ''
+	});
+	check(
+		'Freigabe: fremde Seite kann nicht freigeben',
+		crossSite.status === 403 && (await planning()) === true,
+		crossSite.status
+	);
+	const shown = await request(ai, approvalPage(approvalId));
+	check(
+		'Freigabe: Seite zeigt, was passiert',
+		shown.status === 200 && (await shown.text()).includes('für Teilnehmende sichtbar machen')
+	);
+	const approved = await press(ai, approvalId, 'approve');
+	check(
+		'Freigabe: nach dem Klick ausgeführt',
+		approved.status < 400 &&
+			(await planning()) === false &&
+			(await status(approvalId)) === 'approved',
+		approved.status
+	);
+	check('Freigabe: geht nur einmal', (await press(ai, approvalId, 'approve')).status === 409);
+
+	await tool(access, 'setDayPlanning', { eventId: dmun.id, id: dayId, planning: true });
+	const second = (await makeVisible()).value?.approvalId as string;
+	const rejected = await press(ai, second, 'reject');
+	check(
+		'Freigabe: abgelehnt bleibt alles, wie es war',
+		rejected.status < 400 && (await planning()) === true && (await status(second)) === 'rejected'
+	);
+	check(
+		'Freigabe: Status nur für die eigene Veranstaltung',
+		(await tool(access, 'approval_status', { eventId: dmunVbt.id, approvalId })).isError
 	);
 	const live = await tool(access, 'send_day_plans', { eventId: dmun.id, dayId, live: true });
 	check('Versand: echt ohne slack.send_live verweigert', live.isError, live.text);
@@ -567,9 +630,9 @@ async function changeChecks({ access, ai, dmun, munbw }: Ctx) {
 	const log = ((await gql(ai, `query($e: Int!) { aiCalls(eventId: $e) }`, { e: dmun.id })).data
 		?.aiCalls ?? []) as { tool: string; arguments: Record<string, unknown> }[];
 	check(
-		'Protokoll: Änderungen mit Argumenten, confirm vermerkt',
+		'Protokoll: Änderungen mit Argumenten, Freigabe vermerkt',
 		log.some((l) => l.tool === 'createDay' && l.arguments.label === 'Check KI-Tag') &&
-			log.some((l) => l.tool === 'setDayPlanning' && l.arguments.confirm === true),
+			log.some((l) => l.tool === 'setDayPlanning' && l.arguments.approval === approvalId),
 		log.slice(0, 4)
 	);
 }

@@ -466,9 +466,12 @@ steht in [entwicklung.md](entwicklung.md#ki-assistenten-mcp).
 - **Personendaten:** Namen kommen gekürzt („Anna Maria M.“), E-Mails, Slack-IDs und „wer hat
   geändert“ gar nicht. Personen anlegen, umbenennen oder zusammenführen, Rollen, Import und
   Veranstaltungen bleiben in der App.
-- **Vorschau:** Was Teilnehmende erreicht – einen Tag aus dem Planungsmodus holen,
-  Shuttle-Nachrichten auf „live“, echter Versand – zeigt der Assistent erst als Vorschau und führt es
-  erst nach deiner Zustimmung aus. Echt verschickt er nur an Personen mit sicherem Slack-Treffer.
+- **Freigabe in TMK-Bot:** Was Teilnehmende erreicht – einen Tag aus dem Planungsmodus holen,
+  Shuttle-Nachrichten auf „live“, echter Versand – kann der Assistent nicht selbst auslösen. Er gibt
+  dir einen Link auf eine Freigabe-Seite in TMK-Bot (`/freigabe/…`); dort steht, was passiert und bei
+  Slack-Versand an wen, und erst dein Klick auf „Freigeben“ führt es aus. Ein „Ja“ im Chat reicht
+  nicht. Die Seite sehen nur du selbst, sie gilt 24 Stunden und lässt sich nur einmal entscheiden.
+  Echt verschickt wird nur an Personen mit sicherem Slack-Treffer.
 - **Ansicht „KI-Zugang“:** Adresse und Anleitung zum Verbinden, die eigenen Verbindungen (Trennen
   wirkt sofort) und das Protokoll des Jahrgangs (eigene Aufrufe mit `ai.use`, alle mit `ai.log`).
 

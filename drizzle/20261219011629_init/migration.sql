@@ -70,6 +70,22 @@ CREATE TABLE "locations" (
 	"parent_id" integer
 );
 --> statement-breakpoint
+CREATE TABLE "mcp_approvals" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"event_id" integer NOT NULL,
+	"email" text NOT NULL,
+	"client" text NOT NULL,
+	"tool" text NOT NULL,
+	"arguments" jsonb NOT NULL,
+	"summary" text NOT NULL,
+	"person_ids" integer[],
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL,
+	"decision" text,
+	"decided_at" timestamp with time zone,
+	"result" jsonb
+);
+--> statement-breakpoint
 CREATE TABLE "mcp_calls" (
 	"id" integer PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "mcp_calls_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 START WITH 1 CACHE 1),
 	"edition_id" integer NOT NULL,
@@ -272,6 +288,7 @@ ALTER TABLE "history" ADD CONSTRAINT "history_edition_id_editions_id_fkey" FOREI
 ALTER TABLE "history" ADD CONSTRAINT "history_event_id_events_id_fkey" FOREIGN KEY ("event_id") REFERENCES "events"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "locations" ADD CONSTRAINT "locations_event_id_events_id_fkey" FOREIGN KEY ("event_id") REFERENCES "events"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "locations" ADD CONSTRAINT "locations_parent_id_locations_id_fkey" FOREIGN KEY ("parent_id") REFERENCES "locations"("id") ON DELETE SET NULL;--> statement-breakpoint
+ALTER TABLE "mcp_approvals" ADD CONSTRAINT "mcp_approvals_event_id_events_id_fkey" FOREIGN KEY ("event_id") REFERENCES "events"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "mcp_calls" ADD CONSTRAINT "mcp_calls_edition_id_editions_id_fkey" FOREIGN KEY ("edition_id") REFERENCES "editions"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "mcp_grants" ADD CONSTRAINT "mcp_grants_client_id_mcp_clients_id_fkey" FOREIGN KEY ("client_id") REFERENCES "mcp_clients"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "muted_warnings" ADD CONSTRAINT "muted_warnings_event_id_events_id_fkey" FOREIGN KEY ("event_id") REFERENCES "events"("id") ON DELETE CASCADE;--> statement-breakpoint

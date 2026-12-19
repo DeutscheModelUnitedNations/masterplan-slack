@@ -39,7 +39,7 @@ Package manager: **bun**.
   running dev server (builds and removes its own fixtures in year 2091)
 - `node --experimental-strip-types scripts/check-permissions.ts` — permission-implication self-check
 - `bun run check:mcp` — MCP server against the running dev server (sign-in, edition boundary,
-  redaction, preview/confirm; fixtures in year 2092); `bun run check:redact` — redaction self-check
+  redaction, approvals; fixtures in year 2092); `bun run check:redact` — redaction self-check
 - `bun run check:a11y` — axe-core (WCAG 2.1 AA) over every view, light and dark, needs the demo data
 - `bun run db:generate` — new Drizzle migration after editing `src/api/db/schema.ts`
 - No test framework: checks are plain scripts in `scripts/` (assert-based or a `check()` helper).
@@ -112,7 +112,9 @@ access JWTs; unset = off). `server.ts` checks `ai.use` per call and sets `event.
 `narrowAccess(…)` for the event's edition, so rules and guards confine everything; every call goes
 to `mcp_calls`. Reads go through `graphql.ts` (in-process yoga) and `redact.ts` (fail-closed: add new
 visible text fields there). A mutation becomes a tool only with `extensions: mcpTool({...})`
-(`textArguments` for text about things, `outward` for preview/confirm); never opt in arguments
+(`textArguments` for text about things, `outward` for anything reaching participants: the tool only
+creates an approval in `approval.ts` that the user grants at `/freigabe/<id>` in their own session,
+never via the assistant); never opt in arguments
 that carry names or emails.
 
 **Theme:** `src/app.css` loads DMUN daisyUI themes from

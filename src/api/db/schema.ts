@@ -15,6 +15,7 @@ import {
 	time,
 	timestamp,
 	unique,
+	uuid,
 	type AnyPgColumn
 } from 'drizzle-orm/pg-core';
 import type { PlanRow } from '../../lib/planChanges';
@@ -469,6 +470,28 @@ export const mcpCalls = snakeCase.table(
 	},
 	(t) => [index('mcp_calls_edition_at').on(t.editionId, t.at)]
 );
+
+// Freigaben: was ein KI-Assistent anstößt und Leute außerhalb des Teams erreicht (echte Slack-DMs, Tag
+// sichtbar machen), passiert erst, wenn die Person, die ihn verbunden hat, es in TMK-Bot freigibt -
+// mit ihrer eigenen Sitzung, nicht über den Assistenten. Die id steht im Link, daher zufällig.
+export const mcpApprovals = snakeCase.table('mcp_approvals', {
+	id: uuid().primaryKey().defaultRandom(),
+	eventId: integer()
+		.notNull()
+		.references(() => events.id, { onDelete: 'cascade' }),
+	email: text().notNull(),
+	client: text().notNull(),
+	tool: text().notNull(),
+	arguments: jsonb().$type<Record<string, unknown>>().notNull(),
+	summary: text().notNull(),
+	// Bei Slack-Versand: wer die Nachricht bekäme (die Seite zeigt die Namen)
+	personIds: integer().array(),
+	createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+	expiresAt: timestamp({ withTimezone: true }).notNull(),
+	decision: text().$type<'approved' | 'rejected'>(),
+	decidedAt: timestamp({ withTimezone: true }),
+	result: jsonb()
+});
 
 // Papierkorb: gelöschte Programmpunkte, Personen, Orte und Gruppen samt ihren Verknüpfungen
 // (Einteilungen, Gruppen, Startorte …), 30 Tage wiederherstellbar - mit der alten id. Rechte gelten in
