@@ -16,6 +16,8 @@ Dafür brauchst du „Slack: an Test-Channel senden“; an die Personen selbst n
 > Personen an, und davor fragt die App mit einer Übersicht nach (Anzahl sicherer, unsicherer,
 > schlechter Treffer und leerer Pläne).
 
+![Die Rückfrage vor dem echten Versand](shot:slack-bestaetigung)
+
 ![Erstellte Nachrichten mit Treffergüte und Filtern](shot:slack-nachrichten)
 
 ## Nachrichten prüfen

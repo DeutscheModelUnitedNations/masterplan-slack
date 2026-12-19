@@ -5,7 +5,7 @@
 import { mkdir } from 'node:fs/promises';
 import { chromium, type Page } from 'playwright-core';
 import { DEMO_PEOPLE, DEMO_YEAR } from './demoData';
-import { ADMIN, BASE, login, must, type Session } from './devSession';
+import { ADMIN, BASE, login, must, request, type Session } from './devSession';
 import { SHOT_THEMES } from '../src/lib/handbuch';
 import type { View } from '../src/lib/types';
 
@@ -32,6 +32,9 @@ const click =
 	(page: Page) =>
 		main(page).getByRole('button', { name, exact }).first().click();
 const openFirstRow = (page: Page) => main(page).locator('li button, tbody tr').first().click();
+const MODAL = '.modal-open .modal-box';
+const openShuttle = (page: Page) =>
+	main(page).getByText('Shuttle zum Tagungszentrum').first().click();
 const tab = (name: string) => (page: Page) =>
 	page.getByRole('button', { name, exact: true }).first().click();
 
@@ -43,8 +46,26 @@ const SHOTS: Shot[] = [
 	{
 		id: 'programmpunkt',
 		view: 'ablauf',
-		steps: (page) => main(page).getByText('Shuttle zum Tagungszentrum').first().click(),
+		steps: openShuttle,
 		height: 1200
+	},
+	{
+		// Nur die Vorschau: aufgeteilt wird erst mit „In … Fahrten aufteilen“
+		id: 'fahrt-aufteilen',
+		view: 'ablauf',
+		steps: async (page) => {
+			await openShuttle(page);
+			await page
+				.locator('.side-panel')
+				.getByRole('button', { name: 'Auf Fahrzeuge aufteilen' })
+				.click();
+			for (const v of ['Bus 1', 'Bus 2']) {
+				const box = page.locator('.side-panel label', { hasText: v }).getByRole('checkbox');
+				if (!(await box.isChecked())) await box.check();
+			}
+		},
+		clip: '.side-panel',
+		height: 900
 	},
 	{ id: 'lagebild', view: 'lage', height: 1100 },
 	{ id: 'lagebild-fahrplan', view: 'lage', steps: tab('Fahrplan') },
@@ -62,7 +83,37 @@ const SHOTS: Shot[] = [
 		steps: click('Nachrichten erstellen'),
 		height: 1100
 	},
+	{
+		// Abbrechen statt Jetzt senden; die Prüf-Umgebung schickt ohnehin nur an den Fake-Slack
+		id: 'slack-bestaetigung',
+		view: 'versand',
+		steps: async (page) => {
+			await click('Nachrichten erstellen')(page);
+			await page.getByRole('button', { name: 'Direktnachrichten', exact: true }).click();
+			await page.getByRole('button', { name: /Nachrichten senden…/ }).click();
+			await page.locator(MODAL).waitFor();
+		},
+		clip: MODAL
+	},
 	{ id: 'veranstaltungen', view: 'daten', height: 1000 },
+	{
+		// Der eigene Export als Datei, bis zur Vorschau; importiert wird nichts
+		id: 'import-vorschau',
+		view: 'daten',
+		steps: async (page) => {
+			const xlsx = await request(sessions.admin, `${BASE}/api/export?eventId=${event}`);
+			await click('Import starten')(page);
+			await page.locator(`${MODAL} input[type=file]`).setInputFiles({
+				name: 'masterplan.xlsx',
+				mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+				buffer: Buffer.from(await xlsx.arrayBuffer())
+			});
+			await page.locator(MODAL).getByRole('button', { name: 'Einlesen' }).click();
+			await page.locator(`${MODAL} .divider`).waitFor();
+		},
+		clip: MODAL,
+		height: 1400
+	},
 	{ id: 'rollen', view: 'rollen' },
 	{ id: 'ki-zugang', view: 'ki-zugang' }
 ];
@@ -88,7 +139,9 @@ const { hostname } = new URL(BASE);
 // --lang: sonst zeigen Uhrzeitfelder „08:45 AM“
 const browser = await chromium.launch({
 	executablePath: process.env.CHROMIUM_PATH,
-	args: ['--lang=de-DE']
+	args: ['--lang=de-DE'],
+	// Datei- und Datumsfelder folgen der Sprache des Prozesses, nicht --lang
+	env: { ...process.env, LANG: 'de_DE.UTF-8', LANGUAGE: 'de' }
 });
 const failures: string[] = [];
 try {

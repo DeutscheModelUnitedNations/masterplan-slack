@@ -36,6 +36,8 @@ Reicht ein Fahrzeug nicht, teilst du die Fahrt auf: im Programmpunkt **„Auf Fa
   Personen lassen sich umsetzen.
 - Reichen die Plätze nicht, wird trotzdem aufgeteilt, mit der Warnung „überbucht“.
 
+![Eine Fahrt auf zwei Busse aufteilen: Vorschlag je Fahrzeug, Person am Steuer und Verteilung](shot:fahrt-aufteilen)
+
 Die ursprüngliche Fahrt wird Teil 1, die übrigen sind Kopien („Titel (1/3)“ …). Die Teile fahren
 einzeln (Abfahrt, Abhaken, Slack, Verspätung). Beim Speichern eines Teils fragt die App, ob Strecke,
 Titel, Uhrzeit und weitere Angaben auch für die anderen gelten. Beim Löschen: „Alle löschen“ oder

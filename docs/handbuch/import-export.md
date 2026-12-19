@@ -14,6 +14,8 @@ bisherigen Google Sheets. Dafür brauchst du „Daten importieren“ bzw. „exp
 Vor dem Speichern zeigt der Dialog pro Blatt die erkannten Spalten und eine Vorschau; beides lässt sich
 anpassen.
 
+![Der Import-Dialog nach dem Einlesen: ein Blatt je Tag, dazu Personen, Orte und Gruppen](shot:import-vorschau)
+
 ## Aufbau der Datei
 
 - **Ein Blatt pro Tag.** Zuerst die Kopfspalten `Uhrzeit`, `Bis`, `Programmpunkt`, `Ort`,
