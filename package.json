@@ -37,7 +37,7 @@
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
 		"@sveltejs/adapter-node": "^5.5.7",
-		"@sveltejs/kit": "^2.63.0",
+		"@sveltejs/kit": "^2.70.4",
 		"@sveltejs/vite-plugin-svelte": "^7.1.2",
 		"@tailwindcss/vite": "^4.1.16",
 		"@types/pg": "^8.23.1",
@@ -76,5 +76,9 @@
 		"svelte-maplibre": "^2.0.1",
 		"svelte-sonner": "^1.2.3",
 		"zod": "^4"
+	},
+	"overrides": {
+		"unzipper": "^0.12.5",
+		"uuid": "^11.1.1"
 	}
 }
