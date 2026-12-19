@@ -2,7 +2,9 @@
 .env
 .env.*
 dev
-docs
+# docs/ ja, nur das Handbuch nicht: das Build bündelt es für /hilfe
+docs/*
+!docs/handbuch
 .git
 node_modules
 build

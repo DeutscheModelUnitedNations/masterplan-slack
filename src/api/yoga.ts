@@ -54,5 +54,7 @@ const liveSignal = {
 export const yoga = createYoga({
 	graphqlEndpoint: '/api/graphql',
 	maskedErrors: !dev,
+	// yoga 6 schreibt sonst je Anfrage einen mehrzeiligen, eingefärbten „Request processed“-Eintrag
+	logging: 'warn',
 	plugins: [httpErrors, liveSignal]
 });

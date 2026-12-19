@@ -21,10 +21,15 @@ docker run -d --name "$NAME-app" --network "$NAME" \
 
 for _ in $(seq 60); do
 	if docker exec "$NAME-app" wget -qO- http://127.0.0.1:8888/healthz 2>/dev/null | grep -q ok; then
+		# Das Handbuch wird beim Build gebündelt; fehlt docs/handbuch im Image, gibt /hilfe nur 404.
+		if ! docker exec "$NAME-app" wget -qO- http://127.0.0.1:8888/hilfe/einstieg 2>/dev/null | grep -q 'Einstieg'; then
+			echo "Handbuch fehlt im Image (/hilfe/einstieg)" >&2
+			exit 1
+		fi
 		# Auch Dockers eigener HEALTHCHECK (Dockerfile) muss das Image für gesund halten.
 		for _ in $(seq 30); do
 			case "$(docker inspect -f '{{.State.Health.Status}}' "$NAME-app")" in
-			healthy) echo "Image startet: Migrationen, Startrollen, /healthz ok, healthy"; exit 0 ;;
+			healthy) echo "Image startet: Migrationen, Startrollen, /healthz ok, Handbuch da, healthy"; exit 0 ;;
 			unhealthy) break 2 ;;
 			esac
 			sleep 2
