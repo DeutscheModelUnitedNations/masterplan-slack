@@ -1,0 +1,53 @@
+# Import & Export
+
+Bestehende Masterpläne lassen sich übernehmen, statt sie abzutippen, im gleichen Format wie die
+bisherigen Google Sheets. Dafür brauchst du „Daten importieren“ bzw. „exportieren“. Beides steht unter
+[Veranstaltungen & Daten](veranstaltungen).
+
+## Quelle
+
+- eine hochgeladene **.xlsx** (in Google Sheets: Datei → Herunterladen → Microsoft Excel), oder
+- der **Link zu einem Google Sheet**, das per „Jeder mit dem Link“ freigegeben ist. Ist ein
+  Service-Account eingerichtet, reicht es, das Sheet für dessen Adresse freizugeben; der Dialog zeigt
+  sie an.
+
+Vor dem Speichern zeigt der Dialog pro Blatt die erkannten Spalten und eine Vorschau; beides lässt sich
+anpassen.
+
+## Aufbau der Datei
+
+- **Ein Blatt pro Tag.** Zuerst die Kopfspalten `Uhrzeit`, `Bis`, `Programmpunkt`, `Ort`,
+  `Team Info`, optional `Datum`, `Zeit-Hinweis` und `Tagesname`. Danach **eine Spalte pro Person** mit
+  `1` (oder `x`) für „nimmt teil“. Spalten wie `Summe`, `Mapping` oder `Gruppe` zählen nicht als Person.
+- **Fahrten** haben zusätzlich einen `Startort` (`Ort` ist das Ziel); Personen am Steuer stehen als `F`
+  statt `1`.
+- Ein **Sternchen vor dem Titel** kennzeichnet einen Hinweis statt eines Termins.
+- Verschachtelte Orte mit Pfad: `Landtag › Plenarsaal`.
+- Eine Spalte `Mapping`/`Gruppe` im Tagesblatt ordnet der Zeile Gruppen (`Vorstand;Presse`) oder
+  `Alle` zu.
+- Optional die Blätter **Gruppen** (Spalte A Gruppe, B Personen mit `;` getrennt), **Personen** (Name,
+  E-Mail, optional Anwesenheit wie `2026-03-13 14:00 bis 2026-03-15; 2026-03-17`) und **Orte** (Name,
+  Lat, Lng, Übergeordnet).
+
+Uhrzeiten: `9:00`, `09:00` und `15,45` werden erkannt, `-` oder leer heißt „keine Uhrzeit“. Anderer
+Text („danach“, „open end“) landet im **Zeit-Hinweis**.
+
+## Was beim Import passiert
+
+- Personen, Orte und Gruppen werden über den Namen zugeordnet, fehlende angelegt.
+- E-Mails werden übernommen, nie geraten. Gehört eine Adresse schon jemand anderem, bricht der Import
+  mit einer Meldung ab.
+- Ein **erneuter Import ersetzt die Programmpunkte gleichnamiger Tage**. Planungsmodus, Startorte und
+  der Stand für „Nur Änderungen“ bleiben; schon eingetragene Anwesenheit auch. Gingen dabei Fahrten oder
+  deren Status verloren, fragt der Dialog vorher nach.
+
+## Export
+
+Der Export schreibt eine `.xlsx` in genau diesem Format; sie taugt also als Vorlage für die nächste
+Veranstaltung (Export → Import → Export ergibt dieselbe Datei). Mit Service-Account geht der Export auch
+**direkt in ein Google Sheet**, das für dessen Adresse mit Bearbeitungsrecht freigegeben ist. Nach
+einer Rückfrage wird der **ganze Inhalt ersetzt**.
+
+> **Vorsicht mit Sheet-Links:** Der Service-Account ist für alle Projekte derselbe. Wer importieren
+> oder exportieren darf, kann jedes für diese Adresse freigegebene Sheet lesen bzw. überschreiben,
+> sofern der Link bekannt ist. Sheets nur so lange wie nötig freigeben und Links nicht herumreichen.

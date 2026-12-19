@@ -1,0 +1,78 @@
+# Slack-Versand
+
+Hier wird aus dem Masterplan für jede Person ein Tagesplan und als Slack-Direktnachricht verschickt.
+Dafür brauchst du „Slack: an Test-Channel senden“; an die Personen selbst nur mit „echt versenden“.
+
+![Die Ansicht „Slack-Versand“](shot:slack-versand)
+
+## Ablauf
+
+1. **Tag wählen** und ggf. **„Nur Änderungen“**.
+2. **„Nachrichten erstellen“**: Die App ordnet jeder Person ein Slack-Konto zu und baut die Nachricht.
+3. **Prüfen**: vor allem „Zuordnung prüfen“.
+4. **Ziel wählen** (unten neben dem Senden-Knopf) und senden.
+
+> **Erst testen:** Voreingestellt ist der **Test-Channel**. Erst „Direktnachrichten“ schreibt die
+> Personen an, und davor fragt die App mit einer Übersicht nach (Anzahl sicherer, unsicherer,
+> schlechter Treffer und leerer Pläne).
+
+![Erstellte Nachrichten mit Treffergüte und Filtern](shot:slack-nachrichten)
+
+## Nachrichten prüfen
+
+Jede Person ist eine Zeile mit Slack-Konto und Treffergüte. Aufgeklappt zeigt sie die Nachricht als
+Klartext und das Feld für das Slack-Konto. Das Häkchen schließt sie vom Versand aus. Filter zeigen,
+was Aufmerksamkeit braucht:
+
+- **Zuordnung prüfen**: kein sicherer Slack-Treffer,
+- **Leerer Tag**: kein einziger Programmpunkt. Diese Personen werden nicht automatisch entfernt;
+  **„Leere Tage ausschließen“** nimmt alle mit einem Klick heraus.
+- **Ausgeschlossen**.
+
+Die Liste gilt für den gewählten Tag und Workspace und wird bei einem Wechsel verworfen.
+
+## Wie die Slack-Konten gefunden werden {#slack-konten}
+
+1. **Gespeichertes Konto:** Wurde ein Konto bestätigt, geht die Nachricht immer dorthin; in der Liste
+   steht „Gespeichert“. Bestätigt ist es, wenn jemand es hier oder in der [Person](personen) von Hand
+   gewählt hat, oder nach einem echten Versand an einen sicheren Treffer. **„Lösen“** hebt das auf;
+   ändert sich die E-Mail der Person, endet es von selbst.
+2. **E-Mail:** Gibt es ein Slack-Konto mit der E-Mail der Person, geht die Nachricht dorthin. Weicht der
+   Slack-Name stark ab, warnt die App, weil dann vermutlich die falsche Adresse eingetragen ist.
+3. **Name:** Nur ohne Treffer per E-Mail vergleicht die App die Namen. Sie erkennt vertauschte
+   Reihenfolge, fehlende Zweitnamen, Umlaute und kleine Tippfehler, und zeigt die Ähnlichkeit:
+   - 🟢 **Sicher** (ab 90 %)
+   - 🟡 **Unsicher** (75–89 %), bitte prüfen: Es kann eine andere Person sein.
+   - 🔴 **Kein guter Treffer** (unter 75 %)
+
+Unsichere und schlechte Treffer sind **abgewählt**: Sie gehen erst raus, wenn jemand das Konto bestätigt
+oder das Häkchen setzt. Das Konto korrigierst du über das durchsuchbare Feld; haben mehrere Konten
+denselben Namen, steht die E-Mail dahinter.
+
+## Nur Änderungen
+
+Die App merkt sich je Person und Tag, welcher Plan zuletzt verschickt wurde. Mit **„Nur Änderungen“**
+bekommen nur Personen eine Nachricht, deren Plan sich seitdem geändert hat (Uhrzeit, Programmpunkt, Ort,
+Fahrer\*innen, neu, entfällt), z. B. „Uhrzeit: 08:30 statt 08:00“. Wer noch nie etwas bekommen hat,
+bekommt den ganzen Plan. Test-Channel und echter Versand zählen getrennt: Ein Test ändert nichts daran,
+was die Personen noch bekommen.
+
+## Veraltete Pläne
+
+Ändert sich nach einem echten Versand der Plan einer Person, zeigt die Ansicht oben je Tag, wie viele
+Personen einen veralteten Plan haben. **„Änderungen erstellen“** wählt den Tag, „Nur Änderungen“ und
+„Direktnachrichten“ und erstellt die Liste; verschickt wird wie immer erst nach Prüfung und Rückfrage.
+Tage im Planungsmodus erscheinen hier nicht.
+
+## So sieht die Nachricht aus
+
+Tagespläne kommen von **Agenda (TMK-Bot)**, dem Pinguin: „Hallo Alma, hier ist Agenda 🐧 Das steht für
+dich an – Anreise (09.03.2089):“. Danach eine Zeile Überblick („Erster Termin 07:30 · 1 Fahrt am
+Steuer“) und ein Block je Punkt: Uhrzeit fett, Titel, darunter 📍 Ort und bei Team-Info 👥 wer noch
+dabei ist. Hinweise haben ℹ️ davor.
+
+## Workspaces
+
+TMK-Bot kennt drei Slack-Workspaces: **MUNBW**, **MUN-SH** und **DMUN**, jeweils mit eigenem
+Test-Channel. Welcher gilt, folgt dem Projekt der Veranstaltung. Oben rechts lässt er sich von Hand
+umstellen, bis zum nächsten Wechsel der Veranstaltung. Gespeicherte Slack-Konten gelten je Workspace.

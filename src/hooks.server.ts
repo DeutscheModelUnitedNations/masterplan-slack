@@ -49,6 +49,9 @@ const app: Handle = async ({ event, resolve }) => {
 		pathname === '/login' ||
 		pathname === '/logout' ||
 		pathname === '/healthz' ||
+		// Handbuch: öffentlich, die Bilder zeigen nur erfundene Demo-Daten
+		pathname === '/hilfe' ||
+		pathname.startsWith('/hilfe/') ||
 		pathname.startsWith(SLACK) ||
 		pathname.startsWith(CALENDAR) ||
 		isMcpOpen(pathname);

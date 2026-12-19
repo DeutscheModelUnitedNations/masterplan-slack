@@ -1,0 +1,62 @@
+# Lagebild
+
+Das Lagebild zeigt, wer wann wo ist und wie die Shuttles laufen. Dafür brauchst du „Shuttles:
+Lagebild ansehen“. Es aktualisiert sich bei jeder Änderung sofort (bei getrennter Verbindung einmal
+pro Minute).
+
+![Das Lagebild „Jetzt“ mit Bildfahrplan, Orten und nächsten Fahrten](shot:lagebild)
+
+## Wo jemand ist
+
+**Die Shuttles bestimmen den Ort, nicht die Termine.** Jeder Tag beginnt am **Startort** der Person,
+sonst dort, wo sie am Vortag aufgehört hat, sonst am Start ihres ersten Shuttles. Danach zählt, was
+abgehakt ist:
+
+- **angekommen**: am Ziel,
+- **losgefahren**: unterwegs,
+- **nicht mitgefahren**: bleibt, wo sie war.
+
+Fahrer\*innen ziehen mit um wie Mitfahrende; Leerfahrten sind ein eigenes Shuttle. Abwesende zählen
+nicht mit.
+
+## Filter
+
+Die Personensuche (mehrere wählbar, zeigt gleich den Ort) und die Gruppe filtern alle Tabs und
+ergänzen sich.
+
+## Tabs
+
+- **Jetzt:** oben ein Bildfahrplan wie bei der Bahn: jeder Ort eine Linie, so dick wie Personen dort
+  sind, jede Fahrt eine Schräge. Ziehen zeigt, wer laut Plan zu einer anderen Uhrzeit wo ist. Darunter
+  wer wo ist (mit Unterorten), die nächsten Fahrten zum Abhaken und die Warnungen. Die Abschnitte
+  lassen sich einklappen; der Browser merkt sich das.
+- **Fahrplan:** alle Fahrten des Tages; was gleichzeitig dieselbe Strecke fährt, steht zusammen.
+- **Belegung:** Personen je Ort und Abfahrtszeit, Namen beim Antippen.
+- **Wege:** der Weg jeder Person (Tagesbeginn → Ziele ihrer Shuttles).
+- **Startorte:** wer den Tag wo beginnt, für mehrere Personen oder ganze Gruppen auf einmal änderbar
+  und von einem anderen Tag kopierbar.
+- **Fahrzeuge:** siehe [Fahrzeuge](fahrzeuge).
+
+![Der Tab „Fahrplan“](shot:lagebild-fahrplan)
+
+![Der Tab „Startorte“](shot:lagebild-startorte)
+
+## Warnungen
+
+Gleiche Ursache bei mehreren Personen ergibt eine Zeile.
+
+- Termin woanders, als die Shuttles die Person hinbringen (geplant, und live z. B. nach einem
+  verpassten Shuttle). Ein Ort, der den anderen enthält, zählt als gleich.
+- Shuttle startet woanders, als die Person laut Plan gerade ist.
+- Person sitzt in zwei Shuttles zur gleichen Zeit.
+- Shuttle X Minuten nach Beginn nicht losgefahren bzw. nach Ende nicht angekommen (X je
+  Veranstaltung, Standard 10).
+- Fahrzeugwarnungen, siehe [Fahrzeuge](fahrzeuge#warnungen).
+
+Mit „Startorte setzen, alle Shuttles abhaken, Warnungen stummschalten“ kannst du Warnungen einzeln
+**stummschalten**. Ändern sich die beteiligten Daten, kommt die Warnung wieder.
+
+## Einstellungen
+
+Unter „Einstellungen“ stehen Verspätungsschwelle, [Nachrichten zu Fahrten](fahrt-nachrichten) und
+der Orga-Channel.

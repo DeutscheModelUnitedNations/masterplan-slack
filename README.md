@@ -46,7 +46,7 @@ docker compose up --build
 
 ## Dokumentation
 
-- [Bedienung](docs/bedienung.md) – Aufbau, Rollen und alle Funktionen
+- [Handbuch](docs/handbuch/einstieg.md) – alle Funktionen mit Bildern, in der App unter `/hilfe`
 - [Betrieb](docs/betrieb.md) – Konfiguration, Slack-App, Deployment, Gesundheitsprüfung
 - [Entwicklung](docs/entwicklung.md) – lokal arbeiten, Prüfungen, Demo-Daten, KI-Schnittstelle, Regeln
 - [`CLAUDE.md`](CLAUDE.md) – Architektur im Überblick (englisch)

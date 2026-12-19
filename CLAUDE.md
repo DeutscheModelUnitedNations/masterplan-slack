@@ -11,7 +11,7 @@ person to a Slack user and sends messages in one batch. Access is role-based per
 edition (see Auth below); users without a role only see their own read-only schedule
 ("Mein Plan"). The whole masterplan can be imported/exported as `.xlsx` (same sheet
 layout as the old Google Sheets). Product details (matching thresholds, roles, env
-vars, Slack scopes) are in German in `docs/` (`bedienung.md` features, `betrieb.md` configuration and
+vars, Slack scopes) are in German in `docs/` (`handbuch/` the public user manual, `betrieb.md` configuration and
 deployment, `entwicklung.md` checks and conventions) — read them before changing auth,
 matching or the send flow.
 
@@ -115,6 +115,13 @@ visible text fields there). A mutation becomes a tool only with `extensions: mcp
 creates an approval in `approval.ts` that the user grants at `/freigabe/<id>` in their own session,
 never via the assistant); never opt in arguments
 that carry names or emails.
+
+**Handbuch (`/hilfe`, public):** pages in `docs/handbuch/*.md` (first line `# Title`), order and
+view → page map in `src/lib/handbuch.ts`, rendered by `src/routes/hilfe/[[seite]]`. `![…](shot:<id>)`
+shows `static/handbuch/{light,dark}/<id>.jpg`, made by `bun run docs:screenshots` (shot list in
+`scripts/docs-screenshots.ts`; only against `check:all --keep`, never the dev server: real Slack names).
+`check:handbuch` (in `check:quick`) fails on missing pages, links or shots. A feature change updates
+its handbook page; a UI change re-runs the screenshots.
 
 **Theme:** `src/app.css` loads DMUN daisyUI themes from
 `@deutschemodelunitednations/corporate-identity` and swaps `--color-accent` per

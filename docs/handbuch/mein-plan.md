@@ -1,0 +1,54 @@
+# Mein Plan
+
+„Mein Plan“ sehen alle, auch ohne Rolle. Er zeigt alles, wofür du eingeteilt bist, über alle
+Veranstaltungen, bei denen du dabei warst; die neueste steht vorn, andere wählst du oben aus.
+
+![„Mein Plan“ einer Person mit Tagen und einem Shuttle zum Abhaken](shot:mein-plan)
+
+## Wie die App dich findet
+
+Nach dem Login zählt **nur die E-Mail-Adresse, die bei dir als Person eingetragen ist**. Steht dort
+genau deine Login-Adresse, gehört der Plan zu dir, über alle Jahrgänge. Geraten wird nicht: Ein
+falscher Treffer würde fremde Zeitpläne zeigen.
+
+> **Kein Zeitplan gefunden?** Dann ist bei dir noch keine oder eine andere E-Mail hinterlegt. Bitte
+> jemanden aus dem Orga-Team, sie unter [Personen](personen) einzutragen.
+
+## Jetzt und Als Nächstes
+
+Während der Veranstaltung steht ganz oben, was gerade läuft und was als Nächstes kommt. Hinweise (nur zur Info, z. B.
+„Ballkleidung einpacken“) überspringt diese Anzeige.
+
+## Programmpunkte
+
+Jeder Punkt zeigt Uhrzeit, Titel und Ort; mit Kartenposition auch eine kleine Karte. Ist beim Punkt
+**Team-Info** eingeschaltet, siehst du, wer noch eingeteilt ist. Tage im
+[Planungsmodus](ablaufplan#planungsmodus) erscheinen hier noch nicht.
+
+## Shuttles abhaken
+
+Bist du in einem Shuttle eingeteilt, als Fahrer\*in oder mitfahrend, kannst du hier ohne eigene Rolle:
+
+- **Losgefahren** und **Angekommen** abhaken (und das zurücknehmen),
+- **Nicht mitgefahren** setzen,
+- **Verspätung melden**,
+- **Mitfahrende ändern**: Personen hinzufügen oder als fehlend melden. Dafür siehst du alle Namen des
+  Jahrgangs, aber keine E-Mails.
+
+Mehr dazu unter [Nachrichten zu Fahrten](fahrt-nachrichten).
+
+## Anwesenheit
+
+Oben bei **„Anwesenheit“** trägst du über „Ändern“ ein, wann du da bist: beliebig viele Zeiträume, von Datum/Uhrzeit
+bis Datum/Uhrzeit. Ohne Uhrzeit zählt der ganze Tag, ohne Eintrag giltst du als immer da. Die
+Anwesenheit gilt je Veranstaltung; du bearbeitest die gerade gewählte.
+
+## Kalender-Abo
+
+Oben bei **„Kalender-Abo“** erzeugst du über „Einrichten“ einen geheimen Link für Google, Apple oder Outlook. Der Kalender holt
+deinen Plan dann selbst und bleibt aktuell.
+
+- Er enthält nur Titel, Zeit und Ort deiner Punkte, keine Namen anderer und keine Tage im Planungsmodus.
+- Der Link wird **nur einmal angezeigt**. Gib ihn nicht weiter: Wer ihn hat, sieht deinen Plan.
+- Es gibt einen Link je Person. **Neu erzeugen** macht den alten sofort ungültig, **Abo beenden** auch.
+- Der Link endet 30 Tage nach dem letzten Tag des Jahrgangs, oder wenn sich deine E-Mail ändert.

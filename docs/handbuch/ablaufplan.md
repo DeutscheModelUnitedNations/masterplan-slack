@@ -1,0 +1,90 @@
+# Ablaufplan
+
+Im Ablaufplan pflegst du Tage und Programmpunkte einer Veranstaltung. Dafür brauchst du
+„Ablaufplan bearbeiten“; mit „ansehen“ siehst du alles, änderst aber nichts.
+
+![Der Ablaufplan als Liste](shot:ablaufplan)
+
+## Tage
+
+Tage stehen oben als Tabs und haben optional ein Datum. Ist ein Tag heute, ist er markiert und beim
+Öffnen vorausgewählt. Ohne Datum gibt es für den Tag keine Anwesenheitsprüfung und keine
+automatischen Fahrt-Nachrichten.
+
+### Planungsmodus {#planungsmodus}
+
+Jeden Tag kannst du in den **Planungsmodus** schalten, solange er noch nicht fertig ist. Dann:
+
+- sieht ihn nur das Orga-Team, in „Mein Plan“ fehlt er für alle,
+- gibt es keinen echten Slack-Versand, keine automatischen Fahrt-Nachrichten und keine Meldungen an den
+  Orga-Channel. Der Test-Channel geht weiter.
+
+Ein Import, der den Tag ersetzt, behält den Modus.
+
+## Liste und Kalender
+
+Die **Liste** ist die Standardansicht, mit Suche nach Punkt, Ort oder Person. Aus den Vorschlägen
+kannst du mehrere Personen wählen; dann bleiben die Punkte, bei denen mindestens eine davon
+eingeteilt ist. Der **Kalender** zeigt Überschneidungen; ein Klick auf eine freie Zeit legt dort
+einen Punkt an.
+
+![Der Ablaufplan als Kalender](shot:ablaufplan-kalender)
+
+Beide Ansichten zeigen heute eine Linie mit der aktuellen Uhrzeit, heben laufende Punkte hervor und
+grauen vergangene aus.
+
+## Programmpunkte
+
+Ein Klick auf einen Punkt öffnet ihn in der Leiste rechts.
+
+![Ein Programmpunkt in der Leiste](shot:programmpunkt)
+
+- **Uhrzeit, Bis, Zeit-Hinweis:** Uhrzeiten sind echte Zeiten. Text wie „danach“ oder „open end“
+  gehört in den Zeit-Hinweis; er steht neben oder statt der Uhrzeit.
+- **Termin oder Hinweis:** Ein **Termin** heißt „man muss da sein“. Ein **Hinweis** ist nur zur Info
+  (z. B. „Ballkleidung einpacken“): Er löst keine Warnungen aus, „Jetzt / Als Nächstes“ überspringt
+  ihn, und in Slack steht ℹ️ davor.
+- **Shuttle:** Mit Start und Ziel wird der Punkt zur Fahrt, siehe [Lagebild](lagebild) und
+  [Fahrzeuge](fahrzeuge).
+- **Ort:** aus den [Orten](orte); mit Kartenposition zeigt der Punkt eine Karte.
+- **Team-Info:** Eingeschaltet sehen alle Eingeteilten, wer noch dabei ist, in Slack und in
+  „Mein Plan“. Ausgeschaltet zeigt die App dort keine Namen.
+
+### Personen einteilen
+
+Haken bei den Personen setzen, oder mit einem Klick **„Alle“** oder eine [Gruppe](gruppen). Einzelne
+lassen sich danach wieder abwählen.
+
+- Wer laut [Anwesenheit](personen#anwesenheit) nicht da ist, ist ausgegraut (lässt sich aber trotzdem
+  anhaken); wer nur zeitweise da ist, hat ein Uhr-Symbol. „Alle“ und Gruppen haken nur an, wer nicht
+  die ganze Zeit fehlt.
+- **„Alle an diesem Ort“** hakt alle an, die laut Plan zu Beginn am Ort sind, beim Shuttle am Start.
+- Bei jeder Person steht, wo sie laut Lagebild dann ist.
+- Ein Punkt braucht **mindestens eine** eingeteilte Person.
+
+## Warnungen
+
+Über dem Tag stehen Warnungen, z. B.:
+
+- **Doppelbelegung:** Personen sind zur gleichen Zeit für zwei Termine eingeteilt (eine Meldung pro
+  Paar von Terminen).
+- **Falscher Ort:** Ein Termin ist woanders, als die Shuttles die Person hinbringen.
+- **Abwesend:** Jemand ist eingeteilt, aber ganz oder teilweise nicht da.
+- Fahrzeugprobleme, siehe [Fahrzeuge](fahrzeuge).
+
+Gewollte Überschneidungen kannst du stummschalten. Ändern sich die beteiligten Daten, kommt die
+Warnung wieder.
+
+## Gleichzeitig bearbeiten
+
+Hat jemand einen Punkt gespeichert, während er bei dir offen war, wird deine Version nicht einfach
+darübergeschrieben. Die Leiste zeigt, wer wann was geändert hat:
+
+- **„Meine Änderungen trotzdem speichern“** übernimmt nur, was du geändert hast,
+- **„Deren Stand laden“** verwirft deine Eingaben.
+
+## Verlauf
+
+Unten in jedem Programmpunkt steht, wer wann was geändert hat (z. B. „Uhrzeit: 09:00 → 09:30“,
+„Personen: + Alma Ahorn“). Unter einer Änderung setzt **„Zurücksetzen“** den Punkt nach einer
+Rückfrage auf den Stand davor, samt späterer Änderungen. Siehe [Papierkorb und Verlauf](papierkorb).

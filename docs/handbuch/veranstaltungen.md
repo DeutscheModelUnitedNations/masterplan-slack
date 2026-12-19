@@ -1,0 +1,34 @@
+# Veranstaltungen & Daten
+
+Hier legst du Veranstaltungen an, kopierst sie und importierst oder exportierst den Masterplan.
+Anlegen und ändern darf, wer „Veranstaltungen anlegen, bearbeiten, löschen“ hat.
+
+![Die Ansicht „Veranstaltungen & Daten“](shot:veranstaltungen)
+
+## Anlegen und ändern
+
+Pflicht sind **Projekt**, **Art** und **Jahr**, ein Name ist optional. Projekt oder Jahr lassen sich
+nur ändern, solange die Veranstaltung die einzige ihres Jahrgangs ist; dann zieht der ganze Jahrgang
+samt Personen und Rollen mit um.
+
+## Kopieren
+
+**„Kopieren“** legt eine neue Veranstaltung mit dem Plan einer bestehenden an, z. B. die Konferenz des
+Vorjahres als Vorlage.
+
+- Kopiert werden Tage, Programmpunkte, Fahrzeuge, Orte und Gruppen. Orte und Gruppen, die die neue
+  Veranstaltung über ihre Reichweite schon sieht, werden weiterbenutzt statt verdoppelt.
+- **„Erster Tag“** verschiebt alle Tage und Mietzeiten um denselben Abstand (Vorschlag: 52 Wochen
+  später, also derselbe Wochentag).
+- Was unterwegs geschah (losgefahren, Verspätung, nachträglich Mitfahrende), kommt nicht mit.
+
+**„Personen mitkopieren“** ist aus, solange du es nicht einschaltest:
+
+- **Gleicher Jahrgang:** Die Personen sind dieselben; Einteilungen, Gruppen und Startorte werden
+  übernommen.
+- **Neuer Jahrgang:** Nur die Namen werden kopiert, ohne E-Mail, Anwesenheit und Slack-Konto, denn die
+  gehören zu einem Jahr. Einteilungen, Gruppen und Startorte kommen mit.
+
+## Import und Export
+
+Siehe [Import & Export](import-export).

@@ -49,7 +49,8 @@ for (const s of [
 	'item-panel',
 	'matching',
 	'import',
-	'shuttle-slack'
+	'shuttle-slack',
+	'handbuch'
 ])
 	await run(s, bunScript(`check-${s}.ts`));
 

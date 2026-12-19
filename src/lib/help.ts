@@ -1,4 +1,4 @@
-// Kurze Hilfe je Ansicht, aufklappbar unter dem Seitenkopf (PageHead). Ausführlich: docs/bedienung.md.
+// Kurze Hilfe je Ansicht, aufklappbar unter dem Seitenkopf (PageHead). Ausführlich: das Handbuch (docs/handbuch, /hilfe).
 import type { View } from './types';
 
 export const HELP: Partial<Record<View, string[]>> = {

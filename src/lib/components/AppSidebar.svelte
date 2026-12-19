@@ -9,6 +9,7 @@
 	import { eventLabel, projectLabel, type Event, type Project, type View } from '$lib/types';
 	import EventSwitcher from './EventSwitcher.svelte';
 	import { theme } from '$lib/utils/theme.svelte';
+	import { VIEW_PAGE } from '$lib/handbuch';
 
 	interface Props {
 		view: View;
@@ -166,6 +167,16 @@
 		>
 			<i class="fa-solid {theme.resolved === 'dark' ? 'fa-sun' : 'fa-moon'}" aria-hidden="true"></i>
 		</button>
+		<a
+			class="btn btn-ghost btn-sm btn-square"
+			href="/hilfe/{VIEW_PAGE[view]}"
+			target="_blank"
+			rel="noopener"
+			aria-label="Handbuch"
+			title="Handbuch"
+		>
+			<i class="fa-solid fa-book" aria-hidden="true"></i>
+		</a>
 		<a
 			class="btn btn-ghost btn-sm btn-square"
 			href="/logout"

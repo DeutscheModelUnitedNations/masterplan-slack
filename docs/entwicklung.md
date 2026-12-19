@@ -51,6 +51,20 @@ startet das gebaute Image gegen eine leere Postgres und verlangt `/healthz` und 
 (lokal: `docker build -t tmk . && sh scripts/check-image.sh tmk`). Dependabot schlägt wöchentlich Updates vor (`rumble` bleibt fest auf
 0.36.3).
 
+## Handbuch
+
+Das öffentliche Handbuch unter `/hilfe` steht in `docs/handbuch/` (eine Seite je Datei, erste Zeile
+`# Titel`); Reihenfolge und welche Ansicht auf welche Seite verweist in `src/lib/handbuch.ts`. Bilder
+bindet `![Beschreibung](shot:<id>)` ein. Neu aufnehmen, nach UI-Änderungen:
+
+```sh
+bun run check:all --keep      # Terminal 1: Prüf-Umgebung mit Demo-Daten und Fake-Slack
+bun run docs:screenshots      # Terminal 2: alle Bilder, hell und dunkel (oder z.B. … lagebild)
+```
+
+Nie gegen den Dev-Server: Der liest `.env` mit echten Slack-Tokens, echte Namen kämen ins Bild.
+`bun run check:handbuch` prüft Seiten, Links und Bilder.
+
 ## Fake-Slack
 
 `scripts/fakeSlack.ts` beantwortet die Slack-Aufrufe der App (`auth.test`, `users.list`,
@@ -71,7 +85,7 @@ SvelteKit mit einer GraphQL-API unter `/api/graphql` (rumble = Drizzle + Pothos,
 ## KI-Assistenten (MCP)
 
 Der Server liegt in `src/api/mcp/`. Was Nutzende davon sehen, steht in
-[bedienung.md](bedienung.md#ki-assistenten), die Einrichtung in [betrieb.md](betrieb.md#ki-assistenten-mcp).
+[Handbuch: KI-Assistenten](handbuch/ki-assistenten.md), die Einrichtung in [betrieb.md](betrieb.md#ki-assistenten-mcp).
 
 - **Tools:** `whoami`, `graphql_query` (nur lesen), `graphql_schema`, `send_day_plans` (Tagesplan per
   Slack; die Texte baut der Server) und je ein Tool pro freigegebener Mutation. Freigegeben wird mit

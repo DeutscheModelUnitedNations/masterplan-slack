@@ -2,6 +2,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { HELP } from '$lib/help';
+	import { VIEW_PAGE } from '$lib/handbuch';
 	import type { View } from '$lib/types';
 
 	let {
@@ -59,6 +60,14 @@
 				class="border-accent mt-2 flex list-none flex-col gap-1.5 border-l-4 py-1 pl-4 leading-relaxed"
 			>
 				{#each tips as tip (tip)}<li>{tip}</li>{/each}
+				<li>
+					<a class="link" href="/hilfe/{VIEW_PAGE[help!]}" target="_blank" rel="noopener">
+						Mehr im Handbuch<i
+							class="fa-solid fa-arrow-up-right-from-square ml-1 text-xs"
+							aria-hidden="true"
+						></i>
+					</a>
+				</li>
 			</ul>
 		</details>
 	{/if}

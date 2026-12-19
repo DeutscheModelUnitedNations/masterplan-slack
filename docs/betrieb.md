@@ -1,6 +1,6 @@
 # Betrieb
 
-Einrichten, Konfiguration und Deployment. Was die App kann, steht in [bedienung.md](bedienung.md).
+Einrichten, Konfiguration und Deployment. Was die App kann, steht im Handbuch (`docs/handbuch/`, in der App unter `/hilfe`).
 
 ## Starten
 
@@ -61,7 +61,7 @@ verschlüsseltes Cookie (7 Tage, `AUTH_SECRET`); die App braucht daraus nur die
 bestätigte E-Mail-Adresse. Abmelden geht über die Seitenleiste.
 
 Global Admins stehen in `ADMIN_EMAILS`; alle anderen Rechte vergeben Rollen in der App (siehe
-[bedienung.md](bedienung.md#rollen)).
+[Handbuch: Rollen](handbuch/rollen.md)).
 
 ## Konfiguration (Umgebungsvariablen)
 
@@ -136,7 +136,11 @@ nur bei öffentlich erreichbarer App. Als Profilbild der Slack-App selbst passt
 `GOOGLEAUTH_EMAIL` und `GOOGLEAUTH_SECRET` (Service-Account) erlauben Import aus und Export in
 Google Sheets, die für diese Adresse freigegeben sind. Für den Export muss im Google-Cloud-Projekt
 des Service-Accounts die _Google Drive API_ eingeschaltet sein. Der Service-Account gilt für alle
-Projekte; was das bedeutet, steht unter [Import & Export](bedienung.md#import--export-excel--google-sheets).
+Projekte: Wer `data.import` bzw. `data.export` für irgendeine Veranstaltung hat, kann jedes Sheet lesen
+bzw. überschreiben, das für diese Adresse freigegeben ist, auch eines anderen Projekts oder Jahrgangs.
+Dafür muss man allerdings den Link (die nicht erratbare ID) des Sheets kennen. Beide Rechte deshalb nur
+an vertrauenswürdige Leute vergeben, Sheets nur so lange wie nötig freigeben und Links nicht
+herumreichen.
 
 ## KI-Assistenten (MCP)
 
