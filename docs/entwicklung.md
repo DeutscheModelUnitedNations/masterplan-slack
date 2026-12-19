@@ -46,7 +46,9 @@ nur gegen eine App, die mit dem Fake-Slack spricht (`bun scripts/fakeSlack.ts`, 
 `SLACK_API_URL=http://localhost:9402/api/`).
 
 **CI:** Jeder Push führt `check:all` aus (`.github/workflows/publish-image.yml`); das Image entsteht
-nur, wenn alles durchläuft. Dependabot schlägt wöchentlich Updates vor (`rumble` bleibt fest auf
+nur, wenn alles durchläuft. Gepusht wird es erst, wenn es auch startet: `scripts/check-image.sh`
+startet das gebaute Image gegen eine leere Postgres und verlangt `/healthz` und Dockers „healthy“
+(lokal: `docker build -t tmk . && sh scripts/check-image.sh tmk`). Dependabot schlägt wöchentlich Updates vor (`rumble` bleibt fest auf
 0.36.3).
 
 ## Fake-Slack

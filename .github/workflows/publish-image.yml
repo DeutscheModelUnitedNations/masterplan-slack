@@ -43,10 +43,20 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
 
-      - name: Build and push Docker image
-        uses: docker/build-push-action@ad44023a93711e3deb337508980b4b5e9bcdc5dc
-        with:
-          context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+      # Einmal bauen, starten wie im Betrieb, und genau dieses Image pushen.
+      - name: Build image
+        env:
+          LABELS: ${{ steps.meta.outputs.labels }}
+        run: |
+          set -- -t tmk-candidate
+          while IFS= read -r l; do [ -n "$l" ] && set -- "$@" --label "$l"; done <<EOF
+          $LABELS
+          EOF
+          docker build "$@" .
+      - name: Check that the image starts
+        run: sh scripts/check-image.sh tmk-candidate
+      - name: Push image
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          for t in $TAGS; do docker tag tmk-candidate "$t" && docker push "$t"; done
