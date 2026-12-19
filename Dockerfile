@@ -27,4 +27,5 @@ ENV PORT=8888
 ENV BODY_SIZE_LIMIT=10M
 EXPOSE 8888
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD wget -qO- http://localhost:8888/healthz || exit 1
-CMD ["./docker-entrypoint.sh"]
+# Über sh: im Git-Checkout (CI) fehlt dem Skript das Ausführrecht.
+CMD ["sh", "./docker-entrypoint.sh"]
