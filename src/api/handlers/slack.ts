@@ -29,6 +29,15 @@ import {
 	summarizeSend
 } from '$api/services/slack';
 import { workspaceParam } from '$api/services/slackParams';
+import { channelsOf, importFromSlack, importPreview } from '$api/services/slackImport';
+import type { Access } from '$lib/permissions';
+
+// Import aus Slack: legt Personen an und speichert Slack-Konten. Workspace = Projekt der Veranstaltung.
+async function importWorkspace(access: Access, eventId: number) {
+	requirePermission(access, 'people.edit', eventId);
+	requirePermission(access, 'slack.send_test', eventId);
+	return workspaceOf((await getEvent(eventId)).project);
+}
 
 const StatusRef = schemaBuilder.objectRef<SlackStatus>('SlackStatus').implement({
 	fields: (t) => ({
@@ -104,6 +113,23 @@ schemaBuilder.queryFields((t) => ({
 			return outdatedPlans(eventId);
 		}
 	}),
+	// Channels zum Import: [{ id, name, private, members }]
+	slackChannels: t.field({
+		type: 'JSON',
+		args: { eventId: t.arg.int({ required: true }) },
+		resolve: async (_root, { eventId }, ctx) =>
+			channelsOf(await importWorkspace(ctx.access, eventId))
+	}),
+	// Vorschau des Imports: ImportRow[] ($lib/slackImport)
+	slackImportPreview: t.field({
+		type: 'JSON',
+		args: {
+			eventId: t.arg.int({ required: true }),
+			channel: t.arg.string({ required: true })
+		},
+		resolve: async (_root, { eventId, channel }, ctx) =>
+			importPreview(eventId, await importWorkspace(ctx.access, eventId), channel)
+	}),
 	// Pro Person der Auszug für einen Tag, mit dem besten Slack-Treffer zum Namen.
 	// Was zu Shuttles dazugeschrieben wird, steht am Shuttle selbst (shuttleDetail).
 	buildMessages: t.field({
@@ -177,6 +203,22 @@ schemaBuilder.mutationFields((t) => ({
 				message: summarizeSend(results),
 				failed: results.filter((r) => !r.ok).map((r) => r.personId)
 			};
+		}
+	}),
+	// Die gewählten Mitglieder (Slack-IDs) importieren, auf Wunsch in eine Gruppe. Liefert
+	// { created, linked, grouped }.
+	importFromSlack: t.field({
+		type: 'JSON',
+		args: {
+			eventId: t.arg.int({ required: true }),
+			channel: t.arg.string({ required: true }),
+			slackIds: t.arg.stringList({ required: true }),
+			groupId: t.arg.int()
+		},
+		resolve: async (_root, { eventId, channel, slackIds, groupId }, ctx) => {
+			const w = await importWorkspace(ctx.access, eventId);
+			if (groupId != null) requirePermission(ctx.access, 'groups.edit', eventId);
+			return importFromSlack(eventId, w, channel, slackIds, groupId ?? null, ctx.email);
 		}
 	}),
 	// Slack-Konto einer Person bestätigen (von Hand gewählt) oder lösen (slackId leer).

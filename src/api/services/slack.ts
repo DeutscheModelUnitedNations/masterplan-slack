@@ -1,6 +1,7 @@
 import { ErrorCode, retryPolicies, WebClient, type UsersListResponse } from '@slack/web-api';
 import { env } from '$env/dynamic/private';
 import type { SlackStatus, SlackUser, Workspace } from '$lib/types';
+import type { SlackMember } from '$lib/slackImport';
 
 // Pro Workspace ein eigener Bot-Token und Test-Channel, unter einem eigenen Suffix
 // (SLACK_TOKEN_<SUFFIX>, TEST_CHANNEL_<SUFFIX>). "MUN-SH" nutzt "MUNSH".
@@ -15,6 +16,8 @@ interface WorkspaceState {
 	users: SlackUser[];
 	// E-Mail (klein) -> Slack-ID, nur echte Konten; braucht den Scope users:read.email
 	byEmail: Map<string, string>;
+	// Alle Konten mit Bot-/Deaktiviert-Kennung, für den Import aus Slack (slackImport.ts)
+	directory: Map<string, SlackMember>;
 	teamId: string;
 	loadedAt: number;
 	refreshed: string | null;
@@ -36,6 +39,7 @@ function stateOf(ws: Workspace): WorkspaceState {
 			testChannel: env[`TEST_CHANNEL_${suffix}`] ?? '',
 			users: [],
 			byEmail: new Map(),
+			directory: new Map(),
 			teamId: '',
 			loadedAt: 0,
 			refreshed: null,
@@ -81,6 +85,25 @@ async function refreshUsers(state: WorkspaceState) {
 				: []
 		)
 	);
+	state.directory = new Map(
+		members.flatMap((m) =>
+			m.id
+				? [
+						[
+							m.id,
+							{
+								id: m.id,
+								name: m.real_name || m.profile?.display_name || m.name || '',
+								// Gäste aus verbundenen Workspaces: Adresse nicht von hier, also keine
+								email: m.team_id === state.teamId ? (m.profile?.email ?? null) : null,
+								bot: !!m.is_bot || m.id === 'USLACKBOT',
+								deleted: !!m.deleted
+							}
+						] as const
+					]
+				: []
+		)
+	);
 	state.loadedAt = Date.now();
 	state.refreshed = formatAge(new Date());
 }
@@ -115,6 +138,44 @@ export async function refreshSlackData(ws: Workspace): Promise<SlackStatus> {
 	const state = stateOf(ws);
 	await load(state);
 	return getStatus(ws);
+}
+
+export interface SlackChannel {
+	id: string;
+	name: string;
+	private: boolean;
+	members: number | null;
+}
+
+// Öffentliche Channels und private, in denen der Bot ist (mehr zeigt Slack nicht).
+export async function listChannels(ws: Workspace): Promise<SlackChannel[]> {
+	const out: SlackChannel[] = [];
+	for await (const page of stateOf(ws).client.paginate('conversations.list', {
+		types: 'public_channel,private_channel',
+		exclude_archived: true,
+		limit: 1000
+	}))
+		for (const c of (page as { channels?: Record<string, unknown>[] }).channels ?? [])
+			out.push({
+				id: c.id as string,
+				name: c.name as string,
+				private: !!c.is_private,
+				members: typeof c.num_members === 'number' ? c.num_members : null
+			});
+	return out.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+}
+
+/** Die Mitglieder eines Channels und das Verzeichnis aller Konten des Workspaces. */
+export async function channelMembers(
+	ws: Workspace,
+	channel: string
+): Promise<{ ids: string[]; directory: Map<string, SlackMember> }> {
+	const state = stateOf(ws);
+	await ensureLoaded(state);
+	const ids: string[] = [];
+	for await (const page of state.client.paginate('conversations.members', { channel, limit: 1000 }))
+		ids.push(...((page as { members?: string[] }).members ?? []));
+	return { ids, directory: state.directory };
 }
 
 export async function getUsers(ws: Workspace): Promise<SlackUser[]> {

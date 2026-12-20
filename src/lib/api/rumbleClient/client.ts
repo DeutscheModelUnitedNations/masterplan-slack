@@ -606,6 +606,12 @@ export type Mutation = {
   deleteVehicle: (p: {
     id: Int
   }) => Boolean,
+  importFromSlack: (p: {
+    channel: String,
+    eventId: Int,
+    groupId?: Int | null | undefined,
+    slackIds: String[]
+  }) => JSON,
   importMasterplan: (p: {
     eventId: Int,
     payload: JSON
@@ -1001,6 +1007,13 @@ export type Query = {
   roles: () => Roles[],
   shuttlePeople: (p: {
     itemId: Int
+  }) => JSON,
+  slackChannels: (p: {
+    eventId: Int
+  }) => JSON,
+  slackImportPreview: (p: {
+    channel: String,
+    eventId: Int
   }) => JSON,
   slackStatus: (p?: {
     workspace?: String | null | undefined

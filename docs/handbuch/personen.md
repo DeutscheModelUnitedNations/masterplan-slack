@@ -16,6 +16,26 @@ Die App schlägt eine Adresse nach dem Schema `v.nachname@dmun.de` vor, die du p
 eingetragen wird nichts von selbst. Der Filter **„Ohne E-Mail“** zeigt, wem noch eine Adresse fehlt.
 Gespeichert wird in Kleinbuchstaben.
 
+## Aus Slack importieren {#slack-import}
+
+**„Aus Slack“** holt alle Mitglieder eines Channels als Personen in den Jahrgang. Dafür brauchst du
+„Personen bearbeiten“ und „Slack: an Test-Channel senden“; der Workspace folgt dem Projekt der
+Veranstaltung. Private Channels erscheinen nur, wenn der Bot darin ist.
+
+![Die Vorschau des Imports: neu, schon da, übersprungen](shot:slack-import)
+
+Nach der Wahl des Channels zeigt eine Vorschau, was passiert:
+
+- **Neu:** bekommt eine Person mit dem Namen aus Slack. Die E-Mail wird auf **@dmun.de** umgestellt,
+  der Teil vor dem @ bleibt („max.muster@gmail.com“ wird „max.muster@dmun.de“). Das Slack-Konto ist
+  gleich bestätigt.
+- **Schon da:** gleiches Slack-Konto, gleiche E-Mail oder gleicher Name im Jahrgang. Name und E-Mail
+  bleiben, gespeichert wird höchstens das Slack-Konto.
+- **Übersprungen:** Bots, deaktivierte Konten und Konten aus anderen Workspaces.
+
+Einzelne lassen sich abwählen. Mit „Gruppen bearbeiten“ kommen alle Gewählten auf Wunsch auch in eine
+Gruppe, auch wer schon da war.
+
 ## Eine Person bearbeiten
 
 ![Eine Person in der Leiste: E-Mail, Gruppen, Slack-Konto, Anwesenheit](shot:person)

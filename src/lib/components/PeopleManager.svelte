@@ -20,6 +20,7 @@
 	import type { ScheduleDay } from '$lib/types';
 	import Segmented from './Segmented.svelte';
 	import SidePanel from './SidePanel.svelte';
+	import SlackImport from './SlackImport.svelte';
 
 	let {
 		people,
@@ -203,6 +204,10 @@
 		change('setPresences', { personIds, eventId: eventId!, presences });
 
 	// ---- Anwesenheit für mehrere auf einmal ------------------------------------
+	let slackImport = $state(false);
+	async function openSlackImport() {
+		if (await leavePanel()) slackImport = true;
+	}
 	let bulk = $state<{ ids: Set<number>; rows: PresenceRow[] } | null>(null);
 	async function openBulk() {
 		if (await leavePanel()) bulk = { ids: new Set(), rows: [] };
@@ -294,6 +299,9 @@
 		<button class="btn btn-outline btn-sm" onclick={openBulk} disabled={!people.length}>
 			Anwesenheit festlegen
 		</button>
+		{#if canSlack && eventId}<button class="btn btn-outline btn-sm" onclick={openSlackImport}>
+				<i class="fa-brands fa-slack" aria-hidden="true"></i> Aus Slack
+			</button>{/if}
 		<button class="btn btn-primary btn-sm" onclick={() => open(null)} disabled={!eventId}>
 			<i class="fa-solid fa-plus" aria-hidden="true"></i> Person
 		</button>
@@ -305,7 +313,9 @@
 {:else if !people.length}
 	<p class="bg-base-200 p-6">
 		Noch keine Personen. {canEdit
-			? 'Lege sie einzeln an oder importiere einen Masterplan unter „Veranstaltungen & Daten“.'
+			? canSlack
+				? 'Hol sie mit „Aus Slack“ aus einem Channel, lege sie einzeln an oder importiere einen Masterplan unter „Veranstaltungen & Daten“.'
+				: 'Lege sie einzeln an oder importiere einen Masterplan unter „Veranstaltungen & Daten“.'
 			: ''}
 	</p>
 {:else}
@@ -584,6 +594,17 @@
 			{/snippet}
 		</SidePanel>
 	{/key}
+{/if}
+
+{#if slackImport && eventId}
+	<SlackImport
+		{eventId}
+		{workspace}
+		{groups}
+		{canEditGroups}
+		onClose={() => (slackImport = false)}
+		onImported={reload}
+	/>
 {/if}
 
 {#if bulk}

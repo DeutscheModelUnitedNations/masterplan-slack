@@ -74,6 +74,16 @@ const SHOTS: Shot[] = [
 	{ id: 'personen', view: 'personen' },
 	{ id: 'person', view: 'personen', steps: openFirstRow, height: 1100 },
 	{ id: 'anwesenheit', view: 'personen', steps: tab('Anwesenheit') },
+	{
+		id: 'slack-import',
+		view: 'personen',
+		steps: async (page) => {
+			await click('Aus Slack')(page);
+			await page.getByRole('button', { name: /orga-team/ }).click();
+			await page.getByRole('heading', { name: /^Neu/ }).waitFor();
+		},
+		height: 1100
+	},
 	{ id: 'gruppen', view: 'gruppen' },
 	{ id: 'orte', view: 'orte', steps: openFirstRow },
 	{ id: 'slack-versand', view: 'versand' },

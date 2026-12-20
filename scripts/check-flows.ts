@@ -6,8 +6,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { DEMO_PEOPLE, DEMO_YEAR, FAKE_SLACK_USERS } from './demoData';
-import { TEST_CHANNEL, type SentMessage } from './fakeSlack';
-import { ADMIN, BASE, check, failed, login, must, request } from './devSession';
+import { IMPORT_CHANNEL, TEST_CHANNEL, type SentMessage } from './fakeSlack';
+import { ADMIN, BASE, check, failed, gql, login, must, request } from './devSession';
 
 const SLACK = process.env.SLACK_FAKE_URL ?? 'http://localhost:9402';
 const REDIRECT = 'http://localhost:9/cb';
@@ -592,6 +592,87 @@ try {
 	// Die Meldung kommt vor der neu geladenen Liste.
 	for (let i = 0; i < 20 && (await rows.count()) >= before; i++) await ki.waitForTimeout(250);
 	check('KI-Zugang: getrennt und aus der Liste', (await rows.count()) === before - 1);
+
+	// ---- Import aus Slack: in einer eigenen Veranstaltung (DMUN 2093), danach gelöscht ----
+	const { createEvent: imp } = await must(
+		admin,
+		`mutation { createEvent(project: "dmun", year: 2093, kind: "konferenz") { id } }`
+	);
+	try {
+		await must(
+			admin,
+			`mutation($e: Int!) { createPerson(eventId: $e, name: "Alma Ahorn", email: "alma.ahorn@example.invalid") { id } }`,
+			{ e: imp.id }
+		);
+		const { createGroup: orga } = await must(
+			admin,
+			`mutation($e: Int!) { createGroup(eventId: $e, name: "Orga") { id } }`,
+			{ e: imp.id }
+		);
+		const { slackChannels } = await must(admin, `query($e: Int!) { slackChannels(eventId: $e) }`, {
+			e: imp.id
+		});
+		check(
+			'Slack-Import: Channels mit privaten',
+			slackChannels.some((c: { id: string }) => c.id === IMPORT_CHANNEL) &&
+				slackChannels.some((c: { private: boolean }) => c.private),
+			slackChannels
+		);
+		const ui = await signIn(ADMIN);
+		await ui.goto(`${BASE}/personen?event=${imp.id}`);
+		await ui.getByRole('button', { name: 'Aus Slack' }).click();
+		await ui.getByRole('button', { name: /orga-team/ }).click();
+		await ui.getByRole('heading', { name: /^Neu/ }).waitFor();
+		const panel = await ui.locator('.side-panel').innerText();
+		check(
+			'Slack-Import: Vorschau mit Umstellung auf @dmun.de, Bot und Deaktivierte übersprungen',
+			panel.includes('ida.ilex@') && /Übersprungen\s*2/.test(panel) && panel.includes('Schon da'),
+			panel.slice(0, 600)
+		);
+		await ui.getByLabel('Auch zu einer Gruppe hinzufügen').selectOption({ label: 'Orga' });
+		await ui.getByRole('button', { name: /Personen importieren/ }).click();
+		await ui.getByText(/aus #orga-team importiert/).waitFor();
+		await ui.context().close();
+
+		const { people: imported } = await must(
+			admin,
+			`query($e: Int!) { people(eventId: $e) { id name email slackId } }`,
+			{ e: imp.id }
+		);
+		const person = (name: string) => imported.find((p: { name: string }) => p.name === name);
+		check(
+			'Slack-Import: neu mit @dmun.de und Slack-Konto',
+			person('Ida Ilex')?.email === 'ida.ilex@dmun.de' &&
+				person('Ida Ilex')?.slackId === 'UNEW001' &&
+				person('Nora Nuss')?.email === 'n.nuss@dmun.de',
+			[person('Ida Ilex'), person('Nora Nuss')]
+		);
+		check(
+			'Slack-Import: schon da wird nur verknüpft, Bot und Deaktivierte fehlen',
+			person('Alma Ahorn')?.email === 'alma.ahorn@example.invalid' &&
+				!!person('Alma Ahorn')?.slackId &&
+				!person('Umfrage-Bot') &&
+				!person('Rita Robinie'),
+			person('Alma Ahorn')
+		);
+		const { groups } = await must(
+			admin,
+			`query($e: Int!) { groups(eventId: $e) { id members { personId } } }`,
+			{
+				e: imp.id
+			}
+		);
+		const members = (groups.find((g: { id: number }) => g.id === orga.id)?.members ?? []).map(
+			(m: { personId: number }) => m.personId
+		);
+		check(
+			'Slack-Import: alle in der Gruppe, auch wer schon da war',
+			members.includes(person('Ida Ilex')?.id) && members.includes(person('Alma Ahorn')?.id),
+			members.length
+		);
+	} finally {
+		await gql(admin, `mutation($id: Int!) { deleteEvent(id: $id) }`, { id: imp.id });
+	}
 } catch (e) {
 	const shot = `${tmpdir()}/check-flows-fehler.png`;
 	await browser.contexts().at(-1)?.pages().at(-1)?.screenshot({ path: shot, fullPage: true });

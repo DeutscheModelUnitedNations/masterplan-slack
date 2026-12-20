@@ -5,6 +5,17 @@ import { FAKE_SLACK_USERS } from './demoData';
 
 export const TEST_CHANNEL = 'CTEST';
 
+// Nur in Slack, nicht unter den Demo-Personen: für den Import aus Slack (neu, Bot, deaktiviert).
+export const SLACK_ONLY = [
+	{ id: 'UNEW001', real_name: 'Ida Ilex', email: 'ida.ilex@example.invalid' },
+	{ id: 'UNEW002', real_name: 'Nora Nuss', email: 'n.nuss@dmun.de' },
+	{ id: 'UNEW003', real_name: 'Ole Olive', email: 'ole@example.invalid' },
+	{ id: 'UBOT001', real_name: 'Umfrage-Bot', email: null, is_bot: true },
+	{ id: 'UOLD001', real_name: 'Rita Robinie', email: 'rita@example.invalid', deleted: true }
+];
+// Import-Channel: alle Demo-Konten und die nur-Slack-Konten
+export const IMPORT_CHANNEL = 'CTEAM';
+
 export interface SentMessage {
 	method: string;
 	channel: string;
@@ -17,15 +28,28 @@ export interface SentMessage {
 
 export function startFakeSlack(port = 9402) {
 	const sent: SentMessage[] = [];
-	const members = FAKE_SLACK_USERS.map((u) => ({
-		id: u.id,
-		team_id: 'TFAKE',
-		name: u.real_name.toLowerCase().replace(' ', '.'),
-		real_name: u.real_name,
-		deleted: false,
-		is_bot: false,
-		profile: { real_name: u.real_name, ...(u.email ? { email: u.email } : {}) }
-	}));
+	const members = [...FAKE_SLACK_USERS, ...SLACK_ONLY].map(
+		(u: {
+			id: string;
+			real_name: string;
+			email: string | null;
+			is_bot?: boolean;
+			deleted?: boolean;
+		}) => ({
+			id: u.id,
+			team_id: 'TFAKE',
+			name: u.real_name.toLowerCase().replace(' ', '.'),
+			real_name: u.real_name,
+			deleted: !!u.deleted,
+			is_bot: !!u.is_bot,
+			profile: { real_name: u.real_name, ...(u.email ? { email: u.email } : {}) }
+		})
+	);
+	const channels: Record<string, { name: string; is_private: boolean; members: string[] }> = {
+		[IMPORT_CHANNEL]: { name: 'orga-team', is_private: false, members: members.map((m) => m.id) },
+		CPRESSE: { name: 'presse', is_private: false, members: ['UNEW001', 'UNEW002'] },
+		CVORSTAND: { name: 'vorstand', is_private: true, members: ['UNEW003'] }
+	};
 	let ts = 1;
 
 	const server = Bun.serve({
@@ -59,6 +83,23 @@ export function startFakeSlack(port = 9402) {
 						icon_url: body.icon_url
 					});
 					return ok({ channel: body.channel, ts: `${Date.now() / 1000}.${ts++}` });
+				case 'conversations.list':
+					return ok({
+						channels: Object.entries(channels).map(([id, c]) => ({
+							id,
+							name: c.name,
+							is_private: c.is_private,
+							num_members: c.members.length
+						})),
+						response_metadata: { next_cursor: '' }
+					});
+				case 'conversations.members':
+					return channels[body.channel]
+						? ok({
+								members: channels[body.channel].members,
+								response_metadata: { next_cursor: '' }
+							})
+						: Response.json({ ok: false, error: 'channel_not_found' });
 				case 'views.open':
 				case 'views.update':
 					return ok({ view: { id: 'VFAKE' } });
