@@ -123,12 +123,19 @@
 			stale = true;
 		};
 	});
-	// Eingefügte Liste: Komma, Semikolon, Leerzeichen oder Zeilen; spitze Klammern und Anführungszeichen weg.
+	// Eingefügte Liste, getrennt durch Komma, Semikolon oder Zeilen. Aus dem Mailprogramm kopiert
+	// („Max Muster <max@dmun.de>“) zählt nur die Adresse; ohne @ bleibt der Text, damit der Server ihn nennt.
 	const typed = (text: string) =>
-		text
-			.split(/[\s,;]+/)
-			.map((t) => t.replace(/^[<"']+|[>"']+$/g, ''))
-			.filter(Boolean);
+		text.split(/[,;\n]+/).flatMap((entry) => {
+			const angle = entry.match(/<([^>]*)>/)?.[1];
+			if (angle != null) return angle.trim() ? [angle.trim()] : [];
+			const words = entry
+				.split(/\s+/)
+				.map((t) => t.replace(/^["']+|["']+$/g, ''))
+				.filter(Boolean);
+			const mails = words.filter((t) => t.includes('@'));
+			return mails.length ? mails : words;
+		});
 	const chosenEmails = $derived(
 		form?.type === 'assign'
 			? [

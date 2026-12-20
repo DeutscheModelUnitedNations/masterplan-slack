@@ -662,7 +662,7 @@ try {
 		await panel.getByRole('button', { name: /Logistik/ }).click();
 		await panel
 			.getByLabel(/Weitere E-Mails/)
-			.fill('neu.person@example.invalid; <Zweite.Person@example.invalid>');
+			.fill('neu.person@example.invalid\n"Zweite Person" <Zweite.Person@example.invalid>');
 		const save = panel.getByRole('button', { name: /Personen zuweisen/ });
 		const label = await save.innerText();
 		await save.click();

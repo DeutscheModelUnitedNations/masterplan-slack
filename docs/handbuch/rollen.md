@@ -101,7 +101,8 @@ Unter **„Rolle zuweisen“** geht das für mehrere auf einmal:
   einem Klick für **„Alle“** oder eine [Gruppe](gruppen). Wer die Rolle dort schon hat, ist markiert.
   Die Liste siehst du nur mit „Personen ansehen“ im Jahrgang.
 - Weitere Adressen (oder bei „Alle Veranstaltungen“ alle) fügst du ins Feld ein, getrennt durch Komma,
-  Semikolon oder Zeilenumbruch.
+  Semikolon oder Zeilenumbruch. Aus dem Mailprogramm kopiert („Max Muster <max@dmun.de>“) zählt nur die
+  Adresse.
 - Ist eine Adresse ungültig, wird nichts gespeichert und die Meldung nennt sie. Wer die Rolle schon hat,
   wird übersprungen und in der Meldung mitgezählt.
 
