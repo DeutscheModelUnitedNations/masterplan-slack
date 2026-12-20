@@ -178,12 +178,16 @@ export interface ScheduleItem {
 	team?: string[];
 	// Nur in „Mein Plan“ und nur bei Shuttles: Namen der Fahrer*innen
 	drivers?: string[];
+	// Nur in „Mein Plan“: Namen der Verantwortlichen, auch der eigene
+	responsible?: string[];
 	// Hinweis (nur zur Info) statt Termin; Shuttles sind immer Termine
 	info: boolean;
 	sortOrder: number;
 	personIds: number[];
 	// Teilmenge von personIds: fahren das Shuttle
 	driverIds: number[];
+	// Teilmenge von personIds, nur bei Terminen/Hinweisen: verantwortlich
+	responsibleIds: number[];
 	// Shuttle-Status; missedIds: „nicht mitgefahren“
 	departedAt: Date | null;
 	arrivedAt: Date | null;

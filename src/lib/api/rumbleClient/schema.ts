@@ -3006,6 +3006,14 @@ export const schema = {
                 "ofType": null
               }
             }
+          },
+          {
+            "name": "responsible",
+            "type": {
+              "kind": "SCALAR",
+              "name": "Boolean",
+              "ofType": null
+            }
           }
         ]
       },
@@ -8988,6 +8996,18 @@ export const schema = {
               }
             },
             "args": []
+          },
+          {
+            "name": "responsible",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
           }
         ],
         "interfaces": []
@@ -9038,6 +9058,14 @@ export const schema = {
           },
           {
             "name": "personId",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "responsible",
             "type": {
               "kind": "ENUM",
               "name": "SortingParameter",
@@ -9147,6 +9175,14 @@ export const schema = {
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "IntWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "responsible",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "BooleanWhereInputArgument",
               "ofType": null
             }
           }

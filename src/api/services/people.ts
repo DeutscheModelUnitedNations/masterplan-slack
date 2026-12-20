@@ -183,9 +183,10 @@ async function movePerson(q: Executor, sourceId: number, targetId: number): Prom
 	if (!source || !target) error(404, 'Person nicht gefunden.');
 	if (source.editionId !== target.editionId) error(400, 'Gehört zu einem anderen Jahrgang.');
 	await q.execute(sql`
-		insert into ${scheduleAssignments} (item_id, person_id, driver, added_live, missed)
-		select item_id, ${targetId}, driver, added_live, missed from ${scheduleAssignments} where person_id = ${sourceId}
+		insert into ${scheduleAssignments} (item_id, person_id, driver, responsible, added_live, missed)
+		select item_id, ${targetId}, driver, responsible, added_live, missed from ${scheduleAssignments} where person_id = ${sourceId}
 		on conflict (item_id, person_id) do update set driver = ${scheduleAssignments}.driver or excluded.driver,
+			responsible = ${scheduleAssignments}.responsible or excluded.responsible,
 			missed = ${scheduleAssignments}.missed and excluded.missed`);
 	await q.execute(sql`
 		insert into ${groupMembers} (group_id, person_id)

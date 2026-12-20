@@ -79,10 +79,12 @@
 							groups.find((g) => same(there(g.personIds), assigned))
 						)?.name;
 		const missing = item.personIds.length - there(item.personIds).length;
+		// Vorne fett: am Steuer (Shuttle) bzw. verantwortlich (Termin), nie beides
+		const lead = [...item.driverIds, ...item.responsibleIds];
 		return {
-			drivers: list(item.driverIds),
+			drivers: list(lead),
 			label: label && missing ? `${label}, ${missing} abwesend` : label,
-			rest: label ? [] : list(item.personIds.filter((id) => !item.driverIds.includes(id)))
+			rest: label ? [] : list(item.personIds.filter((id) => !lead.includes(id)))
 		};
 	}
 </script>
@@ -190,6 +192,11 @@
 								Mit {item.team.join(', ')}
 							</span>{/if}
 					{/if}
+					{#if item.responsible?.length}<span class="text-base-content/70 text-sm leading-5">
+							<i class="fa-solid fa-crown mr-1" aria-hidden="true"></i>Verantwortlich: {item.responsible.join(
+								', '
+							)}
+						</span>{/if}
 				</span>
 				{#if people.length}
 					{@const c = crew(item)}
@@ -200,10 +207,14 @@
 							{item.personIds.length}
 						</span>
 						<span class="min-w-0 truncate">
-							{#if item.driverIds.length}<i
-									class="fa-solid fa-steering-wheel mr-1"
-									title="{item.driverIds.length} am Steuer"
-									aria-label="{item.driverIds.length} am Steuer"
+							{#if item.driverIds.length || item.responsibleIds.length}<i
+									class="fa-solid {item.driverIds.length ? 'fa-steering-wheel' : 'fa-crown'} mr-1"
+									title={item.driverIds.length
+										? `${item.driverIds.length} am Steuer`
+										: `${item.responsibleIds.length} verantwortlich`}
+									aria-label={item.driverIds.length
+										? `${item.driverIds.length} am Steuer`
+										: `${item.responsibleIds.length} verantwortlich`}
 								></i><strong class="text-base-content">
 									{@render names(c.drivers)}
 								</strong>{c.label || c.rest.length ? ', ' : ''}{/if}{c.label ?? ''}{@render names(

@@ -213,6 +213,8 @@ export const scheduleAssignments = snakeCase.table(
 			.references(() => people.id, { onDelete: 'cascade' }),
 		// Nur bei Shuttles: fährt (eine:r von mehreren Fahrer*innen). Fahrer*innen ziehen mit um wie Mitfahrende.
 		driver: boolean().notNull().default(false),
+		// Nur bei Terminen und Hinweisen (keine Shuttles): verantwortlich, sieht jede*r Eingeteilte.
+		responsible: boolean().notNull().default(false),
 		// Shuttle: „nicht mitgefahren“ - die Person bleibt, wo sie war.
 		missed: boolean().notNull().default(false),
 		// Shuttle: nachträglich über „Person hinzufügen“ dazugekommen (nicht im Ablaufplan eingeplant)

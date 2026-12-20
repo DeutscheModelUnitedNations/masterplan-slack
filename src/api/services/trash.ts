@@ -184,10 +184,13 @@ export async function describeItem(
 	const name = (id: number) => nameIn(persons, id);
 	const ids = (s: { assignments: AssignmentRow[] }, driver: boolean) =>
 		s.assignments.filter((a) => a.driver === driver).map((a) => a.personId);
+	const lead = (s: { assignments: AssignmentRow[] }) =>
+		s.assignments.filter((a) => a.responsible).map((a) => a.personId);
 	return joinChanges(
 		fields,
 		describeMembers('Personen', ids(before, false), ids(after, false), name),
-		describeMembers('Fahrer*innen', ids(before, true), ids(after, true), name)
+		describeMembers('Fahrer*innen', ids(before, true), ids(after, true), name),
+		describeMembers('Verantwortlich', lead(before), lead(after), name)
 	);
 }
 
@@ -577,6 +580,7 @@ export async function revertItem(historyId: number, by: string | null): Promise<
 					itemId: entry.entityId,
 					personId: a.personId,
 					driver: a.driver,
+					responsible: a.responsible,
 					missed: a.missed,
 					addedLive: a.addedLive
 				}))

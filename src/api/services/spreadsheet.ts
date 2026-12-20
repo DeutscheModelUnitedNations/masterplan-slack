@@ -378,7 +378,8 @@ export async function importIntoEvent(
 						.values({
 							itemId,
 							personId: await personId(name),
-							driver: from != null && Boolean(item.drivers?.includes(name))
+							driver: from != null && Boolean(item.drivers?.includes(name)),
+							responsible: from == null && Boolean(item.responsible?.includes(name))
 						})
 						.onConflictDoNothing();
 				}
@@ -575,6 +576,7 @@ export async function exportEvent(eventId: number): Promise<ArrayBuffer> {
 		for (const item of items.filter((i) => i.dayId === day.id)) {
 			const assigned = new Set(item.personIds);
 			const drivers = new Set(isShuttle(item) ? item.driverIds : []);
+			const leads = new Set(item.responsibleIds);
 			ws.addRow([
 				day.date ?? '',
 				item.time ?? '',
@@ -586,7 +588,9 @@ export async function exportEvent(eventId: number): Promise<ArrayBuffer> {
 				isShuttle(item) ? item.shuttleDetail : '',
 				item.teamInfo ? 1 : '',
 				...(longName ? [day.label] : []),
-				...persons.map((p) => (drivers.has(p.id) ? 'F' : assigned.has(p.id) ? 1 : ''))
+				...persons.map((p) =>
+					drivers.has(p.id) ? 'F' : leads.has(p.id) ? 'V' : assigned.has(p.id) ? 1 : ''
+				)
 			]);
 		}
 		styleHeader(ws);

@@ -53,14 +53,38 @@ try {
 		'Mein Plan: eigener Name und Programm',
 		plan.includes('Frühstück') && plan.includes('Plenum')
 	);
+	check(
+		'Mein Plan: Verantwortliche stehen am Termin',
+		plan.includes(`Verantwortlich: ${alma.name}, ${DEMO_PEOPLE[1].name}`),
+		plan.slice(0, 800)
+	);
 	check('Mein Plan: keine Verwaltung ohne Rolle', !(await me.getByText('Ablaufplan').count()));
 	await me.getByRole('button', { name: 'Kalender' }).click();
 	await me.waitForURL(/ansicht=kalender/);
 	check('Mein Plan: Kalenderansicht', true);
 	await me.context().close();
 
-	// ---- Slack-Versand: erst Test-Channel, dann echt mit Rückfrage ----
+	// ---- Ablaufplan: Verantwortliche im Programmpunkt ----
 	const page = await signIn(ADMIN);
+	await page.goto(`${BASE}/ablauf?event=${demo}`);
+	await page.locator('main').getByText('Plenum').first().click();
+	const crown = page.getByRole('button', { name: `${alma.name} ist verantwortlich` });
+	await crown.waitFor();
+	check(
+		'Ablaufplan: Krone gedrückt, Zahl in der Übersicht',
+		(await crown.getAttribute('aria-pressed')) === 'true' &&
+			(await page.locator('.side-panel').innerText()).includes('2 verantwortlich'),
+		await crown.getAttribute('aria-pressed')
+	);
+	await crown.click();
+	check(
+		'Ablaufplan: Krone schaltet um',
+		(await page.locator('.side-panel').innerText()).includes('1 verantwortlich')
+	);
+	await crown.click();
+	await page.keyboard.press('Escape');
+
+	// ---- Slack-Versand: erst Test-Channel, dann echt mit Rückfrage ----
 	await page.goto(`${BASE}/versand?event=${demo}`);
 	await page.getByRole('button', { name: 'Nachrichten erstellen' }).click();
 	const toCheck = page.getByRole('button', { name: /Zuordnung prüfen \d+/ });
@@ -95,6 +119,13 @@ try {
 			plans.length > 0 &&
 			plans.every((m) => m.thread_ts && m.text.startsWith(':envelope: *An ')),
 		test.map((m) => `${m.thread_ts ?? '-'} ${m.text.slice(0, 60)}`)
+	);
+	const almaPlan = plans.find((m) => m.text.includes(`*An ${alma.name}*`))?.text ?? '';
+	check(
+		'Versand: Verantwortliche mit Krone, eigene in der Übersicht',
+		almaPlan.includes(`👑 Verantwortlich: ${alma.name}, ${DEMO_PEOPLE[1].name}`) &&
+			almaPlan.includes('1× verantwortlich'),
+		almaPlan
 	);
 	check(
 		'Versand: Tagespläne kommen von Agenda',

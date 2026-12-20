@@ -239,8 +239,8 @@ export function aliasesFor(names: string[], key: string): Alias {
 	return alias;
 }
 
-// Namenslisten an Programmpunkten (Team-Info, Fahrer*innen)
-const NAME_ARRAYS = new Set(['team', 'drivers']);
+// Namenslisten an Programmpunkten (Team-Info, Fahrer*innen, Verantwortliche)
+const NAME_ARRAYS = new Set(['team', 'drivers', 'responsible']);
 // In JSON-Feldern (Lagebild, Shuttle-Personen …): diese Schlüssel sind Personendaten.
 const JSON_REDACT = new Set([
 	'email',

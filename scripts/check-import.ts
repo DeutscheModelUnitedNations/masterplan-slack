@@ -38,7 +38,9 @@ const trips: RawSheet = {
 			'2'
 		],
 		['22:00', '24:00', 'Party', '', 'Saal', '', '', 'F', '1', '1'],
-		['24:00', '', 'Abbau', '', '', '', '', '1', '', '1']
+		['24:00', '', 'Abbau', '', '', '', '', '1', '', '1'],
+		['10:00', '', 'Empfang', '', 'Saal', '', '', 'V', '1', '2'],
+		['11:00', '', 'Rückfahrt', 'Saal', 'Hotel', '', '', 'V', '', '1']
 	]
 };
 const day = parse(trips);
@@ -48,7 +50,13 @@ assert.deepEqual(
 	personColumns(trips, guessDayMapping(trips)).map((p) => p.name),
 	['Anna', 'Sümeyye']
 );
-const [trip, party, late] = day.items;
+const [trip, party, late, reception, back] = day.items;
+assert.deepEqual(
+	[reception.people, reception.responsible],
+	[['Anna', 'Sümeyye'], ['Anna']],
+	'„V“: verantwortlich und eingeteilt'
+);
+assert.deepEqual([back.people, back.responsible], [[], []], '„V“ zählt nicht bei Fahrten');
 assert.deepEqual(
 	[trip.from, trip.location, trip.shuttleDetail, trip.people, trip.drivers],
 	['Hotel', 'Haus › Saal', 'line', ['Anna', 'Sümeyye'], ['Anna']]

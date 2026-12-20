@@ -23,7 +23,7 @@ import type { ItemState } from '$lib/itemState';
 import { DayRef, ItemRef } from './objects';
 
 const ItemPerson = schemaBuilder.inputType('ItemPerson', {
-	fields: (t) => ({ id: t.int({ required: true }), driver: t.boolean() })
+	fields: (t) => ({ id: t.int({ required: true }), driver: t.boolean(), responsible: t.boolean() })
 });
 // Ein Fahrzeug beim Aufteilen ($lib/shuttles SplitPart)
 const SplitPartInput = schemaBuilder.inputType('SplitPartInput', {
@@ -285,7 +285,7 @@ schemaBuilder.mutationFields((t) => {
 			resolve: async (_root, { itemId, personId, assigned, driver }, ctx) => {
 				const eventId = await requireOn(ctx.access, 'schedule.edit', 'item', itemId);
 				await requireSameEvent('person', personId, eventId);
-				await setAssignment(itemId, personId, assigned, driver);
+				await setAssignment(itemId, personId, assigned, { driver });
 				await touchItem(itemId, ctx.email);
 				return true;
 			}

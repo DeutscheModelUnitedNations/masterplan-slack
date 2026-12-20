@@ -60,7 +60,7 @@ denselben Namen, steht die E-Mail dahinter.
 
 Die App merkt sich je Person und Tag, welcher Plan zuletzt verschickt wurde. Mit **„Nur Änderungen“**
 bekommen nur Personen eine Nachricht, deren Plan sich seitdem geändert hat (Uhrzeit, Programmpunkt, Ort,
-Fahrer\*innen, neu, entfällt), z. B. „Uhrzeit: 08:30 statt 08:00“. Wer noch nie etwas bekommen hat,
+Fahrer\*innen, Verantwortliche, neu, entfällt), z. B. „Uhrzeit: 08:30 statt 08:00“. Wer noch nie etwas bekommen hat,
 bekommt den ganzen Plan. Test-Channel und echter Versand zählen getrennt: Ein Test ändert nichts daran,
 was die Personen noch bekommen.
 
@@ -75,8 +75,8 @@ Tage im Planungsmodus erscheinen hier nicht.
 
 Tagespläne kommen von **Agenda (TMK-Bot)**, dem Pinguin: „Hallo Alma, hier ist Agenda 🐧 Das steht für
 dich an – Anreise (09.03.2089):“. Danach eine Zeile Überblick („Erster Termin 07:30 · 1 Fahrt am
-Steuer“) und ein Block je Punkt: Uhrzeit fett, Titel, darunter 📍 Ort und bei Team-Info 👥 wer noch
-dabei ist. Hinweise haben ℹ️ davor.
+Steuer · 1× verantwortlich“) und ein Block je Punkt: Uhrzeit fett, Titel, darunter 📍 Ort, 👑 wer
+verantwortlich ist und bei Team-Info 👥 wer noch dabei ist. Hinweise haben ℹ️ davor.
 
 ## Workspaces
 

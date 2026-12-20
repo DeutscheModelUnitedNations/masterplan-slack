@@ -9,23 +9,33 @@ export interface PlanRow {
 	title: string;
 	location: string;
 	drivers: string;
+	// Fehlt in Ständen von vor der Einführung: gilt als leer.
+	responsible?: string;
 }
 
-const TEXT = ['time', 'title', 'location', 'drivers'] as const;
-const LABEL = { time: 'Uhrzeit', title: 'Programmpunkt', location: 'Ort', drivers: 'Fahrer*innen' };
+const TEXT = ['time', 'title', 'location', 'drivers', 'responsible'] as const;
+const LABEL = {
+	time: 'Uhrzeit',
+	title: 'Programmpunkt',
+	location: 'Ort',
+	drivers: 'Fahrer*innen',
+	responsible: 'Verantwortlich'
+};
 
 // Der Stand kommt beim Senden vom Browser zurück; alles Unerwartete ergibt null.
 export function parsePlan(json: string): PlanRow[] | null {
 	try {
 		const rows: unknown = JSON.parse(json);
 		if (!Array.isArray(rows) || rows.length > 500) return null;
-		return rows.map((r) => {
+		return rows.map((row) => {
+			const r = { responsible: '', ...row };
 			if (
 				!Number.isInteger(r?.id) ||
 				TEXT.some((k) => typeof r[k] !== 'string' || r[k].length > 2000)
 			)
 				throw 0;
-			return { id: r.id, time: r.time, title: r.title, location: r.location, drivers: r.drivers };
+			const { id, time, title, location, drivers, responsible } = r;
+			return { id, time, title, location, drivers, responsible };
 		});
 	} catch {
 		return null;
@@ -40,7 +50,7 @@ export function planChanges(before: PlanRow[], after: PlanRow[]): string {
 	const same = (keys: readonly (keyof PlanRow)[]) => {
 		for (const row of after) {
 			if (pairs.has(row)) continue;
-			const at = old.findIndex((o) => keys.every((k) => o[k] === row[k]));
+			const at = old.findIndex((o) => keys.every((k) => (o[k] ?? '') === (row[k] ?? '')));
 			if (at >= 0) pairs.set(row, old.splice(at, 1)[0]);
 		}
 	};
@@ -56,7 +66,7 @@ export function planChanges(before: PlanRow[], after: PlanRow[]): string {
 			out.push(`Neu: ${line(row)}`);
 			continue;
 		}
-		const diff = TEXT.filter((k) => prev[k] !== row[k]);
+		const diff = TEXT.filter((k) => (prev[k] ?? '') !== (row[k] ?? ''));
 		if (diff.length)
 			out.push(
 				[

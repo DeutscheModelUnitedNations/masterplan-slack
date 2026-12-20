@@ -22,7 +22,8 @@ Während der Veranstaltung steht ganz oben, was gerade läuft und was als Nächs
 ## Programmpunkte
 
 Jeder Punkt zeigt Uhrzeit, Titel und Ort; mit Kartenposition auch eine kleine Karte. Ist beim Punkt
-**Team-Info** eingeschaltet, siehst du, wer noch eingeteilt ist. Tage im
+**Team-Info** eingeschaltet, siehst du, wer noch eingeteilt ist. Wer für einen Punkt
+[verantwortlich](ablaufplan#personen-einteilen) ist, steht immer dabei, auch du selbst. Tage im
 [Planungsmodus](ablaufplan#planungsmodus) erscheinen hier noch nicht.
 
 ## Shuttles abhaken

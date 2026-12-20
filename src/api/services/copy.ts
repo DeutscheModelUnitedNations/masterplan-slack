@@ -193,7 +193,8 @@ async function copyAll(
 			assignments.map((a) => ({
 				itemId: item.get(a.itemId)!,
 				personId: person.get(a.personId)!,
-				driver: a.driver
+				driver: a.driver,
+				responsible: a.responsible
 			}))
 		);
 	const starts = await q

@@ -94,4 +94,13 @@ assert.deepEqual(describeChanges(base, { ...theirs, locationId: null }, names), 
 	'Ausgetragen: P2',
 	'Eingetragen: P4 (fährt)'
 ]);
+const lead = (on: boolean): ItemState => ({
+	...base,
+	people: [{ id: 7, driver: false, responsible: on }]
+});
+assert.deepEqual(describeChanges(lead(false), lead(true), names), ['P7: jetzt verantwortlich']);
+assert.deepEqual(describeChanges(lead(true), lead(false), names), [
+	'P7: nicht mehr verantwortlich'
+]);
+assert.equal(sameState(lead(false), lead(true)), false, 'Verantwortlich ist eine Änderung');
 console.log('item-state ok');

@@ -14,7 +14,7 @@ export interface ItemState {
 	vehicleId: number | null;
 	teamInfo: boolean;
 	info: boolean;
-	people: { id: number; driver: boolean }[];
+	people: { id: number; driver: boolean; responsible?: boolean }[];
 }
 
 // Antwort von updateItem, wenn inzwischen jemand anderes gespeichert hat.
@@ -42,10 +42,25 @@ const FIELDS = Object.keys(LABEL) as Field[];
 
 export const stateOf = (i: ScheduleItem): ItemState => ({
 	...(Object.fromEntries(FIELDS.map((k) => [k, i[k]])) as unknown as Omit<ItemState, 'people'>),
-	people: i.personIds.map((id) => ({ id, driver: i.driverIds.includes(id) }))
+	people: i.personIds.map((id) => ({
+		id,
+		driver: i.driverIds.includes(id),
+		responsible: i.responsibleIds.includes(id)
+	}))
 });
 
-const roles = (s: ItemState) => new Map(s.people.map((p) => [p.id, p.driver ? 'fährt' : 'dabei']));
+const roles = (s: ItemState) =>
+	new Map(
+		s.people.map((p) => [p.id, p.driver ? 'fährt' : p.responsible ? 'verantwortlich' : 'dabei'])
+	);
+const NOW = { fährt: 'fährt jetzt', verantwortlich: 'jetzt verantwortlich' } as Record<
+	string,
+	string
+>;
+const NO_MORE = {
+	fährt: 'fährt nicht mehr',
+	verantwortlich: 'nicht mehr verantwortlich'
+} as Record<string, string>;
 const personIds = (...states: ItemState[]) => [
 	...new Set(states.flatMap((s) => s.people.map((p) => p.id)))
 ];
@@ -86,8 +101,8 @@ export function describeChanges(before: ItemState, after: ItemState, names: Name
 			!is.has(id)
 				? `Ausgetragen: ${names.person(id)}`
 				: !was.has(id)
-					? `Eingetragen: ${names.person(id)}${is.get(id) === 'fährt' ? ' (fährt)' : ''}`
-					: `${names.person(id)}: ${is.get(id) === 'fährt' ? 'fährt jetzt' : 'fährt nicht mehr'}`
+					? `Eingetragen: ${names.person(id)}${is.get(id) === 'dabei' ? '' : ` (${is.get(id)})`}`
+					: `${names.person(id)}: ${NOW[is.get(id)!] ?? NO_MORE[was.get(id)!]}`
 		)
 	];
 }

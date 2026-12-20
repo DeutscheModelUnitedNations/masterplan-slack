@@ -389,7 +389,8 @@ export type IntWhereInputArgument = {
 		
 export type ItemPerson = {
   driver?: Boolean | null | undefined,
-  id: Int    
+  id: Int,
+  responsible?: Boolean | null | undefined    
 };
 		
 export type JSON = any;
@@ -1111,7 +1112,8 @@ export type Scheduleassignments = {
     orderBy?: PeopleOrderInputArgument | null | undefined,
     where?: PeopleWhereInputArgument | null | undefined
   }) => People,
-  personId: Int    
+  personId: Int,
+  responsible: Boolean    
 };
 		
 export type ScheduleassignmentsOrderInputArgument = {
@@ -1120,7 +1122,8 @@ export type ScheduleassignmentsOrderInputArgument = {
   id?: SortingParameter | null | undefined,
   itemId?: SortingParameter | null | undefined,
   missed?: SortingParameter | null | undefined,
-  personId?: SortingParameter | null | undefined    
+  personId?: SortingParameter | null | undefined,
+  responsible?: SortingParameter | null | undefined    
 };
 		
 export type ScheduleassignmentsWhereInputArgument = {
@@ -1134,7 +1137,8 @@ export type ScheduleassignmentsWhereInputArgument = {
   itemId?: IntWhereInputArgument | null | undefined,
   missed?: BooleanWhereInputArgument | null | undefined,
   person?: PeopleWhereInputArgument | null | undefined,
-  personId?: IntWhereInputArgument | null | undefined    
+  personId?: IntWhereInputArgument | null | undefined,
+  responsible?: BooleanWhereInputArgument | null | undefined    
 };
 		
 export type Scheduledays = {

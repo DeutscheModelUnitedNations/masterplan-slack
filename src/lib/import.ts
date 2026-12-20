@@ -62,6 +62,8 @@ export interface ImportItem {
 	people: string[];
 	// Teil von people; in der Tabelle „F“ statt „1“
 	drivers: string[];
+	// Teil von people, nur ohne Startort; in der Tabelle „V“ statt „1“
+	responsible?: string[];
 }
 
 export interface ImportDay {
@@ -275,6 +277,8 @@ export function isAssigned(raw: string): boolean {
 
 // „F“ = fährt; gilt nur in Zeilen mit Startort.
 const isDriver = (raw: string) => /^(f|fahrer|fahrerin|fahrer[:*]in)$/i.test(raw.trim());
+// „V“ = verantwortlich; gilt nur in Zeilen ohne Startort.
+const isLead = (raw: string) => /^(v|verantwortlich)$/i.test(raw.trim());
 
 function splitList(raw: string): string[] {
 	return raw
@@ -375,8 +379,12 @@ export function parseDaySheet(
 		const drivers = from
 			? persons.filter((p) => isDriver(row[p.col] ?? '')).map((p) => p.name)
 			: [];
+		const responsible = from
+			? []
+			: persons.filter((p) => isLead(row[p.col] ?? '')).map((p) => p.name);
 		const people = new Set([
 			...drivers,
+			...responsible,
 			...persons.filter((p) => isAssigned(row[p.col] ?? '')).map((p) => p.name)
 		]);
 		// Gruppen-Mapping-Spalte wie im alten Tool: "Vorstand;Presse" oder "Alle".
@@ -395,7 +403,8 @@ export function parseDaySheet(
 			location: emptyish(cell(row, columns.location)) ? null : cell(row, columns.location),
 			teamInfo: isAssigned(cell(row, columns.teamInfo)),
 			people: [...people],
-			drivers
+			drivers,
+			responsible
 		});
 	}
 

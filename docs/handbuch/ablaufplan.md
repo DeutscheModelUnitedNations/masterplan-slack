@@ -50,7 +50,7 @@ Ein Klick auf einen Punkt öffnet ihn in der Leiste rechts.
 - **Team-Info:** Eingeschaltet sehen alle Eingeteilten, wer noch dabei ist, in Slack und in
   „Mein Plan“. Ausgeschaltet zeigt die App dort keine Namen.
 
-### Personen einteilen
+### Personen einteilen {#personen-einteilen}
 
 Haken bei den Personen setzen, oder mit einem Klick **„Alle“** oder eine [Gruppe](gruppen). Einzelne
 lassen sich danach wieder abwählen.
@@ -61,6 +61,12 @@ lassen sich danach wieder abwählen.
 - **„Alle an diesem Ort“** hakt alle an, die laut Plan zu Beginn am Ort sind, beim Shuttle am Start.
 - Bei jeder Person steht, wo sie laut Lagebild dann ist.
 - Ein Punkt braucht **mindestens eine** eingeteilte Person.
+- **Verantwortlich:** Bei Terminen und Hinweisen macht die Krone neben einer Person sie verantwortlich,
+  auch mehrere. Alle Eingeteilten sehen in Slack und in „Mein Plan“, wer verantwortlich ist („👑
+  Verantwortlich: Alma Ahorn, Bruno Birke“), auch ohne Team-Info. Bei Shuttles steht an dieser Stelle
+  das Lenkrad für „fährt“.
+
+![Ein Termin mit zwei Verantwortlichen](shot:verantwortlich)
 
 ## Warnungen
 

@@ -161,6 +161,9 @@ export async function listItems(dayIds: number[], q: Executor = db): Promise<Sch
 		sortOrder: item.sortOrder,
 		personIds: assignments.filter((a) => a.itemId === item.id).map((a) => a.personId),
 		driverIds: assignments.filter((a) => a.itemId === item.id && a.driver).map((a) => a.personId),
+		responsibleIds: isShuttle(item)
+			? []
+			: assignments.filter((a) => a.itemId === item.id && a.responsible).map((a) => a.personId),
 		departedAt: item.departedAt,
 		arrivedAt: item.arrivedAt,
 		delayMinutes: item.delayMinutes,
@@ -227,7 +230,7 @@ export async function createItem(
 	return row.id;
 }
 
-export type ItemPeople = { id: number; driver?: boolean | null }[];
+export type ItemPeople = { id: number; driver?: boolean | null; responsible?: boolean | null }[];
 
 // Genau diese Personen einteilen. Wer schon dabei ist, behält den Status („nicht mitgefahren“ usw.).
 async function setItemPeople(itemId: number, persons: ItemPeople, tx: Executor): Promise<void> {
@@ -240,7 +243,14 @@ async function setItemPeople(itemId: number, persons: ItemPeople, tx: Executor):
 			)
 		)
 	);
-	for (const p of persons) await setAssignment(itemId, p.id, true, Boolean(p.driver), tx);
+	for (const p of persons)
+		await setAssignment(
+			itemId,
+			p.id,
+			true,
+			{ driver: Boolean(p.driver), responsible: Boolean(p.responsible) },
+			tx
+		);
 }
 
 export async function touchItem(id: number, by: string | null, q: Executor = db): Promise<void> {
@@ -290,7 +300,11 @@ export async function updateItem(
 		if (!row) error(404, 'Programmpunkt nicht gefunden.');
 		if (opts.base) {
 			const assigned = await tx
-				.select({ id: scheduleAssignments.personId, driver: scheduleAssignments.driver })
+				.select({
+					id: scheduleAssignments.personId,
+					driver: scheduleAssignments.driver,
+					responsible: scheduleAssignments.responsible
+				})
 				.from(scheduleAssignments)
 				.where(eq(scheduleAssignments.itemId, id));
 			const {
@@ -395,21 +409,22 @@ export async function deleteItem(
 	});
 }
 
-// driver weggelassen: bestehende Markierung bleibt (bzw. neu: keine Fahrer*in).
+// Weggelassene Markierung bleibt, wie sie ist (bzw. neu: keine).
 export async function setAssignment(
 	itemId: number,
 	personId: number,
 	assigned: boolean,
-	driver?: boolean | null,
+	flags: { driver?: boolean | null; responsible?: boolean | null } = {},
 	q: Executor = db
 ): Promise<void> {
-	if (assigned && driver != null)
+	const set = Object.fromEntries(Object.entries(flags).filter(([, v]) => v != null));
+	if (assigned && Object.keys(set).length)
 		await q
 			.insert(scheduleAssignments)
-			.values({ itemId, personId, driver })
+			.values({ itemId, personId, ...set })
 			.onConflictDoUpdate({
 				target: [scheduleAssignments.itemId, scheduleAssignments.personId],
-				set: { driver }
+				set
 			});
 	else if (assigned)
 		await q.insert(scheduleAssignments).values({ itemId, personId }).onConflictDoNothing();
@@ -443,9 +458,11 @@ function formatMessageBody(items: ScheduleItem[], people: Person[], personId: nu
 					.filter(Boolean)
 					.join(', ')
 			: '';
+		const lead = responsibleNames(item, peopleById);
 		return [
 			[time && `*${time}*`, title].filter(Boolean).join('  '),
 			item.locationLabel && `      📍 ${item.locationLabel}`,
+			lead && `      👑 Verantwortlich: ${lead}`,
 			team && `      👥 ${team}`
 		]
 			.filter(Boolean)
@@ -453,14 +470,24 @@ function formatMessageBody(items: ScheduleItem[], people: Person[], personId: nu
 	});
 	const first = items.find((i) => i.time && !i.info);
 	const driving = items.filter((i) => isShuttle(i) && i.driverIds.includes(personId)).length;
+	const leading = items.filter((i) => i.responsibleIds.includes(personId)).length;
 	const summary = [
 		first && `Erster Termin ${first.time}`,
-		driving && `${driving} ${driving === 1 ? 'Fahrt' : 'Fahrten'} am Steuer`
+		driving && `${driving} ${driving === 1 ? 'Fahrt' : 'Fahrten'} am Steuer`,
+		leading && `${leading}× verantwortlich`
 	]
 		.filter(Boolean)
 		.join(' · ');
 	return [summary && `${summary}\n`, ...blocks].filter(Boolean).join('\n');
 }
+
+// Alle Verantwortlichen, auch man selbst: so weiß jede*r, wen sie fragen kann.
+const responsibleNames = (item: ScheduleItem, nameOf: Map<number, string>) =>
+	item.responsibleIds
+		.map((id) => nameOf.get(id) ?? '')
+		.filter(Boolean)
+		.sort((a, b) => a.localeCompare(b, 'de'))
+		.join(', ');
 
 function formatDateDE(iso: string): string {
 	const [y, m, d] = iso.split('-');
@@ -485,7 +512,8 @@ const planRows = (
 						.map((id) => nameOf.get(id))
 						.filter(Boolean)
 						.join(', ')
-				: ''
+				: '',
+		responsible: responsibleNames(i, nameOf)
 	}));
 
 // Nach erfolgreichem Versand: was die Person jetzt kennt.
@@ -633,7 +661,10 @@ export async function getPersonalSchedule(
 			...(i.teamInfo && {
 				team: names(i.personIds.filter((id) => id !== personId && !i.missedIds.includes(id)))
 			}),
-			...(isShuttle(i) && { drivers: names(i.driverIds.filter((id) => !i.missedIds.includes(id))) })
+			...(isShuttle(i) && {
+				drivers: names(i.driverIds.filter((id) => !i.missedIds.includes(id)))
+			}),
+			...(i.responsibleIds.length > 0 && { responsible: names(i.responsibleIds) })
 		}));
 	return days
 		.map((day) => ({ day, items: items.filter((i) => i.dayId === day.id) }))

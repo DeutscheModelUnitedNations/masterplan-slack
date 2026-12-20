@@ -55,6 +55,7 @@
 			id,
 			name,
 			driver: false,
+			lead: false,
 			noDriving: false,
 			presence: 'here' as Availability
 		})) ??
@@ -65,12 +66,22 @@
 						id,
 						name: p?.name ?? '',
 						driver: item.driverIds.includes(id),
+						lead: item.responsibleIds.includes(id),
 						noDriving: !!p?.noDriving,
 						presence: availability(p?.presences, date, item.time, item.endTime)
 					};
 				})
 				.filter((p) => p.name)
-				.sort((a, b) => Number(b.driver) - Number(a.driver) || a.name.localeCompare(b.name, 'de'))
+				.sort(
+					(a, b) =>
+						Number(b.driver || b.lead) - Number(a.driver || a.lead) ||
+						a.name.localeCompare(b.name, 'de')
+				)
+	);
+	// Mein Plan bringt die Namen mit, sonst aus der Personenliste
+	const leads = $derived(
+		item.responsible ??
+			item.responsibleIds.map((id) => people.find((p) => p.id === id)?.name).filter(Boolean)
 	);
 </script>
 
@@ -83,6 +94,15 @@
 	{/if}
 
 	{@render shuttle?.(item)}
+
+	{#if leads.length}
+		<section class="flex flex-col gap-1">
+			<h3 class="text-sm font-bold">
+				<i class="fa-solid fa-crown text-primary mr-1" aria-hidden="true"></i>Verantwortlich
+			</h3>
+			<p>{leads.join(', ')}</p>
+		</section>
+	{/if}
 
 	{#if shuttle ? to : (item.locationLabel ?? item.location)}
 		<section class="flex flex-col gap-2">
@@ -133,6 +153,10 @@
 								class="fa-solid fa-steering-wheel mr-1 {p.noDriving ? 'text-error' : ''}"
 								title={p.noDriving ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'}
 								aria-label={p.noDriving ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'}
+							></i>{:else if p.lead}<i
+								class="fa-solid fa-crown mr-1"
+								title="Verantwortlich"
+								aria-label="Verantwortlich"
 
 							></i>{/if}{p.name}{#if p.presence === 'away'}{' '}(abwesend){:else if p.presence === 'partly'}<i
 								class="fa-solid fa-clock text-caution ml-1"

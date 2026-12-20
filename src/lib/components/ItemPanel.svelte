@@ -202,6 +202,7 @@
 		itemVehicleId = id;
 	}
 	let itemDriverIds = $state<Set<number>>(new Set(start?.driverIds ?? []));
+	let itemLeadIds = $state<Set<number>>(new Set(start?.responsibleIds ?? []));
 	let itemTeamInfo = $state(start?.teamInfo ?? false);
 	let itemInfo = $state(start?.info ?? false);
 	let itemPersonIds = $state<Set<number>>(new Set(start?.personIds ?? []));
@@ -227,6 +228,7 @@
 		if (next.has(id)) {
 			next.delete(id);
 			toggleDriver(id, false);
+			toggleLead(id, false);
 		} else next.add(id);
 		itemPersonIds = next;
 	}
@@ -237,6 +239,15 @@
 		for (const id of ids) on ? next.add(id) : next.delete(id);
 		itemPersonIds = next;
 		itemDriverIds = new Set([...itemDriverIds].filter((id) => next.has(id)));
+		itemLeadIds = new Set([...itemLeadIds].filter((id) => next.has(id)));
+	}
+
+	function toggleLead(id: number, on = !itemLeadIds.has(id)) {
+		const next = new Set(itemLeadIds);
+		if (on) next.add(id);
+		else next.delete(id);
+		itemLeadIds = next;
+		if (on && !itemPersonIds.has(id)) itemPersonIds = new Set([...itemPersonIds, id]);
 	}
 
 	function toggleDriver(id: number, on = !itemDriverIds.has(id)) {
@@ -299,6 +310,7 @@
 			: []
 	);
 	const driverCount = $derived([...itemDriverIds].filter((id) => itemPersonIds.has(id)).length);
+	const leadCount = $derived([...itemLeadIds].filter((id) => itemPersonIds.has(id)).length);
 
 	// Ohne eigene Koordinate die des Eltern-Orts (Plenarsaal -> Landtag).
 	let selectedCoords = $derived(
@@ -366,7 +378,11 @@
 		vehicleId: itemShuttle ? itemVehicleId : null,
 		teamInfo: itemTeamInfo,
 		info: !itemShuttle && itemInfo,
-		people: [...itemPersonIds].map((id) => ({ id, driver: itemShuttle && itemDriverIds.has(id) }))
+		people: [...itemPersonIds].map((id) => ({
+			id,
+			driver: itemShuttle && itemDriverIds.has(id),
+			responsible: !itemShuttle && itemLeadIds.has(id)
+		}))
 	});
 
 	// Ungespeichert? Verglichen wird mit dem Stand beim Öffnen (bzw. nach „Deren Stand laden“).
@@ -395,6 +411,7 @@
 		itemInfo = s.info;
 		itemPersonIds = new Set(s.people.map((p) => p.id));
 		itemDriverIds = new Set(s.people.filter((p) => p.driver).map((p) => p.id));
+		itemLeadIds = new Set(s.people.filter((p) => p.responsible).map((p) => p.id));
 	}
 
 	// split: nach dem Speichern direkt aufteilen (auch bei einem neuen Punkt); der Stand für SplitTrip
@@ -901,7 +918,9 @@
 				{availabilityOf}
 				summary={itemShuttle
 					? `${driverCount} am Steuer, ${itemPersonIds.size - driverCount} Mitfahrende${vehicle ? `, ${itemPersonIds.size} von ${vehicle.seats} Plätzen` : ''}`
-					: undefined}
+					: leadCount
+						? `${leadCount} verantwortlich, ${itemPersonIds.size} eingeteilt`
+						: undefined}
 			>
 				{#snippet extra(p)}
 					{@const clash = overlapping.get(p.id)}
@@ -945,6 +964,19 @@
 							onclick={() => toggleDriver(p.id)}
 						>
 							<i class="fa-solid fa-steering-wheel" aria-hidden="true"></i>
+						</button>
+					{:else}
+						<button
+							type="button"
+							class="btn btn-sm btn-square {itemLeadIds.has(p.id)
+								? 'btn-primary'
+								: 'btn-ghost opacity-50'}"
+							title="Verantwortlich"
+							aria-label="{p.name} ist verantwortlich"
+							aria-pressed={itemLeadIds.has(p.id)}
+							onclick={() => toggleLead(p.id)}
+						>
+							<i class="fa-solid fa-crown" aria-hidden="true"></i>
 						</button>
 					{/if}
 				{/snippet}

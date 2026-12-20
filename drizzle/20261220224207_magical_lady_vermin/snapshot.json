@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "5af10449-606b-455e-8c26-bfc3d4e651c1",
+  "prevIds": [
+    "47c6e36b-110e-4afd-b3be-6db63ca75b52"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "schedule_assignments",
+        "responsible"
+      ],
+      "writes": [
+        "s|col|public.schedule_assignments.responsible",
+        "n|col|public.schedule_assignments.responsible",
+        "e|col|public.schedule_assignments.responsible"
+      ],
+      "reads": [
+        "n|tbl|public.schedule_assignments",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "schedule_assignments",
+        "name": "responsible",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

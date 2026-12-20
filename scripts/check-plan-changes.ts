@@ -46,14 +46,33 @@ assert.ok(
 	)
 );
 
-assert.deepEqual(parsePlan(JSON.stringify(plan)), plan);
+assert.ok(
+	planChanges([row(1)], [row(1, { responsible: 'Alma Ahorn, Bruno Birke' })]).includes(
+		'Verantwortlich: Alma Ahorn, Bruno Birke statt –'
+	),
+	'neue Verantwortliche sind eine Änderung'
+);
+// Stände von vor „Verantwortlich“ haben das Feld nicht: keine Änderung, solange niemand verantwortlich ist.
+assert.equal(
+	planChanges(
+		plan,
+		plan.map((r) => ({ ...r, responsible: '' }))
+	),
+	''
+);
+
+assert.deepEqual(
+	parsePlan(JSON.stringify(plan)),
+	plan.map((r) => ({ ...r, responsible: '' }))
+);
 for (const bad of [
 	'',
 	'{}',
 	'[1]',
 	'[null]',
 	'[{"id":1}]',
-	JSON.stringify([{ ...row(1), time: 5 }])
+	JSON.stringify([{ ...row(1), time: 5 }]),
+	JSON.stringify([{ ...row(1), responsible: 5 }])
 ])
 	assert.equal(parsePlan(bad), null, bad);
 console.log('plan-changes ok');

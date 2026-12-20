@@ -126,7 +126,11 @@ async function fill(admin: Session, e: number) {
 
 	const everyone = ids.map((id) => ({ id }));
 	const arrivals = new Set(ids.slice(12, 18));
-	const item = (day: number, fields: string, people: { id: number; driver?: boolean }[]) =>
+	const item = (
+		day: number,
+		fields: string,
+		people: { id: number; driver?: boolean; responsible?: boolean }[]
+	) =>
 		must(
 			admin,
 			`mutation($d: [Int!]!, $p: [ItemPerson!]) { createItem(dayIds: $d, people: $p, ${fields}) }`,
@@ -159,12 +163,12 @@ async function fill(admin: Session, e: number) {
 		await item(
 			day.id,
 			`title: "Plenum", time: "09:15", endTime: "12:30", locationId: ${plenary}`,
-			ids.slice(0, 12).map((id) => ({ id }))
+			ids.slice(0, 12).map((id, n) => ({ id, responsible: n < 2 }))
 		);
 		await item(
 			day.id,
 			`title: "Pressearbeit", time: "13:30", timeNote: "nach dem Mittagessen", locationId: ${roomB}, teamInfo: true`,
-			ids.slice(4, 8).map((id) => ({ id }))
+			ids.slice(4, 8).map((id, n) => ({ id, responsible: n === 0 }))
 		);
 		if (i === 0) {
 			await item(

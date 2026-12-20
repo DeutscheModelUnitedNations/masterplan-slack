@@ -50,6 +50,17 @@ const SHOTS: Shot[] = [
 		height: 1200
 	},
 	{
+		id: 'verantwortlich',
+		view: 'ablauf',
+		steps: (page) =>
+			main(page)
+				.getByRole('button', { name: /Plenum/ })
+				.first()
+				.click(),
+		clip: '.side-panel',
+		height: 1100
+	},
+	{
 		// Nur die Vorschau: aufgeteilt wird erst mit „In … Fahrten aufteilen“
 		id: 'fahrt-aufteilen',
 		view: 'ablauf',
