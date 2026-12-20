@@ -123,6 +123,14 @@ shows `static/handbuch/{light,dark}/<id>.jpg`, made by `bun run docs:screenshots
 `check:handbuch` (in `check:quick`) fails on missing pages, links or shots. A feature change updates
 its handbook page; a UI change re-runs the screenshots.
 
+**Before committing a change to anything visible** (a component in `src/lib/components/`, a route, a
+label, a placeholder, or an API field the UI shows): find the shots that show it in the shot list
+of `scripts/docs-screenshots.ts` (by `view`, and `steps` for panels and dialogs) and re-take only
+those: `bun run check:all --keep` in the background, then `bun run docs:screenshots <id> …`, stop the
+environment with SIGINT (Ctrl+C) so it cleans up. Look at the new images before committing them (demo
+names only), and commit them with the change. Nothing checks this automatically: CI only notices
+missing images, not outdated ones.
+
 **Theme:** `src/app.css` loads DMUN daisyUI themes from
 `@deutschemodelunitednations/corporate-identity` and swaps `--color-accent` per
 `data-project` on `<html>`.
