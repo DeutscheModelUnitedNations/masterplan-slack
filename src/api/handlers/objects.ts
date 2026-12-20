@@ -2,6 +2,18 @@
 // Die Regeln dazu stehen in src/api/rules.ts.
 import '$api/rules';
 import { object, query } from '$api/rumble';
+import { editionAliases } from '$api/mcp/alias';
+import { mcpEnabled } from '$api/mcp/oauth';
+import type { Alias } from '$api/mcp/redact';
+
+// Je Anfrage einmal pro Jahrgang ausgerechnet.
+const aliasCache = new WeakMap<object, Map<number, Promise<Alias>>>();
+function aliasOf(ctx: object, editionId: number) {
+	let m = aliasCache.get(ctx);
+	if (!m) aliasCache.set(ctx, (m = new Map()));
+	if (!m.has(editionId)) m.set(editionId, editionAliases(editionId));
+	return m.get(editionId)!;
+}
 
 type WithEdition = { edition: { project: string; year: number } };
 
@@ -25,7 +37,22 @@ export const EventRef = object({
 export const DayRef = object({ table: 'scheduleDays' });
 export const ItemRef = object({ table: 'scheduleItems' });
 export const AssignmentRef = object({ table: 'scheduleAssignments' });
-export const PersonRef = object({ table: 'people' });
+export const PersonRef = object({
+	table: 'people',
+	// Wie KI-Assistenten die Person sehen (redact.ts): nur bei MCP an und nur für wen im Jahrgang
+	// „KI-Assistent: nutzen“ hat, sonst null.
+	adjust: (t) => ({
+		alias: t.string({
+			nullable: true,
+			resolve: async (p, _args, ctx) => {
+				const reach = ctx.reach('ai.use');
+				if (!mcpEnabled() || (reach !== 'all' && !reach.editions.includes(p.editionId)))
+					return null;
+				return (await aliasOf(ctx, p.editionId))(p.name);
+			}
+		})
+	})
+});
 export const LocationRef = object({ table: 'locations' });
 export const GroupRef = object({ table: 'groups' });
 export const GroupMemberRef = object({ table: 'groupMembers' });

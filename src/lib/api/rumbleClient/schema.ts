@@ -6700,6 +6700,15 @@ export const schema = {
         "name": "People",
         "fields": [
           {
+            "name": "alias",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
             "name": "assignments",
             "type": {
               "kind": "NON_NULL",

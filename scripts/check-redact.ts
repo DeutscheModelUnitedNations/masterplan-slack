@@ -4,16 +4,52 @@ import { buildSchema, parse, type OperationDefinitionNode } from 'graphql';
 import {
 	forbiddenFilter,
 	fragmentsOf,
-	maskName,
+	aliasesFor,
+	pseudonym,
 	REDACTED,
 	redactJson,
 	redactResult
 } from '../src/api/mcp/redact.ts';
 
-assert.equal(maskName('Anna Maria Müller'), 'Anna Maria M.');
-assert.equal(maskName('  Ole   Østergaard '), 'Ole Ø.');
-assert.equal(maskName('Anna'), 'Anna');
-assert.equal(maskName('anna müller'), 'anna M.');
+const KEY = 'check-key';
+const P = aliasesFor([], KEY);
+assert.match(pseudonym('Anna Maria Müller', KEY), /^A\S+ M\S+$/, 'Initialen bleiben');
+assert.match(pseudonym('Ömer Özdemir', KEY), /^O\S+ O\S+$/, 'Umlaute zählen als Grundbuchstabe');
+assert.match(pseudonym('Xaver Xu', KEY), /^Xerus \S+$/, 'fehlende Pflanze: irgendeine');
+assert.equal(pseudonym('  anna   maria MÜLLER ', KEY), pseudonym('Anna Maria Müller', KEY));
+assert.equal(pseudonym('  ', KEY), '');
+// Zwei verschiedene Namen mit gleichem Pseudonym: der zuerst angelegte behält es.
+const names = Array.from({ length: 400 }, (_, i) => `Anna Test${i} Müller`);
+const base = new Map<string, string>();
+const [a, b] = names.flatMap((n) => {
+	const p = pseudonym(n, KEY);
+	if (base.has(p)) return [base.get(p)!, n];
+	base.set(p, n);
+	return [];
+});
+const ab = aliasesFor([a, b, a], KEY);
+assert.equal(ab(a), pseudonym(a, KEY));
+assert.equal(ab(b), `${pseudonym(a, KEY)} 2`);
+assert.equal(aliasesFor([b, a], KEY)(a), `${pseudonym(a, KEY)} 2`, 'Reihenfolge = id');
+
+// Namen in freiem Text
+const team = aliasesFor(['Bruno Birke', 'Anna-Lena von Berg', 'Anna Müller', 'Max Muster'], KEY);
+assert.equal(
+	team.text('Abholung Bruno am Bahnhof, dann bruno  birke und Birkes Koffer'),
+	`Abholung ${team('Bruno Birke')} am Bahnhof, dann ${team('Bruno Birke')} und Birkes Koffer`,
+	'Vorname, ganzer Name (Groß/klein, Leerzeichen), kein Treffer mitten im Wort'
+);
+assert.equal(
+	team.text('Anna holt Lena ab'),
+	`[Name] holt ${team('Anna-Lena von Berg')} ab`,
+	'mehrdeutig'
+);
+assert.equal(
+	team.text('Fahrt von Max zum Bus'),
+	`Fahrt von ${team('Max Muster')} zum Bus`,
+	'von bleibt'
+);
+assert.equal(aliasesFor([], KEY).text('Abholung Bruno'), 'Abholung Bruno');
 
 const schema = buildSchema(`
 	scalar JSON
@@ -26,7 +62,7 @@ const run = (source: string, data: Record<string, unknown>) => {
 	const op = doc.definitions.find(
 		(d) => d.kind === 'OperationDefinition'
 	) as OperationDefinitionNode;
-	return redactResult(schema, op, fragmentsOf(doc), data);
+	return redactResult(schema, op, fragmentsOf(doc), data, P);
 };
 
 const r = run(
@@ -51,9 +87,16 @@ assert.deepEqual(
 	r,
 	{
 		p: [
-			{ id: 1, name: 'Anna Maria M.', mail: REDACTED, presences: { 3: [{ from: 'a', to: 'b' }] } }
+			{
+				id: 1,
+				name: P('Anna Maria Müller'),
+				mail: REDACTED,
+				presences: { 3: [{ from: 'a', to: 'b' }] }
+			}
 		],
-		items: [{ title: 'Abholung', departedBy: REDACTED, people: [{ name: 'Ben B.', email: null }] }],
+		items: [
+			{ title: 'Abholung', departedBy: REDACTED, people: [{ name: P('Ben Bauer'), email: null }] }
+		],
 		globalAdmins: [REDACTED],
 		secret: REDACTED
 	},
@@ -82,18 +125,22 @@ const lage = run(`{ lagebild shuttlePeople }`, {
 	shuttlePeople: [{ id: 5, name: 'Anna Müller', busy: null }]
 }) as any;
 const w = lage.lagebild.warnings[0];
-assert.equal(w.text, 'Anna M.: abwesend bei „X“.', 'Warnungstext aus gekürzten Teilen');
-assert.equal(w.parts[0].text, 'Anna M.');
+assert.equal(w.text, `${P('Anna Müller')}: abwesend bei „X“.`, 'Warnungstext aus den Teilen');
+assert.equal(w.parts[0].text, P('Anna Müller'));
 assert.equal(w.parts[2].text, '„X“', 'Teile ohne Person bleiben');
 assert.equal(w.key, 'absent:5:9');
 assert.equal(lage.lagebild.shuttles[0].departedBy, REDACTED);
 assert.deepEqual(
 	[lage.lagebild.shuttles[0].team, lage.lagebild.shuttles[0].drivers],
-	[['Ben B.'], ['Cem C.']]
+	[[P('Ben Bauer')], [P('Cem Celik')]]
 );
-assert.equal(lage.shuttlePeople[0].name, 'Anna M.');
+assert.equal(lage.shuttlePeople[0].name, P('Anna Müller'));
+assert.equal(JSON.stringify(lage).includes('Anna'), false, 'auch kein Vorname');
 assert.equal(JSON.stringify(lage).includes('Müller'), false);
-assert.equal(JSON.stringify(redactJson({ email: 'x@y.de' })), JSON.stringify({ email: REDACTED }));
+assert.equal(
+	JSON.stringify(redactJson({ email: 'x@y.de' }, P)),
+	JSON.stringify({ email: REDACTED })
+);
 
 const filter = (source: string, variables = {}) => {
 	const doc = parse(source);

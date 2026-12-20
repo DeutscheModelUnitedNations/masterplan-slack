@@ -59,7 +59,10 @@
 		return people.filter(
 			(p) =>
 				(!onlyMissing || !p.email) &&
-				(!q || p.name.toLowerCase().includes(q) || p.email?.includes(q))
+				(!q ||
+					p.name.toLowerCase().includes(q) ||
+					p.email?.includes(q) ||
+					p.alias?.toLowerCase().includes(q))
 		);
 	});
 	const groupsOf = (id: number) =>
@@ -321,7 +324,7 @@
 				<i class="fa-solid fa-magnifying-glass opacity-50" aria-hidden="true"></i>
 				<input
 					type="search"
-					placeholder="Name oder E-Mail"
+					placeholder="Name, E-Mail oder KI-Name"
 					aria-label="Personen suchen"
 					bind:value={query}
 				/>
@@ -400,6 +403,11 @@
 					data-autofocus
 					onkeydown={(e) => e.key === 'Enter' && save()}
 				/>
+				{#if form.person?.alias}
+					<span class="text-base-content/70 text-sm">
+						Für KI-Assistenten: <span class="font-medium">{form.person.alias}</span>
+					</span>
+				{/if}
 			</label>
 			<div class="flex flex-col gap-1">
 				<label class="flex flex-col gap-1">

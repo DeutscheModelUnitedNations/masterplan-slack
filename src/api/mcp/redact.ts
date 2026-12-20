@@ -1,9 +1,11 @@
 // Was ein KI-Assistent von einem GraphQL-Ergebnis sieht. Grundsatz: Text- und JSON-Felder sind
 // geschwärzt, außer sie stehen hier als sichtbar (fail-closed - ein neues Feld verrät nichts, bis es
-// eingetragen ist). Namen von Personen kommen gekürzt: alles außer dem letzten Wort, das nur als
-// Anfangsbuchstabe ("Anna Maria Müller" → "Anna Maria M."). Zahlen, Wahrheitswerte, Datumsangaben
-// und Enums sind sichtbar.
+// eingetragen ist). Namen von Personen kommen als Pseudonym ("Amsel Mangold", gleiche Anfangsbuchstaben):
+// aus dem Namen mit MCP_SECRET, also überall gleich (Personenliste, Team-Listen, Warnungen), aber
+// ohne den Schlüssel nicht umkehrbar. Namen in sichtbarem Text (Titel, Notizen) werden ebenso ersetzt. In der App findet die Personensuche eine Person über ihr Pseudonym.
+// Zahlen, Wahrheitswerte, Datumsangaben und Enums sind sichtbar.
 // Ohne Server-Importe, damit scripts/check-redact.ts es direkt prüfen kann.
+import { createHmac } from 'node:crypto';
 import {
 	getNamedType,
 	isObjectType,
@@ -41,6 +43,7 @@ const FIELDS: Record<string, FieldClass> = {
 	'MessageEntry.personName': 'name',
 	'MessageEntry.nameSlack': 'name',
 	'Mutedwarnings.key': 'visible',
+	'People.alias': 'visible',
 	'People.name': 'name',
 	'People.presences': 'json',
 	'Roles.name': 'visible',
@@ -58,7 +61,6 @@ const FIELDS: Record<string, FieldClass> = {
 	'Vehicles.availableFrom': 'visible',
 	'Vehicles.availableUntil': 'visible',
 	'Vehicles.name': 'visible',
-	'Vehicles.plate': 'visible',
 	'Query.drivingRoute': 'json',
 	'Query.lagebild': 'json',
 	'Query.shuttlePeople': 'json',
@@ -74,12 +76,159 @@ export function classify(typeName: string, fieldName: string, scalarName: string
 	);
 }
 
-/** "Anna Maria Müller" → "Anna Maria M."; ein einzelnes Wort bleibt. */
-export function maskName(name: string): string {
-	const words = name.trim().split(/\s+/).filter(Boolean);
-	if (words.length < 2) return words.join(' ');
-	const last = words.pop()!;
-	return `${words.join(' ')} ${[...last][0].toUpperCase()}.`;
+// Tier zum Anfangsbuchstaben des Vornamens, Pflanze zu dem des Nachnamens: erkennbar erfunden und
+// ohne Geschlecht. Fehlt ein Buchstabe (X-Pflanze, Sonderzeichen), kommt ein Wort aus allen.
+const ANIMALS: Record<string, string[]> = {
+	A: ['Adler', 'Amsel', 'Ameise', 'Alpaka', 'Auerhahn', 'Axolotl', 'Antilope', 'Aal'],
+	B: ['Biber', 'Bär', 'Bussard', 'Biene', 'Bison', 'Buntspecht', 'Barsch', 'Bergziege'],
+	C: ['Chamäleon', 'Chinchilla', 'Capybara', 'Cobra'],
+	D: ['Dachs', 'Delfin', 'Dohle', 'Dromedar', 'Drossel', 'Dingo'],
+	E: ['Eule', 'Elch', 'Esel', 'Eisvogel', 'Eichhörnchen', 'Ente', 'Emu', 'Erdmännchen'],
+	F: ['Fuchs', 'Falke', 'Fink', 'Flamingo', 'Frosch', 'Fischotter'],
+	G: ['Gämse', 'Gans', 'Gecko', 'Giraffe', 'Gorilla', 'Grille', 'Gnu'],
+	H: ['Hase', 'Hirsch', 'Habicht', 'Hamster', 'Hummel', 'Hering', 'Hai'],
+	I: ['Igel', 'Iltis', 'Ibis', 'Impala'],
+	J: ['Jaguar', 'Junikäfer', 'Jaguarundi'],
+	K: ['Kranich', 'Koala', 'Kauz', 'Kiebitz', 'Krake', 'Kolibri', 'Kaninchen', 'Kormoran'],
+	L: ['Luchs', 'Lerche', 'Lama', 'Libelle', 'Leopard', 'Lachs', 'Lemming'],
+	M: ['Marder', 'Möwe', 'Maulwurf', 'Murmeltier', 'Meise', 'Mammut', 'Marienkäfer', 'Molch'],
+	N: ['Nashorn', 'Nerz', 'Nachtigall', 'Nandu', 'Narwal', 'Nilpferd'],
+	O: ['Otter', 'Okapi', 'Orca', 'Ozelot', 'Oryx', 'Opossum'],
+	P: ['Pinguin', 'Panda', 'Pelikan', 'Puma', 'Pfau', 'Papagei', 'Pirol'],
+	Q: ['Qualle', 'Quokka', 'Quetzal'],
+	R: ['Rabe', 'Reh', 'Rotkehlchen', 'Robbe', 'Rentier', 'Reiher', 'Rochen'],
+	S: ['Specht', 'Star', 'Seepferdchen', 'Schwan', 'Siebenschläfer', 'Storch', 'Steinbock'],
+	T: ['Taube', 'Tiger', 'Tukan', 'Tapir', 'Turmfalke', 'Tintenfisch'],
+	U: ['Uhu', 'Unke'],
+	V: ['Vielfraß', 'Vogelspinne', 'Vikunja'],
+	W: ['Wal', 'Wiesel', 'Waschbär', 'Wolf', 'Wachtel', 'Wombat', 'Waran'],
+	X: ['Xerus'],
+	Y: ['Yak'],
+	Z: ['Zebra', 'Zaunkönig', 'Zeisig', 'Ziesel', 'Zander']
+};
+const PLANTS: Record<string, string[]> = {
+	A: ['Ahorn', 'Akelei', 'Aster', 'Apfel', 'Alpenrose', 'Anis', 'Arnika', 'Aloe'],
+	B: ['Birke', 'Buche', 'Bambus', 'Basilikum', 'Brombeere', 'Begonie', 'Brennnessel'],
+	C: ['Chili', 'Christrose', 'Clematis', 'Chicorée', 'Cosmea'],
+	D: ['Distel', 'Dahlie', 'Dill', 'Dattel', 'Drachenbaum'],
+	E: ['Eiche', 'Efeu', 'Erle', 'Esche', 'Eibe', 'Enzian', 'Erdbeere', 'Edelweiß'],
+	F: ['Farn', 'Fichte', 'Flieder', 'Feige', 'Fenchel', 'Fingerhut'],
+	G: ['Ginster', 'Ginkgo', 'Gerbera', 'Gurke', 'Geranie', 'Ginseng'],
+	H: ['Hasel', 'Holunder', 'Heide', 'Hortensie', 'Hopfen', 'Hibiskus', 'Himbeere'],
+	I: ['Iris', 'Ingwer', 'Ilex', 'Immergrün'],
+	J: ['Jasmin', 'Johannisbeere', 'Judasbaum', 'Jojoba'],
+	K: ['Kastanie', 'Kiefer', 'Klee', 'Kamille', 'Krokus', 'Kürbis', 'Kaktus', 'Kirsche'],
+	L: ['Linde', 'Lärche', 'Lavendel', 'Lilie', 'Lupine', 'Lorbeer', 'Löwenzahn'],
+	M: ['Mohn', 'Minze', 'Magnolie', 'Mangold', 'Mistel', 'Myrte', 'Majoran', 'Mais'],
+	N: ['Nelke', 'Narzisse', 'Nektarine', 'Nachtkerze'],
+	O: ['Olive', 'Orchidee', 'Oleander', 'Oregano', 'Orange'],
+	P: ['Pappel', 'Petersilie', 'Pfingstrose', 'Primel', 'Pinie', 'Paprika', 'Pflaume'],
+	Q: ['Quitte', 'Quecke', 'Quendel'],
+	R: ['Rose', 'Rosmarin', 'Rhabarber', 'Rittersporn', 'Raps'],
+	S: ['Salbei', 'Sonnenblume', 'Schilf', 'Seerose', 'Spargel', 'Stechpalme', 'Sanddorn'],
+	T: ['Tanne', 'Tulpe', 'Thymian', 'Tomate', 'Trollblume'],
+	U: ['Ulme', 'Usambaraveilchen'],
+	V: ['Veilchen', 'Vergissmeinnicht', 'Vanille', 'Vogelbeere'],
+	W: ['Weide', 'Walnuss', 'Wacholder', 'Wicke', 'Waldmeister', 'Weinrebe'],
+	Y: ['Yucca', 'Ysop'],
+	Z: ['Zeder', 'Zypresse', 'Zitrone', 'Zucchini', 'Zimt', 'Zinnie']
+};
+
+const normName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+// "Ö" → "O", "ß"/Ziffern → keiner
+const initial = (word: string) => word.normalize('NFD')[0]?.toUpperCase() ?? '';
+const pick = (lists: Record<string, string[]>, letter: string, n: number) => {
+	const list = lists[letter] ?? Object.values(lists).flat();
+	return list[n % list.length];
+};
+
+/**
+ * "Anna Maria Müller" → "Amsel Mangold": Tier zum ersten, Pflanze zum letzten Wort, ausgewählt per
+ * HMAC des Namens (ohne den Schlüssel nicht umkehrbar). Eindeutig macht es erst aliasesFor().
+ */
+export function pseudonym(name: string, key: string): string {
+	const norm = normName(name);
+	if (!norm) return '';
+	const words = norm.split(' ');
+	const hash = createHmac('sha256', key).update(norm).digest();
+	return `${pick(ANIMALS, initial(words[0]), hash.readUInt16BE(0))} ${pick(PLANTS, initial(words.at(-1)!), hash.readUInt16BE(2))}`;
+}
+
+/** Name → Pseudonym; `text` ersetzt bekannte Namen in freiem Text (Titel, Notizen). */
+export interface Alias {
+	(name: string): string;
+	text: (text: string) => string;
+}
+
+// Namensteile, die auch gewöhnliche Wörter sind ("Abholung von Gästen").
+const PARTICLES = new Set([
+	'von',
+	'vom',
+	'van',
+	'der',
+	'den',
+	'de',
+	'zu',
+	'zum',
+	'la',
+	'le',
+	'di',
+	'da',
+	'du',
+	'del',
+	'dos',
+	'ten',
+	'ter'
+]);
+// Ein einzelner Vor- oder Nachname, der zu mehreren Personen passt.
+export const AMBIGUOUS = '[Name]';
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Pseudonyme für die Namen eines Jahrgangs (nach id sortiert): Trifft ein Pseudonym einen zweiten
+ * Namen, bekommt der jüngere eine Nummer ("Amsel Mangold 2"). Gleiche Namen bleiben gleich (in
+ * Team-Listen stehen nur Namen). Namen außerhalb (Slack-Konten) bekommen die nächste freie Nummer.
+ */
+export function aliasesFor(names: string[], key: string): Alias {
+	const byName = new Map<string, string>();
+	const taken = new Map<string, number>();
+	const alias = ((name: string) => {
+		const norm = normName(name);
+		if (!norm) return '';
+		let out = byName.get(norm);
+		if (!out) {
+			const base = pseudonym(norm, key);
+			const n = (taken.get(base) ?? 0) + 1;
+			taken.set(base, n);
+			out = n === 1 ? base : `${base} ${n}`;
+			byName.set(norm, out);
+		}
+		return out;
+	}) as Alias;
+	names.forEach(alias);
+
+	// Freier Text: ganze Namen, dazu jeder einzelne Namensteil (auch die Hälften von "Anna-Lena")
+	// ab zwei Buchstaben; passt einer zu mehreren Personen, wird er zu [Name].
+	// ponytail: findet nur Namen aus dem Jahrgang, keine Fremden ("Frau Schmidt") und keine Spitznamen.
+	const parts = new Map<string, string>();
+	for (const norm of byName.keys()) {
+		for (const part of new Set(norm.split(/[\s-]+/).concat(norm.split(' '))))
+			if ([...part].length >= 2 && !PARTICLES.has(part))
+				parts.set(
+					part,
+					parts.has(part) && parts.get(part) !== byName.get(norm) ? AMBIGUOUS : byName.get(norm)!
+				);
+	}
+	for (const [norm, out] of byName) parts.set(norm, out);
+	const tokens = [...parts.keys()].sort((a, b) => b.length - a.length).map(escapeRe);
+	const re = tokens.length
+		? new RegExp(
+				`(?<![\\p{L}\\p{N}])(${tokens.map((t) => t.replace(/ /g, '\\s+')).join('|')})(?![\\p{L}\\p{N}])`,
+				'giu'
+			)
+		: null;
+	alias.text = (text) => (re ? text.replace(re, (m) => parts.get(normName(m)) ?? AMBIGUOUS) : text);
+	return alias;
 }
 
 // Namenslisten an Programmpunkten (Team-Info, Fahrer*innen)
@@ -91,30 +240,33 @@ const JSON_REDACT = new Set([
 	'arrivedBy',
 	'updatedBy',
 	'mutedBy',
-	'slackId'
+	'slackId',
+	'plate'
 ]);
 
 /**
  * Schwärzt ein JSON-Feld: Schlüssel aus JSON_REDACT; `name` und `text` an Objekten mit `personId`
- * bzw. `name` in Personenlisten (`maskNames`) werden gekürzt; ein `text` neben `parts` (Warnungen)
- * wird aus den gekürzten Teilen neu gebildet.
+ * bzw. `name` in Personenlisten (`maskNames`) werden zum Pseudonym; ein `text` neben `parts` (Warnungen)
+ * wird aus den Teilen neu gebildet.
  */
-export function redactJson(value: unknown, maskNames = false): unknown {
-	if (Array.isArray(value)) return value.map((v) => redactJson(v, maskNames));
+export function redactJson(value: unknown, alias: Alias, maskNames = false): unknown {
+	if (Array.isArray(value)) return value.map((v) => redactJson(v, alias, maskNames));
+	if (typeof value === 'string') return alias.text(value);
 	if (!value || typeof value !== 'object') return value;
 	const out: Record<string, unknown> = {};
 	const person = 'personId' in value || maskNames;
 	for (const [k, v] of Object.entries(value)) {
 		if (JSON_REDACT.has(k)) out[k] = v == null ? v : REDACTED;
 		else if (NAME_ARRAYS.has(k) && Array.isArray(v))
-			out[k] = v.map((n) => (typeof n === 'string' ? maskName(n) : n));
+			out[k] = v.map((n) => (typeof n === 'string' ? alias(n) : n));
 		else if (
 			person &&
 			(k === 'name' || (k === 'text' && !('parts' in value))) &&
 			typeof v === 'string'
 		)
-			out[k] = maskName(v);
-		else out[k] = redactJson(v, k === 'people' ? true : false);
+			out[k] = alias(v);
+		else if (typeof v === 'string') out[k] = alias.text(v);
+		else out[k] = redactJson(v, alias, k === 'people');
 	}
 	if (Array.isArray(out.parts) && typeof out.text === 'string')
 		out.text = (out.parts as unknown[])
@@ -126,18 +278,24 @@ export function redactJson(value: unknown, maskNames = false): unknown {
 // Personenlisten in JSON-Feldern, deren `name` ohne personId daneben steht.
 const NAME_LISTS = new Set(['Query.shuttlePeople']);
 
-function redactValue(cls: FieldClass, value: unknown, key: string): unknown {
+function redactValue(cls: FieldClass, value: unknown, key: string, alias: Alias): unknown {
 	if (value == null) return value;
-	if (cls === 'visible') return value;
+	// Sichtbarer Text kann trotzdem Namen enthalten ("Abholung Bruno"): die werden ersetzt.
+	if (cls === 'visible')
+		return typeof value === 'string'
+			? alias.text(value)
+			: Array.isArray(value)
+				? value.map((v) => (typeof v === 'string' ? alias.text(v) : v))
+				: value;
 	if (cls === 'redact')
 		return Array.isArray(value) ? value.map((v) => (v == null ? v : REDACTED)) : REDACTED;
 	if (cls === 'name')
 		return Array.isArray(value)
-			? value.map((v) => (typeof v === 'string' ? maskName(v) : v))
+			? value.map((v) => (typeof v === 'string' ? alias(v) : v))
 			: typeof value === 'string'
-				? maskName(value)
+				? alias(value)
 				: REDACTED;
-	return redactJson(value, NAME_LISTS.has(key));
+	return redactJson(value, alias, NAME_LISTS.has(key));
 }
 
 type Fragments = Record<string, FragmentDefinitionNode>;
@@ -158,7 +316,8 @@ function redactObject(
 	type: GraphQLObjectType,
 	set: SelectionSetNode,
 	data: Record<string, unknown>,
-	fragments: Fragments
+	fragments: Fragments,
+	alias: Alias
 ): Record<string, unknown> {
 	const out: Record<string, unknown> = { ...data };
 	for (const node of fieldsOf(set, fragments)) {
@@ -171,14 +330,22 @@ function redactObject(
 		if (isObjectType(named) && node.selectionSet) {
 			const sub = (v: unknown) =>
 				v && typeof v === 'object'
-					? redactObject(schema, named, node.selectionSet!, v as Record<string, unknown>, fragments)
+					? redactObject(
+							schema,
+							named,
+							node.selectionSet!,
+							v as Record<string, unknown>,
+							fragments,
+							alias
+						)
 					: v;
 			out[key] = Array.isArray(value) ? value.map(sub) : sub(value);
 		} else {
 			out[key] = redactValue(
 				classify(type.name, field.name, named.name),
 				value,
-				`${type.name}.${field.name}`
+				`${type.name}.${field.name}`,
+				alias
 			);
 		}
 	}
@@ -200,11 +367,12 @@ export function redactResult(
 	schema: GraphQLSchema,
 	operation: OperationDefinitionNode,
 	fragments: Fragments,
-	data: Record<string, unknown>
+	data: Record<string, unknown>,
+	alias: Alias
 ) {
 	const root =
 		operation.operation === 'mutation' ? schema.getMutationType() : schema.getQueryType();
-	return root ? redactObject(schema, root, operation.selectionSet, data, fragments) : {};
+	return root ? redactObject(schema, root, operation.selectionSet, data, fragments, alias) : {};
 }
 
 // Filtern/Sortieren nach diesen Feldern könnte Geschwärztes erraten lassen - auch bei Gruppen- oder
@@ -223,7 +391,8 @@ const UNFILTERABLE = new Set([
 	'nameSlack',
 	'messageHead',
 	'messageBody',
-	'plan'
+	'plan',
+	'plate'
 ]);
 
 function keysDeep(value: unknown, out: Set<string> = new Set()): Set<string> {

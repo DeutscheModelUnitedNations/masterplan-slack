@@ -95,6 +95,8 @@ export interface Person {
 	presences: Presence[];
 	// „Kann/Will nicht fahren“
 	noDriving: boolean;
+	// Wie KI-Assistenten die Person nennen („Person K7QM2“); null, wenn MCP aus ist
+	alias?: string | null;
 	// Bestätigtes Slack-Konto (siehe Schema), nur im genannten Workspace
 	slackId?: string | null;
 	slackWorkspace?: string | null;

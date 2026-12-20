@@ -58,7 +58,9 @@ export async function run(
 		envelop.schema,
 		operation,
 		fragments,
-		(result.data ?? {}) as Record<string, unknown>
+		(result.data ?? {}) as Record<string, unknown>,
+		// aboutEvent setzt es; ohne gibt es keine Namen zu sehen.
+		event.locals.mcpAlias ?? Object.assign(() => '[redacted]', { text: () => '[redacted]' })
 	);
 }
 
@@ -81,7 +83,7 @@ const typeString = (t: { toString(): string }) => t.toString();
 export function describe(schema: GraphQLSchema, typeName?: string) {
 	const mark = (type: string, field: string, scalar: string) => {
 		const c = classify(type, field, scalar);
-		return c === 'redact' ? ' [redacted]' : c === 'name' ? ' [name shortened]' : '';
+		return c === 'redact' ? ' [redacted]' : c === 'name' ? ' [pseudonym]' : '';
 	};
 	const name = typeName ?? schema.getQueryType()!.name;
 	const type = schema.getType(name);

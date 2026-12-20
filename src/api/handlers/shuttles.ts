@@ -132,7 +132,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		createVehicle: t.field({
-			extensions: mcpTool({ textArguments: ['name', 'plate'] }),
+			extensions: mcpTool({ textArguments: ['name'] }),
 			type: 'Int',
 			args: {
 				eventId: id(),
@@ -148,7 +148,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		updateVehicle: t.field({
-			extensions: mcpTool({ textArguments: ['name', 'plate', 'availableFrom', 'availableUntil'] }),
+			extensions: mcpTool({ textArguments: ['name', 'availableFrom', 'availableUntil'] }),
 			type: 'Boolean',
 			// availableFrom/-Until: „2026-03-09T10:00“, leer = unbegrenzt, weggelassen = unverändert
 			args: {

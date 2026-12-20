@@ -174,6 +174,8 @@ try {
 	await assign('check.ai@example.invalid', aiPlanner, dmun.editionId);
 	await assign('check.ai@example.invalid', plannerOnly, munbw.editionId);
 	await assign('check.noai@example.invalid', plannerOnly, dmun.editionId);
+	const peopleOnly = await role('Check Personen ohne KI', ['people.read']);
+	await assign('check.noai@example.invalid', peopleOnly, munbw.editionId);
 
 	// ---- Metadaten und 401 ----
 	const prm = await json(await fetch(`${BASE}/.well-known/oauth-protected-resource/mcp`));
@@ -454,12 +456,12 @@ async function changeChecks({ access, ai, dmun, dmunVbt, munbw }: Ctx) {
 
 	const created = await tool(access, 'createDay', {
 		eventId: dmun.id,
-		label: 'Check KI-Tag',
+		label: 'KI-Testtag',
 		date: '2092-03-10'
 	});
 	check(
 		'Ändern: Tag anlegen',
-		!created.isError && created.value?.label === 'Check KI-Tag',
+		!created.isError && created.value?.label === 'KI-Testtag',
 		created.text
 	);
 	const dayId = created.value?.id as number;
@@ -631,7 +633,7 @@ async function changeChecks({ access, ai, dmun, dmunVbt, munbw }: Ctx) {
 		?.aiCalls ?? []) as { tool: string; arguments: Record<string, unknown> }[];
 	check(
 		'Protokoll: Änderungen mit Argumenten, Freigabe vermerkt',
-		log.some((l) => l.tool === 'createDay' && l.arguments.label === 'Check KI-Tag') &&
+		log.some((l) => l.tool === 'createDay' && l.arguments.label === 'KI-Testtag') &&
 			log.some((l) => l.tool === 'setDayPlanning' && l.arguments.approval === approvalId),
 		log.slice(0, 4)
 	);
@@ -639,9 +641,9 @@ async function changeChecks({ access, ai, dmun, dmunVbt, munbw }: Ctx) {
 
 // ---- Lesen: geschwärzt, auf den Jahrgang beschränkt, protokolliert ----
 async function readChecks({ access, ai, dmun, dmunVbt, munbw }: Ctx) {
-	await must(
+	const { createPerson: annaRow } = await must(
 		admin,
-		`mutation($e: Int!) { createPerson(eventId: $e, name: "Check Anna Maria Müller", email: "check.anna@example.invalid") { id } }`,
+		`mutation($e: Int!) { createPerson(eventId: $e, name: "Check Anna Maria Müller", email: "check.anna@example.invalid") { id alias } }`,
 		{ e: dmun.id }
 	);
 	await must(
@@ -655,12 +657,47 @@ async function readChecks({ access, ai, dmun, dmunVbt, munbw }: Ctx) {
 	const people = await q(dmunVbt.id, `query($e: Int!) { people(eventId: $e) { id name email } }`, {
 		e: dmun.id
 	});
-	const anna = people.value?.people?.find((p: { name: string }) => p.name.startsWith('Check Anna'));
-	check('Lesen: Name gekürzt', anna?.name === 'Check Anna Maria M.', people.value ?? people.text);
+	const anna = people.value?.people?.find((p: { id: number }) => p.id === annaRow.id);
+	check(
+		'Lesen: Name als Pseudonym, wie in der App',
+		/^C\S+ M\S+( \d+)?$/.test(anna?.name) && anna?.name === annaRow.alias,
+		people.value ?? people.text
+	);
 	check('Lesen: E-Mail geschwärzt', anna?.email === '[redacted]', anna);
 	check(
 		'Lesen: nirgends der volle Name oder die E-Mail',
 		!people.text.includes('Müller') && !people.text.includes('@example')
+	);
+	const { createDay: nameDay } = await must(
+		admin,
+		`mutation($e: Int!) { createDay(eventId: $e, label: "Check Namens-Tag") { id } }`,
+		{ e: dmun.id }
+	);
+	await must(
+		admin,
+		`mutation($d: [Int!]!, $p: [ItemPerson!]) { createItem(dayIds: $d, people: $p, title: "Abholung Check Anna Maria Müller", time: "09:00") }`,
+		{ d: [nameDay.id], p: [{ id: annaRow.id }] }
+	);
+	const appAlias = async (s: Session, eventId: number) =>
+		((await gql(s, `query($e: Int!) { people(eventId: $e) { id alias } }`, { e: eventId })).data
+			?.people ?? []) as { id: number; alias: string | null }[];
+	check(
+		'App: KI-Name mit „nutzen“',
+		(await appAlias(ai, dmun.id)).find((p) => p.id === annaRow.id)?.alias === annaRow.alias
+	);
+	const without = await appAlias(await login('check.noai@example.invalid'), munbw.id);
+	check(
+		'App: ohne „nutzen“ kein KI-Name',
+		without.length > 0 && without.every((p) => p.alias === null),
+		without
+	);
+	const titles = await q(dmun.id, `query($d: Int!) { items(dayId: $d) { title } }`, {
+		d: nameDay.id
+	});
+	check(
+		'Lesen: Namen im Titel als Pseudonym',
+		titles.text.includes(`Abholung ${annaRow.alias}`) && !titles.text.includes('Müller'),
+		titles.value ?? titles.text
 	);
 	const foreign = await q(dmun.id, `query($e: Int!) { people(eventId: $e) { id } }`, {
 		e: munbw.id
@@ -725,8 +762,7 @@ async function readChecks({ access, ai, dmun, dmunVbt, munbw }: Ctx) {
 	const schemaText = (await tool(access, 'graphql_schema', { type: 'People' })).text;
 	check(
 		'Schema: geschwärzte Felder markiert',
-		/email: String \[redacted\]/.test(schemaText) &&
-			/name: String! \[name shortened\]/.test(schemaText),
+		/email: String \[redacted\]/.test(schemaText) && /name: String! \[pseudonym\]/.test(schemaText),
 		schemaText
 	);
 

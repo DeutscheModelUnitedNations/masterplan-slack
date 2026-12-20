@@ -6,6 +6,8 @@ declare global {
 		interface Locals {
 			email: string | null;
 			access: import('$lib/permissions').Access;
+			// Nur in Aufrufen von KI-Assistenten: Name → Pseudonym im Jahrgang (src/api/mcp/alias.ts)
+			mcpAlias?: import('$api/mcp/redact').Alias;
 		}
 		// interface PageData {}
 		// interface PageState {}

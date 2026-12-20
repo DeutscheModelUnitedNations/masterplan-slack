@@ -18,7 +18,15 @@ Die Ansicht **„KI-Zugang“** zeigt die Adresse und eine Anleitung zum Verbind
   noch keine Daten: Was der Assistent sieht und ändert, regeln deine übrigen Rechte.
 - **Nur im Jahrgang:** Jeder Aufruf nennt eine Veranstaltung und läuft nur mit Rechten für deren
   Jahrgang, auch für Global Admins.
-- **Personendaten:** Namen kommen gekürzt („Anna Maria M.“), E-Mails und Slack-Konten gar nicht.
+- **Personendaten:** Statt Namen sieht der Assistent erfundene Namen aus Tier und Pflanze mit den
+  gleichen Anfangsbuchstaben („Anna Maria Müller“ → z.B. „Amsel Mangold“), E-Mails und Slack-Konten
+  gar nicht. Der KI-Name ist für eine Person überall im Jahrgang gleich; treffen zwei Personen auf
+  denselben, bekommt die später angelegte eine Nummer („Amsel Mangold 2“). Wen der Assistent meint,
+  findest du unter **„Personen“**: Die Suche kennt den KI-Namen, und er steht auch bei der Person,
+  sofern du im Jahrgang „KI-Assistent: nutzen“ hast.
+  Namen in Titeln und Notizen („Abholung Bruno“) ersetzt TMK-Bot genauso; passt ein einzelner Vor-
+  oder Nachname zu mehreren Personen, steht dort „[Name]“. Namen, die TMK-Bot nicht kennt (etwa
+  „Frau Schmidt“), bleiben stehen. Kennzeichen sieht der Assistent nicht.
   Personen anlegen oder umbenennen, Rollen, Import und Veranstaltungen bleiben in der App.
 
 ## Freigabe in TMK-Bot

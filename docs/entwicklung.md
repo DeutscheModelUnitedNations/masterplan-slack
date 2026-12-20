@@ -98,6 +98,12 @@ Der Server liegt in `src/api/mcp/`. Was Nutzende davon sehen, steht in
   Nie Argumente freigeben, die Namen oder E-Mails tragen.
 - **Schwärzung:** `src/api/mcp/redact.ts` arbeitet nach Liste: Ein neues Text-Feld ist geschwärzt, bis
   es dort als sichtbar steht. Filtern und Sortieren nach Personendaten ist gesperrt.
+- **Pseudonyme:** Namen werden zu Tier + Pflanze mit denselben Initialen, ausgewählt per HMAC mit
+  `MCP_SECRET` (`pseudonym()`); `aliasesFor()` nummeriert Gleichstände im Jahrgang nach id
+  („Amsel Mangold 2“). `src/api/mcp/alias.ts` rechnet sie je Jahrgang, für jeden MCP-Aufruf
+  (`locals.mcpAlias`) und für `People.alias` in der App (Personensuche). Ein neues `MCP_SECRET` ändert
+  alle Pseudonyme. Sichtbarer Text (Titel, Notizen, Texte im Lagebild) läuft durch `alias.text`, das
+  ganze Namen und einzelne Namensteile des Jahrgangs ersetzt.
 - **Grenzen:** Jeder Aufruf bekommt eine eigene Kopie des Requests mit Rechten nur für den Jahrgang
   (`narrowAccess` in `src/lib/permissions.ts`); Regeln und Guards greifen dadurch von selbst.
 

@@ -14,6 +14,7 @@ export async function fetchPeople(eventId: number): Promise<Person[]> {
 				email: true,
 				presences: true,
 				noDriving: true,
+				alias: true,
 				slackId: true,
 				slackWorkspace: true
 			})

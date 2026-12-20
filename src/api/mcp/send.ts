@@ -11,7 +11,7 @@ import { requirePermission, requireSameEvent } from '$api/services/guard';
 import { setPersonSlack } from '$api/services/people';
 import { buildMessagesForDay, getDay, rememberSentPlan } from '$api/services/schedule';
 import { getUsers, sendMessages, slackIdsByEmail } from '$api/services/slack';
-import { maskName } from './redact';
+import { editionAliases } from './alias';
 
 export interface SendInput {
 	dayId: number;
@@ -27,7 +27,9 @@ export async function sendDayPlans(access: Access, eventId: number, input: SendI
 	await requireSameEvent('day', input.dayId, eventId);
 	if (live && (await getDay(input.dayId)).planning)
 		error(400, 'The day is in planning mode: switch it off (setDayPlanning) before sending live.');
-	const ws = workspaceOf((await getEvent(eventId)).project);
+	const ev = await getEvent(eventId);
+	const ws = workspaceOf(ev.project);
+	const alias = await editionAliases(ev.editionId);
 	const entries = await buildMessagesForDay(
 		input.dayId,
 		{ workspace: ws, users: await getUsers(ws), byEmail: await slackIdsByEmail(ws) },
@@ -43,13 +45,13 @@ export async function sendDayPlans(access: Access, eventId: number, input: SendI
 				.filter((e) => !sure(e))
 				.map((e) => ({
 					personId: e.personId,
-					name: maskName(e.personName),
+					name: alias(e.personName),
 					match: e.slackId ? e.matchQuality : 'none'
 				}))
 		: [];
 	const recipients = sendable.map((e) => ({
 		personId: e.personId,
-		name: maskName(e.personName),
+		name: alias(e.personName),
 		items: e.nItems,
 		kind: e.kind
 	}));

@@ -19,6 +19,7 @@ import { describe, McpRefusal, run, runQuery, schemaOf } from './graphql';
 import { requestApproval, statusOf } from './approval';
 import { mutationDocument, mutationTools, needsApproval } from './mutations';
 import { sendDayPlans } from './send';
+import { editionAliases } from './alias';
 import type { McpPrincipal } from './oauth';
 
 const INSTRUCTIONS = `TMK-Bot holds the conference schedules ("Masterplan") of DMUN e.V. projects (DMUN, MUN-SH, MUNBW): events with days and schedule items, the people of an edition (a project's year), groups, locations, shuttles with vehicles, and sending each person their daily plan as a Slack DM.
@@ -27,7 +28,7 @@ You act with the account of the person who connected you, with exactly their rig
 
 Start with whoami: it lists the events you can work in and the person's permissions there. Every other tool takes the eventId it is about; you then reach that event's whole edition and nothing else.
 
-Personal data is limited: people's names read as first names plus the initial of the last name ("Anna Maria M."); emails, Slack ids and who changed something read "[redacted]". Tools never take names or emails, and you cannot filter by them. Do not ask the user to paste personal data into the conversation. Creating, renaming and merging people, roles, imports and deleting events are done in the app.
+Personal data is limited: people's names read as made-up animal + plant names with the same initials ("Anna Maria Müller" → "Amsel Mangold", a number if two clash). They are invented, not real names, and the same for one person everywhere in an edition (people list, team and driver lists, warnings, Slack matches), so you can count, compare and group by them. Names inside titles and notes are replaced the same way ("[Name]" where a single first or last name fits several people). Licence plates read "[redacted]". Refer to people by pseudonym when talking to the user: TMK-Bot's people search finds a person by it. Emails, Slack ids and who changed something read "[redacted]". Tools never take names or emails, and you cannot filter by them. Do not ask the user to paste personal data into the conversation. Creating, renaming and merging people, roles, imports and deleting events are done in the app.
 
 Changes that reach people outside the team (live Slack messages, making a planned day visible to participants) never happen through you: the tool answers with an approvalUrl, and the user approves or rejects it in TMK-Bot themselves. Give them the link; approval_status tells you how it ended.
 
@@ -89,7 +90,12 @@ export async function aboutEvent(
 	);
 	const event: RequestEvent = {
 		...call.event,
-		locals: { ...call.event.locals, access, email: call.principal.email }
+		locals: {
+			...call.event.locals,
+			access,
+			email: call.principal.email,
+			mcpAlias: await editionAliases(target.editionId)
+		}
 	};
 	let result: CallToolResult;
 	let outcome: 'ok' | 'refused' | 'error' = 'ok';
@@ -156,7 +162,7 @@ export function createMcpServer(call: ToolCall) {
 		'graphql_query',
 		{
 			description:
-				"Runs one read-only GraphQL query in the edition of eventId, with the person's rights. Root queries take ids (eventId, dayId, itemId …): see graphql_schema. Text and names come back redacted or shortened as described in the instructions; filtering or sorting by them is refused. Lagebild (shuttle situation) needs dayId, date (YYYY-MM-DD) and minutes since midnight.",
+				'Runs one read-only GraphQL query in the edition of eventId, with the person\'s rights. Root queries take ids (eventId, dayId, itemId …): see graphql_schema. Person names are invented aliases (animal + plant with the person\'s initials, e.g. "Amsel Mangold"), not real names, also inside titles and notes; other personal text comes back redacted; filtering or sorting by them is refused. Lagebild (shuttle situation) needs dayId, date (YYYY-MM-DD) and minutes since midnight.',
 			inputSchema: z.object({
 				eventId: eventIdSchema,
 				query: z.string().min(1).max(20_000).describe('The GraphQL query.'),
@@ -224,7 +230,7 @@ export function createMcpServer(call: ToolCall) {
 		'send_day_plans',
 		{
 			description:
-				'Sends each person their plan for a day as a Slack message, built by the server like the app\'s "Slack-Versand". live false (default): everything goes to the workspace\'s test channel. live true: direct messages, only to people with a certain Slack match; nothing is sent until the user approves it in TMK-Bot (the answer has the link and who would get a message). onlyChanges: only what changed since the last send of that kind. personIds: only these people.',
+				'Sends each person their plan for a day as a Slack message, built by the server like the app\'s "Slack-Versand". live false (default): everything goes to the workspace\'s test channel. live true: direct messages, only to people with a certain Slack match; nothing is sent until the user approves it in TMK-Bot (the answer has the link and who would get a message). Names in the answer are invented aliases (animal + plant with the same initials), not real names. onlyChanges: only what changed since the last send of that kind. personIds: only these people.',
 			inputSchema: z.object({
 				eventId: eventIdSchema,
 				dayId: z.number().int().positive(),

@@ -826,6 +826,7 @@ export type MutedwarningsWhereInputArgument = {
 };
 		
 export type People = {
+  alias: String | null,
   assignments: (p?: {
     limit?: Int | null | undefined,
     offset?: Int | null | undefined,
