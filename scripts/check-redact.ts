@@ -18,7 +18,8 @@ assert.match(pseudonym('Ömer Özdemir', KEY), /^O\S+ O\S+$/, 'Umlaute zählen a
 assert.match(pseudonym('Xaver Xu', KEY), /^Xerus \S+$/, 'fehlende Pflanze: irgendeine');
 assert.equal(pseudonym('  anna   maria MÜLLER ', KEY), pseudonym('Anna Maria Müller', KEY));
 assert.equal(pseudonym('  ', KEY), '');
-// Zwei verschiedene Namen mit gleichem Pseudonym: der zuerst angelegte behält es.
+// Zwei verschiedene Namen mit gleichem Pseudonym: der zuerst angelegte behält es, der andere bekommt
+// ein anderes mit denselben Anfangsbuchstaben.
 const names = Array.from({ length: 400 }, (_, i) => `Anna Test${i} Müller`);
 const base = new Map<string, string>();
 const [a, b] = names.flatMap((n) => {
@@ -29,8 +30,14 @@ const [a, b] = names.flatMap((n) => {
 });
 const ab = aliasesFor([a, b, a], KEY);
 assert.equal(ab(a), pseudonym(a, KEY));
-assert.equal(ab(b), `${pseudonym(a, KEY)} 2`);
-assert.equal(aliasesFor([b, a], KEY)(a), `${pseudonym(a, KEY)} 2`, 'Reihenfolge = id');
+assert.notEqual(ab(b), ab(a));
+assert.match(ab(b), /^A\S+ M\S+$/, 'ohne Nummer, gleiche Initialen');
+assert.notEqual(aliasesFor([b, a], KEY)(a), pseudonym(a, KEY), 'Reihenfolge = id');
+// Erst wenn alle Paare vergeben sind, eine Nummer ("Uhu"/"Unke" × "Ulme"/"Usambaraveilchen").
+const uu = Array.from({ length: 6 }, (_, i) => `Udo${i} Ufer`);
+const uuAlias = aliasesFor(uu, KEY);
+assert.equal(new Set(uu.map(uuAlias)).size, 6);
+assert.equal(uu.map(uuAlias).filter((s) => /\d$/.test(s)).length, 2, 'vier Paare, dann Nummern');
 
 // Namen in freiem Text
 const team = aliasesFor(['Bruno Birke', 'Anna-Lena von Berg', 'Anna Müller', 'Max Muster'], KEY);

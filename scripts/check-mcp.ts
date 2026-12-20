@@ -660,7 +660,7 @@ async function readChecks({ access, ai, dmun, dmunVbt, munbw }: Ctx) {
 	const anna = people.value?.people?.find((p: { id: number }) => p.id === annaRow.id);
 	check(
 		'Lesen: Name als Pseudonym, wie in der App',
-		/^C\S+ M\S+( \d+)?$/.test(anna?.name) && anna?.name === annaRow.alias,
+		/^C\S+ M\S+$/.test(anna?.name) && anna?.name === annaRow.alias,
 		people.value ?? people.text
 	);
 	check('Lesen: E-Mail geschwärzt', anna?.email === '[redacted]', anna);

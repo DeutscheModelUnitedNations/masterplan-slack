@@ -144,13 +144,16 @@ const pick = (lists: Record<string, string[]>, letter: string, n: number) => {
 
 /**
  * "Anna Maria Müller" → "Amsel Mangold": Tier zum ersten, Pflanze zum letzten Wort, ausgewählt per
- * HMAC des Namens (ohne den Schlüssel nicht umkehrbar). Eindeutig macht es erst aliasesFor().
+ * HMAC des Namens (ohne den Schlüssel nicht umkehrbar). `attempt` liefert weitere Kandidaten mit
+ * denselben Anfangsbuchstaben; eindeutig macht es erst aliasesFor().
  */
-export function pseudonym(name: string, key: string): string {
+export function pseudonym(name: string, key: string, attempt = 0): string {
 	const norm = normName(name);
 	if (!norm) return '';
 	const words = norm.split(' ');
-	const hash = createHmac('sha256', key).update(norm).digest();
+	const hash = createHmac('sha256', key)
+		.update(attempt ? `${norm}\u0000${attempt}` : norm)
+		.digest();
 	return `${pick(ANIMALS, initial(words[0]), hash.readUInt16BE(0))} ${pick(PLANTS, initial(words.at(-1)!), hash.readUInt16BE(2))}`;
 }
 
@@ -185,22 +188,27 @@ export const AMBIGUOUS = '[Name]';
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * Pseudonyme für die Namen eines Jahrgangs (nach id sortiert): Trifft ein Pseudonym einen zweiten
- * Namen, bekommt der jüngere eine Nummer ("Amsel Mangold 2"). Gleiche Namen bleiben gleich (in
- * Team-Listen stehen nur Namen). Namen außerhalb (Slack-Konten) bekommen die nächste freie Nummer.
+ * Pseudonyme für die Namen eines Jahrgangs (nach id sortiert): Ist ein Pseudonym schon vergeben,
+ * bekommt der jüngere Name den nächsten freien Kandidaten mit denselben Anfangsbuchstaben; erst wenn
+ * alle vergeben sind (bei "U. U." gibt es nur vier), eine Nummer. Gleiche Namen bleiben gleich (in
+ * Team-Listen stehen nur Namen). Namen außerhalb (Slack-Konten) reihen sich genauso ein.
  */
 export function aliasesFor(names: string[], key: string): Alias {
 	const byName = new Map<string, string>();
-	const taken = new Map<string, number>();
+	const taken = new Set<string>();
 	const alias = ((name: string) => {
 		const norm = normName(name);
 		if (!norm) return '';
 		let out = byName.get(norm);
 		if (!out) {
-			const base = pseudonym(norm, key);
-			const n = (taken.get(base) ?? 0) + 1;
-			taken.set(base, n);
-			out = n === 1 ? base : `${base} ${n}`;
+			out = pseudonym(norm, key);
+			for (let i = 1; i < 50 && taken.has(out); i++) out = pseudonym(norm, key, i);
+			if (taken.has(out)) {
+				let n = 2;
+				while (taken.has(`${out} ${n}`)) n++;
+				out = `${out} ${n}`;
+			}
+			taken.add(out);
 			byName.set(norm, out);
 		}
 		return out;
