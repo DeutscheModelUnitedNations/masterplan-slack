@@ -214,7 +214,15 @@ export interface SendResult {
 
 // onSent läuft nach jeder angenommenen Nachricht, damit ein Abbruch mittendrin nichts Falsches vermerkt.
 export async function sendMessages<
-	E extends { recipient: string; slackId?: string | null; text: string; personId?: number | null }
+	E extends {
+		recipient: string;
+		slackId?: string | null;
+		text: string;
+		personId?: number | null;
+		// Nur für den Test: wem die Nachricht gälte und ob das Slack-Konto bestätigt ist
+		personName?: string;
+		confirmed?: boolean | null;
+	}
 >(
 	ws: Workspace,
 	entries: E[],
@@ -223,15 +231,44 @@ export async function sendMessages<
 ): Promise<SendResult[]> {
 	const state = stateOf(ws);
 	await ensureLoaded(state);
+	const userOf = (entry: E) => state.users.find((u) => u.id === entry.slackId);
+	// Test: eine Nachricht im Test-Channel, die Pläne als Antworten im Thread - so sieht man, dass
+	// im echten Betrieb jede Person ihre eigene bekäme.
+	let thread: string | undefined;
+	if (test && state.testChannel) {
+		const reachable = entries.filter(userOf).length;
+		const missing = entries.length - reachable;
+		try {
+			thread = (
+				await postAs(ws, 'agenda', {
+					channel: state.testChannel,
+					text:
+						`:test_tube: Test: Im echten Betrieb bekämen diese Nachricht ${reachable} ${reachable === 1 ? 'Person' : 'Personen'}, jede ihre eigene. Hier stehen sie im Thread.` +
+						(missing
+							? ` ${missing} ${missing === 1 ? 'weitere hat' : 'weitere haben'} kein Slack-Konto und ${missing === 1 ? 'bekäme' : 'bekämen'} nichts.`
+							: '')
+				})
+			).ts;
+		} catch {
+			thread = undefined;
+		}
+		if (!thread)
+			return entries.map((e) => ({ personId: e.personId, recipient: e.recipient, ok: false }));
+	}
 	const results: SendResult[] = [];
 	for (const entry of entries) {
-		const channel = test ? state.testChannel : state.users.find((u) => u.id === entry.slackId)?.id;
+		const channel = test ? state.testChannel : userOf(entry)?.id;
 		if (!channel) {
 			results.push({ personId: entry.personId, recipient: entry.recipient, ok: false });
 			continue;
 		}
+		const user = userOf(entry);
+		const to = entry.personName ?? entry.recipient;
+		const text = thread
+			? `:envelope: *An ${to}* → ${user ? `Slack: ${user.label} (${entry.confirmed ? 'bestätigt' : 'unsicher'})` : 'kein Slack-Konto, bekäme nichts'}\n\n${entry.text}`
+			: entry.text;
 		try {
-			const res = await postAs(ws, 'agenda', { channel, text: entry.text });
+			const res = await postAs(ws, 'agenda', { channel, text, thread_ts: thread });
 			results.push({ personId: entry.personId, recipient: entry.recipient, ok: Boolean(res.ok) });
 			if (res.ok)
 				await onSent(entry).catch((e) =>

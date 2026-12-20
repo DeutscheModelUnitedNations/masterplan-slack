@@ -80,7 +80,9 @@ export async function sendDayPlans(access: Access, eventId: number, input: SendI
 			slackId: e.slackId,
 			text: `${e.messageHead}\n${e.messageBody}`,
 			personId: e.personId,
-			plan: e.plan
+			plan: e.plan,
+			personName: e.personName,
+			confirmed: e.matchQuality === 'good'
 		})),
 		!live,
 		async ({ personId, plan, slackId }) => {

@@ -15,6 +15,11 @@ Dafür brauchst du „Slack: an Test-Channel senden“; an die Personen selbst n
 > **Erst testen:** Voreingestellt ist der **Test-Channel**. Erst „Direktnachrichten“ schreibt die
 > Personen an, und davor fragt die App mit einer Übersicht nach (Anzahl sicherer, unsicherer,
 > schlechter Treffer und leerer Pläne).
+>
+> Im Test-Channel kommt **eine** Nachricht („🧪 Test: Im echten Betrieb bekämen diese Nachricht 9
+> Personen …“), die Pläne stehen als Antworten in ihrem Thread: je Person eine, mit dem Namen, dem
+> Slack-Konto, an das sie ginge, und ob es bestätigt ist. Wer kein Slack-Konto hat, steht auch dort,
+> mit „bekäme nichts“.
 
 ![Die Rückfrage vor dem echten Versand](shot:slack-bestaetigung)
 

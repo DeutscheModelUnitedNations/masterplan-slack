@@ -87,6 +87,15 @@ try {
 		test.length > 0 && test.every((m) => m.channel === TEST_CHANNEL),
 		test.map((m) => m.channel)
 	);
+	const [head, ...plans] = test;
+	check(
+		'Versand: Test als eine Nachricht, die Pläne im Thread',
+		head?.text.includes('Test: Im echten Betrieb bekämen diese Nachricht') &&
+			!head.thread_ts &&
+			plans.length > 0 &&
+			plans.every((m) => m.thread_ts && m.text.startsWith(':envelope: *An ')),
+		test.map((m) => `${m.thread_ts ?? '-'} ${m.text.slice(0, 60)}`)
+	);
 	check(
 		'Versand: Tagespläne kommen von Agenda',
 		test.every(

@@ -12,7 +12,7 @@ import {
 	requireSameEvent,
 	requireSomewhere
 } from '$api/services/guard';
-import { setPersonSlack } from '$api/services/people';
+import { listPeople, setPersonSlack } from '$api/services/people';
 import {
 	buildMessagesForDay,
 	getDay,
@@ -162,9 +162,10 @@ schemaBuilder.mutationFields((t) => ({
 					400,
 					'Der Tag ist im Planungsmodus. Erst im Ablaufplan sichtbar schalten, dann versenden.'
 				);
+			const nameOf = new Map((await listPeople(eventId)).map((p) => [p.id, p.name]));
 			const results = await sendMessages(
 				w,
-				entries,
+				entries.map((e) => ({ ...e, personName: nameOf.get(e.personId ?? -1) })),
 				!live,
 				async ({ personId, plan, slackId, confirmed }) => {
 					if (personId != null && plan) await rememberSentPlan(personId, dayId, !live, plan);

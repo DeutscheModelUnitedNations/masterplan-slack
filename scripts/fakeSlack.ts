@@ -8,6 +8,7 @@ export const TEST_CHANNEL = 'CTEST';
 export interface SentMessage {
 	method: string;
 	channel: string;
+	thread_ts?: string;
 	text: string;
 	// Absender (Agenda/Ping), falls die App einen mitschickt
 	username?: string;
@@ -53,6 +54,7 @@ export function startFakeSlack(port = 9402) {
 						method,
 						channel: body.channel,
 						text: body.text ?? '',
+						thread_ts: body.thread_ts,
 						username: body.username,
 						icon_url: body.icon_url
 					});
