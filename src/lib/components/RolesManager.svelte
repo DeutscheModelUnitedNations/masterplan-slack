@@ -14,6 +14,11 @@
 	} from '$lib/permissions';
 	import { editionLabel, type Event } from '$lib/types';
 	import { client } from '$lib/api/rumbleClient/client';
+	import { fetchGroups, fetchPeople } from '$lib/api/places';
+	import { toast } from 'svelte-sonner';
+	import { change } from '$lib/api/raw';
+	import type { Group, Person } from '$lib/types';
+	import PeoplePicker from './PeoplePicker.svelte';
 	import { errorMessage } from '$lib/api/call';
 	import { confirmDialog } from '$lib/utils/dialogs.svelte';
 	import { leavePanel } from '$lib/utils/panel';
@@ -75,7 +80,7 @@
 	// ---- Seitenpanel: Rolle (id null = neu) oder neue Zuweisung ----------------------
 	type Form =
 		| { type: 'role'; id: number | null; name: string; permissions: Permission[] }
-		| { type: 'assign'; email: string; roleId: number | null; scope: string };
+		| { type: 'assign'; emails: string; personIds: number[]; roleId: number | null; scope: string };
 	let form = $state<Form | null>(null);
 	let clean = '';
 	const dirty = $derived(form != null && !saving && JSON.stringify(form) !== clean);
@@ -95,7 +100,61 @@
 			permissions: [...(role?.permissions ?? [])]
 		});
 	const openAssign = () =>
-		open({ type: 'assign', email: '', roleId: null, scope: scopes[0]?.id ?? '' });
+		open({ type: 'assign', emails: '', personIds: [], roleId: null, scope: scopes[0]?.id ?? '' });
+
+	// Personen des gewählten Jahrgangs mit E-Mail zum Anhaken; ohne „Personen ansehen“ bleibt die Liste leer.
+	let pickable = $state<Person[]>([]);
+	let pickGroups = $state<Group[]>([]);
+	const assignScope = $derived(form?.type === 'assign' ? form.scope : null);
+	$effect(() => {
+		const eventId = editions.find((e) => e.id === assignScope)?.eventId;
+		pickable = [];
+		pickGroups = [];
+		if (eventId == null) return;
+		let stale = false;
+		Promise.all([fetchPeople(eventId), fetchGroups(eventId)])
+			.then(([p, g]) => {
+				if (stale) return;
+				pickable = p.filter((x) => x.email);
+				pickGroups = g;
+			})
+			.catch(() => {});
+		return () => {
+			stale = true;
+		};
+	});
+	// Eingefügte Liste: Komma, Semikolon, Leerzeichen oder Zeilen; spitze Klammern und Anführungszeichen weg.
+	const typed = (text: string) =>
+		text
+			.split(/[\s,;]+/)
+			.map((t) => t.replace(/^[<"']+|[>"']+$/g, ''))
+			.filter(Boolean);
+	const chosenEmails = $derived(
+		form?.type === 'assign'
+			? [
+					...new Set(
+						[
+							...pickable
+								.filter((p) => form?.type === 'assign' && form.personIds.includes(p.id))
+								.map((p) => p.email!),
+							...typed(form.emails)
+						].map((e) => e.toLowerCase())
+					)
+				]
+			: []
+	);
+	const hasRole = (email: string | null) => {
+		const f = form;
+		return (
+			f?.type === 'assign' &&
+			assignments.some(
+				(a) =>
+					a.email === email?.toLowerCase() &&
+					a.roleId === f.roleId &&
+					String(a.editionId ?? '') === f.scope
+			)
+		);
+	};
 
 	function close() {
 		form = null;
@@ -129,16 +188,27 @@
 	}
 	async function saveAssignment() {
 		if (form?.type !== 'assign' || form.roleId == null) return;
-		const { email, roleId, scope } = form;
+		const { roleId, scope } = form;
+		let result = { added: 0, existing: 0 };
 		if (
-			await call(() =>
-				client.mutate.createRoleAssignment({
-					__args: { email, roleId, editionId: scope ? Number(scope) : null },
-					id: true
-				})
-			)
-		)
+			await call(async () => {
+				result = await change<typeof result>('createRoleAssignments', {
+					emails: chosenEmails,
+					roleId,
+					editionId: scope ? Number(scope) : null
+				});
+			})
+		) {
+			toast.success(
+				[
+					`„${roleName(roleId)}“ an ${result.added} ${result.added === 1 ? 'Person' : 'Personen'} vergeben`,
+					result.existing && `${result.existing} hatten sie schon`
+				]
+					.filter(Boolean)
+					.join(', ') + '.'
+			);
 			close();
+		}
 	}
 	async function removeAssignment(a: RoleAssignment) {
 		if (
@@ -276,21 +346,8 @@
 			{#if error}<p class="bg-error/15 px-4 py-3 text-sm" role="alert">{error}</p>{/if}
 			{#if form.type === 'assign'}
 				<label class="flex flex-col gap-1">
-					<span class="text-sm font-bold">E-Mail</span>
-					<input
-						class="input w-full"
-						type="email"
-						placeholder="v.nachname@dmun.de"
-						bind:value={form.email}
-						data-autofocus
-					/>
-					<span class="text-base-content/70 text-sm">
-						Die Adresse, mit der sich die Person hier anmeldet.
-					</span>
-				</label>
-				<label class="flex flex-col gap-1">
 					<span class="text-sm font-bold">Rolle</span>
-					<select class="select w-full" bind:value={form.roleId}>
+					<select class="select w-full" bind:value={form.roleId} data-autofocus>
 						<option value={null} disabled>Rolle wählen</option>
 						{#each roles as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
 					</select>
@@ -307,6 +364,45 @@
 					<select class="select w-full" bind:value={form.scope}>
 						{#each scopes as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
 					</select>
+				</label>
+				{#if pickable.length}
+					{@const f = form}
+					<div class="border-base-300 border-t pt-4">
+						<PeoplePicker
+							people={pickable}
+							groups={pickGroups}
+							selected={new Set(f.personIds)}
+							onToggle={(id) =>
+								(f.personIds = f.personIds.includes(id)
+									? f.personIds.filter((x) => x !== id)
+									: [...f.personIds, id])}
+							onSet={(ids, on) =>
+								(f.personIds = on
+									? [...new Set([...f.personIds, ...ids])]
+									: f.personIds.filter((x) => !ids.includes(x)))}
+						>
+							{#snippet extra(p)}
+								{#if hasRole(p.email)}<span class="text-base-content/70 text-xs">
+										hat sie schon
+									</span>{/if}
+							{/snippet}
+						</PeoplePicker>
+					</div>
+				{/if}
+				<label class="flex flex-col gap-1">
+					<span class="text-sm font-bold">
+						{#if pickable.length}Weitere E-Mails
+							<span class="text-base-content/70 font-normal">(optional)</span>{:else}E-Mails{/if}
+					</span>
+					<textarea
+						class="textarea w-full"
+						rows="3"
+						placeholder="v.nachname@dmun.de, b.beispiel@dmun.de"
+						bind:value={form.emails}></textarea>
+					<span class="text-base-content/70 text-sm">
+						Die Adressen, mit denen sich die Personen hier anmelden. Getrennt durch Komma, Semikolon
+						oder Zeilenumbruch.
+					</span>
 				</label>
 			{:else}
 				{#if !editRoles}<p class="text-base-content/70 text-sm">
@@ -348,9 +444,9 @@
 					<button
 						class="btn btn-primary ml-auto"
 						onclick={saveAssignment}
-						disabled={saving || !form.email.trim() || form.roleId == null}
+						disabled={saving || !chosenEmails.length || form.roleId == null}
 					>
-						Zuweisen
+						{chosenEmails.length > 1 ? `${chosenEmails.length} Personen zuweisen` : 'Zuweisen'}
 					</button>
 				{:else if form?.type === 'role' && editRoles}
 					{@const { id, name } = form}

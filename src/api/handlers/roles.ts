@@ -7,6 +7,7 @@ import { globalAdminEmails } from '$api/services/access';
 import { requirePermission, requireSomewhere } from '$api/services/guard';
 import {
 	createAssignment,
+	createAssignments,
 	createRole,
 	deleteAssignment,
 	deleteRole,
@@ -107,6 +108,24 @@ schemaBuilder.mutationFields((t) => ({
 					)
 				)
 				.then(assertFindFirstExists);
+		}
+	}),
+	// Mehrere E-Mails auf einmal; Antwort { added, existing }.
+	createRoleAssignments: t.field({
+		type: 'JSON',
+		args: {
+			emails: t.arg.stringList({ required: true }),
+			roleId: t.arg.int({ required: true }),
+			editionId: t.arg.int()
+		},
+		resolve: async (_root, { emails, roleId, editionId }, ctx) => {
+			const { added, existing } = await createAssignments(
+				ctx.access,
+				emails,
+				roleId,
+				editionId ?? null
+			);
+			return { added: added.length, existing };
 		}
 	}),
 	deleteRoleAssignment: t.field({

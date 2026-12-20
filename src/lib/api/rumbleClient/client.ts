@@ -570,6 +570,11 @@ export type Mutation = {
     email: String,
     roleId: Int
   }) => Roleassignments,
+  createRoleAssignments: (p: {
+    editionId?: Int | null | undefined,
+    emails: String[],
+    roleId: Int
+  }) => JSON,
   createVehicle: (p: {
     eventId: Int,
     name: String,

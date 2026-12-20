@@ -624,6 +624,64 @@ try {
 	for (let i = 0; i < 20 && (await rows.count()) >= before; i++) await ki.waitForTimeout(250);
 	check('KI-Zugang: getrennt und aus der Liste', (await rows.count()) === before - 1);
 
+	// ---- Rollen: mehrere auf einmal (Gruppe + eingefügte Adresse), danach wieder entzogen ----
+	{
+		const { roles, events: evs } = await must(
+			admin,
+			`{ roles { id name } events { id editionId } }`
+		);
+		const lesen = roles.find((r: { name: string }) => r.name === 'Lesen');
+		const edition = evs.find((e: { id: number }) => e.id === demo).editionId as number;
+		const bad = await gql(
+			admin,
+			`mutation($r: Int!, $ed: Int) { createRoleAssignments(emails: ["neu.person@example.invalid", "kaputt"], roleId: $r, editionId: $ed) }`,
+			{ r: lesen.id, ed: edition }
+		);
+		const ofRole = async () =>
+			(
+				await must(admin, `{ roleAssignments { id email roleId editionId } }`)
+			).roleAssignments.filter(
+				(a: { roleId: number; editionId: number | null }) =>
+					a.roleId === lesen.id && a.editionId === edition
+			) as { id: number; email: string }[];
+		check(
+			'Rollen: ungültige Adresse stoppt alles und wird genannt',
+			JSON.stringify(bad.errors ?? '').includes('kaputt') &&
+				!(await ofRole()).some((a) => a.email === 'neu.person@example.invalid'),
+			bad.errors
+		);
+		const ui = await signIn(ADMIN);
+		await ui.goto(`${BASE}/rollen?event=${demo}`);
+		await ui.getByRole('button', { name: 'Rolle zuweisen' }).click();
+		const panel = ui.locator('.side-panel');
+		await panel.getByRole('combobox').nth(0).selectOption({ label: 'Lesen' });
+		await panel
+			.getByRole('combobox')
+			.nth(1)
+			.selectOption({ label: `DMUN ${DEMO_YEAR}` });
+		await panel.getByRole('button', { name: /Logistik/ }).click();
+		await panel
+			.getByLabel(/Weitere E-Mails/)
+			.fill('neu.person@example.invalid; <Zweite.Person@example.invalid>');
+		const save = panel.getByRole('button', { name: /Personen zuweisen/ });
+		const label = await save.innerText();
+		await save.click();
+		await ui.getByText(/„Lesen“ an \d+ Personen vergeben/).waitFor();
+		await ui.context().close();
+		const given = await ofRole();
+		const emails = given.map((a) => a.email);
+		check(
+			'Rollen: Gruppe und eingefügte Adressen auf einmal',
+			emails.includes('neu.person@example.invalid') &&
+				emails.includes('zweite.person@example.invalid') &&
+				given.length >= 4 &&
+				label.startsWith(`${given.length} `),
+			[label, emails]
+		);
+		for (const a of given)
+			await gql(admin, `mutation($id: Int!) { deleteRoleAssignment(id: $id) }`, { id: a.id });
+	}
+
 	// ---- Import aus Slack: in einer eigenen Veranstaltung (DMUN 2093), danach gelöscht ----
 	const { createEvent: imp } = await must(
 		admin,

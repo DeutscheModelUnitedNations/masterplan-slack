@@ -93,6 +93,18 @@ Lagebild, Veranstaltungen, Rollen und KI-Assistent stehen in keiner Startrolle.
 Eine Rolle wird einer E-Mail-Adresse zugewiesen, entweder für **alle Veranstaltungen** oder für
 **einen Jahrgang** (z. B. MUNBW 2027, gilt dann für VBT, Konferenz und EPL-WE).
 
+Unter **„Rolle zuweisen“** geht das für mehrere auf einmal:
+
+![Eine Rolle an eine ganze Gruppe vergeben](shot:rolle-zuweisen)
+
+- Gilt die Rolle für einen Jahrgang, stehen dessen Personen mit E-Mail zum Anhaken da, mit Suche und
+  einem Klick für **„Alle“** oder eine [Gruppe](gruppen). Wer die Rolle dort schon hat, ist markiert.
+  Die Liste siehst du nur mit „Personen ansehen“ im Jahrgang.
+- Weitere Adressen (oder bei „Alle Veranstaltungen“ alle) fügst du ins Feld ein, getrennt durch Komma,
+  Semikolon oder Zeilenumbruch.
+- Ist eine Adresse ungültig, wird nichts gespeichert und die Meldung nennt sie. Wer die Rolle schon hat,
+  wird übersprungen und in der Meldung mitgezählt.
+
 - Rollen **ändern** darf nur, wer „Rollen verwalten“ für alle Veranstaltungen hat.
 - **Zuweisen** darf auch, wer das Recht nur für einen Jahrgang hat, dann nur dort.
 - Niemand kann Berechtigungen vergeben oder entziehen, die man im jeweiligen Bereich nicht selbst hat.

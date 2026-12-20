@@ -113,20 +113,41 @@ export async function createAssignment(
 	roleId: number,
 	editionId: number | null
 ): Promise<RoleAssignment> {
-	const normalized = normalizeEmail(email);
-	if (!normalized) error(400, 'Ungültige E-Mail-Adresse.');
+	const { added } = await createAssignments(access, [email], roleId, editionId);
+	if (!added.length) error(400, 'Diese Zuweisung gibt es schon.');
+	return added[0];
+}
+
+// Mehrere auf einmal: eine ungültige Adresse stoppt alles, wer die Rolle schon hat, wird übersprungen.
+export async function createAssignments(
+	access: Access,
+	emails: unknown[],
+	roleId: number,
+	editionId: number | null
+): Promise<{ added: RoleAssignment[]; existing: number }> {
+	const normalized = [
+		...new Set(
+			emails.map((e) => {
+				const raw = typeof e === 'string' ? e.trim() : '';
+				if (!/^[^@\s]+@[^@\s]+$/.test(raw))
+					error(400, `Ungültige E-Mail-Adresse: ${raw.slice(0, 100) || '(leer)'}`);
+				return normalizeEmail(raw)!;
+			})
+		)
+	];
+	if (!normalized.length) error(400, 'Keine E-Mail-Adresse angegeben.');
+	if (normalized.length > 500) error(400, 'Höchstens 500 Adressen auf einmal.');
 	const eventId = await anyEventOf(editionId);
 	if (editionId != null && eventId == null) error(400, 'Unbekannter Jahrgang.');
 	if (!can(access, 'roles.manage', eventId))
 		error(403, 'Keine Berechtigung für diesen Geltungsbereich.');
 	requireCanGrant(access, (await getRole(roleId)).permissions, eventId);
-	const [row] = await db
+	const added = await db
 		.insert(roleAssignments)
-		.values({ email: normalized, roleId, editionId })
+		.values(normalized.map((email) => ({ email, roleId, editionId })))
 		.onConflictDoNothing()
 		.returning();
-	if (!row) error(400, 'Diese Zuweisung gibt es schon.');
-	return row;
+	return { added, existing: normalized.length - added.length };
 }
 
 export async function deleteAssignment(access: Access, id: number): Promise<void> {

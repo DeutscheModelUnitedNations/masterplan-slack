@@ -136,6 +136,22 @@ const SHOTS: Shot[] = [
 		height: 1400
 	},
 	{ id: 'rollen', view: 'rollen' },
+	{
+		id: 'rolle-zuweisen',
+		view: 'rollen',
+		steps: async (page) => {
+			await click('Rolle zuweisen', false)(page);
+			const panel = page.locator('.side-panel');
+			await panel.getByRole('combobox').nth(0).selectOption({ label: 'Lesen' });
+			await panel
+				.getByRole('combobox')
+				.nth(1)
+				.selectOption({ label: `DMUN ${DEMO_YEAR}` });
+			await panel.getByRole('button', { name: /Logistik/ }).click();
+		},
+		clip: '.side-panel',
+		height: 1100
+	},
 	{ id: 'ki-zugang', view: 'ki-zugang' }
 ];
 
