@@ -261,7 +261,7 @@
 		<p class="bg-error/15 px-4 py-3 text-sm" role="alert">{error}</p>
 	{/if}
 
-	<section class="flex flex-col">
+	<section class="flex flex-col" data-tour="zuweisungen">
 		<h2 class="section-title">Wer darf was</h2>
 		<ul>
 			{#each globalAdmins as email (email)}
@@ -302,7 +302,7 @@
 		{/if}
 	</section>
 
-	<section class="flex flex-col">
+	<section class="flex flex-col" data-tour="rollen">
 		<div class="border-base-300 flex items-center justify-between gap-4 border-b pb-3">
 			<h2 class="text-xl leading-none font-light">Rollen</h2>
 			{#if editRoles}<button class="btn btn-outline btn-sm" onclick={() => openRole(null)}>

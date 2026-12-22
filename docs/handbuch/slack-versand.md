@@ -75,8 +75,9 @@ Tage im Planungsmodus erscheinen hier nicht.
 
 Tagespläne kommen von **Agenda (TMK-Bot)**, dem Pinguin: „Hallo Alma, hier ist Agenda 🐧 Das steht für
 dich an – Anreise (09.03.2089):“. Danach eine Zeile Überblick („Erster Termin 07:30 · 1 Fahrt am
-Steuer · 1× verantwortlich“) und ein Block je Punkt: Uhrzeit fett, Titel, darunter 📍 Ort, 👑 wer
-verantwortlich ist und bei Team-Info 👥 wer noch dabei ist. Hinweise haben ℹ️ davor.
+Steuer · 1× verantwortlich“) und ein Block je Punkt: Symbol (🕐 Termin, 🚐 Fahrt,
+ℹ️ Hinweis), Uhrzeit fett, Titel, darunter 📍 Ort, 🔑 ob du fährst, 👑 wer verantwortlich ist und bei
+Team-Info 👥 wer noch dabei ist. Änderungen beginnen mit 🆕 neu, ✏️ geändert oder ❌ entfällt.
 
 ## Workspaces
 

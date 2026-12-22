@@ -2,6 +2,7 @@
 // Seite, Links zwischen Seiten stimmen, und jedes `shot:`-Bild gibt es hell und dunkel
 // (sonst: bun run docs:screenshots).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { HELP } from '../src/lib/help';
 import { HANDBUCH_PAGES, SHOT_THEMES, VIEW_PAGE, shotIds, shotPath } from '../src/lib/handbuch';
 
 const DIR = 'docs/handbuch';
@@ -24,6 +25,17 @@ for (const f of files) {
 	for (const [, target] of md.matchAll(/\]\(([a-z-]+)(?:#[\w-]*)?\)/g))
 		need(HANDBUCH_PAGES.includes(target), `${f}.md: Link auf fehlende Seite ${target}`);
 }
+
+// Jeder Schritt eines Rundgangs zeigt auf ein Element, das es gibt
+const markup = readdirSync('src/lib/components')
+	.map((f) => readFileSync(`src/lib/components/${f}`, 'utf8'))
+	.join('\n');
+for (const [view, tips] of Object.entries(HELP))
+	for (const { at } of tips)
+		need(
+			!at || new RegExp(`data-tour=("${at}"|\\{[^}]*'${at}')`).test(markup),
+			`Rundgang ${view}: data-tour="${at}" fehlt`
+		);
 
 if (problems.length) {
 	console.log(problems.join('\n'));

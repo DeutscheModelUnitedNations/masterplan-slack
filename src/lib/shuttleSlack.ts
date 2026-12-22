@@ -150,6 +150,7 @@ export function renderTrip(
 				`:minibus: *${esc(route)}*`,
 				esc(trip.title),
 				vehicle && esc(vehicle),
+				personId != null && present(trip.driverIds).includes(personId) ? ':key: Du fährst' : '',
 				detail ? esc(detail) : ''
 			]
 				.filter(Boolean)

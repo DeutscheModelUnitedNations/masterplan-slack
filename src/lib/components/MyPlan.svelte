@@ -133,7 +133,7 @@
 		</p>
 	</div>
 {:else}
-	<div class="flex flex-col gap-1">
+	<div class="flex flex-col gap-1" data-tour="anwesenheit">
 		<MyPresence
 			personId={match.personId}
 			eventId={match.eventId}
@@ -145,7 +145,7 @@
 	{#if days.length === 0}
 		<p class="bg-base-200 p-6">Für dich ist noch nichts eingetragen.</p>
 	{:else}
-		<NowPanel {days} />
+		<div data-tour="jetzt"><NowPanel {days} /></div>
 		<DayTabs days={days.map((d) => d.day)} bind:selectedId={() => dayId, selectDay} />
 		{#if selected}
 			{#key selected.day.id}

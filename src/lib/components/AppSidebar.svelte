@@ -108,7 +108,9 @@
 	{#if events.length === 1}
 		<div class="bg-base-200 mx-5 px-4 py-3 font-bold">{eventLabel(events[0])}</div>
 	{:else if events.length > 1}
-		<EventSwitcher {events} selectedId={selectedEventId} onSelect={onSelectEvent} />
+		<div data-tour="veranstaltung">
+			<EventSwitcher {events} selectedId={selectedEventId} onSelect={onSelectEvent} />
+		</div>
 	{:else if canCreateEvent}
 		<p class="mx-6 text-sm opacity-70">
 			Noch keine Veranstaltung – unter „Veranstaltungen &amp; Daten“ anlegen.

@@ -530,7 +530,7 @@
 				</p>
 			{/if}
 			{#if warnings.length}
-				<details class="bg-warning/15 px-4 py-3 text-sm">
+				<details data-tour="warnungen" class="bg-warning/15 px-4 py-3 text-sm">
 					<summary class="cursor-pointer font-bold">
 						<i class="ph-fill ph-warning text-caution" aria-hidden="true"></i>
 						{warnings.length === 1 ? 'Eine Warnung' : `${warnings.length} Warnungen`} an diesem Tag

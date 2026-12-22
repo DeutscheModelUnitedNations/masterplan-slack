@@ -406,7 +406,7 @@
 			{/each}
 		</section>
 	{/if}
-	<section class="flex flex-col gap-4" aria-label="Nachrichten erstellen">
+	<section class="flex flex-col gap-4" aria-label="Nachrichten erstellen" data-tour="erstellen">
 		<DayTabs {days} bind:selectedId={() => selectedDayId, (id) => navigate({ tag: id })} />
 		<div class="flex flex-wrap items-center gap-x-4 gap-y-3">
 			<Segmented

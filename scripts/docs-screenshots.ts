@@ -42,6 +42,16 @@ const tab = (name: string) => (page: Page) =>
 const SHOTS: Shot[] = [
 	{ id: 'mein-plan', view: 'plan', as: 'person', height: 1100 },
 	{ id: 'ablaufplan', view: 'ablauf', height: 1000 },
+	{
+		id: 'rundgang',
+		view: 'ablauf',
+		steps: async (page) => {
+			await page.locator('header summary', { hasText: "So funktioniert's" }).click();
+			await page.getByRole('button', { name: 'Rundgang starten' }).click();
+			await page.locator('.driver-popover').waitFor();
+			await page.waitForTimeout(500);
+		}
+	},
 	{ id: 'ablaufplan-kalender', view: 'ablauf', steps: tab('Kalender'), height: 1000 },
 	{
 		id: 'kalender-nebeneinander',
@@ -239,7 +249,11 @@ try {
 						path: '/'
 					}))
 				);
-				await context.addInitScript((t) => localStorage.setItem('theme', t), theme);
+				await context.addInitScript((t) => {
+					localStorage.setItem('theme', t);
+					// ohne das Angebot „Rundgang starten“
+					localStorage.setItem('rundgang', '["alle"]');
+				}, theme);
 				const page = await context.newPage();
 				page.setDefaultTimeout(15_000);
 				try {

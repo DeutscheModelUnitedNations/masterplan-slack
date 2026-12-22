@@ -449,10 +449,15 @@ export async function setAssignment(
 
 // ---- Nachrichten aus dem Zeitplan bauen -------------------------------------
 
+// Titel im gemerkten Stand (planRows). Nicht ändern: „Nur Änderungen“ vergleicht diesen Text, sonst
+// gälte der Plan aller als geändert.
 const shownTitle = (i: ScheduleItem) => (i.info ? `ℹ️ ${i.title}` : i.title);
+// In der Nachricht steht das Symbol vorn und zeigt die Art
+const kindIcon = (i: ScheduleItem) => (isShuttle(i) ? '🚐' : i.info ? 'ℹ️' : '🕐');
 
 // Ein Block je Punkt, wie Slack ihn lesbar zeigt (keine Tabelle: Tabs werden dort keine Spalten):
-// Zeit fett, Titel; darunter nur, was es gibt - Ort und bei Team-Info wer noch dabei ist.
+// Symbol, Zeit fett, Titel; darunter nur, was es gibt - Ort, ob man fährt, wer verantwortlich ist und
+// bei Team-Info wer noch dabei ist. Eine Leerzeile trennt die Punkte.
 // Darüber eine Zeile Überblick: erster Termin und Fahrten am Steuer.
 function formatMessageBody(items: ScheduleItem[], people: Person[], personId: number): string {
 	const peopleById = new Map(people.map((p) => [p.id, p.name]));
@@ -460,7 +465,7 @@ function formatMessageBody(items: ScheduleItem[], people: Person[], personId: nu
 		const extra = isShuttle(item)
 			? shuttleDetailText(item, personId, item.shuttleDetail, (id) => peopleById.get(id))
 			: '';
-		const title = extra ? `${item.title || 'Shuttle'} (${extra})` : shownTitle(item);
+		const title = extra ? `${item.title || 'Shuttle'} (${extra})` : item.title;
 		const time = timeLabel(item);
 		const team = item.teamInfo
 			? item.personIds
@@ -471,8 +476,9 @@ function formatMessageBody(items: ScheduleItem[], people: Person[], personId: nu
 			: '';
 		const lead = responsibleNames(item, peopleById);
 		return [
-			[time && `*${time}*`, title].filter(Boolean).join('  '),
+			[kindIcon(item), time && `*${time}*`, title].filter(Boolean).join('  '),
 			item.locationLabel && `      📍 ${item.locationLabel}`,
+			isShuttle(item) && item.driverIds.includes(personId) && '      🔑 Du fährst',
 			lead && `      👑 Verantwortlich: ${lead}`,
 			team && `      👥 ${team}`
 		]
@@ -489,7 +495,7 @@ function formatMessageBody(items: ScheduleItem[], people: Person[], personId: nu
 	]
 		.filter(Boolean)
 		.join(' · ');
-	return [summary && `${summary}\n`, ...blocks].filter(Boolean).join('\n');
+	return [summary, ...blocks].filter(Boolean).join('\n\n');
 }
 
 // Alle Verantwortlichen, auch man selbst: so weiß jede*r, wen sie fragen kann.

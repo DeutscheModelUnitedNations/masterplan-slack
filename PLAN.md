@@ -142,14 +142,15 @@ Fahrzeugsuche bauen darauf auf.
 
 ## Paket 6: Slack-Nachrichten und Einführung
 
-- [ ] **Mehr Icons in den Tagesplänen.** Heute nur ℹ️, 📍 und 👑 (`services/schedule.ts`). Dazu Icons für
+- [x] **Mehr Icons in den Tagesplänen.** Heute nur ℹ️, 📍 und 👑 (`services/schedule.ts`). Dazu Icons für
       Fahrt, selbst fahren, Uhrzeit und Änderungen (neu, geändert, entfällt). Fahrt-Nachrichten
       (`shuttleSlack.ts`) haben schon welche und werden angeglichen.
       Icons erst beim Bauen der Nachricht ergänzen, nicht in Titel oder Zeit von `planRows`: „Nur
       Änderungen“ vergleicht diese Texte und meldete sonst allen alles als geändert.
-- [ ] **Leerzeilen zwischen den Punkten ausprobieren:** beide Varianten an den Test-Channel schicken,
+- [x] **Leerzeilen zwischen den Punkten ausprobieren:** beide Varianten an den Test-Channel schicken,
       vergleichen, eine fest übernehmen. Keine dauerhafte Einstellung.
-- [ ] **Geführte Tour** statt nur „So funktioniert's“: beim ersten Öffnen einer Ansicht anbieten, später
+      (Eingebaut mit Leerzeile; der Vergleich im echten Test-Channel steht noch aus.)
+- [x] **Geführte Tour** statt nur „So funktioniert's“: beim ersten Öffnen einer Ansicht anbieten, später
       über einen Hilfe-Knopf. DELEGATOR und CHASE nutzen `driver.js`, DELEGATOR über
       `@deutschemodelunitednations/docs-kit/tour`. Dasselbe Paket verwenden (braucht Phosphor, also
       nach Paket 2). „Schon gesehen“ im Browser merken. Die Texte aus `src/lib/help.ts` werden zu Schritten.

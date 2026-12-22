@@ -63,18 +63,18 @@ export function planChanges(before: PlanRow[], after: PlanRow[]): string {
 	for (const row of after) {
 		const prev = pairs.get(row);
 		if (!prev) {
-			out.push(`Neu: ${line(row)}`);
+			out.push(`🆕 Neu: ${line(row)}`);
 			continue;
 		}
 		const diff = TEXT.filter((k) => (prev[k] ?? '') !== (row[k] ?? ''));
 		if (diff.length)
 			out.push(
 				[
-					`Geändert: ${line(row)}`,
+					`✏️ Geändert: ${line(row)}`,
 					...diff.map((k) => `    ${LABEL[k]}: ${row[k] || '–'} statt ${prev[k] || '–'}`)
 				].join('\n')
 			);
 	}
-	for (const r of old) out.push(`Entfällt: ${line(r)}`);
+	for (const r of old) out.push(`❌ Entfällt: ${line(r)}`);
 	return out.join('\n');
 }

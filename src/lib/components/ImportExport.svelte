@@ -214,7 +214,7 @@
 </script>
 
 {#if eventId}
-	<section class="mt-4 flex flex-col gap-5">
+	<section class="mt-4 flex flex-col gap-5" data-tour="masterplan">
 		<h2 class="section-title">Masterplan von {eventName}</h2>
 		<div class="grid gap-x-10 gap-y-6 md:grid-cols-2">
 			{#if canImport}

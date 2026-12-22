@@ -45,6 +45,11 @@ Ein Klick auf eine Zeile öffnet rechts eine **Leiste**; die Liste bleibt danebe
 Handy füllt die Leiste den Bildschirm). **Esc** schließt sie. Hast du etwas geändert und nicht
 gespeichert, fragt die App nach, auch wenn du die Seite oder Veranstaltung wechselst.
 
+Beim ersten Öffnen einer Ansicht bietet die App einen kurzen **Rundgang** an. „Nein danke“ schaltet das
+Angebot in diesem Browser ganz ab; starten kannst du ihn jederzeit unter „So funktioniert's“.
+
+![Ein Schritt des Rundgangs im Ablaufplan](shot:rundgang)
+
 Unter jeder Ansicht klappt **„So funktioniert's“** eine Kurzhilfe auf; „Mehr im Handbuch“ führt auf
 die passende Seite hier.
 

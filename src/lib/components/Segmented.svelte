@@ -19,6 +19,7 @@
 	class="bg-base-200 inline-flex max-w-full shrink-0 gap-0.5 overflow-x-auto p-0.5"
 	role="group"
 	aria-label={label}
+	data-tour={label === 'Ansicht' ? 'ansicht' : undefined}
 >
 	{#each options as o (o.id)}
 		<button

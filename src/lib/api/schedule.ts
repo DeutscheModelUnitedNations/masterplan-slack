@@ -47,6 +47,7 @@ export async function fetchItems(dayId: number, locations: Location[]): Promise<
 			name: true,
 			seats: true,
 			plate: true,
+			icon: true,
 			availableFrom: true,
 			availableUntil: true
 		},

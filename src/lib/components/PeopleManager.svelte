@@ -367,7 +367,7 @@
 			<PresenceOverview people={shown} {days} onOpen={canEdit ? open : undefined} />
 		{:else}
 			{@const cell = 'text-base-content/75 truncate py-1 pr-4'}
-			<div class="@container">
+			<div class="@container" data-tour="liste">
 				<table class="w-full table-fixed text-left text-sm">
 					<thead>
 						<tr class="text-base-content/70 border-base-300 border-b">

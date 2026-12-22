@@ -84,6 +84,35 @@ try {
 	await crown.click();
 	await page.keyboard.press('Escape');
 
+	// ---- Rundgang: Angebot beim ersten Öffnen, danach nicht mehr ----
+	{
+		await page.goto(`${BASE}/gruppen?event=${demo}`);
+		await page.getByRole('button', { name: 'Rundgang starten' }).click();
+		const step = page.locator('.driver-popover');
+		await step.waitFor();
+		check(
+			'Rundgang: erster Schritt',
+			(await step.innerText()).includes('1 von 2'),
+			await step.innerText()
+		);
+		await step.getByRole('button', { name: 'Weiter' }).click();
+		await step.getByRole('button', { name: 'Fertig' }).click();
+		await step.waitFor({ state: 'detached' });
+		await page.reload();
+		await page.locator('main h1').waitFor();
+		await page.waitForTimeout(500);
+		check(
+			'Rundgang: danach nicht mehr angeboten',
+			(await page.getByText('Neu hier?').count()) === 0
+		);
+		await page.goto(`${BASE}/orte?event=${demo}`);
+		await page.getByRole('button', { name: 'Nein danke' }).click();
+		await page.goto(`${BASE}/personen?event=${demo}`);
+		await page.locator('main h1').waitFor();
+		await page.waitForTimeout(500);
+		check('Rundgang: abgelehnt gilt überall', (await page.getByText('Neu hier?').count()) === 0);
+	}
+
 	// ---- Slack-Versand: erst Test-Channel, dann echt mit Rückfrage ----
 	await page.goto(`${BASE}/versand?event=${demo}`);
 	await page.getByRole('button', { name: 'Nachrichten erstellen' }).click();
@@ -124,7 +153,9 @@ try {
 	check(
 		'Versand: Verantwortliche mit Krone, eigene in der Übersicht',
 		almaPlan.includes(`👑 Verantwortlich: ${alma.name}, ${DEMO_PEOPLE[1].name}`) &&
-			almaPlan.includes('1× verantwortlich'),
+			almaPlan.includes('1× verantwortlich') &&
+			/\n\n🕐 +\*/u.test(almaPlan) &&
+			/\n\n🚐 +\*/u.test(almaPlan),
 		almaPlan
 	);
 	check(
@@ -425,6 +456,9 @@ try {
 				.map((i: { time: string; endTime: string | null }) =>
 					[i.time, i.endTime].map((t) => t?.slice(0, 5)).join('–')
 				)[0];
+		await page.goto(`${BASE}/ablauf?event=${demo}&tag=${day}`);
+		await page.locator('main').getByText('Bus 1 (').first().waitFor();
+		check('Ablaufplan: Fahrzeug mit Symbol', (await page.locator('main .ph-bus').count()) > 0);
 		await page.goto(`${BASE}/ablauf?event=${demo}&tag=${day}&ansicht=kalender`);
 		const box = page.locator('.calendar-item', { hasText: 'Pressearbeit' });
 		await box.waitFor();

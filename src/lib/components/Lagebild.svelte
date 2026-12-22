@@ -552,7 +552,11 @@
 					placeholder={mode === 'fahrzeuge' ? 'Fahrzeug, Ort oder Person' : undefined}
 				/>
 				{#if mode === 'now' && warningCount}
-					<button class="btn btn-ghost btn-sm text-caution sm:ml-auto" onclick={showWarnings}>
+					<button
+						data-tour="warnungen"
+						class="btn btn-ghost btn-sm text-caution sm:ml-auto"
+						onclick={showWarnings}
+					>
 						<i class="ph-fill ph-warning" aria-hidden="true"></i>
 						{warningCount}
 						{warningCount === 1 ? 'Warnung' : 'Warnungen'}

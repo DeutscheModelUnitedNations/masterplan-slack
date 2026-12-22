@@ -103,7 +103,7 @@
 
 <div class="flex flex-col gap-10">
 	{#if canUse}
-		<section class="flex flex-col gap-4">
+		<section class="flex flex-col gap-4" data-tour="verbinden">
 			<h2 class="section-title">Assistent verbinden</h2>
 			<div class="flex max-w-2xl flex-col gap-1">
 				<label for="mcp-url" class="text-sm font-bold">Adresse des Servers</label>
@@ -142,7 +142,7 @@
 		</section>
 	{/if}
 
-	<section class="flex flex-col">
+	<section class="flex flex-col" data-tour="verbindungen">
 		<h2 class="section-title">Deine Verbindungen</h2>
 		<ul>
 			{#each connections as c (c.id)}
