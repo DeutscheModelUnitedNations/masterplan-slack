@@ -291,6 +291,7 @@
 					canEdit={allowed('people.edit')}
 					canEditGroups={allowed('groups.edit')}
 					canSlack={allowed('slack.send_test')}
+					canSeePlan={allowed('people.plan')}
 					workspace={workspaceOf(events.find((e) => e.id === selectedEventId)?.project ?? 'dmun')}
 					reload={() => (loadPeople(), loadGroups())}
 				/>

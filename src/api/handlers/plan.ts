@@ -1,10 +1,12 @@
 // „Mein Plan“ und der Import eines Masterplans.
 import { error } from '@sveltejs/kit';
 import type { ImportPayload } from '#lib/import.ts';
+import { can } from '#lib/permissions.ts';
 import { schemaBuilder } from '#api/rumble.ts';
 import { requirePermission } from '#api/services/guard.ts';
+import { listEvents } from '#api/services/events.ts';
 import { calendarStatus, createCalendarLink, deleteCalendarLink } from '#api/services/calendar.ts';
-import { findPeopleForEmail } from '#api/services/people.ts';
+import { findPeopleForEmail, listPeople } from '#api/services/people.ts';
 import { getPersonalSchedule } from '#api/services/schedule.ts';
 import { importIntoEvent } from '#api/services/spreadsheet.ts';
 
@@ -33,6 +35,27 @@ schemaBuilder.queryFields((t) => ({
 				days: await getPersonalSchedule(entry.person.id, entry.event.id),
 				// Kalender-Abo: seit wann, gültig bis (das Token selbst steht nirgends)
 				calendar: await calendarStatus(entry.person.id, entry.event.editionId)
+			};
+		}
+	}),
+	// „Mein Plan“ einer anderen Person, nur zum Lesen: gleiche Form wie mySchedule, aber ohne Anwesenheit
+	// und Kalender-Abo. Zum Abhaken von Fahrten prüfen die Mutationen selbst, wer fragt.
+	personSchedule: t.field({
+		type: 'JSON',
+		args: { personId: t.arg.int({ required: true }), eventId: t.arg.int({ required: true }) },
+		resolve: async (_root, { personId, eventId }, ctx) => {
+			requirePermission(ctx.access, 'people.plan', eventId);
+			const person = (await listPeople(eventId)).find((p) => p.id === personId);
+			if (!person) error(404, 'Diese Person gibt es in der Veranstaltung nicht.');
+			const all = await listEvents();
+			const { editionId } = all.find((e) => e.id === eventId)!;
+			return {
+				match: { name: person.name, personId, eventId, presences: [] },
+				events: all.filter(
+					(e) => e.editionId === editionId && can(ctx.access, 'people.plan', e.id)
+				),
+				days: await getPersonalSchedule(personId, eventId),
+				calendar: null
 			};
 		}
 	})

@@ -1,6 +1,8 @@
 <script lang="ts">
 	// „Mein Plan“: der eigene Zeitplan über die Login-E-Mail, für alle mit und ohne Rolle.
+	// Mit ?person=ID der einer anderen Person, nur zum Lesen (Recht people.plan, prüft der Server).
 	import { untrack } from 'svelte';
+	import { errorMessage } from '#lib/api/call.ts';
 	import { ask } from '#lib/api/raw.ts';
 	import { isoDate } from '#lib/api/schedule.ts';
 	import { liveReload } from '#lib/api/live.ts';
@@ -38,10 +40,13 @@
 	let days = $state<{ day: ScheduleDay; items: ScheduleItem[] }[]>([]);
 	let live = $state(false);
 	const urlEvent = $derived(paramId('event'));
-	// Für welches ?event geladen wurde; undefined = noch gar nicht
-	let loadedFor = $state<number | null | undefined>(undefined);
+	const other = $derived(paramId('person'));
+	const wantedKey = $derived(`${urlEvent}/${other}`);
+	// Für welches ?event und ?person geladen wurde; undefined = noch gar nicht
+	let loadedFor = $state<string | undefined>(undefined);
+	let refused = $state('');
 	const loaded = $derived(loadedFor !== undefined);
-	const chosenDay = useDay(() => (loadedFor === urlEvent ? days.map((d) => d.day) : []));
+	const chosenDay = useDay(() => (loadedFor === wantedKey ? days.map((d) => d.day) : []));
 	const dayId = $derived(chosenDay.id);
 	const layout = $derived(param('ansicht') === 'kalender' ? 'calendar' : 'list');
 	const selected = $derived(days.find((d) => d.day.id === dayId) ?? null);
@@ -67,15 +72,26 @@
 	// Eine überholte Antwort (Live-Update, Wechsel) wird verworfen.
 	let request = 0;
 	async function load() {
-		const wanted = urlEvent;
+		const wanted = wantedKey;
 		const mine = ++request;
-		const data = await ask<{
+		type Plan = {
 			match: Match | null;
 			events: Event[];
 			days: { day: ScheduleDay; items: ScheduleItem[] }[];
 			calendar: { since: string; until: string | null } | null;
-		}>('mySchedule', { eventId: wanted ?? null });
+		};
+		let data: Plan;
+		let problem = '';
+		if (other) {
+			try {
+				data = await ask<Plan>('personSchedule', { personId: other, eventId: urlEvent ?? 0 });
+			} catch (e) {
+				data = { match: null, events: [], days: [], calendar: null };
+				problem = errorMessage(e);
+			}
+		} else data = await ask<Plan>('mySchedule', { eventId: urlEvent });
 		if (mine !== request) return;
+		refused = problem;
 		match = data.match;
 		calendar = data.calendar;
 		events = data.events;
@@ -94,7 +110,7 @@
 	}
 
 	$effect(() => {
-		if (loadedFor !== urlEvent) untrack(() => load());
+		if (loadedFor !== wantedKey) untrack(() => load());
 	});
 	// „Mein Plan“ haben viele gleichzeitig offen, deshalb gestreut.
 	$effect(() => untrack(() => liveReload(load, (on) => (live = on), 2000)));
@@ -102,12 +118,16 @@
 
 <!-- Eine Fahrt zum Abhaken: in der Liste direkt, aus dem Kalender im Seitenpanel -->
 {#snippet myShuttle(item: ScheduleItem)}
-	<ShuttleCard {item} myPersonId={match?.personId} onChange={load} />
+	<ShuttleCard {item} myPersonId={other ? null : match?.personId} onChange={load} />
 {/snippet}
 <PageHead
-	help="plan"
-	title="Mein Plan"
-	text={match ? `Für ${match.name}${shownEvent ? `, ${eventLabel(shownEvent)}` : ''}` : undefined}
+	help={other ? undefined : 'plan'}
+	title={other ? `Plan${match ? ` von ${match.name}` : ''}` : 'Mein Plan'}
+	text={!match
+		? undefined
+		: other
+			? `So sieht die Person „Mein Plan“${shownEvent ? ` in ${eventLabel(shownEvent)}` : ''}. Hier kannst du nur lesen.`
+			: `Für ${match.name}${shownEvent ? `, ${eventLabel(shownEvent)}` : ''}`}
 	{live}
 >
 	{#if days.length}
@@ -124,6 +144,8 @@
 </PageHead>
 {#if !loaded}
 	<span class="loading loading-spinner loading-sm" aria-label="Lädt"></span>
+{:else if !match && other}
+	<p class="bg-base-200 max-w-prose p-6">{refused}</p>
 {:else if !match}
 	<div class="bg-base-200 flex max-w-prose items-center gap-6 p-6">
 		<img src="/maskottchen/agenda.webp" alt="" class="h-32 w-auto shrink-0" />
@@ -133,17 +155,19 @@
 		</p>
 	</div>
 {:else}
-	<div class="flex flex-col gap-1" data-tour="anwesenheit">
-		<MyPresence
-			personId={match.personId}
-			eventId={match.eventId}
-			presences={match.presences}
-			onChange={load}
-		/>
-		<MyCalendar eventId={match.eventId} status={calendar} onChange={load} />
-	</div>
+	{#if !other}<div class="flex flex-col gap-1" data-tour="anwesenheit">
+			<MyPresence
+				personId={match.personId}
+				eventId={match.eventId}
+				presences={match.presences}
+				onChange={load}
+			/>
+			<MyCalendar eventId={match.eventId} status={calendar} onChange={load} />
+		</div>{/if}
 	{#if days.length === 0}
-		<p class="bg-base-200 p-6">Für dich ist noch nichts eingetragen.</p>
+		<p class="bg-base-200 p-6">
+			{other ? 'Für diese Person' : 'Für dich'} ist noch nichts eingetragen.
+		</p>
 	{:else}
 		<div data-tour="jetzt"><NowPanel {days} /></div>
 		<DayTabs days={days.map((d) => d.day)} bind:selectedId={() => dayId, selectDay} />

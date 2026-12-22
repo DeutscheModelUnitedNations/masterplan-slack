@@ -1014,6 +1014,10 @@ export type Query = {
   people: (p: {
     eventId: Int
   }) => People[],
+  personSchedule: (p: {
+    eventId: Int,
+    personId: Int
+  }) => JSON,
   roleAssignments: () => Roleassignments[],
   roles: () => Roles[],
   shuttlePeople: (p: {

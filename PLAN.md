@@ -170,7 +170,7 @@ Unabhängig vom Rest, aber heikel.
       anderen Person. Andere Global Admins lassen sich nicht auswählen (auf dem Server geprüft). Beginn und Ende im Log, der Verlauf nennt auch die echte Person. Braucht
       Zugangsdaten für die Logto-Management-API und geht nur für Personen mit GUARD-Konto. Vorschlag,
       währenddessen gesperrt: echter Slack-Versand, Rollen ändern, KI-Zugang.
-- [ ] **„Mein Plan“ einer anderen Person ansehen**, mit neuem Recht (`#lib/permissions.ts`), geprüft auf
+- [x] **„Mein Plan“ einer anderen Person ansehen**, mit neuem Recht (`#lib/permissions.ts`), geprüft auf
       dem Server für die Veranstaltung der Person. Nur lesen: kein Abhaken von Fahrten, keine
       Anwesenheit, kein Kalender-Abo-Link. Vorschlag: eigene Leseansicht nach Person statt
       Token-Tausch; geht dann auch ohne GUARD-Konto und lässt sich vor dem Login-Umbau bauen.

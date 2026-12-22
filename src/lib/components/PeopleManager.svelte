@@ -29,6 +29,7 @@
 		canEdit,
 		canEditGroups = false,
 		canSlack = false,
+		canSeePlan = false,
 		workspace = 'DMUN',
 		reload
 	}: {
@@ -40,6 +41,8 @@
 		canEditGroups?: boolean;
 		// Slack-Konto zeigen und ändern (slack.send_test)
 		canSlack?: boolean;
+		// „Mein Plan“ der Person ansehen (people.plan)
+		canSeePlan?: boolean;
 		workspace?: Workspace;
 		reload: () => void;
 	} = $props();
@@ -607,6 +610,12 @@
 					</details>
 				{/if}
 			{/if}
+			{#if canSeePlan && form?.person && eventId}<a
+					class="btn btn-ghost btn-sm self-start"
+					href="/plan?event={eventId}&person={form.person.id}"
+				>
+					<i class="ph-duotone ph-eye" aria-hidden="true"></i> „Mein Plan“ ansehen
+				</a>{/if}
 			{#if form?.person && eventId}<a
 					class="btn btn-ghost btn-sm self-start"
 					href="/druck?event={eventId}&art=person&id={form.person.id}"

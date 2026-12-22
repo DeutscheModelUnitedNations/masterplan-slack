@@ -25,6 +25,10 @@ assert.ok(
 	can({ ...planner, byEvent: { 1: ['shuttles.edit'] } }, 'shuttles.read', 1),
 	'shuttles.edit schließt shuttles.read ein'
 );
+assert.ok(
+	!can({ ...planner, byEvent: { 1: ['people.edit'] } }, 'people.plan', 1),
+	'people.edit schließt people.plan nicht ein'
+);
 assert.ok(canSomewhere(planner, 'slack.send_test'));
 assert.ok(canSeeEvent(planner, 1) && !canSeeEvent(planner, 2));
 assert.ok(isStaff(planner) && !isStaff(NO_ACCESS));

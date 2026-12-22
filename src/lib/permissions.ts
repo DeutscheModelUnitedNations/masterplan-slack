@@ -18,7 +18,9 @@ export const PERMISSION_GROUPS = [
 		label: 'Personen',
 		permissions: [
 			{ id: 'people.read', label: 'ansehen' },
-			{ id: 'people.edit', label: 'bearbeiten' }
+			{ id: 'people.edit', label: 'bearbeiten' },
+			// Bewusst nicht in „bearbeiten“ enthalten: der Plan so, wie die Person selbst ihn sieht
+			{ id: 'people.plan', label: '„Mein Plan“ anderer ansehen' }
 		]
 	},
 	{
@@ -80,7 +82,7 @@ export const PERMISSIONS: Permission[] = PERMISSION_GROUPS.flatMap((g) =>
 
 // Wer bearbeiten darf, darf auch ansehen; wer echt versendet, darf auch testen.
 // So kann eine Rolle nicht in sich widersprüchlich sein.
-const IMPLIED_BY: Partial<Record<Permission, Permission>> = {
+export const IMPLIED_BY: Partial<Record<Permission, Permission>> = {
 	'schedule.read': 'schedule.edit',
 	'people.read': 'people.edit',
 	'groups.read': 'groups.edit',

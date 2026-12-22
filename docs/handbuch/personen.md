@@ -50,6 +50,9 @@ In der Leiste stehen außerdem:
 - das **Slack-Konto** im Workspace der Veranstaltung, mit „Wählen“ und „Lösen“, siehe
   [Slack-Versand](slack-versand#slack-konten),
 - der Schalter **„Kann/Will nicht fahren“** für Shuttles,
+- **„„Mein Plan“ ansehen“** (mit „„Mein Plan“ anderer ansehen“): zeigt den Plan so, wie die Person ihn
+  sieht. Dort kannst du nur lesen, also keine Fahrten abhaken und keine Anwesenheit ändern; das
+  Kalender-Abo der Person siehst du nicht,
 - **„Plan drucken“**, siehe [Drucken](drucken),
 - der **Verlauf**. Bei E-Mail-Änderungen steht dort nur „E-Mail geändert“, nie die Adresse.
 

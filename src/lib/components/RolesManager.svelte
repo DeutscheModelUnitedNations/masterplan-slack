@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import {
+		IMPLIED_BY,
 		PERMISSION_GROUPS,
 		can,
 		type Access,
@@ -234,12 +235,12 @@
 		editionId == null
 			? 'Alle Veranstaltungen'
 			: (editions.find((p) => p.id === String(editionId))?.name ?? `Jahrgang ${editionId}`);
-	// „Ablaufplan bearbeiten, Personen ansehen“ - bearbeiten schließt ansehen ein, also nur das Stärkste je Bereich.
+	// „Ablaufplan bearbeiten, Personen ansehen“ - ohne das, was ein anderes Recht schon einschließt (ansehen in bearbeiten).
 	const summary = (perms: Permission[]) =>
 		PERMISSION_GROUPS.flatMap((g) => {
 			const on = g.permissions.filter((p) => perms.includes(p.id));
 			if (!on.length) return [];
-			const shown = g.label === 'Daten' ? on : on.slice(-1);
+			const shown = on.filter((p) => !on.some((o) => o.id === IMPLIED_BY[p.id]));
 			return [`${g.label}: ${shown.map((p) => p.label).join(' und ')}`];
 		});
 </script>

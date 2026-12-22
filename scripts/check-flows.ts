@@ -84,6 +84,23 @@ try {
 	await crown.click();
 	await page.keyboard.press('Escape');
 
+	// ---- „Mein Plan“ einer anderen Person: aus dem Personen-Panel, nur lesen ----
+	{
+		await page.goto(`${BASE}/personen?event=${demo}`);
+		await page.locator('main tbody tr', { hasText: 'Alma Ahorn' }).click();
+		await page.getByRole('link', { name: '„Mein Plan“ ansehen' }).click();
+		await page.getByRole('heading', { name: 'Plan von Alma Ahorn' }).waitFor();
+		await page.getByRole('button', { name: 'Anreise' }).click();
+		await page.locator('main').getByText('Bus 1 (').first().waitFor();
+		check(
+			'Fremder Plan: ohne Abhaken, Anwesenheit und Kalender-Abo',
+			(await page.getByRole('button', { name: 'Losgefahren' }).count()) === 0 &&
+				(await page.getByText('Kalender-Abo:').count()) === 0
+		);
+		await page.getByRole('link', { name: 'Mein Plan', exact: true }).click();
+		await page.getByRole('heading', { name: 'Mein Plan' }).waitFor();
+	}
+
 	// ---- Rundgang: Angebot beim ersten Öffnen, danach nicht mehr ----
 	{
 		await page.goto(`${BASE}/gruppen?event=${demo}`);

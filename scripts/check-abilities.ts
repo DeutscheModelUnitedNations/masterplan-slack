@@ -418,6 +418,45 @@ try {
 		notMine
 	);
 
+	// ---- „Mein Plan“ einer anderen Person: nur mit eigenem Recht, nur im Jahrgang, nur lesen ----
+	{
+		await assign(
+			'check.plan@example.invalid',
+			await role('Check Plan ansehen', ['people.plan']),
+			dmun.editionId
+		);
+		const viewer = await login('check.plan@example.invalid');
+		const plan = (s: Session, personId: number, eventId: number) =>
+			gql(s, `query($p: Int!, $e: Int!) { personSchedule(personId: $p, eventId: $e) }`, {
+				p: personId,
+				e: eventId
+			});
+		const seen = (await plan(viewer, pDmun.id, dmun.id)).data?.personSchedule;
+		check(
+			'Fremder Plan: gleiche Punkte wie die Person selbst',
+			!!seen?.days?.length && JSON.stringify(seen.days) === JSON.stringify(mine?.days),
+			seen
+		);
+		check(
+			'Fremder Plan: ohne Kalender-Abo und Anwesenheit',
+			seen?.calendar === null && seen?.match?.presences?.length === 0,
+			seen
+		);
+		check(
+			'Fremder Plan: Leserolle reicht nicht',
+			!!(await plan(r, pDmun.id, dmun.id)).errors &&
+				!!(await plan(await login('check.a.other@example.invalid'), pDmun.id, dmun.id)).errors
+		);
+		check(
+			'Fremder Plan: anderer Jahrgang gesperrt',
+			!!(await plan(viewer, pDmun.id, munsh.id)).errors
+		);
+		check(
+			'Fremder Plan: Person muss im Jahrgang stehen',
+			!!(await plan(admin, pDmun.id, munsh.id)).errors
+		);
+	}
+
 	// ---- „Mein Plan“: Namen der anderen nur bei Team-Info ----
 	const { createPerson: pTeam } = await must(
 		admin,
