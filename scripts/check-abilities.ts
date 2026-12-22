@@ -887,6 +887,10 @@ try {
 		status
 	);
 	check('Leserolle ohne Shuttles: Lagebild wird verweigert', !!(await lageOf(r)).errors);
+	const countsOf = (who: typeof r) =>
+		gql(who, `query($e: Int!) { assignmentCounts(eventId: $e) }`, { e: dmun.id });
+	check('Einteilungen zählen: mit Leserolle', !(await countsOf(r)).errors);
+	check('Einteilungen zählen: ohne Rolle verweigert', !!(await countsOf(nobody)).errors);
 	// Route (OSRM): nur mit schedule.read; ungültige Koordinaten gehen gar nicht erst raus.
 	check(
 		'Route: ohne Rolle wird verweigert',

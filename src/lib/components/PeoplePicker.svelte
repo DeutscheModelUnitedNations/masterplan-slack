@@ -1,6 +1,6 @@
 <!--
 	Personen auswählen: suchen und anhaken, oder alle bzw. eine ganze Gruppe auf einmal (an und wieder ab).
-	Mit `availabilityOf` sind Abwesende ausgegraut und werden von „Alle“ und Gruppen ausgelassen. Enter im Suchfeld hakt den
+	Mit `busyOf` steht unter dem Namen, was jemand zur selben Zeit schon hat, dazu „Nur freie“. Mit `availabilityOf` sind Abwesende ausgegraut und werden von „Alle“ und Gruppen ausgelassen. Enter im Suchfeld hakt den
 	ersten Treffer an, so lassen sich mehrere Namen hintereinander tippen. `extra` hängt Hinweise oder
 	Knöpfe an eine Zeile.
 -->
@@ -18,6 +18,7 @@
 		summary,
 		disabled = false,
 		availabilityOf = () => 'here',
+		busyOf = () => '',
 		extra
 	}: {
 		people: Person[];
@@ -28,11 +29,16 @@
 		summary?: string;
 		disabled?: boolean;
 		availabilityOf?: (p: Person) => Availability;
+		// was die Person zur selben Zeit schon hat, leer = frei
+		busyOf?: (p: Person) => string;
 		extra?: Snippet<[Person]>;
 	} = $props();
 
 	let query = $state('');
 	let onlySelected = $state(false);
+	let onlyFree = $state(false);
+	const busy = $derived(new Map(people.map((p) => [p.id, busyOf(p)])));
+	const anyBusy = $derived([...busy.values()].some(Boolean));
 	const availability = $derived(new Map(people.map((p) => [p.id, availabilityOf(p)])));
 	// Abwesende immer ganz unten
 	const shown = $derived(
@@ -40,7 +46,12 @@
 			.filter(
 				(p) =>
 					p.name.toLowerCase().includes(query.trim().toLowerCase()) &&
-					(!onlySelected || selected.has(p.id))
+					(!onlySelected || selected.has(p.id)) &&
+					// Schon Ausgewählte bleiben stehen, sonst ließen sie sich nicht abwählen
+					(!onlyFree ||
+						!anyBusy ||
+						selected.has(p.id) ||
+						(!busy.get(p.id) && availability.get(p.id) !== 'away'))
 			)
 			.sort(
 				(a, b) =>
@@ -123,22 +134,32 @@
 		</div>
 	{/if}
 
-	<label class="input input-sm w-full">
-		<i class="ph-bold ph-magnifying-glass opacity-50" aria-hidden="true"></i>
-		<input
-			type="search"
-			placeholder="Name suchen"
-			aria-label="Name suchen"
-			bind:value={query}
-			onkeydown={(e) => {
-				if (e.key !== 'Enter') return;
-				e.preventDefault();
-				if (disabled || !query.trim() || !shown[0]) return;
-				onToggle(shown[0].id);
-				query = '';
-			}}
-		/>
-	</label>
+	<div class="flex items-center gap-3">
+		<label class="input input-sm w-full">
+			<i class="ph-bold ph-magnifying-glass opacity-50" aria-hidden="true"></i>
+			<input
+				type="search"
+				placeholder="Name suchen"
+				aria-label="Name suchen"
+				bind:value={query}
+				onkeydown={(e) => {
+					if (e.key !== 'Enter') return;
+					e.preventDefault();
+					if (disabled || !query.trim() || !shown[0]) return;
+					onToggle(shown[0].id);
+					query = '';
+				}}
+			/>
+		</label>
+		{#if anyBusy}<label class="flex min-h-9 shrink-0 cursor-pointer items-center gap-2 text-sm">
+				<input
+					type="checkbox"
+					class="checkbox checkbox-sm checkbox-primary"
+					bind:checked={onlyFree}
+				/>
+				Nur freie
+			</label>{/if}
+	</div>
 
 	<ul class="grid grid-cols-1 gap-x-4 min-[26rem]:grid-cols-2">
 		{#each shown as p (p.id)}
@@ -152,11 +173,22 @@
 						{disabled}
 						onchange={() => onToggle(p.id)}
 					/>
-					<span
-						class="truncate {a === 'away' ? 'text-base-content/60' : ''}"
-						title={a === 'here' ? p.name : `${p.name}, da: ${presencesLabel(p.presences)}`}
-					>
-						{p.name}
+					<span class="flex min-w-0 flex-col py-0.5">
+						<span
+							class="truncate {a === 'away' ? 'text-base-content/60' : ''}"
+							title={a === 'here' ? p.name : `${p.name}, da: ${presencesLabel(p.presences)}`}
+						>
+							{p.name}
+						</span>
+						{#if busy.get(p.id)}<span
+								class="truncate text-xs leading-4 {selected.has(p.id)
+									? 'text-caution'
+									: 'text-base-content/70'}"
+								title={busy.get(p.id)}
+							>
+								<span class="sr-only">Zur selben Zeit schon eingeteilt:</span>
+								{busy.get(p.id)}
+							</span>{/if}
 					</span>
 					{#if a === 'away'}<span class="text-base-content/60 text-xs">abwesend</span>{/if}
 					{#if a === 'partly'}
@@ -171,7 +203,13 @@
 			</li>
 		{:else}
 			<li class="text-base-content/70 col-span-full py-2 text-sm">
-				{query ? `Niemand heißt „${query}“.` : 'Noch keine Personen.'}
+				{query
+					? `Niemand heißt „${query}“.`
+					: onlyFree
+						? 'Niemand ist frei.'
+						: people.length
+							? 'Niemand ausgewählt.'
+							: 'Noch keine Personen.'}
 			</li>
 		{/each}
 	</ul>

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { fetchGroups, fetchLocations, fetchPeople } from '#lib/api/places.ts';
-	import { onMount, untrack } from 'svelte';
+	import { onMount, setContext, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { client } from '#lib/api/rumbleClient/client.ts';
@@ -18,6 +18,7 @@
 	import RolesManager from '#lib/components/RolesManager.svelte';
 	import ScheduleEditor from '#lib/components/ScheduleEditor.svelte';
 	import SlackSend from '#lib/components/SlackSend.svelte';
+	import type { FilterKind } from '#lib/filter.ts';
 	import { can, canSomewhere, isStaff, type Permission } from '#lib/permissions.ts';
 	import { leavePanel } from '#lib/utils/panel.ts';
 	import { navigate, paramId } from '#lib/utils/url.svelte.ts';
@@ -53,6 +54,12 @@
 	// Ohne Pfad: Orga-Team startet im Ablaufplan, alle anderen sehen nur „Mein Plan“.
 	const view = $derived<View>(
 		(page.params.view as View | undefined) ?? (staff ? 'ablauf' : 'plan')
+	);
+	// Namen als Links (FilterLink): Personen und Orte in den Ablaufplan, Fahrzeuge ins Lagebild
+	setContext(
+		'filter-links',
+		(kind: FilterKind) =>
+			view !== 'plan' && allowed(kind === 'f' ? 'shuttles.read' : 'schedule.read')
 	);
 	// Kommen aus „Mein Plan“ (MyPlan).
 	let myEvents = $state<Event[]>([]);
@@ -190,7 +197,7 @@
 	async function selectEvent(id: number) {
 		if (!(await leavePanel())) return;
 		navOpen = false;
-		navigate({ event: id, tag: null, offen: null });
+		navigate({ event: id, tag: null, offen: null, filter: null });
 	}
 
 	// Akzentfarbe und Logo folgen der gerade angezeigten Veranstaltung (siehe app.css):
@@ -315,7 +322,8 @@
 					<EventManager
 						{events}
 						bind:selectedId={
-							() => selectedEventId, (id) => navigate({ event: id, tag: null, offen: null })
+							() => selectedEventId,
+							(id) => navigate({ event: id, tag: null, offen: null, filter: null })
 						}
 						canEdit={(id) => can(access, 'events.manage', id)}
 						canCreate={can(access, 'events.manage')}

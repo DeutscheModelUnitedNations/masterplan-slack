@@ -10,6 +10,7 @@
 	import { plannedFrom } from '#lib/positions.ts';
 	import { vehicleLabel, type Location, type Person, type ScheduleItem } from '#lib/types.ts';
 	import { parseMinutes, formatMinutes } from '#lib/utils/dates.ts';
+	import FilterLink from './FilterLink.svelte';
 	import ShuttleCard from './ShuttleCard.svelte';
 
 	let {
@@ -21,6 +22,7 @@
 		people,
 		locations,
 		filter,
+		showTrip = () => true,
 		now = null,
 		canEdit = false,
 		slackTest = false,
@@ -38,6 +40,8 @@
 		people: Person[];
 		locations: Location[];
 		filter: (personId: number | null) => boolean;
+		// Fahrplan: nur diese Fahrten (Fahrzeugfilter)
+		showTrip?: (s: ScheduleItem) => boolean;
 		// Minuten seit Mitternacht, nur wenn der Tag heute ist
 		now?: number | null;
 		// für die aufgeklappten Details (ShuttleCard mit Abhaken)
@@ -79,7 +83,7 @@
 	// Was zusammen abfährt (gleiche Zeit, gleiche Strecke), steht unter einer Überschrift.
 	const departures = $derived.by(() => {
 		const map = new Map<string, ScheduleItem[]>();
-		for (const s of trips) {
+		for (const s of trips.filter(showTrip)) {
 			const key = [s.time, s.endTime, s.fromLocationId, s.locationId].join();
 			map.set(key, [...(map.get(key) ?? []), s]);
 		}
@@ -176,9 +180,9 @@
 			{#if s.addedIds.includes(id)}<i
 					class="ph-bold ph-plus mr-0.5 text-xs"
 					aria-label="nachträglich hinzugefügt"
-				></i>{/if}{nameOf.get(id) ?? `#${id}`}{#if missed}<span class="sr-only">
-					(nicht mitgefahren)
-				</span>{/if}
+				></i>{/if}<FilterLink kind="p" {id}>
+				{nameOf.get(id) ?? `#${id}`}
+			</FilterLink>{#if missed}<span class="sr-only"> (nicht mitgefahren) </span>{/if}
 		</span>{/each}
 {/snippet}
 
@@ -207,9 +211,11 @@
 				</div>
 				<div class="flex min-w-0 flex-col gap-1">
 					<h3 class="flex flex-wrap items-baseline gap-x-2 text-lg leading-6 font-bold">
-						{path(d.first.fromLocationId)}
+						<FilterLink kind="o" id={d.first.fromLocationId}>
+							{path(d.first.fromLocationId)}
+						</FilterLink>
 						<i class="ph-bold ph-arrow-right text-sm" aria-label="nach"></i>
-						{path(d.first.locationId)}
+						<FilterLink kind="o" id={d.first.locationId}>{path(d.first.locationId)}</FilterLink>
 						{#if d.list.length > 1}<span class="text-base-content/75 ml-auto text-sm font-normal">
 								{d.n}
 								{d.n === 1 ? 'Person' : 'Personen'} in {d.list.length} Fahrzeugen
@@ -222,29 +228,24 @@
 							.sort(byName)}
 						{@const drivers = s.driverIds.filter(filter).sort(byName)}
 						<div class="flex items-start gap-1">
-							<button
-								type="button"
-								class="hover:bg-base-200 -ml-2 flex min-w-0 flex-1 cursor-pointer gap-3 p-2 text-left"
-								aria-expanded={open}
-								aria-controls="trip-{s.id}"
-								onclick={() => (openTrip = open ? null : s.id)}
-							>
-								<span
-									class="w-1.5 shrink-0 rounded-full {s.arrivedAt
-										? 'bg-success'
-										: s.departedAt
-											? 'bg-warning'
-											: 'bg-base-content/30'}"
-									aria-hidden="true"
-								></span>
-								<span class="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
-									<span class="flex flex-wrap gap-x-3">
+							<span
+								class="my-2 w-1.5 shrink-0 self-stretch rounded-full {s.arrivedAt
+									? 'bg-success'
+									: s.departedAt
+										? 'bg-warning'
+										: 'bg-base-content/30'}"
+								aria-hidden="true"
+							></span>
+							<div class="flex min-w-0 flex-1 flex-col py-1 text-sm">
+								<button
+									type="button"
+									class="hover:bg-base-200 flex w-full cursor-pointer items-baseline gap-3 px-2 py-1 text-left"
+									aria-expanded={open}
+									aria-controls="trip-{s.id}"
+									onclick={() => (openTrip = open ? null : s.id)}
+								>
+									<span class="flex min-w-0 flex-1 flex-wrap gap-x-3">
 										<span class="font-semibold">{s.title || 'Shuttle'}</span>
-										{#if s.vehicle}<span class="text-base-content/75">
-												<i class="ph-duotone ph-van mr-1" aria-hidden="true"></i>{vehicleLabel(
-													s.vehicle
-												)}
-											</span>{/if}
 										{#if s.arrivedAt}<span class="text-success-content/80 dark:text-success">
 												angekommen {clock(s.arrivedAt)}
 											</span>
@@ -255,22 +256,31 @@
 												<i class="ph-fill ph-warning" aria-hidden="true"></i> nicht abgehakt
 											</span>{/if}
 									</span>
-									<span class="text-base-content/75 {open ? '' : 'line-clamp-2'}">
-										{#if drivers.length}<i class="ph-fill ph-steering-wheel mr-1" aria-label="Fährt"
-											></i><strong class="text-base-content">
-												{@render who(s, drivers)}
-											</strong>{riders.length ? ', ' : ''}{/if}{@render who(s, riders)}
+									<span class="w-8 shrink-0 text-right font-bold" title="Personen">
+										{s.personIds.length}
 									</span>
+									<i
+										class="ph-bold ph-caret-{open ? 'up' : 'down'} text-xs opacity-60"
+										aria-hidden="true"
+									></i>
+									<span class="sr-only">Details {open ? 'ausblenden' : 'anzeigen'}</span>
+								</button>
+								<!-- Neben dem Knopf statt darin: Fahrzeug und Namen sind Links -->
+								{#if s.vehicle}<span class="text-base-content/75 px-2">
+										<i class="ph-duotone ph-van mr-1" aria-hidden="true"></i><FilterLink
+											kind="f"
+											id={s.vehicleId}
+										>
+											{vehicleLabel(s.vehicle)}
+										</FilterLink>
+									</span>{/if}
+								<span class="text-base-content/75 px-2 {open ? '' : 'line-clamp-2'}">
+									{#if drivers.length}<i class="ph-fill ph-steering-wheel mr-1" aria-label="Fährt"
+										></i><strong class="text-base-content">
+											{@render who(s, drivers)}
+										</strong>{riders.length ? ', ' : ''}{/if}{@render who(s, riders)}
 								</span>
-								<span class="w-8 shrink-0 text-right font-bold" title="Personen">
-									{s.personIds.length}
-								</span>
-								<i
-									class="ph-bold ph-caret-{open ? 'up' : 'down'} mt-1 text-xs opacity-60"
-									aria-hidden="true"
-								></i>
-								<span class="sr-only">Details {open ? 'ausblenden' : 'anzeigen'}</span>
-							</button>
+							</div>
 							{#if onEditItem}
 								<button
 									type="button"
@@ -326,7 +336,9 @@
 									class="border-base-content/30 mr-1 inline-block h-2.5 w-2 border-b border-l align-top"
 									aria-hidden="true"
 								></span>{/if}
-							<span class:font-semibold={depth === 0}>{loc.name}</span>
+							<span class:font-semibold={depth === 0}>
+								<FilterLink kind="o" id={loc.id}>{loc.name}</FilterLink>
+							</span>
 						</th>
 						{#each load as at, ci (ci)}
 							{@const ids = at.get(loc.id) ?? []}
@@ -371,7 +383,7 @@
 			</h3>
 			<ul class="gap-x-4 text-sm leading-6 [column-width:11rem]">
 				{#each [...cellIds].sort(byName) as id (id)}<li class="truncate">
-						{nameOf.get(id)}
+						<FilterLink kind="p" {id}>{nameOf.get(id)}</FilterLink>
 					</li>{/each}
 			</ul>
 		</section>
@@ -382,9 +394,17 @@
 			<li
 				class="border-base-300 grid gap-x-8 gap-y-1 border-t py-3 text-sm lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
 			>
-				<p class="font-semibold">{g.ids.map((id) => nameOf.get(id) ?? `#${id}`).join(', ')}</p>
+				<p class="font-semibold">
+					{#each g.ids as id, i (id)}{#if i}{', '}{/if}<FilterLink kind="p" {id}>
+							{nameOf.get(id) ?? `#${id}`}
+						</FilterLink>{/each}
+				</p>
 				<p class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-					<span>{g.start != null ? path(g.start) : 'Start unbekannt'}</span>
+					<span>
+						<FilterLink kind="o" id={g.start}>
+							{g.start != null ? path(g.start) : 'Start unbekannt'}
+						</FilterLink>
+					</span>
 					{#each g.legs as l (l.s.id)}
 						<span
 							class="flex items-baseline gap-x-2 {l.missed ? 'line-through opacity-60' : ''}"
@@ -408,7 +428,9 @@
 								<i class="ph-bold ph-arrow-right" aria-label="nach"></i>
 							</span>
 							<span>
-								{path(l.s.locationId)}{#if l.missed}<span class="sr-only">
+								<FilterLink kind="o" id={l.s.locationId}>
+									{path(l.s.locationId)}
+								</FilterLink>{#if l.missed}<span class="sr-only">
 										(nicht mitgefahren)
 									</span>{:else if l.s.arrivedAt}<i
 										class="ph-bold ph-check ml-1 text-xs"

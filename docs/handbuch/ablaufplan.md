@@ -24,8 +24,8 @@ Ein Import, der den Tag ersetzt, behält den Modus.
 ## Liste und Kalender
 
 Die **Liste** ist die Standardansicht, mit Suche nach Punkt, Ort oder Person. Aus den Vorschlägen
-kannst du mehrere Personen wählen; dann bleiben die Punkte, bei denen mindestens eine davon
-eingeteilt ist. Der **Kalender** zeigt Überschneidungen; ein Klick auf eine freie Zeit legt dort
+kannst du mehrere Personen, Gruppen und Orte wählen. Dann bleiben die Punkte, bei denen mindestens eine
+der Personen eingeteilt ist und die an einem der Orte (samt Unterorten) stattfinden. Der **Kalender** zeigt Überschneidungen; ein Klick auf eine freie Zeit legt dort
 einen Punkt an.
 
 ![Der Ablaufplan als Kalender](shot:ablaufplan-kalender)
@@ -59,7 +59,9 @@ lassen sich danach wieder abwählen.
   anhaken); wer nur zeitweise da ist, hat ein Uhr-Symbol. „Alle“ und Gruppen haken nur an, wer nicht
   die ganze Zeit fehlt.
 - **„Alle an diesem Ort“** hakt alle an, die laut Plan zu Beginn am Ort sind, beim Shuttle am Start.
-- Bei jeder Person steht, wo sie laut Lagebild dann ist.
+- Bei jeder Person steht, wo sie laut Lagebild dann ist, und unter dem Namen, was sie zur selben Zeit
+  schon hat. **„Nur freie“** blendet alle aus, die dann schon eingeteilt oder abwesend sind; einteilen
+  kannst du sie trotzdem. Hinweise zählen nicht als belegt.
 - Ein Punkt braucht **mindestens eine** eingeteilte Person.
 - **Verantwortlich:** Bei Terminen und Hinweisen macht die Krone neben einer Person sie verantwortlich,
   auch mehrere. Alle Eingeteilten sehen in Slack und in „Mein Plan“, wer verantwortlich ist („👑

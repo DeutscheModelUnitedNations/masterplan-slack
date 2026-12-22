@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { indexLocations } from '../src/lib/locations';
 import {
+	busyAt,
 	placesAt,
 	splitChanges,
 	splitSiblings,
@@ -144,5 +145,34 @@ assert.deepEqual(
 	[],
 	'Fahrzeug wird nicht übernommen'
 );
+
+// Belegt: gleiche Zeit zählt, Hinweise und der Punkt selbst nicht, zwei Fahrten schon
+{
+	const at = (o: Partial<ScheduleItem>) =>
+		({
+			time: '10:00',
+			endTime: '11:00',
+			info: false,
+			fromLocationId: null,
+			personIds: [1],
+			...o
+		}) as ScheduleItem;
+	const self = at({ id: 1 });
+	const ids = (s: ScheduleItem, list: ScheduleItem[]) =>
+		(busyAt(s, list).get(1) ?? []).map((i) => i.id);
+	assert.deepEqual(
+		ids(self, [
+			self,
+			at({ id: 3, time: '10:30' }),
+			at({ id: 2, time: '09:30', endTime: '10:15' }),
+			at({ id: 4, time: '11:00', endTime: '12:00' }),
+			at({ id: 5, info: true }),
+			at({ id: 6, fromLocationId: 1 })
+		]),
+		[2, 6, 3]
+	);
+	assert.deepEqual(ids(at({ id: 7, fromLocationId: 1 }), [at({ id: 6, fromLocationId: 2 })]), [6]);
+	assert.equal(busyAt(at({ id: 1, info: true }), [at({ id: 2 })]).size, 0);
+}
 
 console.log('item-panel ok');

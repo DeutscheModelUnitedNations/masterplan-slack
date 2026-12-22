@@ -21,7 +21,15 @@
 	import { todayISO, toISODate } from '#lib/utils/dates.ts';
 	import { choiceDialog, confirmDialog } from '#lib/utils/dialogs.svelte.ts';
 	import { leavePanel } from '#lib/utils/panel.ts';
-	import { navigate, param, useDay, useOpen } from '#lib/utils/url.svelte.ts';
+	import { filterOptions, matchesItem, selectionOf } from '#lib/filter.ts';
+	import {
+		filterKeys,
+		navigate,
+		param,
+		setFilter,
+		useDay,
+		useOpen
+	} from '#lib/utils/url.svelte.ts';
 	import { client } from '#lib/api/rumbleClient/client.ts';
 	import { act } from '#lib/api/call.ts';
 	import { fetchDays, fetchItems } from '#lib/api/schedule.ts';
@@ -165,14 +173,14 @@
 			);
 	});
 	let query = $state('');
-	let picked = $state<number[]>([]);
+	const picked = $derived(filterKeys());
+	const selection = $derived(selectionOf(picked, groups, locations));
+	const options = $derived(filterOptions({ people, groups, locations }));
 	const filtered = $derived(query.trim() !== '' || picked.length > 0);
 	const nameOf = $derived(new Map(people.map((p) => [p.id, p.name.toLowerCase()])));
 	const shownItems = $derived.by(() => {
 		const q = query.trim().toLowerCase();
-		const mine = picked.length
-			? items.filter((i) => i.personIds.some((id) => picked.includes(id)))
-			: items;
+		const mine = items.filter((i) => matchesItem(selection, i));
 		if (!q) return mine;
 		return mine.filter(
 			(i) =>
@@ -184,8 +192,9 @@
 	const countOf = $derived.by(() => {
 		const map = new Map<number, number>();
 		for (const id of items.flatMap((i) => i.personIds)) map.set(id, (map.get(id) ?? 0) + 1);
-		return (id: number) => {
-			const n = map.get(id) ?? 0;
+		return (key: string) => {
+			if (key[0] !== 'p') return;
+			const n = map.get(Number(key.slice(1))) ?? 0;
 			return n === 1 ? '1 Punkt' : `${n || 'keine'} Punkte`;
 		};
 	});
@@ -396,8 +405,8 @@
 						Zu jetzt
 					</a>{/if}
 				<PersonFilter
-					{people}
-					bind:picked
+					{options}
+					bind:picked={() => picked, setFilter}
 					bind:query
 					hint={countOf}
 					placeholder="Punkt, Ort oder Person"
@@ -471,7 +480,7 @@
 				{@const empty = query.trim()
 					? `Nichts gefunden für „${query.trim()}“.`
 					: picked.length
-						? 'An diesem Tag ist niemand der Ausgewählten eingeteilt.'
+						? 'An diesem Tag passt kein Programmpunkt zum Filter.'
 						: canEdit
 							? 'Noch keine Programmpunkte. Lege oben rechts den ersten an.'
 							: 'Noch keine Programmpunkte für diesen Tag.'}

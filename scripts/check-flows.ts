@@ -395,6 +395,25 @@ try {
 	await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: tripId });
 	await must(admin, `mutation($i: Int!) { deleteVehicle(id: $i) }`, { i: vanId });
 
+	// ---- Namen als Links: Lagebild -> Ablaufplan, auf die Person gefiltert; „Zurück“ stellt alles wieder her ----
+	await page.goto(`${BASE}/lage?event=${demo}&tag=${printDays[0].id}&ansicht=wege`);
+	await page.getByRole('combobox', { name: 'Nach Person oder Gruppe filtern' }).fill('Presse');
+	await page.keyboard.press('Enter');
+	const wege = page.locator('main');
+	await wege.getByRole('button', { name: 'Presse entfernen' }).waitFor();
+	await page.waitForURL(/filter=g\d+/);
+	const lageUrl = page.url();
+	await wege.getByRole('link', { name: 'Kai Kiefer', exact: true }).first().click();
+	await page.waitForURL(/\/ablauf\?.*filter=p\d+/);
+	await wege.getByRole('button', { name: 'Kai Kiefer entfernen' }).waitFor();
+	check(
+		'Namen: Klick öffnet den Ablaufplan am selben Tag',
+		page.url().includes(`tag=${printDays[0].id}`)
+	);
+	await page.goBack();
+	await wege.getByRole('button', { name: 'Presse entfernen' }).waitFor();
+	check('Namen: „Zurück“ stellt Ansicht und Filter wieder her', page.url() === lageUrl, page.url());
+
 	// ---- Personen-Panel: Slack-Konto und Gruppen ----
 	const kaiRow = (
 		await must(admin, `query($e: Int!) { people(eventId: $e) { id name } }`, { e: demo })

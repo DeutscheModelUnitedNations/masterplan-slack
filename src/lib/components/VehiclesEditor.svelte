@@ -6,6 +6,8 @@
 	import { change } from '#lib/api/raw.ts';
 	import { client } from '#lib/api/rumbleClient/client.ts';
 	import { act } from '#lib/api/call.ts';
+	import { fetchVehicles } from '#lib/api/places.ts';
+	import FilterLink from './FilterLink.svelte';
 	import { momentLabel, outsideRental, overlaps } from '#lib/shuttles.ts';
 	import { parseMinutes, formatMinutes } from '#lib/utils/dates.ts';
 	import type { ScheduleItem, Vehicle } from '#lib/types.ts';
@@ -38,17 +40,7 @@
 	let list = $state<Vehicle[]>([]);
 	let editing = $state(false);
 	let draft = $state({ name: '', seats: 8, plate: '', availableFrom: '', availableUntil: '' });
-	const load = async () =>
-		(list = await client.query.vehicles({
-			__args: { eventId },
-			id: true,
-			eventId: true,
-			name: true,
-			seats: true,
-			plate: true,
-			availableFrom: true,
-			availableUntil: true
-		}));
+	const load = async () => (list = await fetchVehicles(eventId));
 	$effect(() => {
 		eventId;
 		load();
@@ -313,7 +305,9 @@
 			{#each rows as { v, trips } (v.id)}
 				{@const b = blocked(v)}
 				<div class="border-base-300/70 flex flex-col justify-center border-t py-2">
-					<span class="truncate font-semibold">{v.name}</span>
+					<span class="truncate font-semibold">
+						<FilterLink kind="f" id={v.id}>{v.name}</FilterLink>
+					</span>
 					<span class="text-base-content/70 truncate text-sm">
 						{v.seats} Plätze{v.plate ? `, ${v.plate}` : ''}
 					</span>

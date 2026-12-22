@@ -106,19 +106,19 @@ Selbsttest für Raster, Mindestlänge und Grenzen bei 0 und 24 Uhr.
 Vorschlag: zuerst den Filter für Personen und Gruppen in die URL legen; Namen, „Nebeneinander“ und die
 Fahrzeugsuche bauen darauf auf.
 
-- [ ] **Mehrere Gruppen filtern:** Das Auswahlfeld im Lagebild entfällt. Gruppen kommen in das
+- [x] **Mehrere Gruppen filtern:** Das Auswahlfeld im Lagebild entfällt. Gruppen kommen in das
       vorhandene Suchfeld (`PersonFilter.svelte`), das schon entfernbare Chips und „Alle entfernen“
       hat. Gewählte Gruppen und Personen werden vereinigt.
-- [ ] **Personennamen anklickbar**, überall wo sie stehen (Belegung, Wer ist wo, Wege, Fahrten …):
+- [x] **Personennamen anklickbar**, überall wo sie stehen (Belegung, Wer ist wo, Wege, Fahrten …):
       öffnet den Ablaufplan am selben Tag, gefiltert auf die Person. Dafür den Personenfilter in die URL
       legen. Eine gemeinsame Komponente; ohne `schedule.read` bleibt es Text.
-- [ ] **Personenliste einzeilig:** eine Zeile je Person über die volle Breite statt zwei Spalten.
+- [x] **Personenliste einzeilig:** eine Zeile je Person über die volle Breite statt zwei Spalten.
       Vorschlag für Spalten: Name, E-Mail, Gruppen, Anwesenheit, fährt nicht, Slack verknüpft, Anzahl
       Einteilungen. Auf dem Handy nur Name und das Wichtigste.
-- [ ] **Neu: „Belegt“ beim Einteilen.** In der Personenauswahl des Programmpunkts (`PeoplePicker.svelte`)
+- [x] **Neu: „Belegt“ beim Einteilen.** In der Personenauswahl des Programmpunkts (`PeoplePicker.svelte`)
       steht neben dem Namen, was die Person zur selben Zeit schon hat; dazu ein Filter „nur freie“.
       Einteilen bleibt trotzdem möglich. Hinweise zählen nicht als belegt. Mit Selbsttest.
-- [ ] **Neu: Orte und Fahrzeuge anklickbar**, wie die Namen. Ein Ort öffnet den Ablaufplan am selben Tag,
+- [x] **Neu: Orte und Fahrzeuge anklickbar**, wie die Namen. Ein Ort öffnet den Ablaufplan am selben Tag,
       gefiltert auf den Ort samt Unterorten; ein Fahrzeug öffnet seine Fahrten im Lagebild. Ohne das
       nötige Recht bleibt es Text.
 

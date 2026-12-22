@@ -951,6 +951,9 @@ export type Query = {
     eventId: Int
   }) => JSON,
   aiConnections: JSON,
+  assignmentCounts: (p: {
+    eventId: Int
+  }) => JSON,
   buildMessages: (p: {
     changesSince?: String | null | undefined,
     dayId: Int,

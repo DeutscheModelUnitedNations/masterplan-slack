@@ -52,6 +52,7 @@ const serverless = [
 		'plan-changes',
 		'item-state',
 		'item-panel',
+		'filter',
 		'matching',
 		'import',
 		'shuttle-slack',

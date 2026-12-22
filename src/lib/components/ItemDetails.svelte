@@ -6,6 +6,7 @@
 	import { indexLocations, locationCoords, routeUrls } from '#lib/locations.ts';
 	import { isShuttle } from '#lib/shuttles.ts';
 	import { timeLabel, type Location, type Person, type ScheduleItem } from '#lib/types.ts';
+	import FilterLink from './FilterLink.svelte';
 	import LocationMap from './LocationMap.svelte';
 	import SidePanel from './SidePanel.svelte';
 
@@ -157,8 +158,9 @@
 								class="ph-fill ph-crown mr-1"
 								title="Verantwortlich"
 								aria-label="Verantwortlich"
-
-							></i>{/if}{p.name}{#if p.presence === 'away'}{' '}(abwesend){:else if p.presence === 'partly'}<i
+							></i>{/if}<FilterLink kind="p" id={item.team ? null : p.id}>
+							{p.name}
+						</FilterLink>{#if p.presence === 'away'}{' '}(abwesend){:else if p.presence === 'partly'}<i
 								class="ph-duotone ph-clock text-caution ml-1"
 								title="Nur teilweise anwesend"
 								aria-label="Nur teilweise anwesend"

@@ -7,6 +7,7 @@ import { requireOn, requirePermission, requireSameEvent } from '#api/services/gu
 import { splitTrip, syncSplit } from '#api/services/split.ts';
 import type { SplitField } from '#lib/shuttles.ts';
 import {
+	assignmentCounts,
 	createDay,
 	createItemOnDays,
 	deleteDay,
@@ -69,6 +70,15 @@ schemaBuilder.queryFields((t) => ({
 					orderBy: { sortOrder: 'asc', id: 'asc' }
 				})
 			)
+	}),
+	// Zahl der Einteilungen je Person in der Veranstaltung (JSON, { personId: Zahl }), für die Personenliste
+	assignmentCounts: t.field({
+		type: 'JSON',
+		args: { eventId: t.arg.int({ required: true }) },
+		resolve: (_root, { eventId }, ctx) => {
+			requirePermission(ctx.access, 'schedule.read', eventId);
+			return assignmentCounts(eventId);
+		}
 	})
 }));
 

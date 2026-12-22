@@ -2,9 +2,11 @@
 // Plan wo ist, Teilfahrten. Ohne Svelte, damit scripts/check-item-panel.ts sie prüfen kann.
 import type { ItemState } from './itemState';
 import { sameOrNested, type LocationIndex } from './locations';
-import { plannedFrom } from './positions';
+import { doubleBooked, plannedFrom } from './positions';
 import {
+	isShuttle,
 	outsideRental,
+	overlaps,
 	splitBase,
 	vehicleBefore,
 	type SplitField,
@@ -92,6 +94,22 @@ export function placesAt(
 		else elsewhere.set(p, pos);
 	}
 	return { here, elsewhere };
+}
+
+// Was jede Person zur selben Zeit schon hat (andere Termine und Fahrten desselben Tages, nach Uhrzeit).
+// Hinweise zählen nicht, außer bei zwei Fahrten: die schließen sich immer aus.
+export function busyAt(
+	self: Pick<ScheduleItem, 'time' | 'endTime' | 'info' | 'fromLocationId'> & { id: number | null },
+	dayItems: ScheduleItem[]
+): Map<number, ScheduleItem[]> {
+	const out = new Map<number, ScheduleItem[]>();
+	for (const other of dayItems.toSorted((a, b) => (a.time ?? '').localeCompare(b.time ?? ''))) {
+		const clash =
+			isShuttle(self) && isShuttle(other) ? overlaps(self, other) : doubleBooked(self, other);
+		if (other.id === self.id || !clash) continue;
+		for (const p of other.personIds) out.set(p, [...(out.get(p) ?? []), other]);
+	}
+	return out;
 }
 
 // Teilfahrten derselben Aufteilung nach Uhrzeit; no = Nummer dieser Fahrt (1 …)

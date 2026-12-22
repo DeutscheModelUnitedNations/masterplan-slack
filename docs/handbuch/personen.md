@@ -5,6 +5,10 @@ Personen. Ansehen kann, wer „Personen ansehen“ hat, ändern mit „bearbeite
 
 ![Die Personenliste](shot:personen)
 
+Die Liste zeigt je Person E-Mail, Gruppen, Anwesenheit, ob sie nicht fahren kann oder will, das bestätigte
+Slack-Konto und in wie vielen Programmpunkten der Veranstaltung sie eingeteilt ist (mit „Ablaufplan
+ansehen“). Auf schmalen Bildschirmen bleiben Name und Gruppen.
+
 ## E-Mail
 
 Die E-Mail ist das Wichtigste an einer Person:

@@ -10,6 +10,7 @@
 	import { locationPath, indexLocations } from '#lib/locations.ts';
 	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
 	import { leavePanel } from '#lib/utils/panel.ts';
+	import FilterLink from './FilterLink.svelte';
 	import LocationPicker from './LocationPicker.svelte';
 	import PeoplePicker from './PeoplePicker.svelte';
 	import SidePanel from './SidePanel.svelte';
@@ -145,7 +146,9 @@
 						{p.name}
 					</button>
 				{:else}
-					<span class="block truncate px-1.5 py-1 text-sm">{p.name}</span>
+					<span class="block truncate px-1.5 py-1 text-sm">
+						<FilterLink kind="p" id={p.id}>{p.name}</FilterLink>
+					</span>
 				{/if}
 			</li>
 		{/each}
@@ -187,7 +190,9 @@
 				class="flex items-baseline justify-between gap-3 self-start sm:flex-col sm:justify-start sm:gap-0"
 			>
 				<h2 class="text-lg font-bold {place.id == null ? 'text-caution' : ''}">
-					{locationPath(place.id, index) ?? 'Kein Startort bekannt'}
+					<FilterLink kind="o" id={place.id}>
+						{locationPath(place.id, index) ?? 'Kein Startort bekannt'}
+					</FilterLink>
 				</h2>
 				<span class="text-base-content/75 text-sm">
 					{place.n}

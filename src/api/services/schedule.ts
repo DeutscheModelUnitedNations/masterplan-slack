@@ -65,6 +65,17 @@ export async function getDay(id: number): Promise<ScheduleDay> {
 	return day;
 }
 
+export async function assignmentCounts(eventId: number): Promise<Record<number, number>> {
+	const rows = await db
+		.select({ personId: scheduleAssignments.personId, n: sql<number>`count(*)::int` })
+		.from(scheduleAssignments)
+		.innerJoin(scheduleItems, eq(scheduleItems.id, scheduleAssignments.itemId))
+		.innerJoin(scheduleDays, eq(scheduleDays.id, scheduleItems.dayId))
+		.where(eq(scheduleDays.eventId, eventId))
+		.groupBy(scheduleAssignments.personId);
+	return Object.fromEntries(rows.map((r) => [r.personId, r.n]));
+}
+
 export async function createDay(
 	eventId: number,
 	label: unknown,

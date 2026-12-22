@@ -4,6 +4,7 @@
 	dasselbe noch einmal: alle Eingeteilten dürfen das, Personen entfernen nur mit shuttles.edit.
 -->
 <script lang="ts">
+	import FilterLink from './FilterLink.svelte';
 	import { ask } from '#lib/api/raw.ts';
 	import { client } from '#lib/api/rumbleClient/client.ts';
 	import { toast } from 'svelte-sonner';
@@ -140,7 +141,9 @@
 				<span class="text-lg font-bold">
 					<i class="ph-duotone ph-van mr-1" aria-hidden="true"></i>{item.locationLabel}
 				</span>
-				{#if item.vehicle}<span class="text-sm">{vehicleLabel(item.vehicle)}</span>{/if}
+				{#if item.vehicle}<span class="text-sm">
+						<FilterLink kind="f" id={item.vehicleId}>{vehicleLabel(item.vehicle)}</FilterLink>
+					</span>{/if}
 				<span class="text-sm opacity-70">
 					{drivers} am Steuer, {item.personIds.length - drivers} Mitfahrende{#if item.missedIds.length},
 						{item.missedIds.length} nicht mitgefahren{/if}{#if item.addedIds.length}, {item.addedIds
@@ -251,7 +254,7 @@
 										class="ph-fill ph-steering-wheel mr-1 {no ? 'text-error' : ''}"
 										title={no ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'}
 										aria-label={no ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'}
-									></i>{/if}{nameOf.get(id) ?? `#${id}`}
+									></i>{/if}<FilterLink kind="p" {id}>{nameOf.get(id) ?? `#${id}`}</FilterLink>
 								{#if absent.has(id)}<span
 										class="text-caution ml-1"
 										title="Laut Anwesenheit während dieser Fahrt nicht da"

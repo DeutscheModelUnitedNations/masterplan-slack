@@ -9,6 +9,7 @@
 	import { fetchDays, fetchItems } from '#lib/api/schedule.ts';
 	import { client } from '#lib/api/rumbleClient/client.ts';
 	import { act } from '#lib/api/call.ts';
+	import { fetchVehicles } from '#lib/api/places.ts';
 	import { ancestry, indexLocations, locationTree } from '#lib/locations.ts';
 	import { presenceChanges, presentAt, presentOn } from '#lib/presence.ts';
 	import {
@@ -21,15 +22,24 @@
 	} from '#lib/positions.ts';
 	import type { ShuttleSlackMode } from '#lib/shuttleSlack.ts';
 	import { toISODate } from '#lib/utils/dates.ts';
-	import type { Group, Location, Person, ScheduleDay, ScheduleItem } from '#lib/types.ts';
+	import type { Group, Location, Person, ScheduleDay, ScheduleItem, Vehicle } from '#lib/types.ts';
 	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
 	import { leavePanel } from '#lib/utils/panel.ts';
-	import { navigate, param, useDay, useOpen } from '#lib/utils/url.svelte.ts';
+	import { filterOptions, selectionOf } from '#lib/filter.ts';
+	import {
+		filterKeys,
+		navigate,
+		param,
+		setFilter,
+		useDay,
+		useOpen
+	} from '#lib/utils/url.svelte.ts';
 	import DayTabs from './DayTabs.svelte';
 	import DayStarts from './DayStarts.svelte';
 	import ShuttleCard from './ShuttleCard.svelte';
 	import DayMovements from './DayMovements.svelte';
 	import ItemPanel from './ItemPanel.svelte';
+	import FilterLink from './FilterLink.svelte';
 	import Fold from './Fold.svelte';
 	import PersonFilter from './PersonFilter.svelte';
 	import PageHead from './PageHead.svelte';
@@ -87,7 +97,6 @@
 	const day = $derived(days.find((d) => d.id === dayId) ?? null);
 	let lage = $state<Lage | null>(null);
 	let loadedAt = $state<Date | null>(null);
-	let groupId = $state<number | null>(null);
 	// Ansichten stehen in der URL; ohne Angabe „Jetzt“
 	const VIEWS = {
 		now: 'Jetzt',
@@ -110,6 +119,8 @@
 	// Fahrt oder Programmpunkt im Seitenpanel bearbeiten; `all` = alle Punkte des Tages für die Hinweise.
 	async function edit(item: ScheduleItem, all: ScheduleItem[] = []) {
 		if (!(await leavePanel())) return;
+		// Alle Punkte des Tages, nicht nur Fahrten: sonst fehlten in der Personenauswahl die Termine
+		if (!all.length) all = await fetchItems(item.dayId, locations);
 		editingDayItems = all;
 		editing = item;
 		navigate({ offen: item.id });
@@ -118,8 +129,11 @@
 	let scrub = $state<number | null>(null);
 	let editing = $state<ScheduleItem | null>(null);
 	let editingDayItems = $state<ScheduleItem[]>([]);
-	// Ausgewählte Personen, gelten wie die Gruppe in allen Ansichten
-	let picked = $state<number[]>([]);
+	// Der Filter gilt in allen Ansichten
+	const picked = $derived(filterKeys());
+	const selection = $derived(selectionOf(picked, groups));
+	let vehicles = $state<Vehicle[]>([]);
+	const options = $derived(filterOptions({ people, groups, vehicles }));
 	let openTrip = $state<number | null>(null);
 
 	// Programmpunkt in einer Warnung: mit schedule.edit der Dialog; bei Verspätung (oder ohne Recht)
@@ -133,8 +147,7 @@
 	async function follow(kind: WarningKind, part: WarningPart) {
 		if (typeof part === 'string' || !day) return;
 		if ('personId' in part) {
-			show('wege');
-			picked = [part.personId];
+			navigate({ ansicht: 'wege', filter: `p${part.personId}` });
 			return;
 		}
 		if (editsItem(kind)) {
@@ -156,7 +169,9 @@
 
 	// Die Seite baut das Lagebild je Veranstaltung neu auf, `eventId` ändert sich hier also nicht.
 	onMount(async () => {
-		if (eventId) days = await fetchDays(eventId);
+		if (!eventId) return;
+		fetchVehicles(eventId).then((v) => (vehicles = v));
+		days = await fetchDays(eventId);
 	});
 	// Aus einem Link: auch Punkte, die keine Fahrt sind (aus den Warnungen geöffnet).
 	let linked = $state.raw<ScheduleItem[]>([]);
@@ -212,12 +227,15 @@
 
 	const index = $derived(indexLocations(locations));
 	const nameOf = $derived(new Map(people.map((p) => [p.id, p.name])));
-	// Gruppe und einzelne Personen ergänzen sich.
+	// Bei gewählten Fahrzeugen zählt, wer an dem Tag darin sitzt.
+	const ofVehicle = (s: ScheduleItem) =>
+		!selection.vehicles || (s.vehicleId != null && selection.vehicles.has(s.vehicleId));
 	const inFilter = $derived.by(() => {
-		const g = groups.find((x) => x.id === groupId);
-		const ids = new Set([...(g?.personIds ?? []), ...picked]);
+		const { people: ids, vehicles: chosen } = selection;
+		const riders =
+			chosen && new Set((lage?.shuttles ?? []).filter(ofVehicle).flatMap((s) => s.personIds));
 		return (personId: number | null) =>
-			personId == null || (!g && !picked.length) || ids.has(personId);
+			personId == null || ((!ids || ids.has(personId)) && (!riders || riders.has(personId)));
 	});
 	const nowMinutes = $derived(
 		loadedAt && day?.date === toISODate(loadedAt)
@@ -252,8 +270,9 @@
 	const shown = $derived(everyone.filter((p) => inFilter(p.personId)));
 	const whereIs = $derived.by(() => {
 		const map = new Map(everyone.map((p) => [p.personId, p]));
-		return (id: number) => {
-			const p = map.get(id);
+		return (key: string) => {
+			if (key[0] !== 'p') return;
+			const p = map.get(Number(key.slice(1)));
 			return p?.kind === 'at'
 				? (index.get(p.locationId)?.name ?? '')
 				: p?.kind === 'transit'
@@ -296,13 +315,14 @@
 	const trips = $derived(
 		(lage?.shuttles ?? []).filter((s) => s.personIds.some(inFilter)).sort(byTime)
 	);
-	const moving = $derived(trips.filter((s) => s.departedAt && !s.arrivedAt));
+	const listed = $derived(trips.filter(ofVehicle));
+	const moving = $derived(listed.filter((s) => s.departedAt && !s.arrivedAt));
 	// Überfällige stehen schon in den Warnungen, sonst verdeckten vergessene Fahrten die nächsten.
 	const late = $derived(
 		new Set((lage?.warnings ?? []).filter((w) => LATE.includes(w.kind)).map((w) => w.itemId))
 	);
 	const upcoming = $derived(
-		trips.filter((s) => !s.departedAt && (nowMinutes == null || !late.has(s.id)))
+		listed.filter((s) => !s.departedAt && (nowMinutes == null || !late.has(s.id)))
 	);
 	const NEXT = 3;
 	const unknown = $derived(shown.filter((p) => p.kind === 'unknown').map((p) => p.personId));
@@ -451,15 +471,17 @@
 {#snippet names(ids: number[])}
 	<ul class="text-base-content/85 gap-x-4 text-sm leading-6 [column-width:10rem]">
 		{#each [...ids].sort( (a, b) => (nameOf.get(a) ?? '').localeCompare(nameOf.get(b) ?? '', 'de') ) as id (id)}
-			<li class="truncate">{nameOf.get(id) ?? `#${id}`}</li>
+			<li class="truncate"><FilterLink kind="p" {id}>{nameOf.get(id) ?? `#${id}`}</FilterLink></li>
 		{/each}
 	</ul>
 {/snippet}
 
-{#snippet place(title: string, icon: string, color: string, n: number)}
+{#snippet place(title: string, icon: string, color: string, n: number, id: number | null = null)}
 	<div class="flex items-baseline gap-3">
 		<i class="ph-duotone {icon} {color} w-5 text-center" aria-hidden="true"></i>
-		<h3 class="min-w-0 flex-1 text-lg leading-6 font-bold">{title}</h3>
+		<h3 class="min-w-0 flex-1 text-lg leading-6 font-bold">
+			<FilterLink kind="o" {id}>{title}</FilterLink>
+		</h3>
 		<span class="text-lg">{n}</span>
 	</div>
 {/snippet}
@@ -519,15 +541,11 @@
 				options={Object.entries(VIEWS).map(([id, label]) => ({ id: id as View, label }))}
 			/>
 			<div class="flex min-w-0 flex-1 flex-wrap gap-2">
-				<PersonFilter {people} bind:picked hint={mode === 'now' ? whereIs : undefined} />
-				<select
-					class="select select-sm min-w-36 flex-1 sm:max-w-48"
-					bind:value={groupId}
-					aria-label="Nach Gruppe filtern"
-				>
-					<option value={null}>Alle Gruppen</option>
-					{#each groups as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
-				</select>
+				<PersonFilter
+					{options}
+					bind:picked={() => picked, setFilter}
+					hint={mode === 'now' ? whereIs : undefined}
+				/>
 				{#if mode === 'now' && warningCount}
 					<button class="btn btn-ghost btn-sm text-caution sm:ml-auto" onclick={showWarnings}>
 						<i class="ph-fill ph-warning" aria-hidden="true"></i>
@@ -581,6 +599,7 @@
 				{people}
 				{locations}
 				filter={inFilter}
+				showTrip={ofVehicle}
 				{canEdit}
 				{slackTest}
 				onChange={load}
@@ -644,13 +663,13 @@
 					<article
 						class="border-base-300 grid gap-x-8 gap-y-1 border-b py-3 sm:grid-cols-[17rem_minmax(0,1fr)]"
 					>
-						{@render place(root.name, 'ph-map-pin', '', total.get(root.id) ?? 0)}
+						{@render place(root.name, 'ph-map-pin', '', total.get(root.id) ?? 0, root.id)}
 						<div class="flex min-w-0 flex-col gap-2 pl-8 sm:pl-0">
 							{#if here.get(root.id)}{@render names(here.get(root.id)!)}{/if}
 							{#each subs as { loc, depth } (loc.id)}
 								<div class="flex flex-col gap-0.5" style:padding-left="{(depth - 1) * 0.75}rem">
 									<h4 class="text-sm font-semibold">
-										{loc.name}
+										<FilterLink kind="o" id={loc.id}>{loc.name}</FilterLink>
 										<span class="text-base-content/75 font-normal">{total.get(loc.id)}</span>
 									</h4>
 									{#if here.get(loc.id)}{@render names(here.get(loc.id)!)}{/if}
@@ -748,7 +767,7 @@
 				</Fold>
 			{/if}
 
-			<Fold id="fahrten" title="Fahrten" count={trips.length}>
+			<Fold id="fahrten" title="Fahrten" count={listed.length}>
 				<div class="flex flex-col gap-3 pt-3">
 					{#each [['Unterwegs', moving, moving.length], [nowMinutes == null ? 'Noch nicht abgehakt' : 'Als Nächstes', upcoming, NEXT]] as [title, list, most] (title)}
 						{#if (list as ScheduleItem[]).length}
@@ -763,11 +782,11 @@
 							{/each}
 						{/if}
 					{/each}
-					{#if trips.length}
+					{#if listed.length}
 						<button class="btn btn-outline btn-sm self-start" onclick={() => show('fahrplan')}>
-							{trips.length === 1
+							{listed.length === 1
 								? 'Im Fahrplan ansehen'
-								: `Alle ${trips.length} Fahrten im Fahrplan`}
+								: `Alle ${listed.length} Fahrten im Fahrplan`}
 						</button>
 					{:else}
 						<p class="text-base-content/70 text-sm">

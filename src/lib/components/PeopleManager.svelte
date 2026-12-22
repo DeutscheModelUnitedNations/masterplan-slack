@@ -1,6 +1,6 @@
 <!-- Das Team eines Jahrgangs: suchen, fehlende E-Mails finden, im Seitenpanel bearbeiten. -->
 <script lang="ts">
-	import { change } from '#lib/api/raw.ts';
+	import { ask, change } from '#lib/api/raw.ts';
 	import { client } from '#lib/api/rumbleClient/client.ts';
 	import { act } from '#lib/api/call.ts';
 	import type { Group, Person, Workspace } from '#lib/types.ts';
@@ -65,6 +65,16 @@
 					p.email?.includes(q) ||
 					p.alias?.toLowerCase().includes(q))
 		);
+	});
+	// Einteilungen je Person; ohne „Ablaufplan ansehen“ lehnt der Server ab, dann fehlt die Spalte
+	let counts = $state<Record<number, number> | null>(null);
+	$effect(() => {
+		people;
+		const id = eventId;
+		if (id)
+			ask<Record<number, number>>('assignmentCounts', { eventId: id })
+				.catch(() => null)
+				.then((c) => id === eventId && (counts = c));
 	});
 	const groupsOf = (id: number) =>
 		groups
@@ -356,47 +366,78 @@
 		{#if overview}
 			<PresenceOverview people={shown} {days} onOpen={canEdit ? open : undefined} />
 		{:else}
+			{@const cell = 'text-base-content/75 truncate py-1 pr-4'}
 			<div class="@container">
-				<ul class="border-base-300/70 gap-x-8 border-t @4xl:columns-2">
-					{#each shown as p (p.id)}
-						{@const on = form?.person?.id === p.id}
-						<li class="border-base-300/70 break-inside-avoid border-b">
-							<svelte:element
-								this={canEdit ? 'button' : 'div'}
-								class="relative grid w-full grid-cols-2 gap-x-3 py-1 text-sm leading-5 pointer-coarse:py-2.5 pr-2 pl-3 text-left sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,0.6fr)] {on
+				<table class="w-full table-fixed text-left text-sm">
+					<thead>
+						<tr class="text-base-content/70 border-base-300 border-b">
+							<th class="py-1 pr-4 pl-3 font-normal">Name</th>
+							<th class="hidden py-1 pr-4 font-normal @lg:table-cell">E-Mail</th>
+							<th class="py-1 pr-4 font-normal">Gruppen</th>
+							<th class="hidden py-1 pr-4 font-normal @4xl:table-cell">Anwesenheit</th>
+							<th class="hidden w-24 py-1 pr-4 font-normal @3xl:table-cell">Fahren</th>
+							<th class="hidden w-28 py-1 pr-4 font-normal @5xl:table-cell">Slack-Konto</th>
+							{#if counts}<th class="hidden w-28 py-1 pr-3 text-right font-normal @2xl:table-cell">
+									Einteilungen
+								</th>{/if}
+						</tr>
+					</thead>
+					<tbody>
+						{#each shown as p (p.id)}
+							{@const on = form?.person?.id === p.id}
+							<tr
+								class="border-base-300/70 relative h-8 border-b pointer-coarse:h-11 {on
 									? 'bg-base-200'
-									: ''} {canEdit ? 'hover:bg-base-200 cursor-pointer' : ''}"
-								role={canEdit ? 'button' : undefined}
-								type={canEdit ? 'button' : undefined}
-								onclick={canEdit ? () => open(p) : undefined}
+									: ''} {canEdit ? 'hover:bg-base-200' : ''}"
 							>
-								{#if on}<span
-										aria-hidden="true"
-										class="bg-accent absolute inset-y-1 left-0.5 w-1.5 rounded-full"
-									></span>{/if}
-								<span class="truncate font-medium">
-									{p.name}{#if p.presences.length}<i
-											class="ph-duotone ph-clock text-base-content/50 ml-1.5 text-xs"
-											title="Da: {presencesLabel(p.presences)}"
-											aria-label="Da: {presencesLabel(p.presences)}"
-										></i>{/if}
-								</span>
-								{#if p.email}
-									<span class="text-base-content/75 truncate">{p.email}</span>
-								{:else}
-									<span class="text-caution">E-Mail fehlt</span>
-								{/if}
-								<span class="text-base-content/70 col-span-2 truncate empty:hidden sm:col-span-1">
-									{groupsOf(p.id)}
-								</span>
-							</svelte:element>
-						</li>
-					{:else}
-						<li class="text-base-content/70 border-base-300/70 border-b py-6 text-sm">
-							Niemand gefunden.
-						</li>
-					{/each}
-				</ul>
+								<td class="truncate py-1 pr-4 pl-3 font-medium">
+									{#if on}<span
+											aria-hidden="true"
+											class="bg-accent absolute inset-y-1 left-0.5 w-1.5 rounded-full"
+										></span>{/if}
+									{#if canEdit}
+										<!-- Die Fläche des Knopfs ist die ganze Zeile -->
+										<button
+											type="button"
+											class="cursor-pointer after:absolute after:inset-0"
+											onclick={() => open(p)}
+										>
+											{p.name}
+										</button>
+									{:else}{p.name}{/if}
+									{#if !p.email}<span class="text-caution block text-xs font-normal @lg:hidden">
+											E-Mail fehlt
+										</span>{/if}
+								</td>
+								<td class="hidden @lg:table-cell {cell}">
+									{#if p.email}{p.email}{:else}<span class="text-caution">E-Mail fehlt</span>{/if}
+								</td>
+								<td class={cell}>{groupsOf(p.id)}</td>
+								<td class="hidden @4xl:table-cell {cell}">
+									{p.presences.length ? presencesLabel(p.presences) : 'immer'}
+								</td>
+								<td class="hidden @3xl:table-cell {cell}">{p.noDriving ? 'fährt nicht' : ''}</td>
+								<td class="hidden @5xl:table-cell {cell}">
+									{#if p.slackId && p.slackWorkspace === workspace}<i
+											class="ph-bold ph-check mr-1"
+											aria-hidden="true"
+										></i>bestätigt{/if}
+								</td>
+								{#if counts}<td
+										class="hidden py-1 pr-3 text-right tabular-nums @2xl:table-cell {counts[p.id]
+											? ''
+											: 'text-base-content/60'}"
+									>
+										{counts[p.id] ?? 0}
+									</td>{/if}
+							</tr>
+						{:else}
+							<tr class="border-base-300/70 border-b">
+								<td colspan="7" class="text-base-content/70 py-6">Niemand gefunden.</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
 			</div>
 		{/if}
 	</div>

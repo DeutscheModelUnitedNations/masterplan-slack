@@ -21,8 +21,16 @@ nicht mit.
 
 ## Filter
 
-Die Personensuche (mehrere wählbar, zeigt gleich den Ort) und die Gruppe filtern alle Tabs und
-ergänzen sich.
+Das Suchfeld filtert alle Tabs. Du kannst darin mehrere Personen und Gruppen wählen; sie ergänzen sich.
+Bei Personen steht gleich, wo sie sind. Mit einem Fahrzeug bleiben nur seine Fahrten und wer darin sitzt.
+Der Filter steht in der Adresse der Seite: Ein geteilter Link zeigt dasselbe.
+
+## Namen anklicken {#namen}
+
+Namen von Personen und Orten sind Links in den [Ablaufplan](ablaufplan): Er öffnet sich am selben Tag und
+zeigt nur, was zu der Person oder dem Ort (samt Unterorten) gehört. Ein Fahrzeug öffnet seine Fahrten im
+Fahrplan. „Zurück“ im Browser stellt die vorige Ansicht samt Filter wieder her. Ohne das Recht für die
+Zielansicht bleiben die Namen Text.
 
 ## Tabs
 

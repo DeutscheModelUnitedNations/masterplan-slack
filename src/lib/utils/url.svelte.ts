@@ -1,9 +1,10 @@
 // Was gerade zu sehen ist, steht in der URL - so funktionieren Teilen, Zurück und Vorwärts:
-//   /ansicht ? event=ID & tag=ID & ansicht=kalender & offen=ID (Eintrag im Seitenpanel)
+//   /ansicht ? event=ID & tag=ID & ansicht=kalender & offen=ID (Eintrag im Seitenpanel) & filter=p12.g3
 // Die URL ist die einzige Quelle: lesen mit `param`/`paramId`, ändern mit `navigate`.
 import { untrack } from 'svelte';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
+import { parseFilter } from '../filter';
 import { pickInitialDay } from './dates';
 
 type Patch = Record<string, string | number | null>;
@@ -64,6 +65,10 @@ export function whileLeaving<T>(fn: () => T): T {
 		leaving = false;
 	}
 }
+
+// Der Filter (?filter, siehe #lib/filter). Kein eigener Verlaufseintrag je Haken.
+export const filterKeys = () => parseFilter(param('filter'));
+export const setFilter = (keys: string[]) => navigate({ filter: keys.join('.') || null }, true);
 
 // Der gewählte Tag (?tag). Fehlt er oder gibt es ihn nicht, gilt heute bzw. der nächste - und steht
 // dann auch in der URL, damit ein geteilter Link später denselben Tag zeigt.
