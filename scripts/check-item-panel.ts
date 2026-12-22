@@ -132,6 +132,7 @@ const state = (o: Partial<ItemState>): ItemState =>
 		vehicleId: 1,
 		teamInfo: false,
 		info: false,
+		chore: false,
 		people: [],
 		...o
 	}) as ItemState;

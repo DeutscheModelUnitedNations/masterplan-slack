@@ -535,6 +535,7 @@ export type Mutation = {
     name: String
   }) => Groups,
   createItem: (p: {
+    chore?: Boolean | null | undefined,
     dayIds: Int[],
     endTime?: String | null | undefined,
     fromLocationId?: Int | null | undefined,
@@ -765,6 +766,7 @@ export type Mutation = {
   }) => Boolean,
   updateItem: (p: {
     base?: JSON | null | undefined,
+    chore?: Boolean | null | undefined,
     dayId: Int,
     endTime?: String | null | undefined,
     fromLocationId?: Int | null | undefined,
@@ -962,6 +964,9 @@ export type Query = {
     dayId: Int,
     workspace?: String | null | undefined
   }) => MessageEntry[],
+  chores: (p: {
+    eventId: Int
+  }) => JSON,
   dayStarts: (p: {
     dayId: Int
   }) => Persondaystarts[],
@@ -1214,6 +1219,7 @@ export type Scheduleitems = {
     orderBy?: ScheduleassignmentsOrderInputArgument | null | undefined,
     where?: ScheduleassignmentsWhereInputArgument | null | undefined
   }) => Scheduleassignments[],
+  chore: Boolean,
   day: (p?: {
     orderBy?: ScheduledaysOrderInputArgument | null | undefined,
     where?: ScheduledaysWhereInputArgument | null | undefined
@@ -1259,6 +1265,7 @@ export type Scheduleitems = {
 export type ScheduleitemsOrderInputArgument = {
   arrivedAt?: SortingParameter | null | undefined,
   arrivedBy?: SortingParameter | null | undefined,
+  chore?: SortingParameter | null | undefined,
   dayId?: SortingParameter | null | undefined,
   delayMinutes?: SortingParameter | null | undefined,
   departedAt?: SortingParameter | null | undefined,
@@ -1288,6 +1295,7 @@ export type ScheduleitemsWhereInputArgument = {
   arrivedAt?: DateTimeWhereInputArgument | null | undefined,
   arrivedBy?: StringWhereInputArgument | null | undefined,
   assignments?: ScheduleassignmentsWhereInputArgument | null | undefined,
+  chore?: BooleanWhereInputArgument | null | undefined,
   day?: ScheduledaysWhereInputArgument | null | undefined,
   dayId?: IntWhereInputArgument | null | undefined,
   delayMinutes?: IntWhereInputArgument | null | undefined,

@@ -360,9 +360,10 @@ export async function importIntoEvent(
 						time: parseTimeOrNull(item.time),
 						endTime: parseTimeOrNull(item.endTime),
 						timeNote: item.timeNote,
-						// „*Titel“ kennzeichnet einen Hinweis; Fahrten sind immer Termine
-						title: from == null ? item.title.replace(/^\*+\s*(?=\S)/, '') : item.title,
+						// „*Titel“ kennzeichnet einen Hinweis, „#Titel“ eine Aufgabe; Fahrten sind immer Termine
+						title: from == null ? item.title.replace(/^(\*+|#)\s*(?=\S)/, '') : item.title,
 						info: from == null && item.title.startsWith('*'),
+						chore: from == null && item.title.startsWith('#'),
 						locationId: to,
 						fromLocationId: from,
 						shuttleDetail: SHUTTLE_DETAILS.find((d) => d.id === item.shuttleDetail)?.id,
@@ -582,7 +583,7 @@ export async function exportEvent(eventId: number): Promise<ArrayBuffer> {
 				item.time ?? '',
 				item.endTime ?? '',
 				item.timeNote ?? '',
-				item.info ? `*${item.title}` : item.title,
+				`${item.info ? '*' : item.chore ? '#' : ''}${item.title}`,
 				isShuttle(item) ? place(item.fromLocationId) : '',
 				place(item.locationId),
 				isShuttle(item) ? item.shuttleDetail : '',

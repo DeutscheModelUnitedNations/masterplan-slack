@@ -77,6 +77,16 @@ const SHOTS: Shot[] = [
 		height: 1200
 	},
 	{
+		id: 'aufgabe',
+		view: 'ablauf',
+		height: 1300,
+		steps: async (p) => {
+			await p.locator('main').getByText('Spülen').first().click();
+			await p.locator('.side-panel').getByRole('button', { name: 'Personen vorschlagen' }).click();
+			await p.locator('.side-panel').getByRole('button', { name: 'Einteilen' }).waitFor();
+		}
+	},
+	{
 		id: 'verantwortlich',
 		view: 'ablauf',
 		steps: (page) =>
@@ -132,6 +142,7 @@ const SHOTS: Shot[] = [
 	{ id: 'personen', view: 'personen' },
 	{ id: 'person', view: 'personen', steps: openFirstRow, height: 1100 },
 	{ id: 'anwesenheit', view: 'personen', steps: tab('Anwesenheit') },
+	{ id: 'aufgaben', view: 'personen', steps: tab('Aufgaben') },
 	{
 		id: 'slack-import',
 		view: 'personen',

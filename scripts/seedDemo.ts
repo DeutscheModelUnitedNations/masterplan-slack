@@ -183,6 +183,12 @@ async function fill(admin: Session, e: number) {
 				{ d: day.id, p: [...arrivals], l: station }
 			);
 		}
+		// Aufgaben: am ersten Tag sind andere dran als am zweiten
+		await item(
+			day.id,
+			`title: "Spülen", time: "12:45", endTime: "13:15", chore: true`,
+			(i === 2 ? [ids[0]] : ids.slice(8 + i, 11 + i)).map((id) => ({ id }))
+		);
 		if (i === 1)
 			await item(day.id, `title: "Ballkleidung einpacken", time: "18:00", info: true`, everyone);
 		if (i === 2) {

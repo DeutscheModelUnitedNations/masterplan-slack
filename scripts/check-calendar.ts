@@ -5,6 +5,7 @@ import { toIcs } from '../src/lib/calendar';
 const base = {
 	timeNote: null,
 	info: false,
+	chore: false,
 	location: null,
 	locationLabel: null,
 	fromLocationId: null,

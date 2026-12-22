@@ -1,3 +1,4 @@
+import type { Chore } from '#lib/chores.ts';
 import { error } from '@sveltejs/kit';
 import { and, asc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { slackMatch } from '#lib/matching.ts';
@@ -74,6 +75,29 @@ export async function assignmentCounts(eventId: number): Promise<Record<number, 
 		.where(eq(scheduleDays.eventId, eventId))
 		.groupBy(scheduleAssignments.personId);
 	return Object.fromEntries(rows.map((r) => [r.personId, r.n]));
+}
+
+// Aufgaben der Veranstaltung in Tag- und Zeit-Reihenfolge, mit den Eingeteilten (#lib/chores)
+export async function listChores(eventId: number): Promise<Chore[]> {
+	const rows = await db
+		.select({
+			id: scheduleItems.id,
+			title: scheduleItems.title,
+			dayId: scheduleDays.id,
+			day: scheduleDays.label,
+			date: scheduleDays.date,
+			time: scheduleItems.time,
+			personIds: sql<
+				number[]
+			>`coalesce(array_agg(${scheduleAssignments.personId}) filter (where ${scheduleAssignments.personId} is not null), '{}')`
+		})
+		.from(scheduleItems)
+		.innerJoin(scheduleDays, eq(scheduleDays.id, scheduleItems.dayId))
+		.leftJoin(scheduleAssignments, eq(scheduleAssignments.itemId, scheduleItems.id))
+		.where(and(eq(scheduleItems.eventId, eventId), eq(scheduleItems.chore, true)))
+		.groupBy(scheduleItems.id, scheduleDays.id)
+		.orderBy(scheduleDays.date, scheduleDays.sortOrder, scheduleItems.time, scheduleItems.id);
+	return rows.map((r) => ({ ...r, time: hhmm(r.time) }));
 }
 
 export async function createDay(
@@ -169,6 +193,7 @@ export async function listItems(dayIds: number[], q: Executor = db): Promise<Sch
 		locationLabel: itemLocationLabel(item, index),
 		teamInfo: item.teamInfo,
 		info: item.info,
+		chore: item.chore,
 		sortOrder: item.sortOrder,
 		personIds: assignments.filter((a) => a.itemId === item.id).map((a) => a.personId),
 		driverIds: assignments.filter((a) => a.itemId === item.id && a.driver).map((a) => a.personId),
@@ -194,6 +219,7 @@ export interface ItemInput {
 	vehicleId?: number | null;
 	teamInfo?: unknown;
 	info?: unknown;
+	chore?: unknown;
 }
 
 function itemValues(input: ItemInput) {
@@ -217,7 +243,9 @@ function itemValues(input: ItemInput) {
 		shuttleDetail,
 		vehicleId: fromLocationId == null ? null : input.vehicleId || null,
 		teamInfo: Boolean(input.teamInfo),
-		info: fromLocationId == null && Boolean(input.info)
+		info: fromLocationId == null && Boolean(input.info),
+		// Shuttle, Hinweis und Aufgabe schließen sich aus
+		chore: fromLocationId == null && !input.info && Boolean(input.chore)
 	};
 }
 
@@ -327,7 +355,8 @@ export async function updateItem(
 				shuttleDetail,
 				vehicleId,
 				teamInfo,
-				info
+				info,
+				chore
 			} = row;
 			const current: ItemState = {
 				dayId,
@@ -341,6 +370,7 @@ export async function updateItem(
 				vehicleId,
 				teamInfo,
 				info,
+				chore,
 				people: assigned
 			};
 			if (!sameState(opts.base, current)) {

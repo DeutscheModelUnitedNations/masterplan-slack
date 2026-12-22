@@ -24,7 +24,8 @@ anpassen.
 - **Fahrten** haben zusätzlich einen `Startort` (`Ort` ist das Ziel); Personen am Steuer stehen als `F`
   statt `1`.
 - **Verantwortliche** stehen bei Terminen und Hinweisen als `V` statt `1`.
-- Ein **Sternchen vor dem Titel** kennzeichnet einen Hinweis statt eines Termins.
+- Ein **Sternchen vor dem Titel** kennzeichnet einen Hinweis statt eines Termins, eine **Raute** (`#Spülen`)
+  eine Aufgabe.
 - Verschachtelte Orte mit Pfad: `Landtag › Plenarsaal`.
 - Eine Spalte `Mapping`/`Gruppe` im Tagesblatt ordnet der Zeile Gruppen (`Vorstand;Presse`) oder
   `Alle` zu.

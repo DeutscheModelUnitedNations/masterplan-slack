@@ -23,6 +23,7 @@
 	import History from './History.svelte';
 	import SidePanel from './SidePanel.svelte';
 	import SplitTrip from './SplitTrip.svelte';
+	import { choresByPerson, suggestPeople, type Chore } from '#lib/chores.ts';
 	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
 	import { navigate } from '#lib/utils/url.svelte.ts';
 	import { availability } from '#lib/presence.ts';
@@ -195,13 +196,17 @@
 	let itemLeadIds = $state<Set<number>>(new Set(start?.responsibleIds ?? []));
 	let itemTeamInfo = $state(start?.teamInfo ?? false);
 	let itemInfo = $state(start?.info ?? false);
+	let itemChore = $state(start?.chore ?? false);
 	let itemPersonIds = $state<Set<number>>(new Set(start?.personIds ?? []));
 	// Wiederkehrende Ereignisse: beim Neuanlegen zusaetzlich auf diesen Tagen anlegen.
 	let repeatOnDayIds = $state<Set<number>>(new Set());
 
-	// Termin, Hinweis und Shuttle schließen sich aus.
-	const kind = $derived(itemShuttle ? 'shuttle' : itemInfo ? 'info' : 'termin');
-	function setKind(next: 'termin' | 'info' | 'shuttle') {
+	// Termin, Aufgabe, Hinweis und Shuttle schließen sich aus.
+	const kind = $derived(
+		itemShuttle ? 'shuttle' : itemInfo ? 'info' : itemChore ? 'chore' : 'termin'
+	);
+	function setKind(next: 'termin' | 'chore' | 'info' | 'shuttle') {
+		itemChore = next === 'chore';
 		itemShuttle = next === 'shuttle';
 		itemInfo = next === 'info';
 	}
@@ -366,6 +371,7 @@
 		vehicleId: itemShuttle ? itemVehicleId : null,
 		teamInfo: itemTeamInfo,
 		info: !itemShuttle && itemInfo,
+		chore: kind === 'chore',
 		people: [...itemPersonIds].map((id) => ({
 			id,
 			driver: itemShuttle && itemDriverIds.has(id),
@@ -397,6 +403,7 @@
 		itemVehicleId = s.vehicleId;
 		itemTeamInfo = s.teamInfo;
 		itemInfo = s.info;
+		itemChore = s.chore;
 		itemPersonIds = new Set(s.people.map((p) => p.id));
 		itemDriverIds = new Set(s.people.filter((p) => p.driver).map((p) => p.id));
 		itemLeadIds = new Set(s.people.filter((p) => p.responsible).map((p) => p.id));
@@ -522,6 +529,32 @@
 				)
 			: null
 	);
+	// Aufgaben der Veranstaltung: Zahl neben dem Namen und „Personen vorschlagen“ (#lib/chores)
+	let chores = $state<Chore[]>([]);
+	$effect(() => {
+		const eventId = days[0]?.eventId;
+		if (kind === 'chore' && eventId)
+			ask<Chore[]>('chores', { eventId }).then(
+				(c) => (chores = c),
+				() => {}
+			);
+	});
+	const choresBy = $derived(choresByPerson(chores, item?.id ?? null));
+	const choreCount = (id: number) => choresBy.get(id)?.length ?? 0;
+	let wanted = $state(2);
+	let proposed = $state<Person[] | null>(null);
+	const propose = () =>
+		(proposed = suggestPeople(people, Number(wanted) || 0, {
+			selected: itemPersonIds,
+			count: choreCount,
+			availability: availabilityOf,
+			busy: busyOf
+		}));
+	// Eine andere Zeit oder Auswahl macht den Vorschlag hinfällig
+	$effect(() => {
+		void [itemTime, itemEndTime, itemPersonIds, wanted, kind];
+		proposed = null;
+	});
 	const lastDrivers = $derived(
 		new Map(vehicles.map((v) => [v.id, vehicleNoteOf(v.id).last?.driverIds ?? []]))
 	);
@@ -590,6 +623,7 @@
 			value={kind}
 			options={[
 				{ id: 'termin', label: 'Termin' },
+				{ id: 'chore', label: 'Aufgabe' },
 				{ id: 'info', label: 'Hinweis' },
 				{ id: 'shuttle', label: 'Shuttle', icon: 'ph-van' }
 			]}
@@ -599,7 +633,9 @@
 			<p class="text-base-content/70 -mt-3 text-sm">
 				{kind === 'info'
 					? 'Nur zur Info, niemand muss da sein. Löst keine Warnungen aus.'
-					: 'Bringt die eingeteilten Personen von einem Ort zum anderen.'}
+					: kind === 'chore'
+						? 'Spülen, Kochen und Ähnliches. Zählt mit, wer wie oft dran war.'
+						: 'Bringt die eingeteilten Personen von einem Ort zum anderen.'}
 			</p>
 		{/if}
 
@@ -907,7 +943,62 @@
 			</div>
 		</details>
 
-		<div class="border-base-300 border-t pt-5">
+		<div class="border-base-300 flex flex-col gap-5 border-t pt-5">
+			{#if kind === 'chore'}
+				<div class="bg-base-200 flex flex-col gap-3 px-4 py-3 text-sm">
+					<div class="flex flex-wrap items-center gap-2">
+						<input
+							class="input input-sm w-16"
+							type="number"
+							min="1"
+							max={people.length}
+							aria-label="Wie viele Personen vorschlagen"
+							bind:value={wanted}
+						/>
+						<button type="button" class="btn btn-outline btn-sm" onclick={propose}>
+							Personen vorschlagen
+						</button>
+					</div>
+					<div role="status">
+						{#if !proposed}
+							<p class="text-base-content/75">
+								Wer da und frei ist und bisher am seltensten dran war.{itemTime
+									? ''
+									: ' Ohne Uhrzeit lässt sich nicht prüfen, wer frei ist.'}
+							</p>
+						{:else if !proposed.length}
+							<p>Zu dieser Zeit ist niemand sonst da und frei.</p>
+						{:else}
+							<ul class="flex flex-col gap-0.5">
+								{#each proposed as p (p.id)}<li>
+										<strong>{p.name}</strong>, bisher {choreCount(p.id)}× dran
+									</li>{/each}
+							</ul>
+							{#if proposed.length < Number(wanted)}<p class="mt-1">
+									Mehr sind zu dieser Zeit nicht da und frei.
+								</p>{/if}
+						{/if}
+					</div>
+					{#if proposed?.length}
+						<div class="flex gap-2">
+							<button
+								type="button"
+								class="btn btn-primary btn-sm"
+								onclick={() =>
+									setPeople(
+										proposed!.map((p) => p.id),
+										true
+									)}
+							>
+								Einteilen
+							</button>
+							<button type="button" class="btn btn-ghost btn-sm" onclick={() => (proposed = null)}>
+								Verwerfen
+							</button>
+						</div>
+					{/if}
+				</div>
+			{/if}
 			<PeoplePicker
 				{people}
 				groups={[...hereGroup, ...groups]}
@@ -924,6 +1015,12 @@
 			>
 				{#snippet extra(p)}
 					{@const away = elsewhere.get(p.id)}
+					{#if kind === 'chore'}<span
+							class="text-base-content/70 text-xs tabular-nums"
+							title="Andere Aufgaben in dieser Veranstaltung"
+						>
+							{choreCount(p.id)}×<span class="sr-only"> schon dran</span>
+						</span>{/if}
 					{#if item?.addedIds.includes(p.id)}<i
 							role="img"
 							class="ph-bold ph-plus text-sm opacity-70"

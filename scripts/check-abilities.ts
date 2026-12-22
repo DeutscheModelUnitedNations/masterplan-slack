@@ -930,6 +930,10 @@ try {
 		gql(who, `query($e: Int!) { assignmentCounts(eventId: $e) }`, { e: dmun.id });
 	check('Einteilungen zählen: mit Leserolle', !(await countsOf(r)).errors);
 	check('Einteilungen zählen: ohne Rolle verweigert', !!(await countsOf(nobody)).errors);
+	const choresOf = (who: typeof r) =>
+		gql(who, `query($e: Int!) { chores(eventId: $e) }`, { e: dmun.id });
+	check('Aufgaben: mit Leserolle', !(await choresOf(r)).errors);
+	check('Aufgaben: ohne Rolle verweigert', !!(await choresOf(nobody)).errors);
 	// Route (OSRM): nur mit schedule.read; ungültige Koordinaten gehen gar nicht erst raus.
 	check(
 		'Route: ohne Rolle wird verweigert',
@@ -1131,6 +1135,7 @@ try {
 		shuttleDetail: 'all',
 		teamInfo: false,
 		info: false,
+		chore: false,
 		people: [{ id: pDmun.id, driver: false }]
 	};
 	const save = (title: string, base: unknown, p = pDmun.id) =>

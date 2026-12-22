@@ -74,3 +74,11 @@ der Anwesenden pro Stunde. Ein Klick auf einen Namen öffnet die Person. Wer feh
 - löst eine Warnung aus, wenn die Person trotzdem eingeteilt ist,
 - zählt im Lagebild nicht mit,
 - steht in Slack bei „Mitfahrende ändern“ unter „Abwesend“.
+
+## Aufgaben {#aufgaben}
+
+Der Tab **„Aufgaben“** zeigt, wer wie oft für [Aufgaben](ablaufplan#aufgaben) wie Spülen oder Kochen
+eingeteilt ist, am seltensten Eingeteilte oben. Ein Klick auf eine Aufgabe öffnet sie im Ablaufplan.
+Sichtbar ist er für alle, die auch den Ablaufplan ansehen dürfen.
+
+![Wer war wie oft dran](shot:aufgaben)

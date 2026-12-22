@@ -53,6 +53,7 @@ const serverless = [
 		'plan-changes',
 		'item-state',
 		'item-panel',
+		'chores',
 		'filter',
 		'day-grid',
 		'day-routes',

@@ -38,7 +38,7 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 		},
 		{
 			title: 'Programmpunkte',
-			text: 'Ein Programmpunkt ist ein Termin (man muss da sein) oder ein Hinweis (nur zur Info). Mit Startort wird er zum Shuttle.',
+			text: 'Ein Programmpunkt ist ein Termin (man muss da sein), eine Aufgabe (wie ein Termin, zählt mit, wer wie oft dran war) oder ein Hinweis (nur zur Info). Mit Startort wird er zum Shuttle.',
 			at: 'aktionen'
 		},
 		{

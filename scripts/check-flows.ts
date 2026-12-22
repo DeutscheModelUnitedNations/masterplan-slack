@@ -102,6 +102,33 @@ try {
 		await page.getByRole('heading', { name: 'Mein Plan' }).waitFor();
 	}
 
+	// ---- Aufgaben: vorschlagen, erst nach „Einteilen“ ausgewählt, Übersicht ----
+	{
+		const boss = await signIn(ADMIN);
+		await boss.goto(`${BASE}/ablauf?event=${demo}`);
+		await boss.locator('main').getByText('Spülen').first().click();
+		const panel = boss.locator('.side-panel');
+		const picked = () => panel.locator('li input:checked').count();
+		await panel.getByLabel('Wie viele Personen vorschlagen').fill('1');
+		await panel.getByRole('button', { name: 'Personen vorschlagen' }).click();
+		await panel.getByText('bisher 0× dran').waitFor();
+		check('Aufgaben: Vorschlag teilt noch niemanden ein', (await picked()) === 3, await picked());
+		await panel.getByRole('button', { name: 'Einteilen', exact: true }).click();
+		await boss.waitForTimeout(300);
+		check('Aufgaben: „Einteilen“ hakt die Person an', (await picked()) === 4, await picked());
+		await panel.getByRole('button', { name: 'Speichern' }).click();
+		await panel.waitFor({ state: 'detached' });
+		await boss.goto(`${BASE}/personen?event=${demo}&ansicht=aufgaben`);
+		await boss.locator('main tbody tr').first().waitFor();
+		const counts = await boss.locator('main tbody tr td:nth-child(2)').allInnerTexts();
+		check(
+			'Aufgaben: Übersicht, seltenste zuerst',
+			counts.map(Number).reduce((a, b) => a + b, 0) === 8 &&
+				counts.every((n, i) => !i || Number(counts[i - 1]) <= Number(n)),
+			counts
+		);
+	}
+
 	// ---- Als andere Person anmelden und wieder beenden (Alma war oben schon angemeldet) ----
 	{
 		const boss = await signIn(ADMIN);
@@ -569,7 +596,11 @@ try {
 				.waitFor();
 		}
 		const freeText = await page.getByText('Beide Seiten frei:').locator('..').innerText();
-		check('Kalender: gemeinsame freie Zeit', freeText.includes('12:30–13:30'), freeText);
+		check(
+			'Kalender: gemeinsame freie Zeit',
+			freeText.includes('12:30–12:45, 13:15–13:30'),
+			freeText
+		);
 		await page.waitForURL(/rechts=p\d+/);
 		await page.reload();
 		await cols.nth(1).getByRole('button', { name: 'Kai Kiefer entfernen' }).waitFor();

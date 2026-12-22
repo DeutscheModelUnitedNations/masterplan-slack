@@ -70,6 +70,8 @@ Ein Klick auf einen Punkt öffnet ihn in der Leiste rechts.
 - **Termin oder Hinweis:** Ein **Termin** heißt „man muss da sein“. Ein **Hinweis** ist nur zur Info
   (z. B. „Ballkleidung einpacken“): Er löst keine Warnungen aus, „Jetzt / Als Nächstes“ überspringt
   ihn, und in Slack steht ℹ️ davor.
+- **Aufgabe:** ein Termin wie Spülen oder Kochen, bei dem mitgezählt wird, wer wie oft dran war, siehe
+  [Aufgaben verteilen](#aufgaben).
 - **Shuttle:** Mit Start und Ziel wird der Punkt zur Fahrt, siehe [Lagebild](lagebild) und
   [Fahrzeuge](fahrzeuge).
 - **Ort:** aus den [Orten](orte); mit Kartenposition zeigt der Punkt eine Karte.
@@ -95,6 +97,18 @@ lassen sich danach wieder abwählen.
   das Lenkrad für „fährt“.
 
 ![Ein Termin mit zwei Verantwortlichen](shot:verantwortlich)
+
+### Aufgaben verteilen {#aufgaben}
+
+Bei der Art **„Aufgabe“** steht neben jedem Namen, wie oft die Person in dieser Veranstaltung schon für
+andere Aufgaben eingeteilt ist. Jede Aufgabe zählt gleich, sobald jemand eingeteilt ist.
+
+**„Personen vorschlagen“** nennt so viele Personen, wie du angibst: Sie sind zu der Zeit da und frei und
+waren bisher am seltensten dran. Eingeteilt sind sie erst nach **„Einteilen“** und dem Speichern.
+
+![Eine Aufgabe mit Vorschlag](shot:aufgabe)
+
+Den Überblick, wer wie oft dran war, zeigt [Personen](personen#aufgaben).
 
 ## Warnungen
 

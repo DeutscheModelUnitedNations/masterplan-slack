@@ -12,6 +12,8 @@
 	import { navigate, param, useOpen } from '#lib/utils/url.svelte.ts';
 	import History from './History.svelte';
 	import TrashMenu from './TrashMenu.svelte';
+	import ChoreOverview from './ChoreOverview.svelte';
+	import type { Chore } from '#lib/chores.ts';
 	import PageHead from './PageHead.svelte';
 	import PeoplePicker from './PeoplePicker.svelte';
 	import PresenceEditor from './PresenceEditor.svelte';
@@ -70,6 +72,16 @@
 	let query = $state('');
 	// Liste oder Anwesenheitsübersicht (steht in der URL)
 	const overview = $derived(param('ansicht') === 'anwesenheit');
+	// Aufgaben (Spülen …) je Person; ohne „Ablaufplan ansehen“ fehlt der Tab wie die Spalte
+	const choreView = $derived(param('ansicht') === 'aufgaben');
+	let chores = $state<Chore[] | null>(null);
+	$effect(() => {
+		const id = eventId;
+		if (choreView && id)
+			ask<Chore[]>('chores', { eventId: id })
+				.catch(() => [])
+				.then((c) => id === eventId && (chores = c));
+	});
 	let days = $state<ScheduleDay[]>([]);
 	$effect(() => {
 		if (overview && eventId) fetchDays(eventId).then((d) => (days = d));
@@ -356,11 +368,15 @@
 		<div class="flex flex-wrap items-center gap-3">
 			<Segmented
 				label="Ansicht"
-				value={overview ? 'presence' : 'list'}
-				onchange={(v) => navigate({ ansicht: v === 'presence' ? 'anwesenheit' : null })}
+				value={overview ? 'presence' : choreView ? 'chores' : 'list'}
+				onchange={(v) =>
+					navigate({
+						ansicht: v === 'presence' ? 'anwesenheit' : v === 'chores' ? 'aufgaben' : null
+					})}
 				options={[
 					{ id: 'list', label: 'Liste', icon: 'ph-list-bullets' },
-					{ id: 'presence', label: 'Anwesenheit', icon: 'ph-calendar-check' }
+					{ id: 'presence', label: 'Anwesenheit', icon: 'ph-calendar-check' },
+					...(counts ? [{ id: 'chores' as const, label: 'Aufgaben', icon: 'ph-broom' }] : [])
 				]}
 			/>
 			<label class="input input-sm w-72 max-w-full">
@@ -388,6 +404,8 @@
 
 		{#if overview}
 			<PresenceOverview people={shown} {days} onOpen={canEdit ? open : undefined} />
+		{:else if choreView}
+			{#if chores && eventId}<ChoreOverview people={shown} {chores} {eventId} />{/if}
 		{:else}
 			{@const cell = 'text-base-content/75 truncate py-1 pr-4'}
 			<div class="@container" data-tour="liste">

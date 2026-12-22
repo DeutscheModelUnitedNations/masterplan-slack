@@ -32,6 +32,7 @@ const item = (time: string | null, endTime: string | null, personIds: number[], 
 		endTime,
 		personIds,
 		info: false,
+		chore: false,
 		fromLocationId: null,
 		locationId: null,
 		...o

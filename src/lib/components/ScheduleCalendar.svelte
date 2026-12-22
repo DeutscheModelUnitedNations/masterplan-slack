@@ -471,6 +471,12 @@
 									title="Hinweis"
 									aria-label="Hinweis"
 								></i>{/if}
+							{#if ev.item.chore}<i
+									role="img"
+									class="ph-duotone ph-broom text-[0.85em]"
+									title="Aufgabe"
+									aria-label="Aufgabe"
+								></i>{/if}
 							{#if isShuttle(ev.item)}<i
 									role="img"
 									class="ph-duotone ph-van text-[0.85em]"
@@ -540,6 +546,7 @@
 		</p>
 		<p class="text-base leading-5 font-bold">{i.title}</p>
 		{#if i.info}<p class="text-base-content/75">Hinweis, nur zur Info</p>{/if}
+		{#if i.chore}<p class="text-base-content/75">Aufgabe</p>{/if}
 		{#if i.locationLabel}<p>
 				<i class="ph-duotone ph-map-pin mr-1" aria-hidden="true"></i>{i.locationLabel}
 			</p>{/if}

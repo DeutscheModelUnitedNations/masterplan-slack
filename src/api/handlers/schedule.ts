@@ -8,6 +8,7 @@ import { splitTrip, syncSplit } from '#api/services/split.ts';
 import type { SplitField } from '#lib/shuttles.ts';
 import {
 	assignmentCounts,
+	listChores,
 	createDay,
 	createItemOnDays,
 	deleteDay,
@@ -79,6 +80,15 @@ schemaBuilder.queryFields((t) => ({
 			requirePermission(ctx.access, 'schedule.read', eventId);
 			return assignmentCounts(eventId);
 		}
+	}),
+	// Aufgaben mit den Eingeteilten (JSON, #lib/chores Chore[]): wer war wie oft dran
+	chores: t.field({
+		type: 'JSON',
+		args: { eventId: t.arg.int({ required: true }) },
+		resolve: (_root, { eventId }, ctx) => {
+			requirePermission(ctx.access, 'schedule.read', eventId);
+			return listChores(eventId);
+		}
 	})
 }));
 
@@ -98,6 +108,8 @@ schemaBuilder.mutationFields((t) => {
 		teamInfo: t.arg.boolean(),
 		// Hinweis (nur zur Info) statt Termin
 		info: t.arg.boolean(),
+		// Aufgabe (Spülen, Kochen …): zählt je Person mit; nicht zusammen mit info oder Shuttle
+		chore: t.arg.boolean(),
 		// Genau diese Einteilung; weggelassen bleibt sie (bzw. neu: niemand)
 		people: t.arg({ type: [ItemPerson] })
 	};

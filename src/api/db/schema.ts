@@ -188,6 +188,8 @@ export const scheduleItems = snakeCase.table(
 		teamInfo: boolean().notNull().default(false),
 		// Hinweis (FYI) statt Termin: zählt nicht für Warnungen und „Jetzt / Als Nächstes“. In Excel ein „*“ vor dem Titel.
 		info: boolean().notNull().default(false),
+		// Aufgabe (Spülen, Kochen …): ein Termin, der je Person mitgezählt wird. In Excel ein „#“ vor dem Titel.
+		chore: boolean().notNull().default(false),
 		sortOrder: integer().notNull().default(0)
 	},
 	(t) => [

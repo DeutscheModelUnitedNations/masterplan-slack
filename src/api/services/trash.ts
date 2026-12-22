@@ -152,7 +152,7 @@ export async function describeItem(
 	const flat = (s: { item: ItemRow }) => ({
 		...s.item,
 		time: [hhmm(s.item.time), hhmm(s.item.endTime)].filter(Boolean).join('–') || null,
-		info: s.item.info ? 'Hinweis' : 'Termin',
+		info: s.item.info ? 'Hinweis' : s.item.chore ? 'Aufgabe' : 'Termin',
 		teamInfo: s.item.teamInfo ? 'an' : 'aus'
 	});
 	const fields = describe(
@@ -561,7 +561,9 @@ export async function revertItem(historyId: number, by: string | null): Promise<
 				vehicleId: (await car(s.vehicleId)) ? s.vehicleId : null,
 				shuttleDetail: s.shuttleDetail,
 				teamInfo: s.teamInfo,
-				info: s.info
+				info: s.info,
+				// Verlauf von vor der Einführung kennt das Feld nicht
+				chore: s.chore ?? false
 			})
 			.where(eq(scheduleItems.id, entry.entityId));
 		const alive = new Set(

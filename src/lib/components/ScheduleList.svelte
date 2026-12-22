@@ -174,7 +174,9 @@
 								title="Shuttle"
 								aria-label="Shuttle"
 							></i>{/if}
-						{#if item.info}<span class="badge badge-ghost badge-sm mr-1">Hinweis</span>{/if}
+						{#if item.info || item.chore}<span class="badge badge-ghost badge-sm mr-1">
+								{item.info ? 'Hinweis' : 'Aufgabe'}
+							</span>{/if}
 						<span class={item.info ? '' : 'font-medium'}>{item.title}</span>
 						{#if warnings}<i
 								role="img"

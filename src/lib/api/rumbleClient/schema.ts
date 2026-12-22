@@ -4200,6 +4200,14 @@ export const schema = {
             },
             "args": [
               {
+                "name": "chore",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
+                }
+              },
+              {
                 "name": "dayIds",
                 "type": {
                   "kind": "NON_NULL",
@@ -6247,6 +6255,14 @@ export const schema = {
                 }
               },
               {
+                "name": "chore",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
+                }
+              },
+              {
                 "name": "dayId",
                 "type": {
                   "kind": "NON_NULL",
@@ -7747,6 +7763,30 @@ export const schema = {
                   "kind": "SCALAR",
                   "name": "String",
                   "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "chores",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "JSON",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "eventId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
                 }
               }
             ]
@@ -9772,6 +9812,18 @@ export const schema = {
             ]
           },
           {
+            "name": "chore",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "day",
             "type": {
               "kind": "NON_NULL",
@@ -10138,6 +10190,14 @@ export const schema = {
             }
           },
           {
+            "name": "chore",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
             "name": "dayId",
             "type": {
               "kind": "ENUM",
@@ -10360,6 +10420,14 @@ export const schema = {
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "ScheduleassignmentsWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "chore",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "BooleanWhereInputArgument",
               "ofType": null
             }
           },

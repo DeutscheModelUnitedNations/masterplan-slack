@@ -23,6 +23,7 @@
 		"check:item-panel": "bun scripts/check-item-panel.ts",
 		"check:filter": "bun scripts/check-filter.ts",
 		"check:day-routes": "bun scripts/check-day-routes.ts",
+		"check:chores": "node --experimental-strip-types scripts/check-chores.ts",
 		"check:day-grid": "bun scripts/check-day-grid.ts",
 		"check:ui": "bun --env-file=.env.oidc scripts/check-ui.ts",
 		"check:a11y": "bun --env-file=.env.oidc scripts/check-a11y.ts",

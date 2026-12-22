@@ -162,6 +162,7 @@ async function copyAll(
 					shuttleDetail: i.shuttleDetail,
 					teamInfo: i.teamInfo,
 					info: i.info,
+					chore: i.chore,
 					sortOrder: i.sortOrder
 				}))
 			)

@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "cb7098d2-fe5c-4128-a3c9-b654c77b40e0",
+  "prevIds": [
+    "97fc8755-65a0-4cb6-ae68-0af2ef5b48d8"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "schedule_items",
+        "chore"
+      ],
+      "writes": [
+        "s|col|public.schedule_items.chore",
+        "n|col|public.schedule_items.chore",
+        "e|col|public.schedule_items.chore"
+      ],
+      "reads": [
+        "n|tbl|public.schedule_items",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "schedule_items",
+        "name": "chore",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

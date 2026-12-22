@@ -34,6 +34,7 @@ const item = (
 	personIds: [],
 	missedIds: [],
 	info: false,
+	chore: false,
 	departedAt: null,
 	arrivedAt: null,
 	...o

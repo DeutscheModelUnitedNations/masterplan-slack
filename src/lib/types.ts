@@ -195,6 +195,8 @@ export interface ScheduleItem {
 	responsible?: string[];
 	// Hinweis (nur zur Info) statt Termin; Shuttles sind immer Termine
 	info: boolean;
+	// Aufgabe (Spülen, Kochen …): ein Termin, der je Person gezählt wird (#lib/chores)
+	chore: boolean;
 	sortOrder: number;
 	personIds: number[];
 	// Teilmenge von personIds: fahren das Shuttle

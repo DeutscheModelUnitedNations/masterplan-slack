@@ -56,6 +56,7 @@ export async function fetchItems(dayId: number, locations: Location[]): Promise<
 		delayMinutes: true,
 		teamInfo: true,
 		info: true,
+		chore: true,
 		sortOrder: true,
 		location: {
 			id: true,

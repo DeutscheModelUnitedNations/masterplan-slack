@@ -185,11 +185,11 @@ Unabhängig vom Rest, aber heikel.
 
 ## Paket 8: Chores (später)
 
-- [ ] Programmpunkt als „Aufgabe“ markieren (Spülen, Kochen …), Übersicht je Person: wie oft schon dran,
+- [x] Programmpunkt als „Aufgabe“ markieren (Spülen, Kochen …), Übersicht je Person: wie oft schon dran,
       wer am seltensten. Beim Einteilen die Zahl neben dem Namen zeigen. Erst zählen, keine
       automatische Verteilung. Jede Aufgabe zählt gleich, gezählt wird je Veranstaltung,
       sobald jemand eingeteilt ist.
-- [ ] **Neu: Personen vorschlagen.** Ein Knopf schlägt für eine Aufgabe so viele Personen vor wie gewünscht:
+- [x] **Neu: Personen vorschlagen.** Ein Knopf schlägt für eine Aufgabe so viele Personen vor wie gewünscht:
       anwesend, zur selben Zeit frei (wie „Belegt“ aus Paket 4) und mit den wenigsten Aufgaben. Erst nach
       Bestätigung wird eingeteilt. Mit Selbsttest.
 
