@@ -3,7 +3,11 @@
 	Ohne schedule.edit öffnet ein Klick nur die Details.
 -->
 <script lang="ts">
-	import { ask } from '#lib/api/raw.ts';
+	import { ask, change } from '#lib/api/raw.ts';
+	import { offerSync } from '#lib/api/splitSync.ts';
+	import { splitSiblings } from '#lib/itemPanel.ts';
+	import { stateOf, type ItemConflict, type ItemState } from '#lib/itemState.ts';
+	import { toast } from 'svelte-sonner';
 	import { onMount, untrack } from 'svelte';
 	import type { Group, Location, Person, ScheduleDay, ScheduleItem } from '#lib/types.ts';
 	import ItemPanel from './ItemPanel.svelte';
@@ -12,13 +16,13 @@
 	import PersonFilter from './PersonFilter.svelte';
 	import TrashMenu from './TrashMenu.svelte';
 	import PageHead from './PageHead.svelte';
-	import ScheduleCalendar from './ScheduleCalendar.svelte';
+	import CalendarView from './CalendarView.svelte';
 	import ScheduleList from './ScheduleList.svelte';
 	import Segmented from './Segmented.svelte';
 	import SidePanel from './SidePanel.svelte';
 	import DayTabs from './DayTabs.svelte';
 	import { PLANNING_KINDS, type Warning } from '#lib/positions.ts';
-	import { todayISO, toISODate } from '#lib/utils/dates.ts';
+	import { parseMinutes, todayISO, toISODate } from '#lib/utils/dates.ts';
 	import { choiceDialog, confirmDialog } from '#lib/utils/dialogs.svelte.ts';
 	import { leavePanel } from '#lib/utils/panel.ts';
 	import { filterOptions, matchesItem, selectionOf } from '#lib/filter.ts';
@@ -43,7 +47,8 @@
 		live = false,
 		canEdit,
 		canSeeWarnings = false,
-		canAddVehicle = false
+		canAddVehicle = false,
+		canSend = false
 	}: {
 		people: Person[];
 		locations: Location[];
@@ -58,6 +63,8 @@
 		canSeeWarnings?: boolean;
 		// shuttles.edit: im Programmpunkt ein neues Fahrzeug anlegen
 		canAddVehicle?: boolean;
+		// slack.send_live: Hinweis auf Personen, deren gesendeter Plan veraltet ist
+		canSend?: boolean;
 	} = $props();
 
 	// Die Seite baut den Editor je Veranstaltung neu auf, `eventId` ändert sich hier also nicht.
@@ -89,7 +96,66 @@
 		loadedDayId = dayId;
 		loadingItems = false;
 		loadWarnings();
+		loadOutdated();
 	}
+
+	// ---- Im Kalender gezogen: nur die Zeiten ändern sich, mit demselben Überschreibschutz wie im Panel ----
+	async function saveState(id: number, base: ItemState, next: ItemState): Promise<boolean> {
+		const { dayId, ...input } = next;
+		let conflict: ItemConflict | null = null;
+		const ok = await act(async () => {
+			conflict = await change<ItemConflict | null>('updateItem', { id, dayId, base, ...input });
+		});
+		if (ok && conflict)
+			toast.error(
+				`Nicht gespeichert: ${(conflict as ItemConflict).by ?? 'Jemand anderes'} hat „${base.title}“ inzwischen geändert. Hier steht jetzt der neue Stand.`
+			);
+		return ok && !conflict;
+	}
+	async function moveItem(item: ScheduleItem, time: string, endTime: string | null) {
+		if (!(await leavePanel())) return;
+		const was = stateOf(item);
+		const now = { ...was, time, endTime };
+		const { siblings } = splitSiblings(items, item);
+		if (await saveState(item.id, was, now)) {
+			const synced = await offerSync(item.id, siblings.length, was, now);
+			toast.success(
+				`„${item.title}“ ist jetzt ${endTime ? `${time}–${endTime}` : `um ${time}`}${synced ? ', die anderen Teilfahrten sind mitverschoben' : ''}.`,
+				{
+					duration: 10_000,
+					action: {
+						label: 'Rückgängig',
+						onClick: async () => {
+							if (!(await leavePanel())) return;
+							if (await saveState(item.id, now, was)) {
+								if (synced) {
+									const shift = parseMinutes(was.time)! - parseMinutes(now.time)!;
+									await act(() =>
+										client.mutate.syncSplit({
+											__args: { itemId: item.id, fields: ['time'], shift }
+										})
+									);
+								}
+								toast.success(
+									`„${item.title}“ ist wieder ${was.endTime ? `${was.time}–${was.endTime}` : `um ${was.time}`}.`
+								);
+							}
+							await loadItems();
+						}
+					}
+				}
+			);
+		}
+		await loadItems();
+	}
+
+	// Dieselbe Abfrage wie im Slack-Versand; gesendet wird weiterhin nur dort und von Hand.
+	let outdated = $state<{ dayId: number; count: number }[]>([]);
+	async function loadOutdated() {
+		if (canSend && eventId)
+			outdated = await ask<typeof outdated>('outdatedPlans', { eventId }).catch(() => []);
+	}
+	const outdatedHere = $derived(outdated.find((o) => o.dayId === selectedDayId)?.count ?? 0);
 
 	let warnings = $state<Warning[]>([]);
 	// „Leerfahrt anlegen“: neuer Punkt, vom Server vorausgefüllt; gespeichert wird erst im Dialog
@@ -172,6 +238,8 @@
 				true
 			);
 	});
+	// Kalender mit zwei Spalten: die haben eigene Filter, der gemeinsame entfällt so lange
+	const split = $derived(layout === 'calendar' && param('rechts') != null);
 	let query = $state('');
 	const picked = $derived(filterKeys());
 	const selection = $derived(selectionOf(picked, groups, locations));
@@ -387,7 +455,7 @@
 			<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 				<h2 class="text-xl font-bold">{selectedDay.label}</h2>
 				<span class="text-base-content/70 text-sm">
-					{filtered ? `${shownItems.length} von ${items.length}` : items.length}
+					{filtered && !split ? `${shownItems.length} von ${items.length}` : items.length}
 					{items.length === 1 ? 'Punkt' : 'Punkte'}
 				</span>
 				<!-- Auf dem Handy beginnt hier eine neue Zeile, sonst rückt die Suche nach rechts. -->
@@ -404,13 +472,15 @@
 					>
 						Zu jetzt
 					</a>{/if}
-				<PersonFilter
-					{options}
-					bind:picked={() => picked, setFilter}
-					bind:query
-					hint={countOf}
-					placeholder="Punkt, Ort oder Person"
-				/>
+				{#if !split}
+					<PersonFilter
+						{options}
+						bind:picked={() => picked, setFilter}
+						bind:query
+						hint={countOf}
+						placeholder="Punkt, Ort oder Person"
+					/>
+				{/if}
 				{#if canEdit}
 					<Menu label="Aktionen für diesen Tag">
 						{#snippet trigger()}Tag <i class="ph-bold ph-caret-down text-xs" aria-hidden="true"
@@ -444,6 +514,20 @@
 							Für alle sichtbar machen
 						</button>{/if}
 				</div>
+			{/if}
+			{#if outdatedHere}
+				<p role="status" class="bg-base-200 flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
+					<i class="ph-duotone ph-paper-plane-tilt" aria-hidden="true"></i>
+					<span class="min-w-60 flex-1">
+						<strong>
+							{outdatedHere === 1 ? 'Eine Person hat' : `${outdatedHere} Personen haben`} einen veralteten
+							Plan.
+						</strong> Seit dem letzten Slack-Versand hat sich an diesem Tag etwas geändert.
+					</span>
+					<a class="btn btn-outline btn-sm" href="/versand?event={eventId}&tag={selectedDayId}">
+						Zum Slack-Versand
+					</a>
+				</p>
 			{/if}
 			{#if warnings.length}
 				<details class="bg-warning/15 px-4 py-3 text-sm">
@@ -496,14 +580,20 @@
 						onOpen={openItem}
 					/>
 				{:else}
-					<ScheduleCalendar
+					<CalendarView
 						items={shownItems}
+						all={items}
+						{split}
 						date={selectedDay.date}
+						{people}
+						{groups}
+						{locations}
 						{warned}
 						openId={panel?.item?.id}
 						emptyMessage={empty}
 						onOpen={openItem}
 						onCreate={canEdit ? (time) => openItem(null, time) : undefined}
+						onMove={canEdit ? moveItem : undefined}
 					/>
 				{/if}
 			{/if}

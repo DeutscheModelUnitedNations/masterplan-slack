@@ -151,16 +151,19 @@
 				{#each names as p (p.id)}
 					<li class="truncate {p.presence === 'away' ? 'text-base-content/60' : ''}">
 						{#if p.driver}<i
+								role="img"
 								class="ph-fill ph-steering-wheel mr-1 {p.noDriving ? 'text-error' : ''}"
 								title={p.noDriving ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'}
 								aria-label={p.noDriving ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'}
 							></i>{:else if p.lead}<i
+								role="img"
 								class="ph-fill ph-crown mr-1"
 								title="Verantwortlich"
 								aria-label="Verantwortlich"
 							></i>{/if}<FilterLink kind="p" id={item.team ? null : p.id}>
 							{p.name}
 						</FilterLink>{#if p.presence === 'away'}{' '}(abwesend){:else if p.presence === 'partly'}<i
+								role="img"
 								class="ph-duotone ph-clock text-caution ml-1"
 								title="Nur teilweise anwesend"
 								aria-label="Nur teilweise anwesend"

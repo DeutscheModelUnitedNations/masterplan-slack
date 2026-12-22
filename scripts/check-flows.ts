@@ -414,6 +414,98 @@ try {
 	await wege.getByRole('button', { name: 'Presse entfernen' }).waitFor();
 	check('Namen: „Zurück“ stellt Ansicht und Filter wieder her', page.url() === lageUrl, page.url());
 
+	// ---- Kalender: ziehen, Rand ziehen, zurücknehmen, Karte, zwei Spalten ----
+	{
+		const day = printDays[0].id;
+		const times = async (title: string) =>
+			(
+				await must(admin, `query($d: Int!) { items(dayId: $d) { title time endTime } }`, { d: day })
+			).items
+				.filter((i: { title: string }) => i.title === title)
+				.map((i: { time: string; endTime: string | null }) =>
+					[i.time, i.endTime].map((t) => t?.slice(0, 5)).join('–')
+				)[0];
+		await page.goto(`${BASE}/ablauf?event=${demo}&tag=${day}&ansicht=kalender`);
+		const box = page.locator('.calendar-item', { hasText: 'Pressearbeit' });
+		await box.waitFor();
+		const before = await times('Pressearbeit');
+		const pull = async (from: 'middle' | 'bottom', by: number, cancel = false) => {
+			await box.scrollIntoViewIfNeeded();
+			const b = (await box.boundingBox())!;
+			await page.mouse.move(b.x + 40, b.y + (from === 'middle' ? b.height / 2 : b.height - 3));
+			await page.mouse.down();
+			await page.mouse.move(b.x + 40, b.y + b.height / 2 + by / 2, { steps: 3 });
+			await page.mouse.move(
+				b.x + 40,
+				b.y + (from === 'middle' ? b.height / 2 : b.height - 3) + by,
+				{
+					steps: 3
+				}
+			);
+			if (cancel) await page.keyboard.press('Escape');
+			await page.mouse.up();
+		};
+		await pull('middle', 96, true);
+		await page.waitForTimeout(300);
+		check('Kalender: Esc bricht das Ziehen ab', (await times('Pressearbeit')) === before);
+		check(
+			'Kalender: Ziehen öffnet den Punkt nicht',
+			(await page.locator('.side-panel').count()) === 0
+		);
+		await pull('middle', 96);
+		await page.getByText('„Pressearbeit“ ist jetzt').waitFor();
+		check(
+			'Kalender: um eine Stunde verschoben',
+			(await times('Pressearbeit')) === '14:30–',
+			await times('Pressearbeit')
+		);
+		await page.getByRole('button', { name: 'Rückgängig' }).first().click();
+		await page.getByText('„Pressearbeit“ ist wieder').waitFor();
+		check(
+			'Kalender: Rückgängig',
+			(await times('Pressearbeit')) === before,
+			await times('Pressearbeit')
+		);
+		await page.locator('.calendar-item', { hasText: '13:30' }).waitFor();
+		await pull('bottom', 48);
+		await page.getByText('„Pressearbeit“ ist jetzt 13:30–14:30').waitFor();
+		check('Kalender: am unteren Rand verlängert', (await times('Pressearbeit')) === '13:30–14:30');
+		await page.getByRole('button', { name: 'Rückgängig' }).first().click();
+		await page.waitForFunction(
+			() =>
+				![...document.querySelectorAll('.calendar-item')].some((e) =>
+					e.textContent!.includes('14:30')
+				)
+		);
+		await page.mouse.move(5, 5);
+		await box.hover();
+		const card = page.getByRole('tooltip');
+		await card.waitFor({ timeout: 4000 });
+		check(
+			'Kalender: Karte nennt die Verantwortlichen',
+			(await card.innerText()).includes('Verantwortlich: Ella Esche')
+		);
+		await page.getByRole('button', { name: 'Nebeneinander' }).click();
+		const cols = page.locator('main section');
+		for (const [n, who] of [
+			[0, 'Logistik'],
+			[1, 'Kai Kiefer']
+		] as const) {
+			await cols.nth(n).getByRole('combobox').fill(who);
+			await page.keyboard.press('Enter');
+			await cols
+				.nth(n)
+				.getByRole('button', { name: `${who} entfernen` })
+				.waitFor();
+		}
+		const freeText = await page.getByText('Beide Seiten frei:').locator('..').innerText();
+		check('Kalender: gemeinsame freie Zeit', freeText.includes('12:30–13:30'), freeText);
+		await page.waitForURL(/rechts=p\d+/);
+		await page.reload();
+		await cols.nth(1).getByRole('button', { name: 'Kai Kiefer entfernen' }).waitFor();
+		check('Kalender: zwei Spalten stehen in der URL', true);
+	}
+
 	// ---- Personen-Panel: Slack-Konto und Gruppen ----
 	const kaiRow = (
 		await must(admin, `query($e: Int!) { people(eventId: $e) { id name } }`, { e: demo })

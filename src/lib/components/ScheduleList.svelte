@@ -97,6 +97,7 @@
 			{p.name}{#if p.presence === 'away'}<span class="sr-only">
 					(abwesend)
 				</span>{:else if p.presence === 'partly'}<i
+					role="img"
 					class="ph-duotone ph-clock text-caution ml-0.5 text-xs"
 					title="{p.name} ist nur teilweise anwesend"
 					aria-label="nur teilweise anwesend"
@@ -167,6 +168,7 @@
 					></span>
 					<span class="leading-6 break-words">
 						{#if isShuttle(item)}<i
+								role="img"
 								class="ph-duotone ph-van mr-1"
 								title="Shuttle"
 								aria-label="Shuttle"
@@ -174,6 +176,7 @@
 						{#if item.info}<span class="badge badge-ghost badge-sm mr-1">Hinweis</span>{/if}
 						<span class={item.info ? '' : 'font-medium'}>{item.title}</span>
 						{#if warnings}<i
+								role="img"
 								class="ph-fill ph-warning text-caution ml-1"
 								title={warnings.join('\n')}
 								aria-label="Warnung: {warnings.join(' ')}"
@@ -208,6 +211,7 @@
 						</span>
 						<span class="min-w-0 truncate">
 							{#if item.driverIds.length || item.responsibleIds.length}<i
+									role="img"
 									class="ph-fill {item.driverIds.length ? 'ph-steering-wheel' : 'ph-crown'} mr-1"
 									title={item.driverIds.length
 										? `${item.driverIds.length} am Steuer`

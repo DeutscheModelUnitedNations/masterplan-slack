@@ -77,19 +77,19 @@ Vor den großen UI-Paketen, weil es fast jede Komponente berührt.
 
 Alles in `ScheduleCalendar.svelte` (heute 96 px pro Stunde fest, nur Klicken).
 
-- [ ] **Mauszeiger** als Hand über Terminen.
-- [ ] **Verschieben** per Drag-and-drop, Raster 15 Minuten; Länge bleibt gleich.
-- [ ] **Länge ändern** am oberen und unteren Rand.
-- [ ] **Zoom** der Stundenhöhe (Plus/Minus und Strg + Mausrad), im Browser gemerkt.
-- [ ] **Mehr Infos nach 2 Sekunden Hover:** Zeit, Ort, Personen, Verantwortliche, Warnungen. Auch bei
+- [x] **Mauszeiger** als Hand über Terminen.
+- [x] **Verschieben** per Drag-and-drop, Raster 15 Minuten; Länge bleibt gleich.
+- [x] **Länge ändern** am oberen und unteren Rand.
+- [x] **Zoom** der Stundenhöhe (Plus/Minus und Strg + Mausrad), im Browser gemerkt.
+- [x] **Mehr Infos nach 2 Sekunden Hover:** Zeit, Ort, Personen, Verantwortliche, Warnungen. Auch bei
       Tastaturfokus. Ersetzt den heutigen `title`-Tooltip.
-- [ ] **Farben** und **Sättigung** nach Entscheidung 1, 8 und 9. Rot bleibt „läuft gerade“, Farbe nie als einziges Merkmal.
-- [ ] **Nebeneinander:** zwei Spalten, je Spalte frei wählbar Person(en), Gruppe oder Ort; Auswahl
+- [x] **Farben** und **Sättigung** nach Entscheidung 1, 8 und 9. Rot bleibt „läuft gerade“, Farbe nie als einziges Merkmal.
+- [x] **Nebeneinander:** zwei Spalten, je Spalte frei wählbar Person(en), Gruppe oder Ort; Auswahl
       in der URL. Auf dem Handy untereinander.
-- [ ] **Neu: gemeinsame freie Zeit.** In „Nebeneinander“ hervorheben, wann beide Seiten frei sind, wenn in
+- [x] **Neu: gemeinsame freie Zeit.** In „Nebeneinander“ hervorheben, wann beide Seiten frei sind, wenn in
       beiden Spalten Personen oder Gruppen gewählt sind. Hinweise zählen nicht als belegt, Fahrten schon.
       Mit Selbsttest.
-- [ ] **Neu: Hinweis auf veraltete Pläne.** Nach einer Änderung zeigt der Ablaufplan „5 Personen haben einen
+- [x] **Neu: Hinweis auf veraltete Pläne.** Nach einer Änderung zeigt der Ablaufplan „5 Personen haben einen
       veralteten Plan“ mit Link zum Slack-Versand. Dieselbe Abfrage wie dort (`SlackSend.svelte`), nur für
       Personen mit Versandrecht. Gesendet wird weiterhin nur von Hand.
 

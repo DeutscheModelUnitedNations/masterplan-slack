@@ -40,6 +40,7 @@
 				<span class="text-sm font-bold whitespace-nowrap tabular-nums">
 					{day.date ? formatDayShort(day.date) : 'Ohne Datum'}
 					{#if day.planning}<i
+							role="img"
 							class="ph-duotone ph-eye-slash ml-0.5 text-xs opacity-75"
 							title="Planungsmodus: nur fürs Orga-Team sichtbar"
 							aria-label="Planungsmodus"

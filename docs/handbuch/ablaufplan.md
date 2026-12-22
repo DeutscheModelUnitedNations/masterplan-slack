@@ -25,13 +25,39 @@ Ein Import, der den Tag ersetzt, behält den Modus.
 
 Die **Liste** ist die Standardansicht, mit Suche nach Punkt, Ort oder Person. Aus den Vorschlägen
 kannst du mehrere Personen, Gruppen und Orte wählen. Dann bleiben die Punkte, bei denen mindestens eine
-der Personen eingeteilt ist und die an einem der Orte (samt Unterorten) stattfinden. Der **Kalender** zeigt Überschneidungen; ein Klick auf eine freie Zeit legt dort
-einen Punkt an.
-
-![Der Ablaufplan als Kalender](shot:ablaufplan-kalender)
+der Personen eingeteilt ist und die an einem der Orte (samt Unterorten) stattfinden. Der [**Kalender**](#kalender) zeigt Überschneidungen.
 
 Beide Ansichten zeigen heute eine Linie mit der aktuellen Uhrzeit, heben laufende Punkte hervor und
 grauen vergangene aus.
+
+Hat sich seit dem letzten [Slack-Versand](slack-versand) an einem Tag etwas geändert, steht darüber, wie
+viele Personen einen veralteten Plan haben, mit Link zum Versand (nur mit „Slack: echt versenden“). Von
+selbst wird nichts gesendet.
+
+## Kalender {#kalender}
+
+![Der Ablaufplan als Kalender](shot:ablaufplan-kalender)
+
+- **Anlegen:** Ein Klick auf eine freie Zeit legt dort einen Punkt an.
+- **Verschieben:** Zieh einen Punkt mit der Maus an eine andere Uhrzeit, im Raster von 15 Minuten. Die
+  Länge bleibt gleich. Am oberen und unteren Rand änderst du Beginn und Ende. **Esc** bricht ab, nach dem
+  Loslassen gibt es zehn Sekunden lang **„Rückgängig“**. Es ändert sich immer nur die Zeit.
+- **Gesperrt** sind Fahrten, die schon losgefahren sind. Bei aufgeteilten Fahrten fragt die App, ob die
+  anderen Teilfahrten mitverschoben werden. Auf Touch-Geräten änderst du die Zeit in der Leiste.
+- **Mehr Angaben:** Nach zwei Sekunden mit der Maus auf einem Punkt (oder mit der Tabulatortaste) stehen
+  Zeit, Ort, Personen, Verantwortliche und Warnungen in einer Karte.
+- **Farbe nach** Art, Ort oder Gruppe. Je mehr Personen, desto kräftiger (1–3, 4–10, ab 11). Sind mehrere
+  Gruppen dabei, hat jede einen schmalen Streifen. Rot heißt immer: läuft gerade.
+- **Plus und Minus** (oder Strg + Mausrad) ändern die Höhe der Stunden. Dein Browser merkt sich beides.
+
+### Nebeneinander {#nebeneinander}
+
+**„Nebeneinander“** zeigt zwei Spalten. In jeder wählst du Personen, Gruppen oder Orte. Sind auf beiden
+Seiten Personen oder Gruppen gewählt, siehst du oben und grün im Kalender, wann **beide Seiten frei** sind:
+Fahrten und Termine zählen als belegt, Hinweise nicht, und Abwesende sind nicht frei. Die Auswahl steht in
+der Adresse der Seite und lässt sich als Link teilen. Auf dem Handy stehen die Spalten untereinander.
+
+![Zwei Spalten mit gemeinsamer freier Zeit](shot:kalender-nebeneinander)
 
 ## Programmpunkte
 

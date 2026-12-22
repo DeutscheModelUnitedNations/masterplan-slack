@@ -1,7 +1,7 @@
 // Bilder fürs Handbuch (static/handbuch/<design>/<id>.jpg) aus der Demo-Veranstaltung, hell und dunkel.
 // Läuft gegen die Prüf-Umgebung, nie gegen den Dev-Server mit .env (echte Slack-Konten im Bild):
 //   bun run check:all --keep           (zweites Terminal, wartet auf Strg+C)
-//   bun run docs:screenshots [filter]  (nur ids, die mit filter beginnen)
+//   bun run docs:screenshots [id …]  (ohne ids: alle Bilder)
 import { mkdir } from 'node:fs/promises';
 import { chromium, type Page } from 'playwright-core';
 import { DEMO_PEOPLE, DEMO_YEAR } from './demoData';
@@ -43,6 +43,22 @@ const SHOTS: Shot[] = [
 	{ id: 'mein-plan', view: 'plan', as: 'person', height: 1100 },
 	{ id: 'ablaufplan', view: 'ablauf', height: 1000 },
 	{ id: 'ablaufplan-kalender', view: 'ablauf', steps: tab('Kalender'), height: 1000 },
+	{
+		id: 'kalender-nebeneinander',
+		view: 'ablauf',
+		steps: async (page) => {
+			await tab('Kalender')(page);
+			await tab('Nebeneinander')(page);
+			for (const [n, name] of ['Logistik', 'Presse'].entries()) {
+				const column = main(page).locator('section').nth(n);
+				await column.getByRole('combobox').fill(name);
+				await page.keyboard.press('Enter');
+				await column.getByRole('button', { name: `${name} entfernen` }).waitFor();
+			}
+			await page.keyboard.press('Escape');
+		},
+		height: 1100
+	},
 	{
 		id: 'programmpunkt',
 		view: 'ablauf',
@@ -168,8 +184,9 @@ async function demoEvent(admin: Session) {
 	return demo.id as number;
 }
 
-const filter = process.argv[2] ?? '';
-const shots = SHOTS.filter((s) => s.id.startsWith(filter));
+// Ohne Angabe alle, sonst nur diese Bilder
+const only = process.argv.slice(2);
+const shots = SHOTS.filter((s) => !only.length || only.includes(s.id));
 const sessions = { admin: await login(ADMIN), person: await login(DEMO_PEOPLE[0].email) };
 const event = await demoEvent(sessions.admin);
 const { hostname } = new URL(BASE);

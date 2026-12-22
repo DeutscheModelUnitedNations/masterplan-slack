@@ -251,6 +251,7 @@
 								class:opacity-50={isMissed}
 							>
 								{#if item.driverIds.includes(id)}{@const no = noDriving.has(id)}<i
+										role="img"
 										class="ph-fill ph-steering-wheel mr-1 {no ? 'text-error' : ''}"
 										title={no ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'}
 										aria-label={no ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'}

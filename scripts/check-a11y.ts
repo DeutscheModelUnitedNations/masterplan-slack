@@ -20,10 +20,18 @@ const demo = events.find(
 )?.id;
 if (!demo) throw new Error(`Keine Demo-Veranstaltung DMUN ${DEMO_YEAR}: erst bun run db:seed:demo`);
 
+// Alle Ansichten, dazu die Tabs darin
+const VIEWS = [
+	...VIEW_IDS,
+	'ablauf?ansicht=kalender',
+	'ablauf?ansicht=kalender&rechts=',
+	...['fahrplan', 'belegung', 'wege', 'startorte', 'fahrzeuge'].map((v) => `lage?ansicht=${v}`),
+	'personen?ansicht=anwesenheit'
+];
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const { hostname } = new URL(BASE);
 try {
-	for (const theme of ['light', 'dark']) {
+	const inTheme = async (theme: string) => {
 		const context = await browser.newContext({ locale: 'de-DE' });
 		await context.addCookies(
 			[...admin.cookies].map(([name, value]) => ({ name, value, domain: hostname, path: '/' }))
@@ -31,8 +39,8 @@ try {
 		await context.addInitScript((t) => localStorage.setItem('theme', t), theme);
 		const page = await context.newPage();
 		page.setDefaultTimeout(15_000);
-		for (const view of VIEW_IDS) {
-			await page.goto(`${BASE}/${view}?event=${demo}`);
+		for (const view of VIEWS) {
+			await page.goto(`${BASE}/${view}${view.includes('?') ? '&' : '?'}event=${demo}`);
 			await page.locator('main h1').waitFor();
 			await page.waitForLoadState('networkidle');
 			const help = page.locator('header summary', { hasText: "So funktioniert's" });
@@ -52,7 +60,9 @@ try {
 			);
 		}
 		await context.close();
-	}
+	};
+	// Hell und dunkel nebeneinander
+	await Promise.all(['light', 'dark'].map(inTheme));
 } finally {
 	await browser.close();
 }

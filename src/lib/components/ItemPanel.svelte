@@ -38,13 +38,12 @@
 	import {
 		busyAt,
 		placesAt,
-		splitChanges,
 		splitSiblings,
 		suggestVehicle,
 		vehicleNote,
 		type TripDraft
 	} from '#lib/itemPanel.ts';
-	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { offerSync } from '#lib/api/splitSync.ts';
 	import { act } from '#lib/api/call.ts';
 	import { fetchRoute, fetchVehicles, type Route } from '#lib/api/places.ts';
 	import {
@@ -431,7 +430,7 @@
 		conflict = result;
 		if (conflict) return;
 		saved = true;
-		if (item && siblings.length && before) await offerSync(item.id, before, state);
+		if (item && before) await offerSync(item.id, siblings.length, before, state);
 		onSaved();
 		if (split && id != null) {
 			const people = state.people;
@@ -447,20 +446,6 @@
 			return;
 		}
 		onClose();
-	}
-
-	// Teilfahrt geändert: dieselbe Änderung für die anderen Teilfahrten übernehmen? (Zeit: um dieselbe Differenz)
-	async function offerSync(id: number, was: ItemState, now: ItemState) {
-		const { fields, labels, shift } = splitChanges(was, now);
-		if (!fields.length) return;
-		const n = siblings.length;
-		const ok = await confirmDialog({
-			title: `Auch für ${n === 1 ? 'die andere Teilfahrt' : `die anderen ${n} Teilfahrten`} übernehmen?`,
-			text: `Geändert: ${labels.join(', ')}.`,
-			confirmLabel: 'Für alle übernehmen',
-			cancelLabel: 'Nur diese Fahrt'
-		});
-		if (ok) await act(() => client.mutate.syncSplit({ __args: { itemId: id, fields, shift } }));
 	}
 
 	const merge = $derived(
@@ -939,12 +924,14 @@
 				{#snippet extra(p)}
 					{@const away = elsewhere.get(p.id)}
 					{#if item?.addedIds.includes(p.id)}<i
+							role="img"
 							class="ph-bold ph-plus text-sm opacity-70"
 							title="nachträglich hinzugefügt"
 							aria-label="nachträglich hinzugefügt"
 						></i>{/if}
 					{#if away != null && availabilityOf(p) !== 'away'}
 						<i
+							role="img"
 							class="ph-duotone ph-map-pin text-caution text-sm"
 							title="Ist laut Lagebild dann in {locationPath(away, locationIndex)}"
 							aria-label="Ist laut Lagebild dann in {locationPath(away, locationIndex)}"

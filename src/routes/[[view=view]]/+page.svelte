@@ -197,7 +197,7 @@
 	async function selectEvent(id: number) {
 		if (!(await leavePanel())) return;
 		navOpen = false;
-		navigate({ event: id, tag: null, offen: null, filter: null });
+		navigate({ event: id, tag: null, offen: null, filter: null, rechts: null });
 	}
 
 	// Akzentfarbe und Logo folgen der gerade angezeigten Veranstaltung (siehe app.css):
@@ -265,6 +265,7 @@
 						canEdit={allowed('schedule.edit')}
 						canSeeWarnings={allowed('shuttles.read')}
 						canAddVehicle={allowed('shuttles.edit')}
+						canSend={allowed('slack.send_live')}
 					/>
 				{/key}
 			{:else if view === 'lage'}
@@ -323,7 +324,7 @@
 						{events}
 						bind:selectedId={
 							() => selectedEventId,
-							(id) => navigate({ event: id, tag: null, offen: null, filter: null })
+							(id) => navigate({ event: id, tag: null, offen: null, filter: null, rechts: null })
 						}
 						canEdit={(id) => can(access, 'events.manage', id)}
 						canCreate={can(access, 'events.manage')}

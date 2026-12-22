@@ -22,6 +22,7 @@
 		"check:item-state": "bun scripts/check-item-state.ts",
 		"check:item-panel": "bun scripts/check-item-panel.ts",
 		"check:filter": "bun scripts/check-filter.ts",
+		"check:day-grid": "bun scripts/check-day-grid.ts",
 		"check:ui": "bun scripts/check-ui.ts",
 		"check:a11y": "bun --env-file=.env.oidc scripts/check-a11y.ts",
 		"check:flows": "bun --env-file=.env.oidc scripts/check-flows.ts",

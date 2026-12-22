@@ -178,6 +178,7 @@
 					: undefined}
 		>
 			{#if s.addedIds.includes(id)}<i
+					role="img"
 					class="ph-bold ph-plus mr-0.5 text-xs"
 					aria-label="nachträglich hinzugefügt"
 				></i>{/if}<FilterLink kind="p" {id}>
@@ -214,7 +215,7 @@
 						<FilterLink kind="o" id={d.first.fromLocationId}>
 							{path(d.first.fromLocationId)}
 						</FilterLink>
-						<i class="ph-bold ph-arrow-right text-sm" aria-label="nach"></i>
+						<i role="img" class="ph-bold ph-arrow-right text-sm" aria-label="nach"></i>
 						<FilterLink kind="o" id={d.first.locationId}>{path(d.first.locationId)}</FilterLink>
 						{#if d.list.length > 1}<span class="text-base-content/75 ml-auto text-sm font-normal">
 								{d.n}
@@ -275,7 +276,10 @@
 										</FilterLink>
 									</span>{/if}
 								<span class="text-base-content/75 px-2 {open ? '' : 'line-clamp-2'}">
-									{#if drivers.length}<i class="ph-fill ph-steering-wheel mr-1" aria-label="Fährt"
+									{#if drivers.length}<i
+											role="img"
+											class="ph-fill ph-steering-wheel mr-1"
+											aria-label="Fährt"
 										></i><strong class="text-base-content">
 											{@render who(s, drivers)}
 										</strong>{riders.length ? ', ' : ''}{/if}{@render who(s, riders)}
@@ -417,15 +421,20 @@
 										: 'geplant'}
 						>
 							<span class="text-base-content/75 tabular-nums">
-								{#if l.driver}<i class="ph-fill ph-steering-wheel" title="fährt" aria-label="fährt"
+								{#if l.driver}<i
+										role="img"
+										class="ph-fill ph-steering-wheel"
+										title="fährt"
+										aria-label="fährt"
 									></i>{/if}
 								{#if l.added}<i
+										role="img"
 										class="ph-bold ph-plus"
 										title="nachträglich hinzugefügt"
 										aria-label="nachträglich hinzugefügt"
 									></i>{/if}
 								{l.s.time ?? '?'}
-								<i class="ph-bold ph-arrow-right" aria-label="nach"></i>
+								<i role="img" class="ph-bold ph-arrow-right" aria-label="nach"></i>
 							</span>
 							<span>
 								<FilterLink kind="o" id={l.s.locationId}>
@@ -433,6 +442,7 @@
 								</FilterLink>{#if l.missed}<span class="sr-only">
 										(nicht mitgefahren)
 									</span>{:else if l.s.arrivedAt}<i
+										role="img"
 										class="ph-bold ph-check ml-1 text-xs"
 										aria-label="angekommen"
 									></i>{/if}

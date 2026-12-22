@@ -53,6 +53,7 @@ const serverless = [
 		'item-state',
 		'item-panel',
 		'filter',
+		'day-grid',
 		'matching',
 		'import',
 		'shuttle-slack',

@@ -193,6 +193,7 @@
 					{#if a === 'away'}<span class="text-base-content/60 text-xs">abwesend</span>{/if}
 					{#if a === 'partly'}
 						<i
+							role="img"
 							class="ph-duotone ph-clock text-caution text-sm"
 							title="Nur teilweise anwesend: {presencesLabel(p.presences)}"
 							aria-label="Nur teilweise anwesend: {presencesLabel(p.presences)}"
