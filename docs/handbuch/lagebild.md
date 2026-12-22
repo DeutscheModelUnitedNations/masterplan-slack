@@ -28,7 +28,7 @@ ergänzen sich.
 
 - **Jetzt:** oben ein Bildfahrplan wie bei der Bahn: jeder Ort eine Linie, so dick wie Personen dort
   sind, jede Fahrt eine Schräge. Ziehen zeigt, wer laut Plan zu einer anderen Uhrzeit wo ist. Darunter
-  wer wo ist (mit Unterorten), die nächsten Fahrten zum Abhaken und die Warnungen. Die Abschnitte
+  wer wo ist (mit Unterorten), die Warnungen und die nächsten Fahrten zum Abhaken. Die Abschnitte
   lassen sich einklappen; der Browser merkt sich das.
 - **Fahrplan:** alle Fahrten des Tages; was gleichzeitig dieselbe Strecke fährt, steht zusammen.
 - **Belegung:** Personen je Ort und Abfahrtszeit, Namen beim Antippen.

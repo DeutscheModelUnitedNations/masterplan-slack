@@ -16,6 +16,6 @@ Unten in jeder Leiste steht, **wer wann was geändert hat**, z. B. „Uhrzeit: 0
 ### Zurücksetzen
 
 Bei Programmpunkten steht unter einer Änderung **„Zurücksetzen“**. Nach einer Rückfrage kommt der Punkt
-auf den Stand vor dieser Änderung zurück, samt allen späteren Änderungen, Einteilungen eingeschlossen.
+auf den Stand vor dieser Änderung zurück, samt allen späteren Änderungen, Einteilungen eingeschlossen; er bleibt dabei geöffnet.
 Der Live-Status einer Fahrt (losgefahren, angekommen) bleibt. Das Zurücksetzen steht selbst im Verlauf
 und lässt sich genauso zurücknehmen.

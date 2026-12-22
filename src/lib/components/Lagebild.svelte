@@ -672,126 +672,120 @@
 				{#if !shown.length}<p class="text-base-content/70 py-4 text-sm">Niemand gefunden.</p>{/if}
 			</Fold>
 
-			<div class="@container">
-				<div class="grid items-start gap-x-10 gap-y-8 @4xl:grid-cols-2">
-					<Fold id="fahrten" title="Fahrten" count={trips.length}>
-						<div class="flex flex-col gap-3 pt-3">
-							{#each [['Unterwegs', moving, moving.length], [nowMinutes == null ? 'Noch nicht abgehakt' : 'Als Nächstes', upcoming, NEXT]] as [title, list, most] (title)}
-								{#if (list as ScheduleItem[]).length}
-									<h3 class="text-sm font-bold">{title}</h3>
-									{#each (list as ScheduleItem[]).slice(0, most as number) as item (item.id)}
-										<ShuttleCard
-											{item}
-											editor={canEdit}
-											onChange={load}
-											onEdit={canEditSchedule ? () => edit(item) : undefined}
-										/>
-									{/each}
-								{/if}
-							{/each}
-							{#if trips.length}
-								<button class="btn btn-outline btn-sm self-start" onclick={() => show('fahrplan')}>
-									{trips.length === 1
-										? 'Im Fahrplan ansehen'
-										: `Alle ${trips.length} Fahrten im Fahrplan`}
+			{#if warningCount || muted.length || lage.slack.noEmails || unreachable.length}
+				<Fold id="warnungen" title="Warnungen" count={warningCount}>
+					<div class="flex flex-col gap-3 pt-3">
+						{#if overdue.length}
+							<details class="text-sm" open={overdue.length <= 3}>
+								<summary class="text-caution cursor-pointer font-semibold">
+									{overdue.length}
+									{overdue.length === 1 ? 'Fahrt' : 'Fahrten'} nicht abgehakt
+								</summary>
+								<ul>
+									{#each overdue as w (w.keys[0])}{@render warningRow(w)}{/each}
+								</ul>
+							</details>
+						{/if}
+						{#if active.length}
+							<ul class="border-base-300 {overdue.length ? 'border-t' : '-mt-3'}">
+								{#each allWarnings ? active : active.slice(0, FEW) as w (w.keys[0])}{@render warningRow(
+										w
+									)}{/each}
+							</ul>
+							{#if active.length > FEW}
+								<button
+									class="btn btn-outline btn-sm self-start"
+									aria-expanded={allWarnings}
+									onclick={() => (allWarnings = !allWarnings)}
+								>
+									{allWarnings ? 'Weniger zeigen' : `Alle ${active.length} Unstimmigkeiten zeigen`}
 								</button>
-							{:else}
-								<p class="text-base-content/70 text-sm">
-									Keine Fahrten an diesem Tag. Shuttles werden im Ablaufplan angelegt.
-								</p>
 							{/if}
-						</div>
-					</Fold>
-
-					{#if warningCount || muted.length || lage.slack.noEmails || unreachable.length}
-						<Fold id="warnungen" title="Warnungen" count={warningCount}>
-							<div class="flex flex-col gap-3 pt-3">
-								{#if overdue.length}
-									<details class="text-sm" open={overdue.length <= 3}>
-										<summary class="text-caution cursor-pointer font-semibold">
-											{overdue.length}
-											{overdue.length === 1 ? 'Fahrt' : 'Fahrten'} nicht abgehakt
-										</summary>
-										<ul>
-											{#each overdue as w (w.keys[0])}{@render warningRow(w)}{/each}
-										</ul>
-									</details>
-								{/if}
-								{#if active.length}
-									<ul class="border-base-300 {overdue.length ? 'border-t' : '-mt-3'}">
-										{#each allWarnings ? active : active.slice(0, FEW) as w (w.keys[0])}{@render warningRow(
-												w
-											)}{/each}
-									</ul>
-									{#if active.length > FEW}
-										<button
-											class="btn btn-outline btn-sm self-start"
-											aria-expanded={allWarnings}
-											onclick={() => (allWarnings = !allWarnings)}
-										>
-											{allWarnings
-												? 'Weniger zeigen'
-												: `Alle ${active.length} Unstimmigkeiten zeigen`}
-										</button>
+						{/if}
+						{#if lage.slack.noEmails}
+							<p class="text-sm">
+								Slack liefert keine E-Mail-Adressen, deshalb geht keine Nachricht zu Fahrten raus.
+								Slack ist nicht erreichbar oder der App fehlt der Scope <code>
+									users:read.email
+								</code>.
+							</p>
+						{:else if unreachable.length}
+							<details class="text-sm">
+								<summary class="cursor-pointer font-semibold">
+									Nicht per Slack erreichbar: {unreachable.length}
+								</summary>
+								{#each [['no_email', 'Keine E-Mail im Masterplan'], ['not_in_slack', 'E-Mail gehört zu keinem Slack-Konto']] as [reason, title] (reason)}
+									{@const ids = unreachable
+										.filter((u) => u.reason === reason)
+										.map((u) => u.personId)}
+									{#if ids.length}
+										<div class="mt-2 flex flex-col gap-1">
+											<span class="text-base-content/75">{title}</span>{@render names(ids)}
+										</div>
 									{/if}
-								{/if}
-								{#if lage.slack.noEmails}
-									<p class="text-sm">
-										Slack liefert keine E-Mail-Adressen, deshalb geht keine Nachricht zu Fahrten
-										raus. Slack ist nicht erreichbar oder der App fehlt der Scope <code>
-											users:read.email
-										</code>.
-									</p>
-								{:else if unreachable.length}
-									<details class="text-sm">
-										<summary class="cursor-pointer font-semibold">
-											Nicht per Slack erreichbar: {unreachable.length}
-										</summary>
-										{#each [['no_email', 'Keine E-Mail im Masterplan'], ['not_in_slack', 'E-Mail gehört zu keinem Slack-Konto']] as [reason, title] (reason)}
-											{@const ids = unreachable
-												.filter((u) => u.reason === reason)
-												.map((u) => u.personId)}
-											{#if ids.length}
-												<div class="mt-2 flex flex-col gap-1">
-													<span class="text-base-content/75">{title}</span>{@render names(ids)}
-												</div>
-											{/if}
-										{/each}
-									</details>
-								{/if}
-								{#if doubles.length}
-									<details class="text-sm">
-										<summary class="cursor-pointer font-semibold">
-											Zwei Termine zur gleichen Zeit: {doubles.length}
-										</summary>
-										<ul>
-											{#each doubles as w (w.keys[0])}{@render warningRow(w)}{/each}
-										</ul>
-									</details>
-								{/if}
-								{#if muted.length}
-									<details class="text-sm">
-										<summary class="text-base-content/75 cursor-pointer">
-											Stummgeschaltet: {muted.length}
-										</summary>
-										{#each muted as w (w.key)}
-											<div class="flex items-start gap-3 py-1.5">
-												<span class="text-base-content/75 flex-1">{w.text}</span>
-												{#if canEdit}<button
-														class="btn btn-ghost btn-xs"
-														onclick={() => mute([w.key], false)}
-													>
-														Wieder anzeigen
-													</button>{/if}
-											</div>
-										{/each}
-									</details>
-								{/if}
-							</div>
-						</Fold>
+								{/each}
+							</details>
+						{/if}
+						{#if doubles.length}
+							<details class="text-sm">
+								<summary class="cursor-pointer font-semibold">
+									Zwei Termine zur gleichen Zeit: {doubles.length}
+								</summary>
+								<ul>
+									{#each doubles as w (w.keys[0])}{@render warningRow(w)}{/each}
+								</ul>
+							</details>
+						{/if}
+						{#if muted.length}
+							<details class="text-sm">
+								<summary class="text-base-content/75 cursor-pointer">
+									Stummgeschaltet: {muted.length}
+								</summary>
+								{#each muted as w (w.key)}
+									<div class="flex items-start gap-3 py-1.5">
+										<span class="text-base-content/75 flex-1">{w.text}</span>
+										{#if canEdit}<button
+												class="btn btn-ghost btn-xs"
+												onclick={() => mute([w.key], false)}
+											>
+												Wieder anzeigen
+											</button>{/if}
+									</div>
+								{/each}
+							</details>
+						{/if}
+					</div>
+				</Fold>
+			{/if}
+
+			<Fold id="fahrten" title="Fahrten" count={trips.length}>
+				<div class="flex flex-col gap-3 pt-3">
+					{#each [['Unterwegs', moving, moving.length], [nowMinutes == null ? 'Noch nicht abgehakt' : 'Als Nächstes', upcoming, NEXT]] as [title, list, most] (title)}
+						{#if (list as ScheduleItem[]).length}
+							<h3 class="text-sm font-bold">{title}</h3>
+							{#each (list as ScheduleItem[]).slice(0, most as number) as item (item.id)}
+								<ShuttleCard
+									{item}
+									editor={canEdit}
+									onChange={load}
+									onEdit={canEditSchedule ? () => edit(item) : undefined}
+								/>
+							{/each}
+						{/if}
+					{/each}
+					{#if trips.length}
+						<button class="btn btn-outline btn-sm self-start" onclick={() => show('fahrplan')}>
+							{trips.length === 1
+								? 'Im Fahrplan ansehen'
+								: `Alle ${trips.length} Fahrten im Fahrplan`}
+						</button>
+					{:else}
+						<p class="text-base-content/70 text-sm">
+							Keine Fahrten an diesem Tag. Shuttles werden im Ablaufplan angelegt.
+						</p>
 					{/if}
 				</div>
-			</div>
+			</Fold>
 		{/if}
 	{:else}
 		<p class="text-base-content/60 text-sm">Noch keine Tage angelegt.</p>

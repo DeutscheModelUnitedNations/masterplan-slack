@@ -168,36 +168,30 @@
 							></span>
 						</span>
 					</header>
-					<label class="flex items-center gap-2 text-sm">
-						<i
-							class="fa-solid fa-steering-wheel {part.driverIds.some((d) => noDriving.has(d))
-								? 'text-error'
-								: ''}"
-							aria-hidden="true"
-						></i>
-						<span class="sr-only">Am Steuer von {v.name}</span>
-						<select
-							class="select select-sm flex-1"
-							value={part.driverIds[0] ?? null}
-							onchange={(e) =>
-								setDriver(v.id, e.currentTarget.value ? Number(e.currentTarget.value) : null)}
-						>
-							<option value={null}>Niemand am Steuer</option>
-							{#each part.personIds as p (p)}<option value={p}>
-									{name(p)}{noDriving.has(p) ? ' (kann/will nicht fahren)' : ''}
-								</option>{/each}
-						</select>
-					</label>
 					<ul class="flex flex-col">
 						{#each [...part.driverIds, ...part.personIds.filter((p) => !part.driverIds.includes(p))] as p (p)}
 							{@const drives = part.driverIds.includes(p)}
 							<li class="border-base-300/70 flex items-center gap-2 border-t py-1 text-sm">
+								<button
+									type="button"
+									class="btn btn-xs btn-square {drives
+										? noDriving.has(p)
+											? 'btn-error'
+											: 'btn-primary'
+										: noDriving.has(p)
+											? 'btn-ghost text-error'
+											: 'btn-ghost opacity-50'}"
+									title={noDriving.has(p) ? 'Kann/Will nicht fahren' : `Fährt ${v.name}`}
+									aria-label="{name(p)} fährt {v.name}{noDriving.has(p)
+										? ' (kann/will nicht fahren)'
+										: ''}"
+									aria-pressed={drives}
+									onclick={() => setDriver(v.id, drives ? null : p)}
+								>
+									<i class="fa-solid fa-steering-wheel" aria-hidden="true"></i>
+								</button>
 								<span class="min-w-0 flex-1 truncate {drives ? 'font-semibold' : ''}">
-									{#if drives}<i
-											class="fa-solid fa-steering-wheel mr-1 {noDriving.has(p) ? 'text-error' : ''}"
-											title="fährt"
-											aria-label="fährt"
-										></i>{/if}{name(p)}
+									{name(p)}
 								</span>
 								<Menu
 									label="Fahrzeug für {name(p)} ändern"

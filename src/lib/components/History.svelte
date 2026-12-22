@@ -8,10 +8,13 @@
 	let {
 		kind,
 		id,
+		unsaved = false,
 		onReverted
 	}: {
 		kind: 'item' | 'person' | 'location' | 'group';
 		id: number;
+		// Offene Eingaben gehen beim Zurücksetzen verloren, das sagt dann die Rückfrage
+		unsaved?: boolean;
 		// gesetzt = darf zurücksetzen (nur Programmpunkte); danach neu laden
 		onReverted?: () => void;
 	} = $props();
@@ -38,7 +41,7 @@
 		if (
 			!(await confirmDialog({
 				title: `Auf den Stand vor ${when(entry.at)} zurücksetzen?`,
-				text: `Zurückgenommen werden „${entry.text}“ und alle späteren Änderungen an diesem Programmpunkt. Das Zurücksetzen steht danach selbst im Verlauf und lässt sich genauso zurücknehmen.`,
+				text: `Zurückgenommen werden „${entry.text}“ und alle späteren Änderungen an diesem Programmpunkt. Das Zurücksetzen steht danach selbst im Verlauf und lässt sich genauso zurücknehmen.${unsaved ? ' Deine ungespeicherten Eingaben gehen verloren.' : ''}`,
 				confirmLabel: 'Zurücksetzen'
 			}))
 		)
@@ -47,6 +50,7 @@
 			await change('revertHistory', { id: entry.id });
 			toast.success(`Auf den Stand vor ${when(entry.at)} zurückgesetzt.`);
 			onReverted?.();
+			await load();
 		} catch (e) {
 			toast.error(errorMessage(e));
 		}

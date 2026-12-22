@@ -7,7 +7,7 @@ Orte sind Räume, Gebäude und Adressen. Programmpunkte und Shuttles verweisen a
 ## Kartenposition
 
 Ein Ort hat einen Namen und optional eine Position: Adresse suchen oder auf die Karte klicken, auch
-nachträglich. Mit Position gibt es
+nachträglich. Ein gesetzter Pin ist gesperrt; **„Pin versetzen“** gibt ihn für einen Klick frei. Mit Position gibt es
 
 - eine kleine Karte im Programmpunkt und in „Mein Plan“,
 - Route und Fahrtzeit für Shuttles,

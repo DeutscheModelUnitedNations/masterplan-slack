@@ -3,6 +3,7 @@
 	Liest seine Startwerte einmal beim Öffnen; nach dem Speichern onSaved, dann schließen.
 -->
 <script lang="ts">
+	import { fetchItems } from '#lib/api/schedule.ts';
 	import { ask, change } from '#lib/api/raw.ts';
 	import { tick } from 'svelte';
 	import { untrack } from 'svelte';
@@ -58,7 +59,7 @@
 	} from '#lib/itemState.ts';
 
 	let {
-		item,
+		item: opened,
 		newTime = null,
 		draft = null,
 		dayId,
@@ -97,6 +98,8 @@
 	} = $props();
 
 	// Startwerte: der Punkt selbst, bei einem neuen die Vorgaben
+	// Der bearbeitete Punkt; nach einem Zurücksetzen im Verlauf der neue Stand (reverted)
+	let item = $state.raw(untrack(() => opened));
 	const start = untrack(() => item ?? draft);
 	let itemTime = $state(start?.time ?? untrack(() => newTime) ?? '');
 	let itemEndTime = $state(start?.endTime ?? '');
@@ -492,6 +495,25 @@
 		clean = fingerprint();
 		conflict = null;
 		onSaved();
+	}
+
+	// Im Verlauf zurückgesetzt: neuen Stand holen und einfüllen. Er kann an einem anderen Tag liegen.
+	async function reverted() {
+		const id = item!.id;
+		onSaved();
+		await act(async () => {
+			const here = base!.dayId;
+			for (const day of [here, ...days.map((d) => d.id).filter((d) => d !== here)]) {
+				const fresh = (await fetchItems(day, locations)).find((i) => i.id === id);
+				if (!fresh) continue;
+				item = fresh;
+				base = stateOf(fresh);
+				fill(base);
+				clean = fingerprint();
+				conflict = null;
+				return;
+			}
+		});
 	}
 
 	const missingText = $derived(
@@ -982,11 +1004,7 @@
 				{/snippet}
 			</PeoplePicker>
 		</div>
-		{#if item}<History
-				kind="item"
-				id={item.id}
-				onReverted={() => ((saved = true), onSaved(), onClose())}
-			/>{/if}
+		{#if item}<History kind="item" id={item.id} unsaved={dirty} onReverted={reverted} />{/if}
 	{/if}
 
 	{#snippet footer()}
@@ -995,7 +1013,7 @@
 				<button
 					type="button"
 					class="btn btn-ghost btn-sm text-danger"
-					onclick={() => onDelete(item.id)}
+					onclick={() => onDelete(item!.id)}
 				>
 					Löschen
 				</button>

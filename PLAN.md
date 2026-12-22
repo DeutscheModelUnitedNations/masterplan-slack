@@ -40,15 +40,15 @@ Neue UI-Komponenten immer mit dem Skill `frontend-design:frontend-design` bauen 
 
 ## Paket 1: Kleine Korrekturen
 
-- [ ] **Verlauf zurücksetzen schließt das Panel nicht mehr.** `ItemPanel.svelte:988` ruft nach dem
+- [x] **Verlauf zurücksetzen schließt das Panel nicht mehr.** `ItemPanel.svelte:988` ruft nach dem
       Zurücksetzen `onClose()`. Stattdessen neu laden und das Panel mit dem neuen Stand füllen (es
       liest seine Startwerte nur einmal beim Öffnen).
-- [ ] **Lagebild „Jetzt“: Fahrten und Warnungen untereinander.** `@4xl:grid-cols-2` in
+- [x] **Lagebild „Jetzt“: Fahrten und Warnungen untereinander.** `@4xl:grid-cols-2` in
       `Lagebild.svelte` entfernen. Vorschlag: Warnungen zuerst.
-- [ ] **Ort-Karte gesperrt.** Pin lässt sich erst nach Klick auf „Pin versetzen“ umsetzen; nach dem
+- [x] **Ort-Karte gesperrt.** Pin lässt sich erst nach Klick auf „Pin versetzen“ umsetzen; nach dem
       Setzen wieder gesperrt. Ohne Pin direkt freigegeben. Heute setzt jeder Klick den Pin
       (`LocationMapGL.svelte`, `onclick`). Zoomen und Verschieben bleiben immer möglich.
-- [ ] **Fahrt aufteilen** (`SplitTrip.svelte`): Das Auswahlfeld „am Steuer“ entfällt, stattdessen je
+- [x] **Fahrt aufteilen** (`SplitTrip.svelte`): Das Auswahlfeld „am Steuer“ entfällt, stattdessen je
       Person ein Lenkrad-Knopf; wer fährt, steht oben (Sortierung gibt es schon). Dazu die falsche Ebene
       des Menüs „Person verschieben“ beheben. Ursache noch offen: erst im Browser nachstellen.
 - [ ] **Agenda und Ping ins DMUN-CDN.** Slack lädt die Bilder heute über `ORIGIN/maskottchen/…`
@@ -56,6 +56,8 @@ Neue UI-Komponenten immer mit dem Skill `frontend-design:frontend-design` bauen 
       anpassen. Dateien im Repo `cdn-container` unter `cdn/maskottchen/` ablegen (Branch und Pull
       Request dort). Erst umstellen, wenn die neuen Adressen antworten; das CDN sperrt
       fremde Referer (Aufrufe ohne Referer gehen), also im Test-Channel ansehen, ob Slack die Bilder lädt.
+      **Stand:** Pull Request https://github.com/DeutscheModelUnitedNations/cdn-container/pull/2 offen; Umstellung in
+      der App nach dem Merge.
 
 ## Paket 2: Grundlage Aussehen
 

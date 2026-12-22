@@ -285,6 +285,20 @@ try {
 		String(timeNow).startsWith('21:00'),
 		timeNow
 	);
+	const timeField = page.locator('.side-panel input[type=time]').first();
+	await page
+		.waitForFunction(
+			() =>
+				document.querySelector<HTMLInputElement>('.side-panel input[type=time]')?.value === '21:00',
+			undefined,
+			{ timeout: 5000 }
+		)
+		.catch(() => {});
+	check(
+		'Verlauf: Panel bleibt offen und zeigt den neuen Stand',
+		(await timeField.inputValue()) === '21:00' &&
+			(await page.locator('.side-panel ol').innerText()).includes('Zurückgesetzt auf')
+	);
 	await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: extra });
 	// Person samt Einteilungen: löschen und wiederherstellen (über die API)
 	const bruno = DEMO_PEOPLE[1];

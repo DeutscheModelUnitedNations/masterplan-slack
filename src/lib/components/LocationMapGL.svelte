@@ -77,7 +77,7 @@
 		'NavigationControl.ZoomOut': 'Verkleinern',
 		'AttributionControl.ToggleAttribution': 'Quellenangabe ein-/ausblenden'
 	}}
-	onclick={editable ? (e) => onpick?.(e.lngLat.lat, e.lngLat.lng) : undefined}
+	onclick={(e) => editable && onpick?.(e.lngLat.lat, e.lngLat.lng)}
 >
 	<NavigationControl showCompass={false} />
 	{#if line?.length}

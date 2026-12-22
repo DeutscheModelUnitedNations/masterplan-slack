@@ -73,6 +73,7 @@
 		navigate({ offen: loc?.id ?? null });
 		results = null;
 		addressQuery = '';
+		moving = false;
 	}
 
 	function close() {
@@ -87,6 +88,8 @@
 
 	// ---- Adresssuche ----------------------------------------------------------------
 	let addressQuery = $state('');
+	// Ein gesetzter Pin ist gesperrt, bis „Pin versetzen“ ihn für einen Klick freigibt
+	let moving = $state(false);
 	let results = $state<{ name: string; lat: number; lng: number }[] | null>(null);
 	let searching = $state(false);
 	async function searchAddress() {
@@ -106,6 +109,7 @@
 	}
 	function pickResult(r: { name: string; lat: number; lng: number }) {
 		if (!form) return;
+		moving = false;
 		form.lat = r.lat;
 		form.lng = r.lng;
 		form.address = r.name;
@@ -303,25 +307,50 @@
 						lat={form.lat}
 						lng={form.lng}
 						height="240px"
-						editable={canEdit}
-						onpick={(lat, lng) => form && ((form.lat = lat), (form.lng = lng))}
+						editable={canEdit && (moving || form.lat == null)}
+						onpick={(lat, lng) => {
+							if (!form) return;
+							form.lat = lat;
+							form.lng = lng;
+							moving = false;
+						}}
 					/>
-					<p class="text-base-content/70 text-sm">
-						{#if form.lat != null}
-							Ein Klick auf die Karte verschiebt die Position.
-							{#if canEdit}<button
+					{#if form.lat != null}
+						{#if canEdit}
+							<div class="flex flex-wrap items-center gap-2">
+								<button
 									type="button"
-									class="link"
-									onclick={() => form && ((form.lat = null), (form.lng = null))}
+									class="btn btn-outline btn-sm"
+									aria-pressed={moving}
+									onclick={() => (moving = !moving)}
+								>
+									{moving ? 'Doch nicht versetzen' : 'Pin versetzen'}
+								</button>
+								<button
+									type="button"
+									class="btn btn-ghost btn-sm"
+									onclick={() => {
+										if (!form) return;
+										form.lat = null;
+										form.lng = null;
+										moving = false;
+									}}
 								>
 									Position entfernen
-								</button>{/if}
-						{:else if form.parentId != null}
-							Ohne eigene Position gilt die des übergeordneten Orts.
-						{:else}
-							Adresse suchen oder auf die Karte klicken.
+								</button>
+								<span class="text-base-content/70 text-sm" role="status">
+									{moving ? 'Klick auf die neue Stelle.' : ''}
+								</span>
+							</div>
 						{/if}
-					</p>
+					{:else}
+						<p class="text-base-content/70 text-sm">
+							{#if form.parentId != null}
+								Ohne eigene Position gilt die des übergeordneten Orts.
+							{/if}
+							{#if canEdit}Adresse suchen oder auf die Karte klicken.{/if}
+						</p>
+					{/if}
 				</div>
 
 				<label class="flex flex-col gap-1">

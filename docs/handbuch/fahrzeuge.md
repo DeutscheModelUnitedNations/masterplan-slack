@@ -32,7 +32,7 @@ Reicht ein Fahrzeug nicht, teilst du die Fahrt auf: im Programmpunkt **„Auf Fa
 (neu: „Anlegen und aufteilen“), dann Fahrzeuge wählen.
 
 - **Am Steuer** schlägt die App vor, wer in der Fahrt schon fährt, sonst wer das Fahrzeug zuletzt
-  gefahren hat, sonst jemanden, der fahren kann (nie jemanden mit „Kann/Will nicht fahren“).
+  gefahren hat, sonst jemanden, der fahren kann (nie jemanden mit „Kann/Will nicht fahren“). Ändern: das Lenkrad vor dem Namen antippen.
 - **Gruppen bleiben zusammen.** Verteilen: „Gleichmäßig“, „Kleine zuerst“ oder „Große zuerst“.
   Personen lassen sich umsetzen.
 - Reichen die Plätze nicht, wird trotzdem aufgeteilt, mit der Warnung „überbucht“.
