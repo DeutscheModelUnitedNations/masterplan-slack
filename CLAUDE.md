@@ -26,7 +26,6 @@ Package manager: **bun**.
   login page `dev/mock-oidc-login.html`) from `docker-compose.dev.yaml`, runs migrations,
   then `vite dev --mode oidc` on port 8888 with `.env.oidc`; `admin@dev.test` is Global Admin
 - `bun run db:seed:demo` — invented demo edition DMUN 2089 (`scripts/demoData.ts`) via the API
-- `bun run build` / `bun run preview`
 - `bun run check:all` — everything (what CI runs): svelte-check, lint, self-checks, then a
   throwaway Postgres + mock OIDC (compose project `tmk-check`, 5435/9401), a fake Slack (9402)
   and the production build on 8889 with demo data, and the server/browser checks against it;
@@ -47,11 +46,7 @@ Package manager: **bun**.
 
 ## Architecture
 
-**Stack:** SvelteKit 2 / Svelte 5 (runes forced via `vite.config.ts`), Tailwind 4 +
-daisyUI, PostgreSQL via Drizzle (1.0 rc, relational queries v2), GraphQL via **rumble**
-(Drizzle + Pothos, pinned to 0.36.3) served by graphql-yoga at `/api/graphql`, urql
-client, Auth.js, `@slack/web-api`, `exceljs`, Leaflet, adapter-node (Dockerfile).
-Alias `$api` = `src/api`.
+**rumble** stays pinned to 0.36.3 (Drizzle 1.0 rc with relational queries v2).
 
 **Data model:** `editions` (project + year, unique) → `events` (kind
 konferenz/vbt/epl, optional name). Project is `dmun | munsh | munbw` ("Projekt", formerly
@@ -85,11 +80,6 @@ filter. Editing `src/api/**` restarts the dev server (vite plugin). The urql cli
 a date exchange that turns date strings (also inside JSON scalars) into `Date` objects;
 normalise with `isoDate()` from `src/lib/api/schedule.ts`.
 
-**Client:** `src/lib/api/client.ts` (urql, network-only), `call.ts` (`errorMessage`,
-`act`), `schedule.ts` / `places.ts` loaders. `src/routes/[[view=view]]/+page.svelte` is
-the single-page UI (view in the URL path, event in `?event=<id>`), composed from
-`src/lib/components/`; views shown are derived from permissions for the selected event.
-
 **Login:** OIDC only, via Auth.js (`src/api/services/auth.ts`; `AUTH_PROVIDER=oidc|google`).
 `hooks.server.ts` loads `locals.access` (`services/access.ts`): `globalAdmin` (email in
 `ADMIN_EMAILS`) plus role permissions per event. Catalog, `can()` and implications
@@ -105,16 +95,10 @@ via `v.nachname@dmun.de`, which would leak schedules across years).
 follows the event's project per request (manual override is passed as a parameter).
 Sending defaults to the test channel; live send needs `slack.send_live`.
 
-**MCP server (`src/api/mcp/`, `/mcp`):** for AI assistants; `docs/entwicklung.md` „KI-Assistenten (MCP)“.
-`oauth.ts` makes TMK-Bot its own OAuth server on top of the Auth.js login (`MCP_SECRET` signs the
-access JWTs; unset = off). `server.ts` checks `ai.use` per call and sets `event.locals.access` to
-`narrowAccess(…)` for the event's edition, so rules and guards confine everything; every call goes
-to `mcp_calls`. Reads go through `graphql.ts` (in-process yoga) and `redact.ts` (fail-closed: add new
-visible text fields there). A mutation becomes a tool only with `extensions: mcpTool({...})`
-(`textArguments` for text about things, `outward` for anything reaching participants: the tool only
-creates an approval in `approval.ts` that the user grants at `/freigabe/<id>` in their own session,
-never via the assistant); never opt in arguments
-that carry names or emails.
+**MCP server (`/mcp`, for AI assistants):** details in `src/api/mcp/CLAUDE.md`. A mutation becomes a
+tool only with `extensions: mcpTool({...})`; anything reaching participants must be `outward` (the
+user approves it in their own session, never via the assistant); never opt in arguments that carry
+names or emails.
 
 **Handbuch (`/hilfe`, public):** pages in `docs/handbuch/*.md` (first line `# Title`), order and
 view → page map in `src/lib/handbuch.ts`, rendered by `src/routes/hilfe/[[seite]]`. `![…](shot:<id>)`
@@ -134,5 +118,3 @@ missing images, not outdated ones.
 **Theme:** `src/app.css` loads DMUN daisyUI themes from
 `@deutschemodelunitednations/corporate-identity` and swaps `--color-accent` per
 `data-project` on `<html>`.
-
-**Upload size:** Dockerfile sets `BODY_SIZE_LIMIT=10M`.
