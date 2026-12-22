@@ -154,6 +154,22 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 			at: 'masterplan'
 		}
 	],
+	getraenke: [
+		{
+			title: 'Sorten',
+			text: 'Eine Sorte ist kostenlos oder zum Selbstzahlen. Der Preis darf auch erst nach der Veranstaltung kommen.',
+			at: 'sorten'
+		},
+		{
+			title: 'Striche',
+			text: 'Alle machen ihre Striche in „Mein Plan“ am eigenen Handy, auch für andere. Der Aushang mit QR-Code führt direkt dorthin.'
+		},
+		{
+			title: 'Abrechnung',
+			text: 'Schließ zuerst die Liste, dann ändern sich keine Striche mehr. Die Abrechnung lässt sich kopieren oder als Excel-Datei laden. Bezahlt wird außerhalb der App.',
+			at: 'abrechnung'
+		}
+	],
 	rollen: [
 		{
 			title: 'Rollen und Zuweisungen',

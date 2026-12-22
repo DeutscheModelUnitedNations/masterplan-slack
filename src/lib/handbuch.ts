@@ -7,7 +7,7 @@ export const HANDBUCH: { title: string; pages: string[] }[] = [
 	{ title: 'Erste Schritte', pages: ['einstieg', 'mein-plan', 'rollen'] },
 	{
 		title: 'Planung',
-		pages: ['ablaufplan', 'lagebild', 'fahrzeuge', 'personen', 'gruppen', 'orte']
+		pages: ['ablaufplan', 'lagebild', 'fahrzeuge', 'personen', 'gruppen', 'orte', 'getraenkeliste']
 	},
 	{ title: 'Versand', pages: ['slack-versand', 'fahrt-nachrichten', 'veranstaltungen'] },
 	{ title: 'Mehr', pages: ['import-export', 'drucken', 'papierkorb', 'ki-assistenten', 'faq'] }
@@ -23,6 +23,7 @@ export const VIEW_PAGE: Record<View, string> = {
 	personen: 'personen',
 	gruppen: 'gruppen',
 	orte: 'orte',
+	getraenke: 'getraenkeliste',
 	versand: 'slack-versand',
 	daten: 'veranstaltungen',
 	rollen: 'rollen',

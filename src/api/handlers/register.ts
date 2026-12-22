@@ -5,6 +5,7 @@ import './roles';
 import './slack';
 import './plan';
 import './shuttles';
+import './drinks';
 import './ai';
 import './trash';
 

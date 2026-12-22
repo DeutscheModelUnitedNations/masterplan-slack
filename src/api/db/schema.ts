@@ -78,7 +78,9 @@ export const events = snakeCase.table(
 		// So viele Minuten vor der Abfahrt kommt die Nachricht
 		shuttleSlackLead: smallint().notNull().default(10),
 		// Channel-ID für Meldungen ans Orga-Team (verspätet, fehlt, am falschen Ort); null = keine
-		shuttleAlertChannel: text()
+		shuttleAlertChannel: text(),
+		// Getränkeliste geschlossen: keine Striche mehr, nur noch abrechnen
+		drinksClosedAt: timestamp({ withTimezone: true })
 	},
 	(t) => [index('events_edition').on(t.editionId)]
 );
@@ -544,4 +546,42 @@ export const history = snakeCase.table(
 		at: timestamp({ withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [index('history_entity').on(t.kind, t.entityId, t.at)]
+);
+
+// ---- Getränkeliste (services/drinks.ts) ----
+export const drinks = snakeCase.table(
+	'drinks',
+	{
+		id: id(),
+		eventId: integer()
+			.notNull()
+			.references(() => events.id, { onDelete: 'cascade' }),
+		name: text().notNull(),
+		// kostenlos; sonst zum Selbstzahlen, der Preis darf nachkommen
+		free: boolean().notNull().default(false),
+		priceCents: integer(),
+		// steht in „Mein Plan“ zum Antippen
+		available: boolean().notNull().default(true)
+	},
+	(t) => [unique('drinks_name').on(t.eventId, t.name)]
+);
+
+// Ein Strich je Zeile
+export const drinkStrokes = snakeCase.table(
+	'drink_strokes',
+	{
+		id: id(),
+		// Kein cascade: Eine Sorte mit Strichen lässt sich nicht löschen; deleteEvent räumt die Striche selbst weg.
+		drinkId: integer()
+			.notNull()
+			.references(() => drinks.id),
+		personId: integer()
+			.notNull()
+			.references(() => people.id, { onDelete: 'cascade' }),
+		// Wer den Strich gemacht hat; byName nur, wenn für jemand anderes (bleibt, wenn die Person gelöscht wird)
+		byId: integer().references(() => people.id, { onDelete: 'set null' }),
+		byName: text(),
+		createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('drink_strokes_drink').on(t.drinkId), index('drink_strokes_person').on(t.personId)]
 );

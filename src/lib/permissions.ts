@@ -62,6 +62,10 @@ export const PERMISSION_GROUPS = [
 		]
 	},
 	{
+		label: 'Getränkeliste',
+		permissions: [{ id: 'drinks.manage', label: 'Sorten, Preise und Abrechnung verwalten' }]
+	},
+	{
 		label: 'Rollen',
 		permissions: [{ id: 'roles.manage', label: 'Rollen und Zuweisungen verwalten' }]
 	},

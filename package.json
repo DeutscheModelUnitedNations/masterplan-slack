@@ -24,6 +24,8 @@
 		"check:filter": "bun scripts/check-filter.ts",
 		"check:day-routes": "bun scripts/check-day-routes.ts",
 		"check:chores": "node --experimental-strip-types scripts/check-chores.ts",
+		"check:drinks": "node --experimental-strip-types scripts/check-drinks.ts",
+		"check:tally": "bun --env-file=.env.oidc scripts/check-tally.ts",
 		"check:day-grid": "bun scripts/check-day-grid.ts",
 		"check:ui": "bun --env-file=.env.oidc scripts/check-ui.ts",
 		"check:a11y": "bun --env-file=.env.oidc scripts/check-a11y.ts",
@@ -87,6 +89,7 @@
 		"pg": "^8.23.1",
 		"svelte-maplibre": "^2.0.1",
 		"svelte-sonner": "^1.2.3",
+		"uqr": "0.1.3",
 		"zod": "^4"
 	},
 	"overrides": {

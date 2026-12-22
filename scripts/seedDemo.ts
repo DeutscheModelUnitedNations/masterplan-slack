@@ -218,6 +218,30 @@ async function fill(admin: Session, e: number) {
 			);
 		}
 	}
+	// Getränkeliste: Alma macht eigene Striche, Bruno einen für Alma
+	const drink = async (name: string, rest: string) =>
+		(
+			await must(
+				admin,
+				`mutation($e: Int!, $n: String!) { saveDrink(eventId: $e, name: $n, available: true, ${rest}) }`,
+				{ e, n: name }
+			)
+		).saveDrink as number;
+	const cola = await drink('Cola', 'free: false, priceCents: 120');
+	const juice = await drink('Apfelschorle', 'free: false, priceCents: 100');
+	const water = await drink('Wasser', 'free: true');
+	const [alma, bruno] = await Promise.all(DEMO_PEOPLE.slice(0, 2).map((p) => login(p.email)));
+	for (const [who, id, forId] of [
+		[alma, cola],
+		[alma, cola],
+		[alma, water],
+		[bruno, juice],
+		[bruno, juice, ids[0]]
+	] as const)
+		await must(who, `mutation($d: Int!, $p: Int) { addDrinkStroke(drinkId: $d, personId: $p) }`, {
+			d: id,
+			p: forId
+		});
 	// Planungsmodus aus, damit „Mein Plan“ und der Versand die Tage zeigen.
 	const { days: made } = await must(admin, `query($e: Int!) { days(eventId: $e) { id } }`, { e });
 	for (const d of made)

@@ -9,6 +9,7 @@
 	import AppSidebar from '#lib/components/AppSidebar.svelte';
 	import EventManager from '#lib/components/EventManager.svelte';
 	import GroupsManager from '#lib/components/GroupsManager.svelte';
+	import DrinksManager from '#lib/components/DrinksManager.svelte';
 	import ImpersonationBar from '#lib/components/ImpersonationBar.svelte';
 	import ImportExport from '#lib/components/ImportExport.svelte';
 	import Lagebild from '#lib/components/Lagebild.svelte';
@@ -141,6 +142,7 @@
 		if (allowed('people.read')) views.push('personen');
 		if (allowed('groups.read')) views.push('gruppen');
 		if (allowed('locations.read')) views.push('orte');
+		if (allowed('drinks.manage')) views.push('getraenke');
 		if (allowed('slack.send_test')) views.push('versand');
 		if (allowed('events.manage') || allowed('data.import') || allowed('data.export'))
 			views.push('daten');
@@ -350,6 +352,8 @@
 						onImported={reloadAfterImport}
 					/>
 				{/if}
+			{:else if view === 'getraenke'}
+				<DrinksManager eventId={selectedEventId} />
 			{:else if view === 'rollen'}
 				<RolesManager {access} {events} />
 			{:else if view === 'ki-zugang'}

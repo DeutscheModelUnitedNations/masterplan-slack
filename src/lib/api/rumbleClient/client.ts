@@ -161,6 +161,7 @@ export type Events = {
     orderBy?: ScheduledaysOrderInputArgument | null | undefined,
     where?: ScheduledaysWhereInputArgument | null | undefined
   }) => Scheduledays[],
+  drinksClosedAt: DateTime | null,
   edition: (p?: {
     orderBy?: EditionsOrderInputArgument | null | undefined,
     where?: EditionsWhereInputArgument | null | undefined
@@ -208,6 +209,7 @@ export type Events = {
 };
 		
 export type EventsOrderInputArgument = {
+  drinksClosedAt?: SortingParameter | null | undefined,
   editionId?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
   kind?: SortingParameter | null | undefined,
@@ -223,6 +225,7 @@ export type EventsWhereInputArgument = {
   NOT?: EventsWhereInputArgument | null | undefined,
   OR?: EventsWhereInputArgument[] | undefined,
   days?: ScheduledaysWhereInputArgument | null | undefined,
+  drinksClosedAt?: DateTimeWhereInputArgument | null | undefined,
   edition?: EditionsWhereInputArgument | null | undefined,
   editionId?: IntWhereInputArgument | null | undefined,
   groups?: GroupsWhereInputArgument | null | undefined,
@@ -503,6 +506,10 @@ export type MessageEntry = {
 };
 		
 export type Mutation = {
+  addDrinkStroke: (p: {
+    drinkId: Int,
+    personId?: Int | null | undefined
+  }) => Int,
   copyDayStarts: (p: {
     fromDayId: Int,
     toDayId: Int
@@ -589,6 +596,9 @@ export type Mutation = {
   deleteDay: (p: {
     id: Int
   }) => Boolean,
+  deleteDrink: (p: {
+    id: Int
+  }) => Boolean,
   deleteEvent: (p: {
     id: Int
   }) => Boolean,
@@ -636,6 +646,9 @@ export type Mutation = {
   refreshSlack: (p?: {
     workspace?: String | null | undefined
   }) => SlackStatus,
+  removeDrinkStroke: (p: {
+    id: Int
+  }) => Boolean,
   renameGroup: (p: {
     id: Int,
     name: String
@@ -646,6 +659,14 @@ export type Mutation = {
   }) => Boolean,
   revertHistory: (p: {
     id: Int
+  }) => Int,
+  saveDrink: (p: {
+    available: Boolean,
+    eventId: Int,
+    free: Boolean,
+    id?: Int | null | undefined,
+    name: String,
+    priceCents?: Int | null | undefined
   }) => Int,
   sendMessages: (p: {
     dayId: Int,
@@ -679,6 +700,10 @@ export type Mutation = {
     dayId: Int,
     locationId?: Int | null | undefined,
     personIds: Int[]
+  }) => Boolean,
+  setDrinksClosed: (p: {
+    closed: Boolean,
+    eventId: Int
   }) => Boolean,
   setGroupMember: (p: {
     groupId: Int,
@@ -973,6 +998,9 @@ export type Query = {
   days: (p: {
     eventId: Int
   }) => Scheduledays[],
+  drinkList: (p: {
+    eventId: Int
+  }) => JSON,
   drivingRoute: (p: {
     fromLat: Float,
     fromLng: Float,
@@ -1011,6 +1039,9 @@ export type Query = {
   locations: (p: {
     eventId: Int
   }) => Locations[],
+  myDrinks: (p: {
+    eventId: Int
+  }) => JSON | null,
   mySchedule: (p?: {
     eventId?: Int | null | undefined
   }) => JSON,

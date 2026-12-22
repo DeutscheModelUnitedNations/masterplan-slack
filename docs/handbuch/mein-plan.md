@@ -53,3 +53,7 @@ deinen Plan dann selbst und bleibt aktuell.
 - Der Link wird **nur einmal angezeigt**. Gib ihn nicht weiter: Wer ihn hat, sieht deinen Plan.
 - Es gibt einen Link je Person. **Neu erzeugen** macht den alten sofort ungültig, **Abo beenden** auch.
 - Der Link endet 30 Tage nach dem letzten Tag des Jahrgangs, oder wenn sich deine E-Mail ändert.
+
+## Getränkeliste
+
+Gibt es eine [Getränkeliste](getraenkeliste), steht sie ganz unten: Ein Tipp macht einen Strich.

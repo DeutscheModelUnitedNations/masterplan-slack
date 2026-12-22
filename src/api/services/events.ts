@@ -4,7 +4,7 @@ import { EVENT_KINDS, PROJECTS, type Event, type EventKind, type Project } from 
 import { db, schema, type Executor } from '#api/db/db.ts';
 import { viewerOf } from './ownership';
 
-const { editions, events, groups, locations } = schema;
+const { drinks, drinkStrokes, editions, events, groups, locations } = schema;
 
 export type EventFields = Pick<Event, 'project' | 'year' | 'kind' | 'name'>;
 
@@ -116,6 +116,15 @@ export async function updateEvent(id: number, fields: EventFields): Promise<void
 export async function deleteEvent(id: number): Promise<void> {
 	const v = await viewerOf(id);
 	await db.transaction(async (tx) => {
+		// Sorten mit Strichen lassen sich sonst nicht löschen, auch nicht mit der Veranstaltung
+		await tx
+			.delete(drinkStrokes)
+			.where(
+				inArray(
+					drinkStrokes.drinkId,
+					tx.select({ id: drinks.id }).from(drinks).where(eq(drinks.eventId, id))
+				)
+			);
 		// Gruppennamen sind je Veranstaltung eindeutig: gleichnamige bekommen vor dem Umzug eine Nummer.
 		const [next] = await tx
 			.select({ id: events.id })

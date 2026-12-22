@@ -237,6 +237,7 @@ export const VIEW_IDS = [
 	'gruppen',
 	'orte',
 	'versand',
+	'getraenke',
 	'daten',
 	'rollen',
 	'ki-zugang'

@@ -1019,7 +1019,7 @@
 							class="text-base-content/70 text-xs tabular-nums"
 							title="Andere Aufgaben in dieser Veranstaltung"
 						>
-							{choreCount(p.id)}×<span class="sr-only"> schon dran</span>
+							{choreCount(p.id)}×{' '}<span class="sr-only">schon dran</span>
 						</span>{/if}
 					{#if item?.addedIds.includes(p.id)}<i
 							role="img"

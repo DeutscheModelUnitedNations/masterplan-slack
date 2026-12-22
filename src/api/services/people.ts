@@ -6,7 +6,8 @@ import { db, schema, type Executor } from '#api/db/db.ts';
 import { getEvent, listEvents } from './events';
 import { describe, record, trashPerson } from './trash';
 
-const { calendarLinks, groupMembers, people, personDayStarts, scheduleAssignments } = schema;
+const { calendarLinks, drinkStrokes, groupMembers, people, personDayStarts, scheduleAssignments } =
+	schema;
 
 // Leer = keine E-Mail; sonst klein geschrieben, damit der Login-Vergleich nicht an Groß-/
 // Kleinschreibung scheitert.
@@ -196,6 +197,11 @@ async function movePerson(q: Executor, sourceId: number, targetId: number): Prom
 		insert into ${personDayStarts} (person_id, day_id, location_id)
 		select ${targetId}, day_id, location_id from ${personDayStarts} where person_id = ${sourceId}
 		on conflict do nothing`);
+	await q
+		.update(drinkStrokes)
+		.set({ personId: targetId })
+		.where(eq(drinkStrokes.personId, sourceId));
+	await q.update(drinkStrokes).set({ byId: targetId }).where(eq(drinkStrokes.byId, sourceId));
 	// Erst löschen, dann die E-Mail übernehmen - sonst kollidiert sie mit dem Unique-Key.
 	await q.delete(people).where(eq(people.id, sourceId));
 	// Je Veranstaltung: was die Zielperson schon hat, bleibt.

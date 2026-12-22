@@ -92,6 +92,10 @@ something and `ctx.impersonated` to refuse what only the person may do.
 assigned by email per edition (NULL = all events); nobody can grant a permission they
 lack in that scope.
 
+**Getränkeliste:** `drinks`/`drink_strokes` per event (`services/drinks.ts`, billing in `src/lib/drinks.ts`, cents).
+Strokes need no permission, only a person with the login email; `drinks.manage` covers the rest. Anything that
+moves or deletes people must carry the strokes along (`mergePerson`, `trashPerson` do); `deleteEvent` clears them first.
+
 **"Mein Plan":** `mySchedule` matches people only by exactly stored email (no guessing
 via `v.nachname@dmun.de`, which would leak schedules across years).
 

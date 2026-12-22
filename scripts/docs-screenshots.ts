@@ -155,6 +155,13 @@ const SHOTS: Shot[] = [
 	},
 	{ id: 'gruppen', view: 'gruppen' },
 	{ id: 'orte', view: 'orte', steps: openFirstRow },
+	{ id: 'getraenke', view: 'getraenke' },
+	{
+		id: 'getraenke-striche',
+		view: 'plan',
+		as: 'person',
+		clip: 'section[aria-labelledby="getraenke-titel"]'
+	},
 	{ id: 'slack-versand', view: 'versand' },
 	{
 		id: 'slack-nachrichten',

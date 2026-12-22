@@ -54,6 +54,7 @@ const serverless = [
 		'item-state',
 		'item-panel',
 		'chores',
+		'drinks',
 		'filter',
 		'day-grid',
 		'day-routes',
@@ -131,7 +132,7 @@ if (!quick) {
 					await Promise.all(
 						[
 							['abilities', 'ui'],
-							['login', 'impersonation', 'mcp', 'flows', 'a11y']
+							['login', 'impersonation', 'tally', 'mcp', 'flows', 'a11y']
 						].map(async (row) => {
 							for (const s of row) await run(s, bunScript(`check-${s}.ts`), env);
 						})

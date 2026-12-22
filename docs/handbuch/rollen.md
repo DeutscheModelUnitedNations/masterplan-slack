@@ -39,11 +39,12 @@ der gewählten Veranstaltung darfst.
 
 ### Verwaltung
 
-| Berechtigung                         | Ansicht   | Du darfst                                                                                                                                            |
-| ------------------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Rollen und Zuweisungen verwalten** | Rollen    | Rollen zuweisen und entziehen, im eigenen Bereich. Rollen selbst anlegen und ändern nur, wenn die Rolle für alle Veranstaltungen gilt (siehe unten). |
-| **KI-Assistent: nutzen**             | KI-Zugang | einen [KI-Assistenten](ki-assistenten) verbinden; er arbeitet dann mit deinen übrigen Rechten im Jahrgang, sieht deine eigenen Aufrufe im Protokoll  |
-| **KI-Assistent: Protokoll ansehen**  | KI-Zugang | alle Aufrufe von KI-Assistenten im Jahrgang sehen                                                                                                    |
+| Berechtigung                                               | Ansicht       | Du darfst                                                                                                                                                                                                              |
+| ---------------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Getränkeliste: Sorten, Preise und Abrechnung verwalten** | Getränkeliste | Sorten und Preise der [Getränkeliste](getraenkeliste) pflegen, sie schließen und öffnen, sehen, wer wie viele Striche hat, und die Abrechnung kopieren oder herunterladen. Eigene Striche brauchen keine Berechtigung. |
+| **Rollen und Zuweisungen verwalten**                       | Rollen        | Rollen zuweisen und entziehen, im eigenen Bereich. Rollen selbst anlegen und ändern nur, wenn die Rolle für alle Veranstaltungen gilt (siehe unten).                                                                   |
+| **KI-Assistent: nutzen**                                   | KI-Zugang     | einen [KI-Assistenten](ki-assistenten) verbinden; er arbeitet dann mit deinen übrigen Rechten im Jahrgang, sieht deine eigenen Aufrufe im Protokoll                                                                    |
+| **KI-Assistent: Protokoll ansehen**                        | KI-Zugang     | alle Aufrufe von KI-Assistenten im Jahrgang sehen                                                                                                                                                                      |
 
 ### Zusammen nötig
 

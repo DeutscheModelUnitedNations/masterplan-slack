@@ -9,6 +9,8 @@ import { db, schema, type Executor } from '#api/db/db.ts';
 import type { TrashKind } from '#api/db/schema.ts';
 
 const {
+	drinks,
+	drinkStrokes,
 	events,
 	groupMembers,
 	groups,
@@ -238,16 +240,17 @@ export async function trashItem(id: number, by: string | null, q: Executor): Pro
 export async function trashPerson(id: number, by: string | null, q: Executor): Promise<void> {
 	const [person] = await q.select().from(people).where(eq(people.id, id));
 	if (!person) return;
-	const [assignments, memberships, dayStarts] = await Promise.all([
+	const [assignments, memberships, dayStarts, strokes] = await Promise.all([
 		q.select().from(scheduleAssignments).where(eq(scheduleAssignments.personId, id)),
 		q.select().from(groupMembers).where(eq(groupMembers.personId, id)),
-		q.select().from(personDayStarts).where(eq(personDayStarts.personId, id))
+		q.select().from(personDayStarts).where(eq(personDayStarts.personId, id)),
+		q.select().from(drinkStrokes).where(eq(drinkStrokes.personId, id))
 	]);
 	await put(q, {
 		kind: 'person',
 		entityId: id,
 		label: person.name,
-		data: { person, assignments, memberships, dayStarts },
+		data: { person, assignments, memberships, dayStarts, strokes },
 		by,
 		eventId: null,
 		editionId: person.editionId
@@ -329,7 +332,12 @@ export async function getTrash(id: number) {
 const existing = async (
 	q: Executor,
 	table:
-		typeof people | typeof scheduleItems | typeof groups | typeof locations | typeof scheduleDays,
+		| typeof people
+		| typeof drinks
+		| typeof scheduleItems
+		| typeof groups
+		| typeof locations
+		| typeof scheduleDays,
 	ids: number[]
 ) =>
 	ids.length
@@ -426,6 +434,30 @@ export async function restore(id: number, by: string | null): Promise<void> {
 				);
 				const s = starts.filter((x) => ds.has(x.dayId) && ls.has(x.locationId));
 				if (s.length) await insertWithId(q, personDayStarts, s);
+				// Älteres im Papierkorb kennt noch keine Getränkeliste
+				const strokes = (d.strokes ?? []) as {
+					drinkId: number;
+					byId: number | null;
+					createdAt: string;
+				}[];
+				const dr = await existing(
+					q,
+					drinks,
+					strokes.map((x) => x.drinkId)
+				);
+				const makers = await existing(
+					q,
+					people,
+					strokes.flatMap((x) => x.byId ?? [])
+				);
+				const st = strokes
+					.filter((x) => dr.has(x.drinkId))
+					.map((x) => ({
+						...x,
+						byId: x.byId != null && makers.has(x.byId) ? x.byId : null,
+						createdAt: new Date(x.createdAt)
+					}));
+				if (st.length) await insertWithId(q, drinkStrokes, st);
 			} else if (row.kind === 'location') {
 				const location = d.location as { id: number; parentId: number | null };
 				const parent =

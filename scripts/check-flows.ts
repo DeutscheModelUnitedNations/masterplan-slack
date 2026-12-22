@@ -129,6 +129,31 @@ try {
 		);
 	}
 
+	// ---- Getränkeliste: über den QR-Link hinein, Strich machen, zurücknehmen ----
+	{
+		const eva = await signIn(DEMO_PEOPLE[0].email);
+		await eva.setViewportSize({ width: 390, height: 800 });
+		await eva.goto(`${BASE}/plan?event=${demo}&getraenke=1`);
+		const section = eva.locator('section', { hasText: 'Getränkeliste' });
+		await section.waitFor();
+		await eva.waitForTimeout(500);
+		check(
+			'Getränke: der QR-Link springt zur Liste',
+			((await section.boundingBox())?.y ?? 9999) < 500,
+			await section.boundingBox()
+		);
+		const row = section.locator('li', { hasText: 'Cola' }).first();
+		await row.getByRole('button', { name: 'Strich machen' }).click();
+		await row.getByText('3 Striche').waitFor();
+		await row.getByRole('button', { name: 'zurücknehmen' }).click();
+		await row.getByText('2 Striche').waitFor();
+		check(
+			'Getränke: Betrag stimmt, Strich von anderen genannt',
+			/3,40/.test(await section.innerText()) && (await section.innerText()).includes('Bruno Birke'),
+			await section.innerText()
+		);
+	}
+
 	// ---- Als andere Person anmelden und wieder beenden (Alma war oben schon angemeldet) ----
 	{
 		const boss = await signIn(ADMIN);

@@ -48,7 +48,8 @@
 				{ id: 'lage', label: 'Lagebild', icon: 'ph-van' },
 				{ id: 'personen', label: 'Personen', icon: 'ph-users' },
 				{ id: 'gruppen', label: 'Gruppen', icon: 'ph-users-three' },
-				{ id: 'orte', label: 'Orte', icon: 'ph-map-pin' }
+				{ id: 'orte', label: 'Orte', icon: 'ph-map-pin' },
+				{ id: 'getraenke', label: 'Getränkeliste', icon: 'ph-beer-bottle' }
 			]
 		},
 		{

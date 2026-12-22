@@ -195,14 +195,14 @@ Unabhängig vom Rest, aber heikel.
 
 ## Paket 9: Getränkeliste (Konzept zuerst)
 
-- [ ] Sorten je Veranstaltung, kostenlos oder zum Selbstzahlen. Ein Strich = ein Tipp, bis zur
+- [x] Sorten je Veranstaltung, kostenlos oder zum Selbstzahlen. Ein Strich = ein Tipp, bis zur
       Abrechnung rücknehmbar. Preise trägt das Orga-Team nachträglich ein, dann entsteht die Abrechnung je Person.
       Keine Bezahlfunktion. Getippt wird in „Mein Plan“ am eigenen Handy, standardmäßig für sich selbst;
       eine andere Person lässt sich auswählen. Vorschlag: Bei fremden Strichen steht dabei, wer sie
       gemacht hat, und die betroffene Person sieht sie und kann sie zurücknehmen. QR-Code für den
       Kühlschrank. Braucht eigene Tabellen und ein eigenes Recht für Sorten, Preise und Abrechnung.
       Alles wird mit der Veranstaltung gelöscht.
-- [ ] **Neu: Abrechnung weitergeben.** Liste je Person kopieren oder für Excel herunterladen (`exceljs` ist
+- [x] **Neu: Abrechnung weitergeben.** Liste je Person kopieren oder für Excel herunterladen (`exceljs` ist
       schon da). Nur mit dem Recht für die Abrechnung.
 
 ## Weiter in der Konsole
