@@ -1,16 +1,25 @@
 // Browser-Tests der Hauptabläufe mit den Demo-Daten (bun run db:seed:demo) und dem Fake-Slack:
 // „Mein Plan“ als Teilnehmende*r, Slack-Versand (Test und echt), Import einer exportierten Datei,
 // KI-Zugang verbinden und trennen. Läuft in bun run check:all; allein braucht es eine App mit
-// SLACK_API_URL auf einen Fake-Slack (SLACK_FAKE_URL) und MCP_SECRET.
-import { createHash, randomBytes } from 'node:crypto';
+// SLACK_API_URL auf einen Fake-Slack (SLACK_FAKE_URL) und MCP_RESOURCE.
 import { tmpdir } from 'node:os';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { DEMO_PEOPLE, DEMO_YEAR, FAKE_SLACK_USERS } from './demoData';
 import { IMPORT_CHANNEL, TEST_CHANNEL, type SentMessage } from './fakeSlack';
-import { ADMIN, BASE, check, failed, gql, login, must, request } from './devSession';
+import {
+	ADMIN,
+	assistantToken,
+	BASE,
+	signInOn,
+	check,
+	failed,
+	gql,
+	login,
+	must,
+	request
+} from './devSession';
 
 const SLACK = process.env.SLACK_FAKE_URL ?? 'http://localhost:9402';
-const REDIRECT = 'http://localhost:9/cb';
 const browser: Browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const admin = await login(ADMIN);
 const { events } = await must(admin, `{ events { id project year } }`);
@@ -28,15 +37,7 @@ async function signIn(email: string): Promise<Page> {
 	const page = await (await browser.newContext({ locale: 'de-DE' })).newPage();
 	page.setDefaultTimeout(15_000);
 	page.on('pageerror', (e) => console.log('Seitenfehler:', e.message.split('\n')[0]));
-	await page.goto(`${BASE}/login`);
-	for (let i = 0; i < 4 && !(await page.locator('#email').count()); i++) {
-		const b = page.locator('button,a.btn').first();
-		if (await b.count()) await b.click();
-		await page.waitForTimeout(1000);
-	}
-	await page.fill('#email', email);
-	await page.click('button[type=submit]');
-	await page.waitForURL(new RegExp(`^${BASE}`));
+	await signInOn(page, email);
 	return page;
 }
 const sent = async (): Promise<SentMessage[]> => (await fetch(`${SLACK}/_sent`)).json();
@@ -810,56 +811,45 @@ try {
 		await must(admin, `mutation($id: Int!) { deleteEvent(id: $id) }`, { id: target.id });
 	}
 
-	// ---- KI-Zugang: verbinden, in der Liste sehen, trennen ----
+	// ---- KI-Zugang: in der Liste sehen, trennen, wieder zulassen ----
 	await page.goto(`${BASE}/ki-zugang`);
 	check(
 		'KI-Zugang: Adresse des Servers',
 		(await page.locator('input[readonly]').inputValue()).endsWith('/mcp')
 	);
-	const client = await (
-		await fetch(`${BASE}/mcp/register`, {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ client_name: 'Check-Flows', redirect_uris: [REDIRECT] })
-		})
-	).json();
-	const verifier = randomBytes(32).toString('base64url');
-	const consent = new URLSearchParams({
-		response_type: 'code',
-		client_id: client.client_id,
-		redirect_uri: REDIRECT,
-		code_challenge: createHash('sha256').update(verifier).digest('base64url'),
-		code_challenge_method: 'S256'
-	});
-	await page.goto(`${BASE}/mcp/authorize?${consent}`);
-	const back = page.waitForRequest((r) => r.url().startsWith(REDIRECT));
-	await page.getByRole('button', { name: 'Verbinden' }).click();
-	const code = new URL((await back).url()).searchParams.get('code');
-	check('KI-Zugang: Zustimmung gibt einen Code zurück', !!code);
-	// Eintauschen wie ein Assistent; erst dann gibt es eine Verbindung.
-	const token = await fetch(`${BASE}/mcp/token`, {
-		method: 'POST',
-		body: new URLSearchParams({
-			grant_type: 'authorization_code',
-			code: code ?? '',
-			client_id: client.client_id,
-			redirect_uri: REDIRECT,
-			code_verifier: verifier
-		})
-	});
-	check('KI-Zugang: Code eingetauscht', token.ok, token.status);
-	// Den Assistenten unter der Rücksprungadresse gibt es nicht; weiter in einem neuen Tab.
-	const ki = await page.context().newPage();
-	await ki.goto(`${BASE}/ki-zugang`);
-	const rows = ki.locator('main li', { hasText: 'Check-Flows' });
-	await rows.first().waitFor();
-	const before = await rows.count();
-	await rows.first().getByRole('button', { name: 'Trennen' }).click();
-	await ki.locator('dialog.modal[open]').getByRole('button', { name: 'Trennen' }).click();
-	await ki.getByText('Check-Flows getrennt.').waitFor();
-	// Die Meldung kommt vor der neu geladenen Liste.
-	for (let i = 0; i < 20 && (await rows.count()) >= before; i++) await ki.waitForTimeout(250);
-	check('KI-Zugang: getrennt und aus der Liste', (await rows.count()) === before - 1);
+	// Ein Assistent, der sich bei GUARD angemeldet hat
+	const initialize = async () =>
+		(
+			await fetch(`${BASE}/mcp`, {
+				method: 'POST',
+				headers: {
+					authorization: `Bearer ${await assistantToken(ADMIN, { client: 'check-flows' })}`,
+					'content-type': 'application/json',
+					accept: 'application/json, text/event-stream'
+				},
+				body: JSON.stringify({
+					jsonrpc: '2.0',
+					id: 1,
+					method: 'initialize',
+					params: {
+						protocolVersion: '2025-06-18',
+						capabilities: {},
+						clientInfo: { name: 'Check-Flows', version: '1' }
+					}
+				})
+			})
+		).status;
+	check('KI-Zugang: Assistent verbunden', (await initialize()) === 200);
+	await page.reload();
+	const row = page.locator('main li', { hasText: 'Check-Flows' });
+	await row.getByRole('button', { name: 'Trennen' }).click();
+	await page.locator('dialog.modal[open]').getByRole('button', { name: 'Trennen' }).click();
+	const again = row.getByRole('button', { name: 'Wieder zulassen' });
+	await again.waitFor();
+	check('KI-Zugang: getrennt', (await initialize()) === 403);
+	await again.click();
+	await row.getByRole('button', { name: 'Trennen' }).waitFor();
+	check('KI-Zugang: wieder zugelassen', (await initialize()) === 200);
 
 	// ---- Rollen: mehrere auf einmal (Gruppe + eingefügte Adresse), danach wieder entzogen ----
 	{

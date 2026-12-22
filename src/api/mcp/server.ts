@@ -20,7 +20,7 @@ import { requestApproval, statusOf } from './approval';
 import { mutationDocument, mutationTools, needsApproval } from './mutations';
 import { sendDayPlans } from './send';
 import { editionAliases } from './alias';
-import type { McpPrincipal } from './oauth';
+import type { McpPrincipal } from './auth';
 
 const INSTRUCTIONS = `TMK-Bot holds the conference schedules ("Masterplan") of DMUN e.V. projects (DMUN, MUN-SH, MUNBW): events with days and schedule items, the people of an edition (a project's year), groups, locations, shuttles with vehicles, and sending each person their daily plan as a Slack DM.
 

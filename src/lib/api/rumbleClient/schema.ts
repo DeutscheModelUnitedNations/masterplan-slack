@@ -5160,30 +5160,6 @@ export const schema = {
             ]
           },
           {
-            "name": "revokeAiConnection",
-            "type": {
-              "kind": "NON_NULL",
-              "ofType": {
-                "name": "Boolean",
-                "kind": "SCALAR",
-                "ofType": null
-              }
-            },
-            "args": [
-              {
-                "name": "id",
-                "type": {
-                  "kind": "NON_NULL",
-                  "ofType": {
-                    "name": "Int",
-                    "kind": "SCALAR",
-                    "ofType": null
-                  }
-                }
-              }
-            ]
-          },
-          {
             "name": "sendMessages",
             "type": {
               "kind": "NON_NULL",
@@ -5303,6 +5279,41 @@ export const schema = {
                   "kind": "NON_NULL",
                   "ofType": {
                     "name": "String",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "name": "setAiConnectionBlocked",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "blocked",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Boolean",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "id",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
                     "kind": "SCALAR",
                     "ofType": null
                   }

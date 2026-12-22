@@ -12,6 +12,6 @@ export async function editionAliases(editionId: number): Promise<Alias> {
 		.orderBy(asc(schema.people.id));
 	return aliasesFor(
 		rows.map((r) => r.name),
-		env.MCP_SECRET ?? ''
+		`pseudonyme:${env.AUTH_OIDC_SECRET ?? ''}`
 	);
 }

@@ -1,4 +1,6 @@
 // Gemeinsame Helfer der Checks gegen den laufenden Dev-Server: Login über den Mock-OIDC, GraphQL, Ergebnis.
+import type { Page } from 'playwright-core';
+
 export const BASE = process.env.BASE_URL ?? process.argv[2] ?? 'http://localhost:8888';
 export const ADMIN = (process.env.ADMIN_EMAILS ?? '').split(',')[0]?.trim();
 if (!ADMIN) throw new Error('ADMIN_EMAILS fehlt (z.B. --env-file=.env.oidc)');
@@ -20,6 +22,9 @@ export async function request(s: Session, url: string, init: RequestInit = {}): 
 	return res;
 }
 
+// Das Konto beim Mock; absichtlich nicht die E-Mail selbst, wie bei GUARD.
+export const subOf = (email: string) => `konto-${email}`;
+
 // Login wie im Browser: App -> /login -> Mock-Anmeldeseite (Formular) -> Callback -> App.
 export async function login(
 	email: string,
@@ -35,12 +40,10 @@ export async function login(
 					method: 'POST',
 					headers: { 'content-type': 'application/x-www-form-urlencoded' },
 					body: new URLSearchParams({
-						username: email,
-						claims: JSON.stringify({
-							...claims,
-							// Für welche App das Token ist; Logto setzt das selbst, der Mock nicht
-							azp: new URL(url).searchParams.get('client_id')
-						})
+						params: JSON.stringify(Object.fromEntries(new URL(url).searchParams)),
+						custom: '1',
+						custom_sub: subOf(email),
+						custom_claims: JSON.stringify(claims)
 					})
 				})
 			: await request(s, url);
@@ -54,6 +57,56 @@ export async function login(
 		url = new URL(next, url).toString();
 	}
 	throw new Error(`Login für ${email}: zu viele Weiterleitungen`);
+}
+
+/** Anmelden wie ein Mensch, über die Login-Seite des Mocks. */
+export async function signInOn(page: Page, email: string): Promise<void> {
+	await page.goto(`${BASE}/login`);
+	const sub = page.locator('#custom_sub');
+	if (!(await sub.isVisible())) await page.locator('details summary').first().click();
+	await sub.fill(subOf(email));
+	await page.fill('#custom_claims', JSON.stringify({ email, email_verified: true }));
+	await page.click('button[name=custom]');
+	await page.waitForURL(new RegExp(`^${BASE}`));
+}
+
+const OIDC = process.env.OIDC_URL ?? process.env.AUTH_OIDC_ISSUER ?? 'http://127.0.0.1:9400/oidc';
+
+/**
+ * Ein Access-Token, wie GUARD es einem KI-Assistenten nach der Anmeldung gibt. Der Mock stellt Tokens für
+ * eine andere Resource nur über den Token-Tausch aus. `actor`: das Token nennt, wer als die Person handelt.
+ */
+export async function assistantToken(
+	email: string,
+	{ client = 'check-assistent', resource = `${BASE}/mcp`, actor = '' } = {}
+): Promise<string> {
+	const token = async (form: Record<string, string>) => {
+		const res = await fetch(`${OIDC}/token`, { method: 'POST', body: new URLSearchParams(form) });
+		if (!res.ok) throw new Error(`Mock-Token: ${await res.text()}`);
+		return ((await res.json()) as { access_token: string }).access_token;
+	};
+	const machine = (id: string) =>
+		token({ grant_type: 'client_credentials', client_id: id, client_secret: 'check' });
+	const res = await fetch(`${OIDC.replace(/\/oidc$/, '')}/api/subject-tokens`, {
+		method: 'POST',
+		headers: {
+			authorization: `Bearer ${await machine('m2m')}`,
+			'content-type': 'application/json'
+		},
+		body: JSON.stringify({ userId: subOf(email) })
+	});
+	const { subjectToken } = (await res.json()) as { subjectToken: string };
+	return token({
+		grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+		client_id: client,
+		subject_token: subjectToken,
+		subject_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+		resource,
+		...(actor && {
+			actor_token: await machine(actor),
+			actor_token_type: 'urn:ietf:params:oauth:token-type:access_token'
+		})
+	});
 }
 
 export async function gql(

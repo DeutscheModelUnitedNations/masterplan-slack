@@ -1,10 +1,9 @@
 // Prüft den MCP-Server (/mcp) und seine Anmeldung gegen den laufenden Dev-Server (bun run dev:oidc):
 //   bun --env-file=.env.oidc scripts/check-mcp.ts [http://localhost:8888]
-// Legt eigene Testdaten im Jahrgang 2092 an und räumt danach auf. Braucht MCP_SECRET (.env.oidc).
-import { createHash, randomBytes } from 'node:crypto';
-import { SQL } from 'bun';
+// Legt eigene Testdaten im Jahrgang 2092 an und räumt danach auf. Braucht MCP_RESOURCE (.env.oidc).
 import {
 	ADMIN,
+	assistantToken,
 	BASE,
 	check,
 	failed,
@@ -15,83 +14,12 @@ import {
 	type Session
 } from './devSession.ts';
 
-const REDIRECT = 'http://localhost:9/callback';
-
+const AI = 'check.ai@example.invalid';
 const admin = await login(ADMIN);
 const created = { events: [] as number[], roles: [] as number[] };
 
 async function json(res: Response) {
 	return res.json().catch(() => null);
-}
-
-async function register(redirect_uris: string[]) {
-	const res = await fetch(`${BASE}/mcp/register`, {
-		method: 'POST',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ client_name: 'Check-Assistent', redirect_uris })
-	});
-	return { status: res.status, body: await json(res) };
-}
-
-function pkce() {
-	const verifier = randomBytes(32).toString('base64url');
-	return { verifier, challenge: createHash('sha256').update(verifier).digest('base64url') };
-}
-
-function authorizeUrl(clientId: string, challenge: string, extra: Record<string, string> = {}) {
-	const q = new URLSearchParams({
-		response_type: 'code',
-		client_id: clientId,
-		redirect_uri: REDIRECT,
-		code_challenge: challenge,
-		code_challenge_method: 'S256',
-		state: 'xyz',
-		...extra
-	});
-	return `${BASE}/mcp/authorize?${q}`;
-}
-
-// Zustimmen (oder ablehnen) wie im Browser; liefert die Weiterleitung zurück zum Client.
-async function decide(s: Session, url: string, decision: 'allow' | 'deny') {
-	const res = await request(s, url, {
-		method: 'POST',
-		headers: {
-			'content-type': 'application/x-www-form-urlencoded',
-			accept: 'text/html',
-			origin: BASE
-		},
-		body: new URLSearchParams({ decision })
-	});
-	const location = res.headers.get('location');
-	return location ? new URL(location) : null;
-}
-
-async function token(params: Record<string, string>) {
-	const res = await fetch(`${BASE}/mcp/token`, {
-		method: 'POST',
-		headers: { 'content-type': 'application/x-www-form-urlencoded' },
-		body: new URLSearchParams(params)
-	});
-	return { status: res.status, body: await json(res) };
-}
-
-// Vollständige Anmeldung: registrieren, zustimmen, Code eintauschen.
-async function connect(s: Session) {
-	const { body: client } = await register([REDIRECT]);
-	const { verifier, challenge } = pkce();
-	const back = await decide(s, authorizeUrl(client.client_id, challenge), 'allow');
-	const code = back?.searchParams.get('code') ?? '';
-	const { body } = await token({
-		grant_type: 'authorization_code',
-		code,
-		client_id: client.client_id,
-		redirect_uri: REDIRECT,
-		code_verifier: verifier
-	});
-	return {
-		clientId: client.client_id as string,
-		...(body as { access_token: string; refresh_token: string })
-	};
 }
 
 let rpcId = 0;
@@ -181,15 +109,8 @@ try {
 	const prm = await json(await fetch(`${BASE}/.well-known/oauth-protected-resource/mcp`));
 	check(
 		'Metadaten: Ressource und Anmeldeserver',
-		prm?.resource === `${BASE}/mcp` && prm?.authorization_servers?.[0] === BASE,
+		prm?.resource === `${BASE}/mcp` && /^http.*\/oidc$/.test(prm?.authorization_servers?.[0]),
 		prm
-	);
-	const asm = await json(await fetch(`${BASE}/.well-known/oauth-authorization-server`));
-	check(
-		'Metadaten: Endpunkte, nur PKCE S256',
-		asm?.token_endpoint === `${BASE}/mcp/token` &&
-			asm?.code_challenge_methods_supported?.join() === 'S256',
-		asm
 	);
 	const anon = await mcp(null, 'tools/list');
 	check(
@@ -200,160 +121,39 @@ try {
 	);
 	check('falsches Token: 401', (await mcp('abc.def.ghi', 'tools/list')).status === 401);
 
-	// ---- Registrierung ----
+	// ---- Tokens von GUARD ----
+	const early = await mcp(await assistantToken(AI), 'tools/list');
 	check(
-		'Registrierung: fremde http-Adresse wird abgelehnt',
-		(await register(['http://evil.example/cb'])).status === 400
+		'Token: Konto ohne Login in TMK-Bot wird mit Hinweis abgewiesen',
+		early.status === 403 && early.body?.error_description?.includes('Sign in to TMK-Bot'),
+		early.body
 	);
-	check(
-		'Registrierung: javascript: wird abgelehnt',
-		(await register(['javascript:alert(1)'])).status === 400
-	);
-	// Aufräumen: ein Client ohne Zustimmung, älter als ein Tag, verschwindet bei der nächsten Registrierung.
-	const pg = new SQL(process.env.DATABASE_URL!);
-	await pg`insert into mcp_clients (id, name, redirect_uris, created_at) values ('check-stale', 'Check alt', ${'{http://localhost/cb}'}, now() - interval '2 days')`;
-	const { status: regStatus, body: client } = await register([REDIRECT]);
-	const staleClient = await pg`select 1 from mcp_clients where id = 'check-stale'`;
-	check(
-		'Registrierung: alte Clients ohne Zustimmung werden aufgeräumt',
-		staleClient.length === 0,
-		staleClient
-	);
-	await pg.end();
-	check(
-		'Registrierung: localhost geht',
-		regStatus === 201 && typeof client?.client_id === 'string',
-		client
-	);
-
-	// ---- Zustimmung ----
-	const ai = await login('check.ai@example.invalid');
-	const { verifier, challenge } = pkce();
-	const page = await request(ai, authorizeUrl(client.client_id, challenge));
-	const html = await page.text();
-	check(
-		'Zustimmung: Seite nennt Client und nur Jahrgänge mit ai.use',
-		page.status === 200 &&
-			html.includes('Check-Assistent') &&
-			html.includes('DMUN 2092') &&
-			!html.includes('MUNBW 2092'),
-		page.status
-	);
-	const wrongRedirect = await request(
-		ai,
-		authorizeUrl(client.client_id, challenge, { redirect_uri: 'https://evil.example/cb' })
-	);
-	check(
-		'Zustimmung: fremde Rücksprungadresse wird nicht angesprungen',
-		wrongRedirect.status === 200 &&
-			!wrongRedirect.headers.get('location') &&
-			(await wrongRedirect.text()).includes('Rücksprungadresse')
-	);
-	const noPkce = await request(
-		ai,
-		authorizeUrl(client.client_id, challenge, { code_challenge_method: 'plain' })
-	);
-	check(
-		'Zustimmung: ohne S256 zurück mit Fehler',
-		(noPkce.headers.get('location') ?? '').includes('error=invalid_request'),
-		noPkce.headers.get('location')
-	);
-	const anonPage = await fetch(authorizeUrl(client.client_id, challenge), { redirect: 'manual' });
-	check(
-		'Zustimmung: ohne Sitzung zum Login',
-		anonPage.status >= 300 &&
-			anonPage.status < 400 &&
-			(anonPage.headers.get('location') ?? '').startsWith('/login'),
-		anonPage.status
-	);
-	const crossSite = await request(ai, authorizeUrl(client.client_id, challenge), {
-		method: 'POST',
-		headers: {
-			'content-type': 'application/x-www-form-urlencoded',
-			origin: 'https://evil.example'
-		},
-		body: 'decision=allow'
+	const ai = await login(AI);
+	const access = await assistantToken(AI);
+	const hello = await mcp(access, 'initialize', {
+		protocolVersion: '2025-06-18',
+		capabilities: {},
+		clientInfo: { name: 'Check-Assistent', version: '1' }
 	});
-	check('Zustimmung: fremde Seite kann nicht zustimmen', crossSite.status === 403);
-	const denied = await decide(ai, authorizeUrl(client.client_id, challenge), 'deny');
+	check('Token: Verbinden geht', hello.status === 200 && !!hello.body?.result, hello.body);
+	const forOther = await assistantToken(AI, { resource: 'https://andere.example/api' });
 	check(
-		'Zustimmung: Abbrechen meldet access_denied mit state',
-		denied?.searchParams.get('error') === 'access_denied' &&
-			denied.searchParams.get('state') === 'xyz',
-		denied?.href
+		'Token: für eine andere Resource wird abgewiesen',
+		(await mcp(forOther, 'tools/list')).status === 401
 	);
-
-	const framed = await request(ai, authorizeUrl(client.client_id, challenge));
 	check(
-		'Zustimmung: nicht in fremde Rahmen einbettbar',
-		framed.headers.get('x-frame-options') === 'DENY' &&
-			!!framed.headers.get('content-security-policy')?.includes("frame-ancestors 'none'"),
-		Object.fromEntries(framed.headers)
+		'Token: verändert wird abgewiesen',
+		(await mcp(`${access.slice(0, -6)}AAAAAA`, 'tools/list')).status === 401
 	);
-	const noai = await login('check.noai@example.invalid');
-	const noaiPage = await (await request(noai, authorizeUrl(client.client_id, challenge))).text();
-	check('Zustimmung: ohne ai.use nur Hinweis', noaiPage.includes('in keinem Jahrgang'));
-	const noaiBack = await decide(noai, authorizeUrl(client.client_id, challenge), 'allow');
+	const cookieToken = [...ai.cookies].find(([n]) => /access/i.test(n))![1];
 	check(
-		'Zustimmung: ohne ai.use gibt es keinen Code',
-		noaiBack?.searchParams.get('error') === 'access_denied' && !noaiBack.searchParams.get('code'),
-		noaiBack?.href
+		'Token: das der Browser-Sitzung gilt hier nicht',
+		(await mcp(cookieToken, 'tools/list')).status === 401
 	);
-
-	// ---- Token ----
-	const back = await decide(ai, authorizeUrl(client.client_id, challenge), 'allow');
-	const code = back?.searchParams.get('code') ?? '';
 	check(
-		'Zustimmung: Code mit state zurück',
-		!!code && back?.searchParams.get('state') === 'xyz',
-		back?.href
+		'Token: wer als andere Person handelt, kommt nicht hinein',
+		(await mcp(await assistantToken(AI, { actor: 'jemand' }), 'tools/list')).status === 403
 	);
-	const badVerifier = await token({
-		grant_type: 'authorization_code',
-		code,
-		client_id: client.client_id,
-		redirect_uri: REDIRECT,
-		code_verifier: pkce().verifier
-	});
-	check(
-		'Token: falscher PKCE-Verifier wird abgelehnt',
-		badVerifier.status === 400 && badVerifier.body?.error === 'invalid_grant',
-		badVerifier.body
-	);
-	const reused = await token({
-		grant_type: 'authorization_code',
-		code,
-		client_id: client.client_id,
-		redirect_uri: REDIRECT,
-		code_verifier: verifier
-	});
-	check('Token: Code gilt nach einem Fehlversuch nicht mehr', reused.status === 400, reused.body);
-
-	const conn = await connect(ai);
-	check('Token: Access- und Refresh-Token', !!conn.access_token && !!conn.refresh_token);
-	const refreshed = await token({
-		grant_type: 'refresh_token',
-		refresh_token: conn.refresh_token,
-		client_id: conn.clientId
-	});
-	check(
-		'Refresh: neue Tokens',
-		refreshed.status === 200 && refreshed.body.refresh_token !== conn.refresh_token,
-		refreshed.body
-	);
-	const stale = await token({
-		grant_type: 'refresh_token',
-		refresh_token: conn.refresh_token,
-		client_id: conn.clientId
-	});
-	check('Refresh: altes Refresh-Token gilt nicht mehr', stale.status === 400, stale.body);
-	const otherClient = await token({
-		grant_type: 'refresh_token',
-		refresh_token: refreshed.body.refresh_token,
-		client_id: client.client_id
-	});
-	check('Refresh: nur für den eigenen Client', otherClient.status === 400, otherClient.body);
-	const access = refreshed.body.access_token as string;
 
 	// ---- whoami ----
 	const me = await tool(access, 'whoami');
@@ -377,8 +177,7 @@ try {
 		ai,
 		dmun,
 		dmunVbt,
-		munbw,
-		conn: { ...conn, access_token: access, refresh_token: refreshed.body.refresh_token }
+		munbw
 	});
 } finally {
 	for (const id of created.events)
@@ -393,7 +192,6 @@ type Ctx = {
 	dmun: { id: number; editionId: number };
 	dmunVbt: { id: number };
 	munbw: { id: number };
-	conn: { clientId: string; access_token: string; refresh_token: string };
 };
 
 async function mcpChecks(c: Ctx) {
@@ -441,7 +239,7 @@ async function changeChecks({ access, ai, dmun, dmunVbt, munbw }: Ctx) {
 		'createEvent',
 		'sendMessages',
 		'importMasterplan',
-		'revokeAiConnection',
+		'setAiConnectionBlocked',
 		'createCalendarLink'
 	];
 	check(
@@ -552,6 +350,11 @@ async function changeChecks({ access, ai, dmun, dmunVbt, munbw }: Ctx) {
 	check(
 		'Freigabe: Seite zeigt, was passiert',
 		shown.status === 200 && (await shown.text()).includes('für Teilnehmende sichtbar machen')
+	);
+	check(
+		'Freigabe: nicht in fremde Rahmen einbettbar',
+		shown.headers.get('x-frame-options') === 'DENY' &&
+			!!shown.headers.get('content-security-policy')?.includes("frame-ancestors 'none'")
 	);
 	const approved = await press(ai, approvalId, 'approve');
 	check(
@@ -789,37 +592,38 @@ async function readChecks({ access, ai, dmun, dmunVbt, munbw }: Ctx) {
 }
 
 // ---- KI-Zugang: Verbindungen, Trennen, Protokoll-Rechte ----
-async function connectionChecks({ ai, dmun, munbw }: Ctx) {
-	const extra = await connect(ai);
-	const list = (await gql(ai, `{ aiConnections }`)).data?.aiConnections ?? [];
+async function connectionChecks({ access, ai, dmun, munbw }: Ctx) {
+	const second = { client: 'https://assistent.example/client.json' };
+	await mcp(await assistantToken(AI, second), 'tools/list');
+	type Row = { id: number; client: string; blocked: boolean };
+	const rows = async (s: Session) =>
+		((await gql(s, `{ aiConnections }`)).data?.aiConnections ?? []) as Row[];
+	const list = await rows(ai);
+	const extra = list.find((x) => x.client === 'assistent.example');
 	check(
-		'Verbindungen: eigene stehen in der Liste',
-		list.length >= 2 && list.every((x: { client: string }) => x.client === 'Check-Assistent'),
+		'Verbindungen: eigene stehen mit Namen in der Liste',
+		!!extra && list.some((x) => x.client === 'Check-Assistent'),
 		list
 	);
 	const other = await login('check.noai@example.invalid');
+	check('Verbindungen: fremde sieht man nicht', (await rows(other)).length === 0);
+	const block = (s: Session, blocked: boolean) =>
+		gql(s, `mutation($id: Int!, $b: Boolean!) { setAiConnectionBlocked(id: $id, blocked: $b) }`, {
+			id: extra?.id,
+			b: blocked
+		});
+	check('Trennen: fremde Verbindung geht nicht', !!(await block(other, true)).errors);
+	const old = await assistantToken(AI, second);
+	await block(ai, true);
+	const status = async (t: string) => (await mcp(t, 'tools/list')).status;
+	check('Trennen: wirkt sofort', (await status(old)) === 403);
 	check(
-		'Verbindungen: fremde sieht man nicht',
-		((await gql(other, `{ aiConnections }`)).data?.aiConnections ?? []).length === 0
+		'Trennen: auch neue Tokens von GUARD helfen nicht',
+		(await status(await assistantToken(AI, second))) === 403
 	);
-	const id = list.find((x: { id: number }) => x.id)?.id;
-	check(
-		'Trennen: fremde Verbindung geht nicht',
-		!!(await gql(other, `mutation($id: Int!) { revokeAiConnection(id: $id) }`, { id })).errors
-	);
-	// Die neueste Verbindung ist `extra`; die erste aus check-mcp bleibt für die weiteren Prüfungen.
-	const newest = Math.max(...list.map((x: { id: number }) => x.id));
-	await gql(ai, `mutation($id: Int!) { revokeAiConnection(id: $id) }`, { id: newest });
-	const [first, second] = await Promise.all([
-		mcp(extra.access_token, 'tools/list'),
-		token({
-			grant_type: 'refresh_token',
-			refresh_token: extra.refresh_token,
-			client_id: extra.clientId
-		})
-	]);
-	check('Trennen: Access-Token wirkt sofort nicht mehr', first.status === 401, first.status);
-	check('Trennen: Refresh-Token auch nicht', second.status === 400, second.body);
+	check('Trennen: andere Assistenten bleiben verbunden', (await status(access)) === 200);
+	await block(ai, false);
+	check('Wieder zulassen: der Assistent darf wieder', (await status(old)) === 200);
 
 	check(
 		'Protokoll: eigenes mit ai.use',

@@ -12,11 +12,8 @@ import { startSlackSockets, stopSlackSockets } from '#api/services/slackSocket.t
 const SLACK = '/api/slack/';
 // Kalender-Abo: Kalender-Apps haben keine Sitzung, der geheime Link selbst ist der Zugang.
 const CALENDAR = '/kalender/';
-// KI-Assistenten (MCP): /mcp prüft sein eigenes Bearer-Token, die OAuth-Endpunkte sind öffentlich.
-// Nur /mcp/authorize verlangt die normale Sitzung - dort meldet sich die Person an.
-const MCP_OPEN = ['/mcp', '/mcp/token', '/mcp/register'];
-const isMcpOpen = (pathname: string) =>
-	MCP_OPEN.includes(pathname) || pathname.startsWith('/.well-known/');
+// KI-Assistenten (MCP): /mcp prüft sein eigenes Bearer-Token, /.well-known nennt den Anmeldeserver.
+const isMcpOpen = (pathname: string) => pathname === '/mcp' || pathname.startsWith('/.well-known/');
 
 // Ersetzt SvelteKits eingebauten Schutz gegen fremde Formulare (in vite.config.ts abgeschaltet), weil
 // der keine Ausnahme pro Pfad kennt und Slack formularcodiert ohne Origin sendet.
@@ -33,8 +30,7 @@ const sameOrigin: Handle = ({ event, resolve }) => {
 		form &&
 		['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method) &&
 		request.headers.get('origin') !== url.origin &&
-		!url.pathname.startsWith(SLACK) &&
-		url.pathname !== '/mcp/token'
+		!url.pathname.startsWith(SLACK)
 	)
 		return new Response(`Cross-site ${request.method} form submissions are forbidden`, {
 			status: 403
@@ -72,7 +68,7 @@ const app: Handle = async ({ event, resolve }) => {
 	event.locals.email = email;
 	event.locals.access = await loadAccess(email);
 	const response = await resolve(event);
-	// Keine Seite in fremden Rahmen: sonst ließe sich z.B. „Verbinden“ auf /mcp/authorize unterschieben.
+	// Keine Seite in fremden Rahmen: sonst ließe sich z.B. „Freigeben“ auf /freigabe unterschieben.
 	response.headers.set('x-frame-options', 'DENY');
 	response.headers.set('content-security-policy', "frame-ancestors 'none'");
 	// Sonst kämen Browser beim Beenden über ihre offene Leitung immer wieder und hielten den Server auf.

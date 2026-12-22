@@ -3,7 +3,7 @@
 import '#api/rules.ts';
 import { object, query } from '#api/rumble.ts';
 import { editionAliases } from '#api/mcp/alias.ts';
-import { mcpEnabled } from '#api/mcp/oauth.ts';
+import { mcpEnabled } from '#api/mcp/auth.ts';
 import type { Alias } from '#api/mcp/redact.ts';
 
 // Je Anfrage einmal pro Jahrgang ausgerechnet.

@@ -11,9 +11,10 @@ bun run dev:oidc       # Postgres + Mock-Login + Migrationen + Dev-Server auf ht
 bun run db:seed:demo   # einmalig: Demo-Veranstaltung DMUN 2089 mit erfundenen Daten
 ```
 
-`dev:oidc` startet PostgreSQL (Port 5434) und einen Mock-OIDC-Provider (Port 9400) aus
-`docker-compose.dev.yaml` und die App mit den Werten aus `.env.oidc`. Auf der Login-Seite des Mocks
-eine beliebige E-Mail eingeben oder eine Test-Person anklicken; `admin@dev.test` ist Global Admin, die
+`dev:oidc` startet PostgreSQL (Port 5434) aus `docker-compose.dev.yaml` und die App mit den Werten aus
+`.env.oidc`, dazu im selben Prozess einen Login-Anbieter ([oidc-mock](https://github.com/strehk/oidc-mock),
+Port 9400, Leute in `oidc-mock.yaml`). Auf seiner Login-Seite eine Person anklicken oder unter „custom
+claims“ eine beliebige E-Mail eintragen; `admin@dev.test` ist Global Admin, die
 übrigen über die Ansicht „Rollen“ berechtigen.
 
 Die **Demo-Daten** (`scripts/demoData.ts`) sind erfunden: 20 Personen mit Bäumen als Nachnamen und
@@ -29,8 +30,8 @@ bun run check:quick   # nur Typen, Lint und die Selbsttests ohne Server (ca. 15 
 bun run lint          # Prettier + ESLint;  bun run format  formatiert
 ```
 
-`check:all` baut sich eine eigene Umgebung: Postgres und Mock-OIDC als Compose-Projekt `tmk-check`
-(Ports 5435/9401), einen Fake-Slack (9402) und die gebaute App (`node build`, Port 8889) mit
+`check:all` baut sich eine eigene Umgebung: Postgres als Compose-Projekt `tmk-check`
+(Port 5435), oidc-mock (9401), einen Fake-Slack (9402) und die gebaute App (`node build`, Port 8889) mit
 Demo-Daten. Dagegen laufen der Login (`check-login`), die Zugriffsregeln (`check-abilities`), der MCP-Server (`check-mcp`) und
 die Browser-Tests (`check-ui`, `check-flows`) und die Barrierefreiheit (`check-a11y`: jede Ansicht hell
 und dunkel mit axe-core, WCAG 2.1 AA; ernste Verstöße lassen den Check scheitern); danach wird alles abgebaut. `.env` liest es nie – dort
@@ -99,16 +100,19 @@ Der Server liegt in `src/api/mcp/`. Was Nutzende davon sehen, steht in
 - **Schwärzung:** `src/api/mcp/redact.ts` arbeitet nach Liste: Ein neues Text-Feld ist geschwärzt, bis
   es dort als sichtbar steht. Filtern und Sortieren nach Personendaten ist gesperrt.
 - **Pseudonyme:** Namen werden zu Tier + Pflanze mit denselben Initialen, ausgewählt per HMAC mit
-  `MCP_SECRET` (`pseudonym()`); bei Gleichstand im Jahrgang bekommt der jüngere Name (nach id)
+  `AUTH_OIDC_SECRET` (`pseudonym()`); bei Gleichstand im Jahrgang bekommt der jüngere Name (nach id)
   in `aliasesFor()` den nächsten freien Kandidaten, erst wenn keiner frei ist eine Nummer. `src/api/mcp/alias.ts` rechnet sie je Jahrgang, für jeden MCP-Aufruf
-  (`locals.mcpAlias`) und für `People.alias` in der App (Personensuche). Ein neues `MCP_SECRET` ändert
+  (`locals.mcpAlias`) und für `People.alias` in der App (Personensuche). Ein neues `AUTH_OIDC_SECRET` ändert
   alle Pseudonyme. Sichtbarer Text (Titel, Notizen, Texte im Lagebild) läuft durch `alias.text`, das
   ganze Namen und einzelne Namensteile des Jahrgangs ersetzt.
 - **Grenzen:** Jeder Aufruf bekommt eine eigene Kopie des Requests mit Rechten nur für den Jahrgang
   (`narrowAccess` in `src/lib/permissions.ts`); Regeln und Guards greifen dadurch von selbst.
 
-Lokal ist `MCP_SECRET` in `.env.oidc` gesetzt: `claude mcp add --transport http tmk-bot
-http://localhost:8888/mcp`, dann in Claude Code `/mcp` und über den Mock anmelden.
+- **Anmeldung:** `src/api/mcp/auth.ts` prüft Tokens von GUARD für `MCP_RESOURCE`; die Verbindung (Person und
+  Client) steht in `mcp_connections`. `checkMcpAccess` weist getrennte Assistenten ab.
+
+Lokal ist `MCP_RESOURCE` in `.env.oidc` gesetzt. Der Mock kennt keine Registrierung von Assistenten; die
+Prüfskripte holen sich Tokens deshalb direkt (`assistantToken` in `scripts/devSession.ts`).
 
 ## Regeln
 

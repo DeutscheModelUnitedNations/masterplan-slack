@@ -14,7 +14,7 @@ export const variables = defineEnvVars({
 	AUTH_OIDC_SECRET: optional,
 	AUTH_OIDC_RESOURCE: optional,
 
-	MCP_SECRET: optional,
+	MCP_RESOURCE: optional,
 
 	GOOGLEAUTH_EMAIL: optional,
 	GOOGLEAUTH_SECRET: optional,

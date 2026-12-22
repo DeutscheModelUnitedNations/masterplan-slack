@@ -1,6 +1,7 @@
 import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
+import { oidcMock } from 'oidc-mock/vite';
 import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
 
 // rumble baut das Schema im Modulzustand von src/api/rumble.ts; ein einzeln neu geladener Handler
@@ -30,12 +31,14 @@ function graphqlParser(): Plugin {
 	};
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
 	server: {
 		port: 8888,
 		host: '0.0.0.0'
 	},
 	plugins: [
+		// Login-Anbieter für `bun run dev:oidc` (oidc-mock.yaml)
+		mode === 'oidc' && oidcMock(),
 		restartOnApiChange(),
 		graphqlParser(),
 		tailwindcss(),
@@ -52,4 +55,4 @@ export default defineConfig({
 			csrf: { trustedOrigins: ['*'] }
 		})
 	]
-});
+}));

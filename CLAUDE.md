@@ -22,12 +22,12 @@ covered by `scripts/check-matching.ts`) and the docs are now the reference.
 
 Package manager: **bun**.
 
-- `bun run dev:oidc` — starts Postgres (port 5434) and a mock OIDC provider (port 9400,
-  login page `dev/mock-oidc-login.html`) from `docker-compose.dev.yaml`, runs migrations,
-  then `vite dev --mode oidc` on port 8888 with `.env.oidc`; `admin@dev.test` is Global Admin
+- `bun run dev:oidc` — starts Postgres (port 5434) from `docker-compose.dev.yaml`, runs migrations,
+  then `vite dev --mode oidc` on port 8888 with `.env.oidc` and the login mock `oidc-mock` (port 9400,
+  users in `oidc-mock.yaml`); `admin@dev.test` is Global Admin
 - `bun run db:seed:demo` — invented demo edition DMUN 2089 (`scripts/demoData.ts`) via the API
 - `bun run check:all` — everything (what CI runs): svelte-check, lint, self-checks, then a
-  throwaway Postgres + mock OIDC (compose project `tmk-check`, 5435/9401), a fake Slack (9402)
+  throwaway Postgres (compose project `tmk-check`, 5435), oidc-mock (9401), a fake Slack (9402)
   and the production build on 8889 with demo data, and the server/browser checks against it;
   never reads `.env` (real Slack tokens). `--keep` leaves it running. `bun run check:quick` —
   only the parts without a server

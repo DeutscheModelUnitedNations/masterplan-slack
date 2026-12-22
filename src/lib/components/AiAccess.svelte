@@ -19,7 +19,7 @@
 		client: string;
 		createdAt: Date;
 		lastUsedAt: Date;
-		expiresAt: Date;
+		blocked: boolean;
 	};
 	type Call = {
 		id: number;
@@ -62,13 +62,16 @@
 	async function revoke(c: Connection) {
 		const ok = await confirmDialog({
 			title: `${c.client} trennen?`,
-			text: 'Der Assistent kann ab sofort nichts mehr lesen oder ändern. Zum erneuten Verbinden meldest du dich im Assistenten wieder an.',
+			text: 'Der Assistent kann ab sofort nichts mehr lesen oder ändern, bis du ihn hier wieder zulässt.',
 			confirmLabel: 'Trennen',
 			danger: true
 		});
 		if (!ok) return;
-		if (await act(() => change('revokeAiConnection', { id: c.id })))
-			toast.success(`${c.client} getrennt.`);
+		await setBlocked(c, true);
+	}
+	async function setBlocked(c: Connection, blocked: boolean) {
+		if (await act(() => change('setAiConnectionBlocked', { id: c.id, blocked })))
+			toast.success(`${c.client} ${blocked ? 'getrennt' : 'wieder zugelassen'}.`);
 		await loadConnections();
 	}
 
@@ -124,7 +127,7 @@
 				<dt class="font-medium">Claude</dt>
 				<dd class="text-base-content/80">
 					Einstellungen › Konnektoren › Eigenen Konnektor hinzufügen, Adresse einfügen. Beim ersten
-					Gebrauch meldest du dich hier an und stimmst zu.
+					Gebrauch meldest du dich mit deinem GUARD-Konto an.
 				</dd>
 				<dt class="font-medium">Claude Code</dt>
 				<dd class="text-base-content/80">
@@ -135,8 +138,8 @@
 				</dd>
 				<dt class="font-medium">Andere</dt>
 				<dd class="text-base-content/80">
-					Jeder Assistent, der MCP-Server über HTTP mit Anmeldung (OAuth) einbinden kann, z. B.
-					ChatGPT, Le Chat oder VS Code.
+					Assistenten, die MCP-Server über HTTP mit Anmeldung (OAuth) einbinden. Verlangt einer eine
+					Client-ID, bekommst du sie von den Global Admins.
 				</dd>
 			</dl>
 		</section>
@@ -147,22 +150,28 @@
 		<ul>
 			{#each connections as c (c.id)}
 				<li
-					class="border-base-300/70 grid min-h-11 items-center gap-x-6 border-b py-1.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,2fr)_6rem]"
+					class="border-base-300/70 grid min-h-11 items-center gap-x-6 border-b py-1.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,2fr)_8rem]"
 				>
 					<span class="truncate font-medium">{c.client}</span>
 					<span class="text-base-content/70 text-sm">
 						verbunden am {date.format(new Date(c.createdAt))}
 					</span>
 					<span class="text-base-content/70 text-sm">
-						zuletzt {dateTime.format(new Date(c.lastUsedAt))}
+						{c.blocked ? 'getrennt, ' : ''}zuletzt {dateTime.format(new Date(c.lastUsedAt))}
 					</span>
-					<button
-						class="btn btn-ghost btn-xs text-danger justify-self-start sm:justify-self-end"
-						onclick={() => revoke(c)}
-						aria-label="{c.client} trennen"
-					>
-						Trennen
-					</button>
+					{#if c.blocked}<button
+							class="btn btn-ghost btn-xs justify-self-start sm:justify-self-end"
+							onclick={() => setBlocked(c, false)}
+							aria-label="{c.client} wieder zulassen"
+						>
+							Wieder zulassen
+						</button>{:else}<button
+							class="btn btn-ghost btn-xs text-danger justify-self-start sm:justify-self-end"
+							onclick={() => revoke(c)}
+							aria-label="{c.client} trennen"
+						>
+							Trennen
+						</button>{/if}
 				</li>
 			{/each}
 		</ul>

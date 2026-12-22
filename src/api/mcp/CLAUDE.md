@@ -1,8 +1,8 @@
 # MCP server
 
 **MCP server (`src/api/mcp/`, `/mcp`):** for AI assistants; `docs/entwicklung.md` „KI-Assistenten (MCP)“.
-`oauth.ts` makes TMK-Bot its own OAuth server on top of the normal OIDC login (`MCP_SECRET` signs the
-access JWTs; unset = off). `server.ts` checks `ai.use` per call and sets `event.locals.access` to
+`auth.ts` verifies GUARD's access tokens for the API resource `MCP_RESOURCE` (unset = off), maps the
+account to the email remembered at login (`accounts`) and refuses connections the user cut (`mcp_connections`). `server.ts` checks `ai.use` per call and sets `event.locals.access` to
 `narrowAccess(…)` for the event's edition, so rules and guards confine everything; every call goes
 to `mcp_calls`. Reads go through `graphql.ts` (in-process yoga) and `redact.ts` (fail-closed: add new
 visible text fields there). A mutation becomes a tool only with `extensions: mcpTool({...})`

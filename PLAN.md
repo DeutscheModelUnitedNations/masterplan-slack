@@ -175,12 +175,13 @@ Unabhängig vom Rest, aber heikel.
       Anwesenheit, kein Kalender-Abo-Link. Vorschlag: eigene Leseansicht nach Person statt
       Token-Tausch; geht dann auch ohne GUARD-Konto und lässt sich vor dem Login-Umbau bauen.
       `check-abilities.ts` um das Recht erweitern.
-- [ ] **KI-Zugang nur über GUARD.** `/mcp` prüft dessen Tokens, wie im DELEGATOR. Danach entfallen der
+- [x] **KI-Zugang nur über GUARD.** `/mcp` prüft dessen Tokens, wie im DELEGATOR. Danach entfallen der
       eigene OAuth-Server (`src/api/mcp/oauth.ts`, `/mcp/authorize`, `/mcp/token`, `/mcp/register`) und
       `MCP_SECRET`; keine Variable `MCP_OAUTH`. Bestehende Verbindungen müssen neu eingerichtet werden.
       Freigaben, Protokoll und „Trennen“ müssen weiter funktionieren; „Trennen“ löscht heute die Zeile
       in `mcp_grants` und braucht einen Ersatz. Der Mock-OIDC der Tests muss dafür Tokens für `/mcp`
-      ausstellen. Vorher klären: Wie melden sich KI-Clients bei GUARD an (Registrierung)?
+      ausstellen. Registrierung: GUARD kann Metadaten-Adressen als Client-ID,
+      aber keine freie Registrierung; andere Assistenten brauchen dort eine eigene App (docs/betrieb.md).
 
 ## Paket 8: Chores (später)
 

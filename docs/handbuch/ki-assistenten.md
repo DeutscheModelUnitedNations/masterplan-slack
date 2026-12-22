@@ -9,7 +9,11 @@ nicht mehr**.
 ## Verbinden
 
 Die Ansicht **„KI-Zugang“** zeigt die Adresse und eine Anleitung zum Verbinden, deine Verbindungen
-(**„Trennen“** wirkt sofort) und das Protokoll.
+und das Protokoll. Du meldest dich
+im Assistenten mit deinem **GUARD-Konto** an, demselben wie hier. Claude braucht nur die Adresse; verlangt
+ein anderer Assistent eine Client-ID, bekommst du sie von den Global Admins.
+
+**„Trennen“** wirkt sofort und bleibt, bis du bei der Verbindung auf **„Wieder zulassen“** klickst.
 
 ## Was der Assistent darf
 

@@ -31,7 +31,8 @@ const click =
 	(name: string | RegExp, exact = true) =>
 	(page: Page) =>
 		main(page).getByRole('button', { name, exact }).first().click();
-const openFirstRow = (page: Page) => main(page).locator('li button:visible, tbody tr:visible').first().click();
+const openFirstRow = (page: Page) =>
+	main(page).locator('li button:visible, tbody tr:visible').first().click();
 const MODAL = '.modal-open .modal-box';
 const openShuttle = (page: Page) =>
 	main(page).getByText('Shuttle zum Tagungszentrum').first().click();

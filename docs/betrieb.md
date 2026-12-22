@@ -34,17 +34,14 @@ Die App hält einiges nur im eigenen Speicher und läuft deshalb **als genau ein
 - **Live-Aktualisierung** (`src/api/services/live.ts`): Speichert jemand, hören das nur Browser, die
   mit demselben Container verbunden sind. Bei zweien sähen die anderen Änderungen erst beim nächsten
   Laden.
-- **Anmeldecodes der KI-Assistenten** (`src/api/mcp/oauth.ts`): Der Code von der Zustimmungsseite
-  liegt im Speicher des Containers, der sie gezeigt hat. Landet der Token-Abruf beim anderen,
-  scheitert die Anmeldung.
 - **Erneuern der Anmeldung** (`src/api/services/sharedRefresh.ts`): Gleichzeitige Anfragen einer Sitzung
   lösen das Refresh-Token nur einmal ein. Bei zwei Containern könnte GUARD die Sitzung deshalb beenden.
 - **Shuttle-Bot** (`src/api/services/shuttleBot.ts`): Jeder Container hätte seine eigene
   Warteschlange; Nachrichten zu Fahrten gingen doppelt raus.
 
 Also nicht skalieren und beim Deployment „erst stoppen, dann starten“ statt eines Rolling Updates
-wählen. Für mehrere Instanzen bräuchte es Postgres `LISTEN/NOTIFY` für die Live-Signale, die Codes
-in der Datenbank und eine Sperre für den Bot.
+wählen. Für mehrere Instanzen bräuchte es Postgres `LISTEN/NOTIFY` für die Live-Signale, das
+Erneuern der Anmeldung über die Datenbank und eine Sperre für den Bot.
 
 ## Gesundheitsprüfung
 
@@ -74,19 +71,19 @@ Global Admins stehen in `ADMIN_EMAILS`; alle anderen Rechte vergeben Rollen in d
 
 ## Konfiguration (Umgebungsvariablen)
 
-| Variable                                                 | Zweck                                                                                                                |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `SLACK_TOKEN_MUNBW` / `_MUNSH` / `_DMUN`                 | Slack-Bot-Token je Workspace                                                                                         |
-| `SLACK_SIGNING_SECRET_MUNBW` / `_MUNSH` / `_DMUN`        | Signing Secret je Workspace, für die Buttons in den Nachrichten zu Fahrten                                           |
-| `TEST_CHANNEL_MUNBW` / `_MUNSH` / `_DMUN`                | Channel-ID für Testversand je Workspace                                                                              |
-| `AUTH_OIDC_ISSUER` / `AUTH_OIDC_ID` / `AUTH_OIDC_SECRET` | Login-Anbieter (GUARD), siehe oben                                                                                   |
-| `AUTH_OIDC_RESOURCE`                                     | Optional: API-Resource in GUARD                                                                                      |
-| `MCP_SECRET`                                             | Schaltet den MCP-Server für KI-Assistenten ein und signiert dessen Tokens (≥ 32 Zeichen; leer = aus)                 |
-| `ORIGIN`                                                 | Öffentliche Adresse der App (hinter einem Proxy wichtig)                                                             |
-| `ADMIN_EMAILS`                                           | Kommagetrennte Liste der Global Admins (haben immer alle Berechtigungen)                                             |
-| `DATABASE_URL`                                           | PostgreSQL-Verbindung (`postgres://user:pass@host:port/db`); in `docker-compose.yaml` aus `POSTGRES_PASSWORD` gebaut |
-| `GOOGLEAUTH_EMAIL` / `GOOGLEAUTH_SECRET`                 | Optional: Service-Account für den Sheets-Import                                                                      |
-| `TZ`                                                     | Zeitzone des Containers (`Europe/Berlin`)                                                                            |
+| Variable                                                 | Zweck                                                                                                                            |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `SLACK_TOKEN_MUNBW` / `_MUNSH` / `_DMUN`                 | Slack-Bot-Token je Workspace                                                                                                     |
+| `SLACK_SIGNING_SECRET_MUNBW` / `_MUNSH` / `_DMUN`        | Signing Secret je Workspace, für die Buttons in den Nachrichten zu Fahrten                                                       |
+| `TEST_CHANNEL_MUNBW` / `_MUNSH` / `_DMUN`                | Channel-ID für Testversand je Workspace                                                                                          |
+| `AUTH_OIDC_ISSUER` / `AUTH_OIDC_ID` / `AUTH_OIDC_SECRET` | Login-Anbieter (GUARD), siehe oben                                                                                               |
+| `AUTH_OIDC_RESOURCE`                                     | Optional: API-Resource in GUARD                                                                                                  |
+| `MCP_RESOURCE`                                           | Schaltet den MCP-Server für KI-Assistenten ein: `https://<app>/mcp`, dieselbe Adresse wie die API-Resource in GUARD (leer = aus) |
+| `ORIGIN`                                                 | Öffentliche Adresse der App (hinter einem Proxy wichtig)                                                                         |
+| `ADMIN_EMAILS`                                           | Kommagetrennte Liste der Global Admins (haben immer alle Berechtigungen)                                                         |
+| `DATABASE_URL`                                           | PostgreSQL-Verbindung (`postgres://user:pass@host:port/db`); in `docker-compose.yaml` aus `POSTGRES_PASSWORD` gebaut             |
+| `GOOGLEAUTH_EMAIL` / `GOOGLEAUTH_SECRET`                 | Optional: Service-Account für den Sheets-Import                                                                                  |
+| `TZ`                                                     | Zeitzone des Containers (`Europe/Berlin`)                                                                                        |
 
 ## Slack-API-Token erstellen
 
@@ -151,9 +148,19 @@ herumreichen.
 
 ## KI-Assistenten (MCP)
 
-`MCP_SECRET` (mindestens 32 Zeichen, z.B. `openssl rand -base64 48`) schaltet den MCP-Server unter
-`/mcp` ein; leer antwortet er mit 404. TMK-Bot ist dafür selbst der OAuth-Server, auf dem normalen
-Login: dynamische Registrierung, PKCE, Zustimmungsseite
-`/mcp/authorize`. Access-Token 1 Stunde, Refresh-Token 30 Tage ab Zustimmung. Ein Client braucht nur
-die Adresse `https://<app>/mcp`. Abgelaufene Verbindungen und nie bestätigte Clients räumt die App
-bei jeder neuen Registrierung auf.
+`MCP_RESOURCE` schaltet den MCP-Server unter `/mcp` ein; leer antwortet er mit 404. Angemeldet wird bei
+GUARD, TMK-Bot prüft nur dessen Tokens (wie der DELEGATOR). Einrichten:
+
+1. In GUARD eine **API-Resource** mit genau der Adresse `https://<app>/mcp` anlegen und dieselbe Adresse
+   als `MCP_RESOURCE` setzen. Nicht dieselbe wie `AUTH_OIDC_RESOURCE` nehmen, sonst gälten die Tokens der
+   Browser-Sitzung auch hier.
+2. **Assistenten bei GUARD zulassen.** GUARD kennt keine freie Registrierung (`registration_endpoint`),
+   aber Metadaten-Adressen als Client-ID (`client_id_metadata_document_supported`, Stand Dezember 2026).
+   Assistenten, die das können, brauchen nur `https://<app>/mcp`. Für alle anderen in GUARD je Assistent
+   eine Drittanbieter-App anlegen (Redirect-URI laut dessen Anleitung) und die Client-ID weitergeben.
+
+GUARD nennt in diesen Tokens nur das Konto, nicht die E-Mail. Welche E-Mail dazu gehört, merkt sich die App
+beim Login im Browser (Tabelle `accounts`); wer noch nie angemeldet war, wird mit einem Hinweis abgewiesen.
+„Trennen“ sperrt einen Assistenten in TMK-Bot sofort, auch wenn GUARD ihm weiter Tokens gibt.
+
+Die erfundenen Namen für Assistenten hängen an `AUTH_OIDC_SECRET`: Ein neues Secret ändert sie alle.

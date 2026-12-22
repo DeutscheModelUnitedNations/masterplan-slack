@@ -3,8 +3,8 @@
 // Legt eine eigene Veranstaltung DMUN 2091 mit Testnamen an und löscht sie danach wieder.
 // Browser: der von Playwright (bunx playwright-core install chromium-headless-shell) oder CHROMIUM_PATH.
 import { chromium, type Request } from 'playwright-core';
+import { BASE, signInOn } from './devSession';
 
-const BASE = process.env.BASE_URL ?? 'http://localhost:8888';
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1100 }, locale: 'de-DE' });
 page.on('pageerror', (e) => console.log('Seitenfehler:', e.message.split('\n')[0]));
@@ -64,15 +64,7 @@ const autoAnswer = () => {
 await page.addInitScript(autoAnswer);
 
 // Anmelden über den Mock-OIDC
-await page.goto(`${BASE}/login`);
-for (let i = 0; i < 4 && !(await page.locator('#email').count()); i++) {
-	const b = page.locator('button,a.btn').first();
-	if (await b.count()) await b.click();
-	await wait(1500);
-}
-await page.fill('#email', 'admin@dev.test');
-await page.click('button[type=submit]');
-await page.waitForURL(new RegExp(BASE));
+await signInOn(page, 'admin@dev.test');
 await wait(2000);
 
 const go = async (view: string, query: string) => {

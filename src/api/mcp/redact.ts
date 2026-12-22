@@ -1,7 +1,7 @@
 // Was ein KI-Assistent von einem GraphQL-Ergebnis sieht. Grundsatz: Text- und JSON-Felder sind
 // geschwärzt, außer sie stehen hier als sichtbar (fail-closed - ein neues Feld verrät nichts, bis es
 // eingetragen ist). Namen von Personen kommen als Pseudonym ("Amsel Mangold", gleiche Anfangsbuchstaben):
-// aus dem Namen mit MCP_SECRET, also überall gleich (Personenliste, Team-Listen, Warnungen), aber
+// aus dem Namen mit AUTH_OIDC_SECRET, also überall gleich (Personenliste, Team-Listen, Warnungen), aber
 // ohne den Schlüssel nicht umkehrbar. Namen in sichtbarem Text (Titel, Notizen) werden ebenso ersetzt. In der App findet die Personensuche eine Person über ihr Pseudonym.
 // Zahlen, Wahrheitswerte, Datumsangaben und Enums sind sichtbar.
 // Ohne Server-Importe, damit scripts/check-redact.ts es direkt prüfen kann.

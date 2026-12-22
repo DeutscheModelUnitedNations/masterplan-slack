@@ -646,9 +646,6 @@ export type Mutation = {
   revertHistory: (p: {
     id: Int
   }) => Int,
-  revokeAiConnection: (p: {
-    id: Int
-  }) => Boolean,
   sendMessages: (p: {
     dayId: Int,
     entries: SendEntry[],
@@ -662,6 +659,10 @@ export type Mutation = {
   sendShuttleTest: (p: {
     itemId: Int,
     kind: String
+  }) => Boolean,
+  setAiConnectionBlocked: (p: {
+    blocked: Boolean,
+    id: Int
   }) => Boolean,
   setAssignment: (p: {
     assigned: Boolean,

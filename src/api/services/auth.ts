@@ -6,6 +6,7 @@ import { makeOIDC, type OIDC, type OIDCSession } from '@m1212e/sveltekit-oidc';
 import { redirect, type RequestEvent } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
 import * as env from '$app/env/private';
+import { rememberAccount } from './accounts.ts';
 import { shareRefresh } from './sharedRefresh.ts';
 
 const LOGIN_CALLBACK = '/auth/login-callback';
@@ -26,6 +27,8 @@ function refusal(session: OIDCSession): string | null {
 	return email_verified === false || email_verified === 'false' ? 'nicht-bestaetigt' : null;
 }
 
+const emailIn = (session: OIDCSession) => session.user.email!.trim().toLowerCase();
+
 async function connect(): Promise<OIDC> {
 	const oidc = await makeOIDC({
 		issuer: env.AUTH_OIDC_ISSUER ?? '',
@@ -37,17 +40,16 @@ async function connect(): Promise<OIDC> {
 		prompt: 'consent',
 		scope: SCOPE,
 		development: isLocalProvider(),
-		// Der Mock schreibt die „nonce“ auch ins Access-Token; bei einem echten Anbieter gilt die strenge Prüfung
-		idTokenOnlyClaims: isLocalProvider() ? ['at_hash', 'c_hash', 's_hash'] : undefined,
 		sessionMaxAge: SESSION_SECONDS,
 		loginCallbackRoute: LOGIN_CALLBACK,
 		// Welche Seiten offen sind, entscheidet hooks.server.ts
 		authenticatedRoutes: () => false,
 		// Bearer-Tokens gibt es nur unter /mcp, und das prüft seine eigenen
 		allowBearerToken: false,
-		userLoggedInSuccessfully(session) {
+		async userLoggedInSuccessfully(session) {
 			const fehler = refusal(session);
 			if (fehler) redirect(302, `/login?fehler=${fehler}`);
+			await rememberAccount(session.user.sub, emailIn(session));
 		}
 	});
 	oidc.core.processTokens = shareRefresh(oidc.core.processTokens);
@@ -64,12 +66,14 @@ function provider(): Promise<OIDC> {
 	}));
 }
 
+export const providerMetadata = async () => (await provider()).core.configuration.serverMetadata();
+
 export const authHandle: Handle = async (input) => (await provider()).handle(input);
 
 export function sessionEmail(event: RequestEvent): string | null {
 	const session = event.locals.oidc;
 	if (!session || refusal(session)) return null;
-	return session.user.email!.trim().toLowerCase();
+	return emailIn(session);
 }
 
 // Nur Pfade dieser App - sonst wäre /login?returnTo=https://böse.example ein offener Redirect.

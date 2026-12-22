@@ -1,9 +1,10 @@
 // Alle Prüfungen in einem Lauf:  bun run check:all          (bun run check:quick = ohne Server)
 // 1. Typen, Lint und die Selbsttests ohne Server.
-// 2. Eine eigene Umgebung: Postgres + Mock-OIDC als Compose-Projekt tmk-check (Ports 5435/9401),
+// 2. Eine eigene Umgebung: Postgres als Compose-Projekt tmk-check (Port 5435), ein Mock-Login (9401),
 //    ein Fake-Slack (9402) und die gebaute App (node build, 8889) mit nur den Werten von hier.
 //    .env wird nirgends gelesen: dort stehen echte Slack-Tokens. Dein Dev-Server bleibt unberührt.
 // 3. Demo-Daten, dann die Checks gegen diese App. Am Ende wird alles wieder abgebaut.
+import { startServer } from 'oidc-mock';
 import { startFakeSlack, TEST_CHANNEL } from './fakeSlack';
 
 const quick = process.argv.includes('--quick');
@@ -70,17 +71,19 @@ if (!quick) {
 	const OIDC = 9401;
 	const APP = 8889;
 	const compose = ['docker', 'compose', '-p', 'tmk-check', '-f', 'docker-compose.dev.yaml'];
-	const ports = { PG_PORT: String(PG), OIDC_PORT: String(OIDC) };
+	const ports = { PG_PORT: String(PG) };
+	const mock = await startServer({ config: 'oidc-mock.yaml', port: OIDC });
 	const slack = startFakeSlack(9402);
 	let app: ReturnType<typeof Bun.spawn> | null = null;
 	const env = {
 		DATABASE_URL: `postgres://masterplan:masterplan@localhost:${PG}/masterplan`,
 		ADMIN_EMAILS: 'admin@dev.test',
 		BASE_URL: `http://localhost:${APP}`,
-		SLACK_FAKE_URL: slack.url
+		SLACK_FAKE_URL: slack.url,
+		OIDC_URL: mock.issuer
 	};
 	try {
-		if (await run('Postgres + Mock-OIDC starten', [...compose, 'up', '-d', '--wait'], ports)) {
+		if (await run('Postgres starten', [...compose, 'up', '-d', '--wait'], ports)) {
 			const ready =
 				(await run('Migrationen', ['bun', '--no-env-file', 'src/api/db/migrate.ts'], env)) &&
 				(await run('Startrollen', ['bun', '--no-env-file', 'src/api/db/seed.ts'], env)) &&
@@ -93,10 +96,10 @@ if (!quick) {
 						...env,
 						PORT: String(APP),
 						ORIGIN: env.BASE_URL,
-						AUTH_OIDC_ISSUER: `http://localhost:${OIDC}/default`,
+						AUTH_OIDC_ISSUER: mock.issuer,
 						AUTH_OIDC_ID: 'tmk-check',
 						AUTH_OIDC_SECRET: 'check',
-						MCP_SECRET: 'check-only-mcp-secret-0123456789abcdef',
+						MCP_RESOURCE: `${env.BASE_URL}/mcp`,
 						SLACK_API_URL: `${slack.url}/api/`,
 						...Object.fromEntries(
 							['MUNBW', 'MUNSH', 'DMUN'].flatMap((w) => [
@@ -140,6 +143,7 @@ if (!quick) {
 		app?.kill();
 		await app?.exited;
 		slack.stop();
+		await mock.close();
 		await run('Umgebung abbauen', [...compose, 'down', '-v'], ports);
 	}
 }
