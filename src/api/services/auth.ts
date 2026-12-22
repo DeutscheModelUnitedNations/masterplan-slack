@@ -70,8 +70,9 @@ export const providerMetadata = async () => (await provider()).core.configuratio
 
 export const authHandle: Handle = async (input) => (await provider()).handle(input);
 
+/** Die eigene Adresse, auch wer gerade als andere Person angemeldet ist. */
 export function sessionEmail(event: RequestEvent): string | null {
-	const session = event.locals.oidc;
+	const session = event.locals.oidc?.impersonator ?? event.locals.oidc;
 	if (!session || refusal(session)) return null;
 	return emailIn(session);
 }
@@ -101,6 +102,43 @@ export async function startSignIn(event: RequestEvent, returnTo: string): Promis
 	event.cookies.set(oidc.cookieNames.codeVerifier, codeVerifier, cookie);
 	event.cookies.set(oidc.cookieNames.state, state, cookie);
 	redirect(302, authorizationUrl, { external: [authorizationUrl.origin] });
+}
+
+/** Das Konto, als das die Sitzung gerade handelt; null = als sie selbst. */
+export const impersonatedAccount = (event: RequestEvent): string | null =>
+	event.locals.oidc?.impersonator ? event.locals.oidc.user.sub : null;
+
+// Logto nimmt als „actor“ nur ein Access-Token ohne Resource. Mit AUTH_OIDC_RESOURCE ist das der Sitzung
+// eines dafür; dann holt das Refresh-Token ein einfaches (und wird dabei womöglich ersetzt).
+async function actorToken(event: RequestEvent, oidc: OIDC): Promise<string> {
+	const { accessToken, refreshToken } = event.locals.oidc!.tokens;
+	if (!env.AUTH_OIDC_RESOURCE && accessToken) return accessToken;
+	if (!refreshToken) throw new Error('Die Sitzung hat kein Refresh-Token.');
+	const fresh = await oidc.core.client.refreshTokenGrant(oidc.core.configuration, refreshToken);
+	if (fresh.refresh_token && fresh.refresh_token !== refreshToken)
+		event.cookies.set(oidc.cookieNames.refreshToken, fresh.refresh_token, {
+			path: '/',
+			httpOnly: true,
+			sameSite: 'lax',
+			secure: !isLocalProvider(),
+			maxAge: SESSION_SECONDS
+		});
+	return fresh.access_token;
+}
+
+/** Tauscht ein Einmal-Token gegen Tokens der anderen Person. Rechte prüft services/impersonation.ts. */
+export async function beginImpersonation(event: RequestEvent, subjectToken: string): Promise<void> {
+	const oidc = await provider();
+	const { access_token, id_token } = await oidc.core.exchangeToken({
+		subjectToken,
+		actorToken: await actorToken(event, oidc),
+		resource: env.AUTH_OIDC_RESOURCE
+	});
+	await oidc.startImpersonation(event, { access_token, id_token });
+}
+
+export async function endImpersonation(event: RequestEvent): Promise<void> {
+	(await provider()).stopImpersonation(event);
 }
 
 // Meldet auch beim Anbieter ab. Die Cookies sind sofort weg, auch wenn der Browser nicht zurückkommt.

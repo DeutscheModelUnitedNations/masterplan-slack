@@ -30,6 +30,7 @@
 		canEditGroups = false,
 		canSlack = false,
 		canSeePlan = false,
+		canImpersonate = false,
 		workspace = 'DMUN',
 		reload
 	}: {
@@ -43,9 +44,28 @@
 		canSlack?: boolean;
 		// „Mein Plan“ der Person ansehen (people.plan)
 		canSeePlan?: boolean;
+		// Als die Person anmelden (nur Global Admins)
+		canImpersonate?: boolean;
 		workspace?: Workspace;
 		reload: () => void;
 	} = $props();
+
+	async function impersonate(person: Person) {
+		const ok = await confirmDialog({
+			title: `Als ${person.name} anmelden?`,
+			text: 'Du siehst und darfst dann nur noch, was diese Person darf. Änderungen stehen im Verlauf mit deinem Namen dabei.',
+			confirmLabel: 'Anmelden'
+		});
+		if (!ok) return;
+		const res = await fetch('/api/impersonation', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ personId: person.id })
+		}).catch(() => null);
+		if (res?.ok) return location.assign('/');
+		const body = await res?.json().catch(() => null);
+		toast.error(body?.message ?? 'Das hat nicht geklappt.');
+	}
 
 	let query = $state('');
 	// Liste oder Anwesenheitsübersicht (steht in der URL)
@@ -616,6 +636,16 @@
 				>
 					<i class="ph-duotone ph-eye" aria-hidden="true"></i> „Mein Plan“ ansehen
 				</a>{/if}
+			{#if canImpersonate && form?.person?.email}
+				{@const person = form.person}
+				<button
+					type="button"
+					class="btn btn-ghost btn-sm self-start"
+					onclick={() => impersonate(person)}
+				>
+					<i class="ph-duotone ph-mask-happy" aria-hidden="true"></i> Als diese Person anmelden
+				</button>
+			{/if}
 			{#if form?.person && eventId}<a
 					class="btn btn-ghost btn-sm self-start"
 					href="/druck?event={eventId}&art=person&id={form.person.id}"

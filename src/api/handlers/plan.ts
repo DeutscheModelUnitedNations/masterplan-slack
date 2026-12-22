@@ -2,7 +2,7 @@
 import { error } from '@sveltejs/kit';
 import type { ImportPayload } from '#lib/import.ts';
 import { can } from '#lib/permissions.ts';
-import { schemaBuilder } from '#api/rumble.ts';
+import { schemaBuilder, type ApiContext } from '#api/rumble.ts';
 import { requirePermission } from '#api/services/guard.ts';
 import { listEvents } from '#api/services/events.ts';
 import { calendarStatus, createCalendarLink, deleteCalendarLink } from '#api/services/calendar.ts';
@@ -61,8 +61,10 @@ schemaBuilder.queryFields((t) => ({
 	})
 }));
 
-// Die eigene Person in der Veranstaltung (wie „Mein Plan“), sonst Fehler.
-async function myPerson(email: string | null, eventId: number) {
+// Die eigene Person in der Veranstaltung (wie „Mein Plan“), sonst Fehler. Nur fürs Kalender-Abo: Der Link
+// ist ein Geheimnis der Person und ein neuer macht ihren alten ungültig.
+async function myPerson({ email, impersonated }: ApiContext, eventId: number) {
+	if (impersonated) error(403, 'Das Kalender-Abo richtet nur die Person selbst ein.');
 	const entry = email
 		? (await findPeopleForEmail(email)).find((e) => e.event.id === eventId)
 		: null;
@@ -76,13 +78,13 @@ schemaBuilder.mutationFields((t) => ({
 		type: 'String',
 		args: { eventId: t.arg.int({ required: true }) },
 		resolve: async (_root, { eventId }, ctx) =>
-			`/kalender/${await createCalendarLink(await myPerson(ctx.email, eventId))}.ics`
+			`/kalender/${await createCalendarLink(await myPerson(ctx, eventId))}.ics`
 	}),
 	deleteCalendarLink: t.field({
 		type: 'Boolean',
 		args: { eventId: t.arg.int({ required: true }) },
 		resolve: async (_root, { eventId }, ctx) => (
-			await deleteCalendarLink((await myPerson(ctx.email, eventId)).id),
+			await deleteCalendarLink((await myPerson(ctx, eventId)).id),
 			true
 		)
 	}),

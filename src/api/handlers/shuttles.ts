@@ -28,7 +28,7 @@ import {
 	shuttleAccess,
 	shuttlePeople
 } from '#api/services/shuttles.ts';
-import { sendTest, setShuttleSlack, tripChanged } from '#api/services/shuttleBot.ts';
+import { sendTest, setShuttleSlack, settingsOf, tripChanged } from '#api/services/shuttleBot.ts';
 import { changes } from '#api/services/live.ts';
 import { itemSnapshot, record } from '#api/services/trash.ts';
 import { sendAlertTest, setAlertChannel } from '#api/services/shuttleAlerts.ts';
@@ -39,6 +39,9 @@ const DENIED = 'Dafür fehlt dir die Berechtigung.';
 async function requirePassengerOrEditor(ctx: ApiContext, itemId: number) {
 	const a = await shuttleAccess(ctx.email, ctx.access, itemId);
 	if (!a.editor && !a.passenger) error(403, DENIED);
+	// Bei „live“ schreibt das sofort alle in der Fahrt an
+	if (ctx.impersonated && (await settingsOf(a.item.eventId)).mode === 'live')
+		error(403, 'Als andere Person angemeldet löst du keine echten Slack-Nachrichten aus.');
 	return a;
 }
 
@@ -195,7 +198,7 @@ schemaBuilder.mutationFields((t) => {
 			args: { itemId: id(), departed: t.arg.boolean({ required: true }) },
 			resolve: async (_root, { itemId, departed }, ctx) => {
 				await requirePassengerOrEditor(ctx, itemId);
-				await setDeparted(itemId, departed, ctx.email);
+				await setDeparted(itemId, departed, ctx.by);
 				tripChanged(itemId);
 				return true;
 			}
@@ -206,7 +209,7 @@ schemaBuilder.mutationFields((t) => {
 			args: { itemId: id(), arrived: t.arg.boolean({ required: true }) },
 			resolve: async (_root, { itemId, arrived }, ctx) => {
 				await requirePassengerOrEditor(ctx, itemId);
-				await setArrived(itemId, arrived, ctx.email);
+				await setArrived(itemId, arrived, ctx.by);
 				tripChanged(itemId);
 				return true;
 			}
@@ -244,7 +247,7 @@ schemaBuilder.mutationFields((t) => {
 			},
 			resolve: async (_root, { eventId, key, muted }, ctx) => {
 				requirePermission(ctx.access, 'shuttles.edit', eventId);
-				await muteWarning(eventId, key, muted, ctx.email);
+				await muteWarning(eventId, key, muted, ctx.by);
 				return true;
 			}
 		}),
@@ -324,7 +327,7 @@ schemaBuilder.mutationFields((t) => {
 				const before = await itemSnapshot(itemId, db);
 				if (assigned) await addPassengerLive(itemId, personId);
 				else await setAssignment(itemId, personId, false);
-				await touchItem(itemId, ctx.email);
+				await touchItem(itemId, ctx.by);
 				const [p] = await db
 					.select({ name: schema.people.name })
 					.from(schema.people)
@@ -333,7 +336,7 @@ schemaBuilder.mutationFields((t) => {
 					kind: 'item',
 					entityId: itemId,
 					text: `Personen: ${assigned ? '+' : '−'} ${p?.name ?? '?'} (unterwegs)`,
-					by: ctx.email,
+					by: ctx.by,
 					eventId: a.item.eventId,
 					before
 				});

@@ -161,3 +161,21 @@ export function narrowAccess(access: Access, eventIds: number[]): Access {
 	}
 	return { globalAdmin: false, global: [], byEvent, onlyEvents: eventIds };
 }
+
+// Als andere Person angemeldet: ihre Rechte ohne alles, was nach außen geht oder Rechte vergibt.
+const NOT_IMPERSONATED: Permission[] = ['slack.send_live', 'roles.manage', 'ai.use', 'ai.log'];
+export function impersonatedAccess(access: Access): Access {
+	const keep = (list: Permission[]) => {
+		const rest = list.filter((p) => !NOT_IMPERSONATED.includes(p));
+		// steckte in „echt versenden“
+		if (list.includes('slack.send_live') && !rest.includes('slack.send_test'))
+			rest.push('slack.send_test');
+		return rest;
+	};
+	return {
+		...access,
+		globalAdmin: false,
+		global: keep(access.global),
+		byEvent: Object.fromEntries(Object.entries(access.byEvent).map(([id, l]) => [id, keep(l)]))
+	};
+}

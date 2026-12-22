@@ -77,6 +77,19 @@ Alle, auch ohne Rolle:
 **Global Admins** werden beim Betrieb festgelegt und haben immer alle Rechte; das lässt sich in der
 App nicht entziehen.
 
+### Als andere Person anmelden {#als-andere-person}
+
+Global Admins können in der Leiste einer [Person](personen) **„Als diese Person anmelden“** wählen, etwa um
+ein Problem nachzustellen. Oben steht dann durchgehend, als wer sie angemeldet sind, mit **„Beenden“**.
+
+- Es gelten nur die Rechte der anderen Person.
+- Gesperrt sind echter Slack-Versand, Rollen, KI-Zugang, Freigaben und das Kalender-Abo der Person. Fahrten
+  lassen sich nicht abhaken, solange das echte Slack-Nachrichten auslöst.
+- Der Verlauf nennt beide: „Alma Ahorn als Bruno Birke“.
+- Andere Global Admins lassen sich nicht auswählen, und die Person muss sich schon einmal angemeldet haben.
+
+Wer nur sehen will, was jemand im Plan hat, nimmt besser „„Mein Plan“ ansehen“.
+
 ## Startrollen
 
 Beim ersten Start legt TMK-Bot drei Rollen an, die du danach frei ändern kannst:

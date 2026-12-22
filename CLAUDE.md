@@ -83,6 +83,9 @@ normalise with `isoDate()` from `src/lib/api/schedule.ts`.
 **Login:** OIDC only (GUARD), via `@m1212e/sveltekit-oidc` (`src/api/services/auth.ts`; the session is the
 provider's tokens in cookies, checked per request; concurrent refreshes are shared in `sharedRefresh.ts`).
 Environment variables are declared in `src/env.ts` and imported from `$app/env/private`.
+Global Admins can sign in as another person (`services/impersonation.ts`, token exchange at Logto): `locals.email`
+and `access` are then the other person's, minus `NOT_IMPERSONATED`; use `ctx.by` (names both) for who changed
+something and `ctx.impersonated` to refuse what only the person may do.
 `hooks.server.ts` loads `locals.access` (`services/access.ts`): `globalAdmin` (email in
 `ADMIN_EMAILS`) plus role permissions per event. Catalog, `can()` and implications
 (`.edit` ⇒ `.read`, `send_live` ⇒ `send_test`) live in `src/lib/permissions.ts`. Roles are

@@ -102,6 +102,24 @@ try {
 		await page.getByRole('heading', { name: 'Mein Plan' }).waitFor();
 	}
 
+	// ---- Als andere Person anmelden und wieder beenden (Alma war oben schon angemeldet) ----
+	{
+		const boss = await signIn(ADMIN);
+		await boss.goto(`${BASE}/personen?event=${demo}`);
+		await boss.locator('main tbody tr', { hasText: 'Alma Ahorn' }).click();
+		await boss.getByRole('button', { name: 'Als diese Person anmelden' }).click();
+		await boss.locator('dialog.modal[open]').getByRole('button', { name: 'Anmelden' }).click();
+		await boss.getByText('Du bist als').waitFor();
+		await boss.getByText('Für Alma Ahorn').waitFor();
+		check(
+			'Als andere Person: nur „Mein Plan“ in der Navigation',
+			(await boss.getByRole('link', { name: 'Personen' }).count()) === 0
+		);
+		await boss.getByRole('button', { name: 'Beenden' }).click();
+		await boss.getByRole('link', { name: 'Personen' }).waitFor();
+		check('Als andere Person: beendet', (await boss.getByText('Du bist als').count()) === 0);
+	}
+
 	// ---- Rundgang: Angebot beim ersten Öffnen, danach nicht mehr ----
 	{
 		await page.goto(`${BASE}/gruppen?event=${demo}`);

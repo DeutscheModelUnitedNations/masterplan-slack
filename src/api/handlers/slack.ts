@@ -218,7 +218,7 @@ schemaBuilder.mutationFields((t) => ({
 		resolve: async (_root, { eventId, channel, slackIds, groupId }, ctx) => {
 			const w = await importWorkspace(ctx.access, eventId);
 			if (groupId != null) requirePermission(ctx.access, 'groups.edit', eventId);
-			return importFromSlack(eventId, w, channel, slackIds, groupId ?? null, ctx.email);
+			return importFromSlack(eventId, w, channel, slackIds, groupId ?? null, ctx.by);
 		}
 	}),
 	// Slack-Konto einer Person bestätigen (von Hand gewählt) oder lösen (slackId leer).

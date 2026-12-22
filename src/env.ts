@@ -13,6 +13,10 @@ export const variables = defineEnvVars({
 	AUTH_OIDC_ID: optional,
 	AUTH_OIDC_SECRET: optional,
 	AUTH_OIDC_RESOURCE: optional,
+	// Zugang zur Management-API von Logto, nur für „Als diese Person anmelden“
+	AUTH_OIDC_M2M_ID: optional,
+	AUTH_OIDC_M2M_SECRET: optional,
+	AUTH_OIDC_M2M_RESOURCE: optional,
 
 	MCP_RESOURCE: optional,
 

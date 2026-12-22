@@ -9,6 +9,7 @@
 	import AppSidebar from '#lib/components/AppSidebar.svelte';
 	import EventManager from '#lib/components/EventManager.svelte';
 	import GroupsManager from '#lib/components/GroupsManager.svelte';
+	import ImpersonationBar from '#lib/components/ImpersonationBar.svelte';
 	import ImportExport from '#lib/components/ImportExport.svelte';
 	import Lagebild from '#lib/components/Lagebild.svelte';
 	import LocationsManager from '#lib/components/LocationsManager.svelte';
@@ -227,6 +228,7 @@
 	}}
 />
 
+{#if data.impersonated}<ImpersonationBar email={data.email} />{/if}
 <div class="drawer lg:drawer-open">
 	<input id="app-drawer" type="checkbox" class="drawer-toggle" bind:checked={navOpen} />
 
@@ -292,6 +294,7 @@
 					canEditGroups={allowed('groups.edit')}
 					canSlack={allowed('slack.send_test')}
 					canSeePlan={allowed('people.plan')}
+					canImpersonate={data.canImpersonate}
 					workspace={workspaceOf(events.find((e) => e.id === selectedEventId)?.project ?? 'dmun')}
 					reload={() => (loadPeople(), loadGroups())}
 				/>

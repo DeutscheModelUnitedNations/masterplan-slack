@@ -16,7 +16,7 @@ schemaBuilder.queryFields((t) => ({
 	aiConnections: t.field({
 		type: 'JSON',
 		resolve: async (_root, _args, ctx) => {
-			if (!ctx.email) return [];
+			if (!ctx.email || ctx.impersonated) return [];
 			return db
 				.select({
 					id: mcpConnections.id,
@@ -71,6 +71,7 @@ schemaBuilder.mutationFields((t) => ({
 		type: 'Boolean',
 		args: { id: t.arg.int({ required: true }), blocked: t.arg.boolean({ required: true }) },
 		resolve: async (_root, { id, blocked }, ctx) => {
+			if (ctx.impersonated) error(403, 'Den KI-Zugang regelt nur die Person selbst.');
 			const found = await db
 				.update(mcpConnections)
 				.set({ blocked })

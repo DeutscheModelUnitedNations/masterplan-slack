@@ -165,7 +165,7 @@ Unabhängig vom Rest, aber heikel.
 - [x] **GUARD (Logto) statt Google**, mit `@m1212e/sveltekit-oidc` wie DELEGATOR und CHASE; löst
       Auth.js in `services/auth.ts` ab. E-Mails sind laut Entscheidung 3 gleich.
       Google direkt fällt damit in der App weg, sofern es nicht als zweiter Weg bleiben soll.
-- [ ] **Impersonation für Global Admins** wie im DELEGATOR: Token-Tausch über Logto, sichtbarer Hinweis
+- [x] **Impersonation für Global Admins** wie im DELEGATOR: Token-Tausch über Logto, sichtbarer Hinweis
       mit „Beenden“, Prüfung bei jeder Anfrage, keine zweite gleichzeitig; es gelten nur die Rechte der
       anderen Person. Andere Global Admins lassen sich nicht auswählen (auf dem Server geprüft). Beginn und Ende im Log, der Verlauf nennt auch die echte Person. Braucht
       Zugangsdaten für die Logto-Management-API und geht nur für Personen mit GUARD-Konto. Vorschlag,

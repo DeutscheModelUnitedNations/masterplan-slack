@@ -196,12 +196,7 @@ schemaBuilder.mutationFields((t) => {
 					(people ?? []).map((p) => p.id),
 					eventId
 				);
-				return createItemOnDays(
-					await Promise.all(days.map(getDay)),
-					input,
-					people ?? [],
-					ctx.email
-				);
+				return createItemOnDays(await Promise.all(days.map(getDay)), input, people ?? [], ctx.by);
 			}
 		}),
 		// dayId: Punkt auf einen anderen Tag derselben Veranstaltung verschieben.
@@ -230,7 +225,7 @@ schemaBuilder.mutationFields((t) => {
 					eventId
 				);
 				return updateItem(id, dayId, input, {
-					by: ctx.email,
+					by: ctx.by,
 					persons: people,
 					base: parseBase(base)
 				});
@@ -243,7 +238,7 @@ schemaBuilder.mutationFields((t) => {
 			args: { id: t.arg.int({ required: true }), all: t.arg.boolean() },
 			resolve: async (_root, { id, all }, ctx) => {
 				await requireOn(ctx.access, 'schedule.edit', 'item', id);
-				await deleteItem(id, all ?? false, ctx.email);
+				await deleteItem(id, all ?? false, ctx.by);
 				return true;
 			}
 		}),
@@ -259,7 +254,7 @@ schemaBuilder.mutationFields((t) => {
 				await requireOn(ctx.access, 'schedule.edit', 'item', itemId);
 				if (parts.some((p) => !p.personIds.length))
 					error(400, 'Jedes Fahrzeug braucht mindestens eine Person.');
-				return splitTrip(itemId, parts, ctx.email);
+				return splitTrip(itemId, parts, ctx.by);
 			}
 		}),
 		// Änderung einer Teilfahrt für die anderen übernehmen (fields: route, title, time, more)
@@ -278,7 +273,7 @@ schemaBuilder.mutationFields((t) => {
 					Math.abs(shift) > 1440
 				)
 					throw new Error('Ungültige Übernahme.');
-				await syncSplit(itemId, fields as SplitField[], shift, ctx.email);
+				await syncSplit(itemId, fields as SplitField[], shift, ctx.by);
 				return true;
 			}
 		}),
@@ -296,7 +291,7 @@ schemaBuilder.mutationFields((t) => {
 				const eventId = await requireOn(ctx.access, 'schedule.edit', 'item', itemId);
 				await requireSameEvent('person', personId, eventId);
 				await setAssignment(itemId, personId, assigned, { driver });
-				await touchItem(itemId, ctx.email);
+				await touchItem(itemId, ctx.by);
 				return true;
 			}
 		})

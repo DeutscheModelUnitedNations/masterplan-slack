@@ -29,8 +29,12 @@ async function namesOf(editionId: number) {
 		.select({ name: schema.people.name, email: schema.people.email })
 		.from(schema.people)
 		.where(eq(schema.people.editionId, editionId));
-	return (email: string | null) =>
-		email ? (rows.find((r) => r.email === email)?.name ?? email) : null;
+	// „x@… als y@…“: als andere Person angemeldet (context.ts, `by`)
+	return (by: string | null) =>
+		by
+			?.split(' als ')
+			.map((email) => rows.find((r) => r.email === email)?.name ?? email)
+			.join(' als ') ?? null;
 }
 
 schemaBuilder.queryFields((t) => ({
@@ -72,7 +76,7 @@ schemaBuilder.mutationFields((t) => ({
 				.where(eq(schema.history.id, id));
 			if (entry?.kind !== 'item') error(400, 'Zu dieser Änderung ist kein Stand gespeichert.');
 			await requireOn(ctx.access, 'schedule.edit', 'item', entry.entityId);
-			return revertItem(id, ctx.email);
+			return revertItem(id, ctx.by);
 		}
 	}),
 	restoreFromTrash: t.field({
@@ -89,7 +93,7 @@ schemaBuilder.mutationFields((t) => ({
 				error(403, 'Keine Berechtigung.');
 			if (!can(ctx.access, TRASH_PERMISSION[row.kind], row.eventId ?? eventId))
 				error(403, 'Keine Berechtigung.');
-			await restore(id, ctx.email);
+			await restore(id, ctx.by);
 			return true;
 		}
 	})

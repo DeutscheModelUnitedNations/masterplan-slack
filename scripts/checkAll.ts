@@ -99,6 +99,8 @@ if (!quick) {
 						AUTH_OIDC_ISSUER: mock.issuer,
 						AUTH_OIDC_ID: 'tmk-check',
 						AUTH_OIDC_SECRET: 'check',
+						AUTH_OIDC_M2M_ID: 'm2m',
+						AUTH_OIDC_M2M_SECRET: 'check',
 						MCP_RESOURCE: `${env.BASE_URL}/mcp`,
 						SLACK_API_URL: `${slack.url}/api/`,
 						...Object.fromEntries(
@@ -128,7 +130,7 @@ if (!quick) {
 					await Promise.all(
 						[
 							['abilities', 'ui'],
-							['login', 'mcp', 'flows', 'a11y']
+							['login', 'impersonation', 'mcp', 'flows', 'a11y']
 						].map(async (row) => {
 							for (const s of row) await run(s, bunScript(`check-${s}.ts`), env);
 						})

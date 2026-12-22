@@ -1,8 +1,15 @@
-import { redirect } from '@sveltejs/kit';
+import { error, redirect, type RequestEvent } from '@sveltejs/kit';
 import { building } from '$app/env';
 import { sequence, type Handle, type ServerInit } from '@sveltejs/kit/hooks';
-import { authHandle, sessionEmail } from '#api/services/auth.ts';
-import { loadAccess } from '#api/services/access.ts';
+import { impersonatedAccess } from '#lib/permissions.ts';
+import { emailOfAccount } from '#api/services/accounts.ts';
+import {
+	authHandle,
+	endImpersonation,
+	impersonatedAccount,
+	sessionEmail
+} from '#api/services/auth.ts';
+import { globalAdminEmails, loadAccess } from '#api/services/access.ts';
 import { alertTick } from '#api/services/shuttleAlerts.ts';
 import { closeStreams, isClosing } from '#api/services/live.ts';
 import { startShuttleBot } from '#api/services/shuttleBot.ts';
@@ -53,6 +60,18 @@ const isOpen = (pathname: string) =>
 const session: Handle = (input) =>
 	isOpen(input.event.url.pathname) ? input.resolve(input.event) : authHandle(input);
 
+// Als andere Person angemeldet? Bei jeder Anfrage neu: Sonst bliebe es dabei, wenn jemand kein*e Global
+// Admin mehr ist oder die andere Person es inzwischen ist.
+async function impersonated(event: RequestEvent, real: string | null): Promise<string | null> {
+	const sub = impersonatedAccount(event);
+	if (!sub || !real) return null;
+	const admins = globalAdminEmails();
+	const target = await emailOfAccount(sub);
+	if (target && admins.includes(real) && !admins.includes(target)) return target;
+	await endImpersonation(event);
+	return null;
+}
+
 // Alles andere verlangt eine Sitzung. Danach die Rechte einmal pro Request laden.
 const app: Handle = async ({ event, resolve }) => {
 	const { pathname, search } = event.url;
@@ -65,8 +84,14 @@ const app: Handle = async ({ event, resolve }) => {
 		redirect(303, `/login?returnTo=${encodeURIComponent(pathname + search)}`);
 	}
 
-	event.locals.email = email;
-	event.locals.access = await loadAccess(email);
+	const target = await impersonated(event, email);
+	// Freigaben gelten der Person selbst, nicht wem sie gerade zusieht
+	if (target && pathname.startsWith('/freigabe/'))
+		error(403, 'Freigeben kann nur die Person selbst.');
+	event.locals.email = target ?? email;
+	if (target) event.locals.impersonator = email!;
+	const access = await loadAccess(event.locals.email);
+	event.locals.access = target ? impersonatedAccess(access) : access;
 	const response = await resolve(event);
 	// Keine Seite in fremden Rahmen: sonst ließe sich z.B. „Freigeben“ auf /freigabe unterschieben.
 	response.headers.set('x-frame-options', 'DENY');

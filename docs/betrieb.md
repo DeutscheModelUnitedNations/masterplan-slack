@@ -66,24 +66,31 @@ httpOnly-Cookies; sie endet nach 7 Tagen ohne Nutzung oder wenn der Anbieter sie
 Ohne `AUTH_OIDC_RESOURCE` gibt Logto Access-Tokens aus, zu denen die App bei jeder Anfrage dort nachfragt.
 Mit einer in GUARD angelegten API-Resource prüft sie die Tokens selbst, das ist schneller.
 
+**Als andere Person anmelden** (nur Global Admins, wie im DELEGATOR) braucht in GUARD zusätzlich eine
+Machine-to-Machine-App mit Zugriff auf die Management-API, deren ID und Secret in `AUTH_OIDC_M2M_ID` und
+`AUTH_OIDC_M2M_SECRET` kommen, und `AUTH_OIDC_RESOURCE`; außerdem muss die App dort den Token-Tausch
+(Token Exchange) dürfen. Fehlen die Zugangsdaten, erscheint der Knopf nicht. Beginn und Ende stehen im
+Log des Containers. Es klappt nur für Personen, die sich schon einmal in TMK-Bot angemeldet haben.
+
 Global Admins stehen in `ADMIN_EMAILS`; alle anderen Rechte vergeben Rollen in der App (siehe
 [Handbuch: Rollen](handbuch/rollen.md)).
 
 ## Konfiguration (Umgebungsvariablen)
 
-| Variable                                                 | Zweck                                                                                                                            |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `SLACK_TOKEN_MUNBW` / `_MUNSH` / `_DMUN`                 | Slack-Bot-Token je Workspace                                                                                                     |
-| `SLACK_SIGNING_SECRET_MUNBW` / `_MUNSH` / `_DMUN`        | Signing Secret je Workspace, für die Buttons in den Nachrichten zu Fahrten                                                       |
-| `TEST_CHANNEL_MUNBW` / `_MUNSH` / `_DMUN`                | Channel-ID für Testversand je Workspace                                                                                          |
-| `AUTH_OIDC_ISSUER` / `AUTH_OIDC_ID` / `AUTH_OIDC_SECRET` | Login-Anbieter (GUARD), siehe oben                                                                                               |
-| `AUTH_OIDC_RESOURCE`                                     | Optional: API-Resource in GUARD                                                                                                  |
-| `MCP_RESOURCE`                                           | Schaltet den MCP-Server für KI-Assistenten ein: `https://<app>/mcp`, dieselbe Adresse wie die API-Resource in GUARD (leer = aus) |
-| `ORIGIN`                                                 | Öffentliche Adresse der App (hinter einem Proxy wichtig)                                                                         |
-| `ADMIN_EMAILS`                                           | Kommagetrennte Liste der Global Admins (haben immer alle Berechtigungen)                                                         |
-| `DATABASE_URL`                                           | PostgreSQL-Verbindung (`postgres://user:pass@host:port/db`); in `docker-compose.yaml` aus `POSTGRES_PASSWORD` gebaut             |
-| `GOOGLEAUTH_EMAIL` / `GOOGLEAUTH_SECRET`                 | Optional: Service-Account für den Sheets-Import                                                                                  |
-| `TZ`                                                     | Zeitzone des Containers (`Europe/Berlin`)                                                                                        |
+| Variable                                                 | Zweck                                                                                                                                   |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `SLACK_TOKEN_MUNBW` / `_MUNSH` / `_DMUN`                 | Slack-Bot-Token je Workspace                                                                                                            |
+| `SLACK_SIGNING_SECRET_MUNBW` / `_MUNSH` / `_DMUN`        | Signing Secret je Workspace, für die Buttons in den Nachrichten zu Fahrten                                                              |
+| `TEST_CHANNEL_MUNBW` / `_MUNSH` / `_DMUN`                | Channel-ID für Testversand je Workspace                                                                                                 |
+| `AUTH_OIDC_ISSUER` / `AUTH_OIDC_ID` / `AUTH_OIDC_SECRET` | Login-Anbieter (GUARD), siehe oben                                                                                                      |
+| `AUTH_OIDC_RESOURCE`                                     | Optional: API-Resource in GUARD                                                                                                         |
+| `AUTH_OIDC_M2M_ID` / `_SECRET` / `_RESOURCE`             | Optional: Management-API von GUARD, für „Als diese Person anmelden“; `_RESOURCE` nur, wenn ihre Kennung nicht `https://<guard>/api` ist |
+| `MCP_RESOURCE`                                           | Schaltet den MCP-Server für KI-Assistenten ein: `https://<app>/mcp`, dieselbe Adresse wie die API-Resource in GUARD (leer = aus)        |
+| `ORIGIN`                                                 | Öffentliche Adresse der App (hinter einem Proxy wichtig)                                                                                |
+| `ADMIN_EMAILS`                                           | Kommagetrennte Liste der Global Admins (haben immer alle Berechtigungen)                                                                |
+| `DATABASE_URL`                                           | PostgreSQL-Verbindung (`postgres://user:pass@host:port/db`); in `docker-compose.yaml` aus `POSTGRES_PASSWORD` gebaut                    |
+| `GOOGLEAUTH_EMAIL` / `GOOGLEAUTH_SECRET`                 | Optional: Service-Account für den Sheets-Import                                                                                         |
+| `TZ`                                                     | Zeitzone des Containers (`Europe/Berlin`)                                                                                               |
 
 ## Slack-API-Token erstellen
 
