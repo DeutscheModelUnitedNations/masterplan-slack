@@ -174,7 +174,7 @@
 					: undefined}
 		>
 			{#if s.addedIds.includes(id)}<i
-					class="fa-solid fa-plus mr-0.5 text-xs"
+					class="ph-bold ph-plus mr-0.5 text-xs"
 					aria-label="nachträglich hinzugefügt"
 				></i>{/if}{nameOf.get(id) ?? `#${id}`}{#if missed}<span class="sr-only">
 					(nicht mitgefahren)
@@ -208,7 +208,7 @@
 				<div class="flex min-w-0 flex-col gap-1">
 					<h3 class="flex flex-wrap items-baseline gap-x-2 text-lg leading-6 font-bold">
 						{path(d.first.fromLocationId)}
-						<i class="fa-solid fa-arrow-right-long text-primary text-sm" aria-label="nach"></i>
+						<i class="ph-bold ph-arrow-right text-sm" aria-label="nach"></i>
 						{path(d.first.locationId)}
 						{#if d.list.length > 1}<span class="text-base-content/75 ml-auto text-sm font-normal">
 								{d.n}
@@ -234,15 +234,16 @@
 										? 'bg-success'
 										: s.departedAt
 											? 'bg-warning'
-											: 'bg-primary/35'}"
+											: 'bg-base-content/30'}"
 									aria-hidden="true"
 								></span>
 								<span class="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
 									<span class="flex flex-wrap gap-x-3">
 										<span class="font-semibold">{s.title || 'Shuttle'}</span>
 										{#if s.vehicle}<span class="text-base-content/75">
-												<i class="fa-solid fa-van-shuttle mr-1" aria-hidden="true"
-												></i>{vehicleLabel(s.vehicle)}
+												<i class="ph-duotone ph-van mr-1" aria-hidden="true"></i>{vehicleLabel(
+													s.vehicle
+												)}
 											</span>{/if}
 										{#if s.arrivedAt}<span class="text-success-content/80 dark:text-success">
 												angekommen {clock(s.arrivedAt)}
@@ -251,13 +252,11 @@
 												unterwegs seit {clock(s.departedAt)}
 											</span>{/if}
 										{#if late.has(s.id)}<span class="text-caution font-semibold">
-												<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> nicht abgehakt
+												<i class="ph-fill ph-warning" aria-hidden="true"></i> nicht abgehakt
 											</span>{/if}
 									</span>
 									<span class="text-base-content/75 {open ? '' : 'line-clamp-2'}">
-										{#if drivers.length}<i
-												class="fa-solid fa-steering-wheel mr-1"
-												aria-label="Fährt"
+										{#if drivers.length}<i class="ph-fill ph-steering-wheel mr-1" aria-label="Fährt"
 											></i><strong class="text-base-content">
 												{@render who(s, drivers)}
 											</strong>{riders.length ? ', ' : ''}{/if}{@render who(s, riders)}
@@ -267,7 +266,7 @@
 									{s.personIds.length}
 								</span>
 								<i
-									class="fa-solid fa-chevron-{open ? 'up' : 'down'} mt-1 text-xs opacity-60"
+									class="ph-bold ph-caret-{open ? 'up' : 'down'} mt-1 text-xs opacity-60"
 									aria-hidden="true"
 								></i>
 								<span class="sr-only">Details {open ? 'ausblenden' : 'anzeigen'}</span>
@@ -280,7 +279,7 @@
 									aria-label="{s.title || 'Fahrt'} um {s.time ?? '–'} bearbeiten"
 									onclick={() => onEditItem(s)}
 								>
-									<i class="fa-solid fa-pen" aria-hidden="true"></i>
+									<i class="ph-duotone ph-pencil-simple" aria-hidden="true"></i>
 								</button>
 							{/if}
 						</div>
@@ -398,21 +397,21 @@
 										: 'geplant'}
 						>
 							<span class="text-base-content/75 tabular-nums">
-								{#if l.driver}<i class="fa-solid fa-steering-wheel" title="fährt" aria-label="fährt"
+								{#if l.driver}<i class="ph-fill ph-steering-wheel" title="fährt" aria-label="fährt"
 									></i>{/if}
 								{#if l.added}<i
-										class="fa-solid fa-plus"
+										class="ph-bold ph-plus"
 										title="nachträglich hinzugefügt"
 										aria-label="nachträglich hinzugefügt"
 									></i>{/if}
 								{l.s.time ?? '?'}
-								<i class="fa-solid fa-arrow-right-long text-primary" aria-label="nach"></i>
+								<i class="ph-bold ph-arrow-right" aria-label="nach"></i>
 							</span>
 							<span>
 								{path(l.s.locationId)}{#if l.missed}<span class="sr-only">
 										(nicht mitgefahren)
 									</span>{:else if l.s.arrivedAt}<i
-										class="fa-solid fa-check ml-1 text-xs"
+										class="ph-bold ph-check ml-1 text-xs"
 										aria-label="angekommen"
 									></i>{/if}
 							</span>

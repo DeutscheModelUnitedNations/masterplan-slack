@@ -224,7 +224,7 @@
 						Aus einer Excel-Datei oder einem Google Sheet: ein Blatt pro Tag, danach eine Spalte pro
 						Person. Vor dem Speichern siehst du eine Vorschau.
 					</p>
-					<button class="btn btn-primary btn-sm" onclick={openModal}>Import starten</button>
+					<button class="btn btn-outline btn-sm" onclick={openModal}>Import starten</button>
 				</div>
 			{/if}
 			{#if canExport}
@@ -259,7 +259,7 @@
 
 			{#if summary}
 				<div class="alert alert-success">
-					<i class="fa-solid fa-circle-check"></i>
+					<i class="ph-fill ph-check-circle"></i>
 					<div>
 						<div class="font-semibold">Import abgeschlossen</div>
 						<div class="text-sm">
@@ -316,7 +316,7 @@
 					disabled={reading || (!file?.length && !link.trim())}
 				>
 					{#if reading}<span class="loading loading-spinner loading-xs"></span>{:else}<i
-							class="fa-solid fa-table"
+							class="ph-duotone ph-table"
 						></i>{/if}
 					Einlesen
 				</button>
@@ -363,8 +363,7 @@
 											class="btn btn-ghost btn-xs ml-auto"
 											onclick={() => (config.open = !config.open)}
 										>
-											Spalten <i
-												class="fa-solid {config.open ? 'fa-chevron-up' : 'fa-chevron-down'}"
+											Spalten <i class="ph-bold {config.open ? 'ph-caret-up' : 'ph-caret-down'}"
 											></i>
 										</button>
 									{:else if config.role === 'groups'}
@@ -523,7 +522,7 @@
 				</p>
 			{:else if target?.written}
 				<div role="status" class="alert alert-success text-sm">
-					<i class="fa-solid fa-circle-check"></i> „{target.name}“ enthält jetzt den Stand von {eventName}.
+					<i class="ph-fill ph-check-circle"></i> „{target.name}“ enthält jetzt den Stand von {eventName}.
 				</div>
 			{:else}
 				<p class="text-base-content/60 text-sm">

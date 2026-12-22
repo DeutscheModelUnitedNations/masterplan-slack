@@ -15,7 +15,6 @@
 	class="mx-auto flex min-h-screen max-w-3xl flex-col items-center justify-center gap-8 px-6 py-12"
 >
 	<div class="flex flex-col items-center gap-2 text-center">
-		<span aria-hidden="true" class="bg-accent h-2 w-16 rounded-full"></span>
 		<p class="text-primary text-7xl font-bold">{page.status}</p>
 		<h1 class="text-2xl font-bold">
 			{notFound ? 'Diese Seite steht in keinem Plan' : 'Da ist etwas schiefgelaufen'}

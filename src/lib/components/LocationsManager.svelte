@@ -171,12 +171,12 @@
 			target="_blank"
 			rel="noopener"
 		>
-			<i class="fa-solid fa-print" aria-hidden="true"></i> Raumpläne drucken
+			<i class="ph-duotone ph-printer" aria-hidden="true"></i> Raumpläne drucken
 		</a>{/if}
 	{#if canEdit && eventId}<TrashMenu kind="location" {eventId} onRestored={reload} />{/if}
 	{#if canEdit}
 		<button class="btn btn-primary btn-sm" onclick={() => open(null)} disabled={!eventId}>
-			<i class="fa-solid fa-plus" aria-hidden="true"></i> Ort
+			<i class="ph-bold ph-plus" aria-hidden="true"></i> Ort
 		</button>
 	{/if}
 </PageHead>
@@ -192,7 +192,7 @@
 {:else}
 	<div class="flex flex-col gap-4">
 		<label class="input input-sm w-72 max-w-full">
-			<i class="fa-solid fa-magnifying-glass opacity-50" aria-hidden="true"></i>
+			<i class="ph-bold ph-magnifying-glass opacity-50" aria-hidden="true"></i>
 			<input type="search" placeholder="Ort suchen" aria-label="Ort suchen" bind:value={query} />
 		</label>
 		<div class="@container">
@@ -378,7 +378,7 @@
 					target="_blank"
 					rel="noopener"
 				>
-					<i class="fa-solid fa-print" aria-hidden="true"></i> Raumplan drucken
+					<i class="ph-duotone ph-printer" aria-hidden="true"></i> Raumplan drucken
 				</a>{/if}
 			{#if form.loc}<History kind="location" id={form.loc.id} />{/if}
 			{#snippet footer()}

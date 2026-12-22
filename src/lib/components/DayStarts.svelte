@@ -172,7 +172,7 @@
 				</select>
 			{/if}
 			<button class="btn btn-primary btn-sm" onclick={() => open([])}>
-				<i class="fa-solid fa-location-dot" aria-hidden="true"></i> Startort festlegen
+				<i class="ph-duotone ph-map-pin" aria-hidden="true"></i> Startort festlegen
 			</button>
 		</div>
 	{/if}

@@ -138,8 +138,7 @@
 					{item.title}
 				</span>
 				<span class="text-lg font-bold">
-					<i class="fa-solid fa-van-shuttle text-primary mr-1" aria-hidden="true"
-					></i>{item.locationLabel}
+					<i class="ph-duotone ph-van mr-1" aria-hidden="true"></i>{item.locationLabel}
 				</span>
 				{#if item.vehicle}<span class="text-sm">{vehicleLabel(item.vehicle)}</span>{/if}
 				<span class="text-sm opacity-70">
@@ -162,7 +161,7 @@
 						aria-label="Fahrt bearbeiten"
 						title="Fahrt bearbeiten"
 					>
-						<i class="fa-solid fa-pen" aria-hidden="true"></i>
+						<i class="ph-duotone ph-pencil-simple" aria-hidden="true"></i>
 					</button>{/if}
 			</div>
 		</div>
@@ -170,30 +169,30 @@
 	{#if dest}
 		<div class="flex flex-wrap items-center gap-2 text-sm">
 			<span class="opacity-70">
-				<i class="fa-solid fa-location-dot mr-1" aria-hidden="true"></i>Ziel: {dest.address ??
+				<i class="ph-duotone ph-map-pin mr-1" aria-hidden="true"></i>Ziel: {dest.address ??
 					dest.name}
 			</span>
 			{#if apple}
 				<details class="dropdown">
 					<summary class="btn btn-outline btn-xs">
-						<i class="fa-solid fa-diamond-turn-right"></i> Route starten
+						<i class="ph-duotone ph-navigation-arrow"></i> Route starten
 					</summary>
 					<ul class="menu dropdown-content bg-base-100 rounded-box z-10 w-48 p-2 shadow">
 						<li>
 							<a href={route?.apple} target="_blank" rel="noopener">
-								<i class="fa-brands fa-apple"></i> Apple Karten
+								<i class="ph-fill ph-apple-logo"></i> Apple Karten
 							</a>
 						</li>
 						<li>
 							<a href={route?.google} target="_blank" rel="noopener">
-								<i class="fa-brands fa-google"></i> Google Maps
+								<i class="ph-fill ph-google-logo"></i> Google Maps
 							</a>
 						</li>
 					</ul>
 				</details>
 			{:else}
 				<a class="btn btn-outline btn-xs" href={route?.google} target="_blank" rel="noopener">
-					<i class="fa-solid fa-diamond-turn-right"></i> Route starten (Google Maps)
+					<i class="ph-duotone ph-navigation-arrow"></i> Route starten (Google Maps)
 				</a>
 			{/if}
 		</div>
@@ -211,19 +210,25 @@
 	{#if member}
 		<div class="flex flex-wrap gap-2">
 			{#if !item.departedAt}
-				<button class="btn btn-primary grow sm:grow-0" onclick={() => departed(true)}>
-					<i class="fa-solid fa-play"></i> Losgefahren
+				<button
+					class="btn {editor ? 'btn-outline' : 'btn-primary'} grow sm:grow-0"
+					onclick={() => departed(true)}
+				>
+					<i class="ph-fill ph-play"></i> Losgefahren
 				</button>
 			{:else if !item.arrivedAt}
-				<button class="btn btn-primary grow sm:grow-0" onclick={() => arrived(true)}>
-					<i class="fa-solid fa-flag-checkered"></i> Angekommen
+				<button
+					class="btn {editor ? 'btn-outline' : 'btn-primary'} grow sm:grow-0"
+					onclick={() => arrived(true)}
+				>
+					<i class="ph-duotone ph-flag-checkered"></i> Angekommen
 				</button>
 				<button class="btn btn-ghost btn-sm" onclick={() => departed(false)}>
-					<i class="fa-solid fa-rotate-left"></i> Losgefahren zurücknehmen
+					<i class="ph-bold ph-arrow-counter-clockwise"></i> Losgefahren zurücknehmen
 				</button>
 			{:else}
 				<button class="btn btn-ghost btn-sm" onclick={() => arrived(false)}>
-					<i class="fa-solid fa-rotate-left"></i> Ankunft zurücknehmen
+					<i class="ph-bold ph-arrow-counter-clockwise"></i> Ankunft zurücknehmen
 				</button>
 			{/if}
 		</div>
@@ -243,7 +248,7 @@
 								class:opacity-50={isMissed}
 							>
 								{#if item.driverIds.includes(id)}{@const no = noDriving.has(id)}<i
-										class="fa-solid fa-steering-wheel mr-1 {no ? 'text-error' : ''}"
+										class="ph-fill ph-steering-wheel mr-1 {no ? 'text-error' : ''}"
 										title={no ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'}
 										aria-label={no ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'}
 									></i>{/if}{nameOf.get(id) ?? `#${id}`}
@@ -273,7 +278,7 @@
 									onclick={() => passengerSet(id, false)}
 									aria-label="Aus dem Shuttle entfernen"
 								>
-									<i class="fa-solid fa-xmark"></i>
+									<i class="ph-bold ph-x"></i>
 								</button>
 							{/if}
 						</li>
@@ -298,7 +303,7 @@
 						disabled={!addName.trim()}
 						aria-label="Hinzufügen"
 					>
-						<i class="fa-solid fa-plus"></i>
+						<i class="ph-bold ph-plus"></i>
 					</button>
 				</div>
 			{/if}
@@ -329,7 +334,7 @@
 			aria-label="Testnachricht senden"
 		>
 			<span class="opacity-70">
-				<i class="fa-brands fa-slack" aria-hidden="true"></i> In den Test-Channel:
+				<i class="ph-fill ph-slack-logo" aria-hidden="true"></i> In den Test-Channel:
 			</span>
 			{#each TESTS as t (t.kind)}
 				{@const ok = canTest(item, t.kind)}
@@ -344,7 +349,7 @@
 				</button>
 			{/each}
 			{#if sentKind}<span class="text-success" role="status">
-					<i class="fa-solid fa-check" aria-hidden="true"></i> gesendet
+					<i class="ph-bold ph-check" aria-hidden="true"></i> gesendet
 				</span>{/if}
 		</div>
 	{/if}

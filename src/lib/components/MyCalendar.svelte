@@ -99,8 +99,8 @@
 					/>
 				</label>
 				<div class="flex flex-wrap gap-2">
-					<button class="btn btn-primary btn-sm" onclick={copy}>
-						<i class="fa-solid fa-copy" aria-hidden="true"></i> Link kopieren
+					<button class="btn btn-outline btn-sm" onclick={copy}>
+						<i class="ph-duotone ph-copy" aria-hidden="true"></i> Link kopieren
 					</button>
 					<a class="btn btn-outline btn-sm" href={url.replace(/^https?:/, 'webcal:')}>
 						In Kalender-App öffnen
@@ -123,7 +123,7 @@
 				<button class="btn btn-ghost btn-sm text-danger" onclick={remove}>Abo beenden</button>
 			</div>
 		{:else}
-			<button class="btn btn-primary btn-sm self-start" onclick={create}>Link erzeugen</button>
+			<button class="btn btn-outline btn-sm self-start" onclick={create}>Link erzeugen</button>
 		{/if}
 		<p class="text-base-content/70 text-sm">
 			Der Link gilt bis 30 Tage nach dem letzten Tag und endet, wenn sich deine E-Mail-Adresse

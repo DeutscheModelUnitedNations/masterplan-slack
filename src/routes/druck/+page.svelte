@@ -196,7 +196,7 @@
 			onclick={() => window.print()}
 			disabled={!sheets?.length}
 		>
-			<i class="fa-solid fa-print" aria-hidden="true"></i> Drucken
+			<i class="ph-duotone ph-printer" aria-hidden="true"></i> Drucken
 		</button>
 		{#if loaded && loaded.days.length > 1}
 			<fieldset class="flex w-full flex-wrap items-center gap-x-4 gap-y-2">

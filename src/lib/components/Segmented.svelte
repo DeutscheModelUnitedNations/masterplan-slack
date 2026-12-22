@@ -25,7 +25,7 @@
 			type="button"
 			class="min-h-8 shrink-0 cursor-pointer px-3 text-sm whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45 {value ===
 			o.id
-				? 'bg-primary text-primary-content font-bold'
+				? 'bg-base-100 ring-base-content/40 font-bold ring-1 ring-inset'
 				: 'hover:bg-base-300/60'}"
 			aria-pressed={value === o.id}
 			disabled={disabled || o.disabled}
@@ -35,7 +35,10 @@
 				onchange?.(o.id);
 			}}
 		>
-			{#if o.icon}<i class="fa-solid {o.icon} mr-1.5" aria-hidden="true"></i>{/if}{o.label}
+			{#if o.icon}<i
+					class="{value === o.id ? 'ph-fill' : 'ph-duotone'} {o.icon} mr-1.5"
+					aria-hidden="true"
+				></i>{/if}{o.label}
 		</button>
 	{/each}
 </div>

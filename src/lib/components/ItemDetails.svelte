@@ -98,7 +98,7 @@
 	{#if leads.length}
 		<section class="flex flex-col gap-1">
 			<h3 class="text-sm font-bold">
-				<i class="fa-solid fa-crown text-primary mr-1" aria-hidden="true"></i>Verantwortlich
+				<i class="ph-fill ph-crown mr-1" aria-hidden="true"></i>Verantwortlich
 			</h3>
 			<p>{leads.join(', ')}</p>
 		</section>
@@ -150,16 +150,16 @@
 				{#each names as p (p.id)}
 					<li class="truncate {p.presence === 'away' ? 'text-base-content/60' : ''}">
 						{#if p.driver}<i
-								class="fa-solid fa-steering-wheel mr-1 {p.noDriving ? 'text-error' : ''}"
+								class="ph-fill ph-steering-wheel mr-1 {p.noDriving ? 'text-error' : ''}"
 								title={p.noDriving ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'}
 								aria-label={p.noDriving ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'}
 							></i>{:else if p.lead}<i
-								class="fa-solid fa-crown mr-1"
+								class="ph-fill ph-crown mr-1"
 								title="Verantwortlich"
 								aria-label="Verantwortlich"
 
 							></i>{/if}{p.name}{#if p.presence === 'away'}{' '}(abwesend){:else if p.presence === 'partly'}<i
-								class="fa-solid fa-clock text-caution ml-1"
+								class="ph-duotone ph-clock text-caution ml-1"
 								title="Nur teilweise anwesend"
 								aria-label="Nur teilweise anwesend"
 							></i>{/if}

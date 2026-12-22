@@ -97,7 +97,7 @@
 			{p.name}{#if p.presence === 'away'}<span class="sr-only">
 					(abwesend)
 				</span>{:else if p.presence === 'partly'}<i
-					class="fa-solid fa-clock text-caution ml-0.5 text-xs"
+					class="ph-duotone ph-clock text-caution ml-0.5 text-xs"
 					title="{p.name} ist nur teilweise anwesend"
 					aria-label="nur teilweise anwesend"
 				></i>{/if}
@@ -162,19 +162,19 @@
 							: item.info
 								? 'border-base-content/35 border border-dashed'
 								: isShuttle(item)
-									? 'bg-primary'
-									: 'bg-primary/30'}"
+									? 'bg-base-content/50'
+									: 'bg-base-300'}"
 					></span>
 					<span class="leading-6 break-words">
 						{#if isShuttle(item)}<i
-								class="fa-solid fa-van-shuttle text-primary mr-1"
+								class="ph-duotone ph-van mr-1"
 								title="Shuttle"
 								aria-label="Shuttle"
 							></i>{/if}
 						{#if item.info}<span class="badge badge-ghost badge-sm mr-1">Hinweis</span>{/if}
 						<span class={item.info ? '' : 'font-medium'}>{item.title}</span>
 						{#if warnings}<i
-								class="fa-solid fa-triangle-exclamation text-caution ml-1"
+								class="ph-fill ph-warning text-caution ml-1"
 								title={warnings.join('\n')}
 								aria-label="Warnung: {warnings.join(' ')}"
 							></i>{/if}
@@ -193,7 +193,7 @@
 							</span>{/if}
 					{/if}
 					{#if item.responsible?.length}<span class="text-base-content/70 text-sm leading-5">
-							<i class="fa-solid fa-crown mr-1" aria-hidden="true"></i>Verantwortlich: {item.responsible.join(
+							<i class="ph-fill ph-crown mr-1" aria-hidden="true"></i>Verantwortlich: {item.responsible.join(
 								', '
 							)}
 						</span>{/if}
@@ -208,7 +208,7 @@
 						</span>
 						<span class="min-w-0 truncate">
 							{#if item.driverIds.length || item.responsibleIds.length}<i
-									class="fa-solid {item.driverIds.length ? 'fa-steering-wheel' : 'fa-crown'} mr-1"
+									class="ph-fill {item.driverIds.length ? 'ph-steering-wheel' : 'ph-crown'} mr-1"
 									title={item.driverIds.length
 										? `${item.driverIds.length} am Steuer`
 										: `${item.responsibleIds.length} verantwortlich`}

@@ -63,15 +63,15 @@ Neue UI-Komponenten immer mit dem Skill `frontend-design:frontend-design` bauen 
 
 Vor den großen UI-Paketen, weil es fast jede Komponente berührt.
 
-- [ ] **Phosphor statt Font Awesome**, wie in DELEGATOR und CHASE: `@phosphor-icons/web`, Standard
+- [x] **Phosphor statt Font Awesome**, wie in DELEGATOR und CHASE: `@phosphor-icons/web`, Standard
       `ph-duotone`, `ph-fill` für aktive Zustände. Rund 130 Stellen, rund 65 verschiedene Icons;
       Lenkrad, Van, Slack, Google und Apple gibt es. Die Font-Awesome-Links in `src/app.html` entfallen.
-- [ ] **Akzentfarben reduzieren.** Rund 107 Stellen mit primary/accent. Regel: je Ansicht höchstens
+- [x] **Akzentfarben reduzieren.** Rund 107 Stellen mit primary/accent. Regel: je Ansicht höchstens
       ein gefüllter Primärknopf, Akzent nur für „ausgewählt“; Icons, Überschriften und Balken neutral.
       Die Warn- und Statusfarben bleiben.
-- [ ] **Mobil:** alle Ansichten bei 390 px durchgehen, „Mein Plan“ zuerst und gründlich, die übrigen so,
+- [x] **Mobil:** alle Ansichten bei 390 px durchgehen, „Mein Plan“ zuerst und gründlich, die übrigen so,
       dass nichts abgeschnitten ist und Knöpfe treffbar sind. Am Ende von Paket 6 noch einmal prüfen.
-- [ ] Vorschlag: Screenshots erst am Ende des Pakets neu machen, einmal für alle.
+- [x] Vorschlag: Screenshots erst am Ende des Pakets neu machen, einmal für alle.
 
 ## Paket 3: Kalender im Ablaufplan
 

@@ -85,7 +85,7 @@
 		{#if selected.size || onlySelected}
 			<button
 				type="button"
-				class="link link-hover text-primary text-sm"
+				class="link text-sm"
 				aria-pressed={onlySelected}
 				onclick={() => (onlySelected = !onlySelected)}
 			>
@@ -104,13 +104,13 @@
 				{@const full = s.there.length > 0 && !s.missing}
 				<button
 					type="button"
-					class="btn btn-xs {full ? 'btn-primary' : 'btn-outline'}"
+					class="btn btn-xs {full ? 'btn-picked' : 'btn-outline'}"
 					aria-pressed={full}
 					disabled={!s.there.length}
 					onclick={() => onSet(full ? s.personIds : s.there, !full)}
 					title={setTitle(s)}
 				>
-					<i class="fa-solid {full ? 'fa-check' : 'fa-plus'}" aria-hidden="true"></i>{s.name}
+					<i class="ph-bold {full ? 'ph-check' : 'ph-plus'}" aria-hidden="true"></i>{s.name}
 				</button>
 			{/each}
 		</div>
@@ -124,7 +124,7 @@
 	{/if}
 
 	<label class="input input-sm w-full">
-		<i class="fa-solid fa-magnifying-glass opacity-50" aria-hidden="true"></i>
+		<i class="ph-bold ph-magnifying-glass opacity-50" aria-hidden="true"></i>
 		<input
 			type="search"
 			placeholder="Name suchen"
@@ -161,7 +161,7 @@
 					{#if a === 'away'}<span class="text-base-content/60 text-xs">abwesend</span>{/if}
 					{#if a === 'partly'}
 						<i
-							class="fa-solid fa-clock text-caution text-sm"
+							class="ph-duotone ph-clock text-caution text-sm"
 							title="Nur teilweise anwesend: {presencesLabel(p.presences)}"
 							aria-label="Nur teilweise anwesend: {presencesLabel(p.presences)}"
 						></i>

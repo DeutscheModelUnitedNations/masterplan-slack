@@ -347,7 +347,7 @@
 					aria-hidden="true"
 				></span>{/if}
 			{workspace}{status && !status.connected ? ' nicht verbunden' : ''}
-			<i class="fa-solid fa-chevron-down text-xs" aria-hidden="true"></i>
+			<i class="ph-bold ph-caret-down text-xs" aria-hidden="true"></i>
 		{/snippet}
 		{#if status?.connected}
 			<li class="text-base-content/70 px-3 py-1.5 text-sm">
@@ -369,8 +369,7 @@
 					aria-pressed={ws === workspace}
 					onclick={() => (workspaceOverride = ws)}
 				>
-					{ws}{#if ws === workspace}<i class="fa-solid fa-check ml-auto" aria-hidden="true"
-						></i>{/if}
+					{ws}{#if ws === workspace}<i class="ph-bold ph-check ml-auto" aria-hidden="true"></i>{/if}
 				</button>
 			</li>
 		{/each}
@@ -540,7 +539,7 @@
 										</span>{:else if entry.kind === 'new'}<span>Erster Versand</span>{/if}
 								</span>
 								<i
-									class="fa-solid fa-chevron-down text-xs opacity-60 max-sm:!hidden"
+									class="ph-bold ph-caret-down text-xs opacity-60 max-sm:!hidden"
 									aria-hidden="true"
 								></i>
 							</summary>
@@ -632,7 +631,7 @@
 				disabled={!sendCount || sending || building}
 			>
 				{#if sending}<span class="loading loading-spinner loading-sm"></span>{:else}<i
-						class="fa-solid fa-paper-plane"
+						class="ph-duotone ph-paper-plane-tilt"
 						aria-hidden="true"
 					></i>{/if}
 				{sendCount === 1 ? '1 Nachricht' : `${sendCount} Nachrichten`}

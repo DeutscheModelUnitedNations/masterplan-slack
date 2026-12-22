@@ -56,7 +56,7 @@
 
 <Menu label="Papierkorb" onopen={load}>
 	{#snippet trigger()}
-		<i class="fa-solid fa-trash-can-undo" aria-hidden="true"></i> Papierkorb
+		<i class="ph-duotone ph-trash" aria-hidden="true"></i> Papierkorb
 	{/snippet}
 	{#if !entries}
 		<li class="px-3 py-1.5"><span class="loading loading-spinner loading-xs"></span></li>

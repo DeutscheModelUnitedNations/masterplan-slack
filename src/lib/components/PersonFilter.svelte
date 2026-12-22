@@ -64,7 +64,7 @@
 
 <div class="relative min-w-40 flex-1 sm:max-w-72">
 	<label class="input input-sm w-full">
-		<i class="fa-solid fa-magnifying-glass opacity-50" aria-hidden="true"></i>
+		<i class="ph-bold ph-magnifying-glass opacity-50" aria-hidden="true"></i>
 		<input
 			bind:this={input}
 			bind:value={query}
@@ -136,7 +136,7 @@
 					onclick={() => remove(id)}
 					aria-label="{nameOf.get(id)} entfernen"
 				>
-					{nameOf.get(id)} <i class="fa-solid fa-xmark opacity-60" aria-hidden="true"></i>
+					{nameOf.get(id)} <i class="ph-bold ph-x opacity-60" aria-hidden="true"></i>
 				</button>
 			</li>
 		{/each}

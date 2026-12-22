@@ -135,7 +135,7 @@
 	{#if canEdit && eventId}<TrashMenu kind="group" {eventId} onRestored={reload} />{/if}
 	{#if canEdit}
 		<button class="btn btn-primary btn-sm" onclick={() => open(null)} disabled={!eventId}>
-			<i class="fa-solid fa-plus" aria-hidden="true"></i> Gruppe
+			<i class="ph-bold ph-plus" aria-hidden="true"></i> Gruppe
 		</button>
 	{/if}
 </PageHead>

@@ -116,7 +116,7 @@
 						onfocus={(e) => e.currentTarget.select()}
 					/>
 					<button class="btn btn-primary join-item" onclick={copy}>
-						<i class="fa-regular fa-copy" aria-hidden="true"></i> Kopieren
+						<i class="ph-duotone ph-copy" aria-hidden="true"></i> Kopieren
 					</button>
 				</div>
 			</div>
@@ -178,7 +178,7 @@
 	{#if event && (canUse || canLog)}
 		<section class="flex flex-col">
 			<div class="border-base-300 flex flex-wrap items-center justify-between gap-4 border-b pb-3">
-				<h2 class="text-primary text-xl leading-none font-light">
+				<h2 class="text-xl leading-none font-light">
 					Protokoll {editionLabel(event)}
 				</h2>
 				{#if canLog}

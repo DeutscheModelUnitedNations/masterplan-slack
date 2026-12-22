@@ -27,7 +27,7 @@
 			class="section-title hover:bg-base-200/60 flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden"
 		>
 			<i
-				class="fa-solid fa-chevron-right w-4 text-center text-xs transition-transform group-open/fold:rotate-90 motion-reduce:transition-none"
+				class="ph-bold ph-caret-right w-4 text-center text-xs transition-transform group-open/fold:rotate-90 motion-reduce:transition-none"
 				aria-hidden="true"
 			></i>
 			<h2 class="flex-1">{title}</h2>

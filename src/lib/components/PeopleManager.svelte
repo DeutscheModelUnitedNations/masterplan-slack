@@ -292,7 +292,7 @@
 			target="_blank"
 			rel="noopener"
 		>
-			<i class="fa-solid fa-print" aria-hidden="true"></i> Pläne drucken
+			<i class="ph-duotone ph-printer" aria-hidden="true"></i> Pläne drucken
 		</a>{/if}
 	{#if canEdit && eventId}<TrashMenu kind="person" {eventId} onRestored={reload} />{/if}
 	{#if canEdit}
@@ -300,10 +300,10 @@
 			Anwesenheit festlegen
 		</button>
 		{#if canSlack && eventId}<button class="btn btn-outline btn-sm" onclick={openSlackImport}>
-				<i class="fa-brands fa-slack" aria-hidden="true"></i> Aus Slack
+				<i class="ph-fill ph-slack-logo" aria-hidden="true"></i> Aus Slack
 			</button>{/if}
 		<button class="btn btn-primary btn-sm" onclick={() => open(null)} disabled={!eventId}>
-			<i class="fa-solid fa-plus" aria-hidden="true"></i> Person
+			<i class="ph-bold ph-plus" aria-hidden="true"></i> Person
 		</button>
 	{/if}
 </PageHead>
@@ -326,12 +326,12 @@
 				value={overview ? 'presence' : 'list'}
 				onchange={(v) => navigate({ ansicht: v === 'presence' ? 'anwesenheit' : null })}
 				options={[
-					{ id: 'list', label: 'Liste', icon: 'fa-list' },
-					{ id: 'presence', label: 'Anwesenheit', icon: 'fa-calendar-check' }
+					{ id: 'list', label: 'Liste', icon: 'ph-list-bullets' },
+					{ id: 'presence', label: 'Anwesenheit', icon: 'ph-calendar-check' }
 				]}
 			/>
 			<label class="input input-sm w-72 max-w-full">
-				<i class="fa-solid fa-magnifying-glass opacity-50" aria-hidden="true"></i>
+				<i class="ph-bold ph-magnifying-glass opacity-50" aria-hidden="true"></i>
 				<input
 					type="search"
 					placeholder="Name, E-Mail oder KI-Name"
@@ -376,7 +376,7 @@
 									></span>{/if}
 								<span class="truncate font-medium">
 									{p.name}{#if p.presences.length}<i
-											class="fa-solid fa-clock text-base-content/50 ml-1.5 text-xs"
+											class="ph-duotone ph-clock text-base-content/50 ml-1.5 text-xs"
 											title="Da: {presencesLabel(p.presences)}"
 											aria-label="Da: {presencesLabel(p.presences)}"
 										></i>{/if}
@@ -479,7 +479,7 @@
 						{#if saved}
 							<p class="flex flex-wrap items-baseline gap-x-3">
 								<span>
-									<i class="fa-brands fa-slack" aria-hidden="true"></i>
+									<i class="ph-fill ph-slack-logo" aria-hidden="true"></i>
 									{label ?? (slackUsers ? 'Konto nicht mehr im Workspace' : 'Lädt …')}
 								</span>
 								<button
@@ -540,7 +540,9 @@
 				{/if}
 				{#if mergeCandidates.length}
 					<details class="border-base-300 border-t pt-4">
-						<summary class="text-primary w-fit cursor-pointer text-sm">
+						<summary
+							class="text-base-content/75 hover:text-base-content w-fit cursor-pointer text-sm"
+						>
 							Doppelt angelegt? Zusammenführen
 						</summary>
 						<div class="mt-3 flex flex-col gap-2">
@@ -570,7 +572,7 @@
 					target="_blank"
 					rel="noopener"
 				>
-					<i class="fa-solid fa-print" aria-hidden="true"></i> Plan drucken
+					<i class="ph-duotone ph-printer" aria-hidden="true"></i> Plan drucken
 				</a>{/if}
 			{#if form?.person}<History kind="person" id={form.person.id} />{/if}
 

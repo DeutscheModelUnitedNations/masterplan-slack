@@ -168,7 +168,7 @@
 				siehst du die Liste und kannst Einzelne abwählen.
 			</p>
 			<label class="input input-sm w-full">
-				<i class="fa-solid fa-magnifying-glass opacity-50" aria-hidden="true"></i>
+				<i class="ph-bold ph-magnifying-glass opacity-50" aria-hidden="true"></i>
 				<input
 					type="search"
 					placeholder="Channel suchen"
@@ -200,7 +200,9 @@
 								onclick={() => choose(c)}
 							>
 								<i
-									class="fa-solid {c.private ? 'fa-lock' : 'fa-hashtag'} text-base-content/60 w-4"
+									class="ph-bold {c.private
+										? 'ph-lock-simple'
+										: 'ph-hash'} text-base-content/60 w-4"
 									aria-hidden="true"
 								></i>
 								<span class="min-w-0 flex-1 truncate font-medium">
@@ -225,14 +227,12 @@
 		<div class="flex items-center justify-between gap-2">
 			<p class="min-w-0 truncate font-bold">
 				<i
-					class="fa-solid {channel.private ? 'fa-lock' : 'fa-hashtag'} text-base-content/60"
+					class="ph-bold {channel.private ? 'ph-lock-simple' : 'ph-hash'} text-base-content/60"
 					aria-hidden="true"
 				></i>
 				{channel.name}
 			</p>
-			<button type="button" class="link link-hover text-primary shrink-0 text-sm" onclick={back}>
-				Anderer Channel
-			</button>
+			<button type="button" class="link shrink-0 text-sm" onclick={back}> Anderer Channel </button>
 		</div>
 
 		{#if failed}
@@ -272,11 +272,7 @@
 								</span>
 							</h3>
 							{#if s.status !== 'skipped' && list.length > 1}
-								<button
-									type="button"
-									class="link link-hover text-primary text-sm"
-									onclick={() => toggleAll(s.status)}
-								>
+								<button type="button" class="link text-sm" onclick={() => toggleAll(s.status)}>
 									{list.every((r) => selected.has(r.slackId)) ? 'Alle abwählen' : 'Alle wählen'}
 								</button>
 							{/if}

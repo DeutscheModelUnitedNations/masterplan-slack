@@ -585,7 +585,7 @@
 		{#if conflict && base && merge}
 			<div role="alert" class="bg-warning/15 flex flex-col gap-2 px-4 py-3 text-sm">
 				<p class="font-semibold">
-					<i class="fa-solid fa-triangle-exclamation text-caution" aria-hidden="true"></i>
+					<i class="ph-fill ph-warning text-caution" aria-hidden="true"></i>
 					Noch nicht gespeichert: {conflict.by ?? 'Jemand anderes'} hat diesen Punkt inzwischen geändert{conflict.at
 						? ` (${new Date(conflict.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr)`
 						: ''}.
@@ -604,7 +604,7 @@
 					<p>Das betrifft andere Angaben als deine. Wenn du speicherst, bleibt beides erhalten.</p>
 				{/if}
 				<div class="flex flex-wrap gap-2">
-					<button class="btn btn-primary btn-sm" onclick={keepMine} disabled={saving}>
+					<button class="btn btn-outline btn-sm" onclick={keepMine} disabled={saving}>
 						Meine Änderungen trotzdem speichern
 					</button>
 					<button class="btn btn-sm" onclick={takeTheirs} disabled={saving}>
@@ -620,7 +620,7 @@
 			options={[
 				{ id: 'termin', label: 'Termin' },
 				{ id: 'info', label: 'Hinweis' },
-				{ id: 'shuttle', label: 'Shuttle', icon: 'fa-van-shuttle' }
+				{ id: 'shuttle', label: 'Shuttle', icon: 'ph-van' }
 			]}
 			onchange={setKind}
 		/>
@@ -715,7 +715,11 @@
 			{/if}
 			{#if selectedCoords}
 				<details bind:open={mapOpen}>
-					<summary class="text-primary mt-1 w-fit cursor-pointer text-sm">Karte</summary>
+					<summary
+						class="text-base-content/75 hover:text-base-content mt-1 w-fit cursor-pointer text-sm"
+					>
+						Karte
+					</summary>
 					{#if mapOpen}
 						<div class="mt-2">
 							<LocationMap
@@ -783,7 +787,7 @@
 						<div class="col-span-3 flex gap-2">
 							<button
 								type="button"
-								class="btn btn-primary btn-sm"
+								class="btn btn-outline btn-sm"
 								onclick={addVehicle}
 								disabled={!newVehicle.name.trim()}
 							>
@@ -802,23 +806,23 @@
 				{#if vehicle}
 					{@const note = vehicleNoteOf(vehicle.id)}
 					{#if note.busy}<span class="text-caution text-sm" role="status">
-							<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+							<i class="ph-fill ph-warning" aria-hidden="true"></i>
 							{vehicle.name} ist zur gleichen Zeit verplant: {span(note.busy)} „{note.busy.title}“.
 						</span>{/if}
 					{#if note.out}<span class="text-caution text-sm" role="status">
-							<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+							<i class="ph-fill ph-warning" aria-hidden="true"></i>
 							{vehicle.name} ist {note.out === 'from'
 								? `erst ab ${momentLabel(vehicle.availableFrom!)}`
 								: `nur bis ${momentLabel(vehicle.availableUntil!)}`} verfügbar.
 						</span>{/if}
 					{#if note.at != null}<span class="text-caution text-sm" role="status">
-							<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+							<i class="ph-fill ph-warning" aria-hidden="true"></i>
 							{vehicle.name} steht laut Plan in {placeName(note.at)}, nicht am Start.
 						</span>{/if}
 				{/if}
 				{#if vehicle && itemPersonIds.size > vehicle.seats}
 					<span class="text-caution text-sm" role="status">
-						<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Überbucht: {itemPersonIds.size}
+						<i class="ph-fill ph-warning" aria-hidden="true"></i> Überbucht: {itemPersonIds.size}
 						Personen, {vehicle.seats} Plätze.
 					</span>
 				{/if}
@@ -826,7 +830,7 @@
 					{@const { v, n } = suggestion}
 					<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
 						<span>
-							<i class="fa-solid fa-lightbulb text-primary mr-1" aria-hidden="true"></i>Vorschlag:
+							<i class="ph-duotone ph-lightbulb mr-1" aria-hidden="true"></i>Vorschlag:
 							<strong>{v.name}</strong>, frei{n.atStart && itemFromLocationId != null
 								? `, steht in ${placeName(itemFromLocationId)}`
 								: ''}, {v.seats} Plätze
@@ -848,7 +852,7 @@
 						</span>
 						{#each siblings as o (o.id)}<button
 								type="button"
-								class="link link-primary"
+								class="link"
 								onclick={() => openSibling(o.id)}
 							>
 								{o.time ?? ''}
@@ -862,12 +866,12 @@
 						<button
 							type="button"
 							class="btn btn-sm {vehicle && itemPersonIds.size > vehicle.seats
-								? 'btn-primary'
+								? 'btn-picked'
 								: 'btn-outline'}"
 							onclick={() => (pending ? saveItem(true) : (splitting = true))}
 							disabled={saving || conflict != null || !!missingText}
 						>
-							<i class="fa-solid fa-code-branch" aria-hidden="true"></i>
+							<i class="ph-duotone ph-git-branch" aria-hidden="true"></i>
 							{!item
 								? 'Anlegen und aufteilen'
 								: dirty
@@ -889,7 +893,7 @@
 
 		{#if !item && days.length > 1}
 			<details>
-				<summary class="text-primary w-fit cursor-pointer text-sm">
+				<summary class="text-base-content/75 hover:text-base-content w-fit cursor-pointer text-sm">
 					Auch an anderen Tagen anlegen{repeatOnDayIds.size ? ` (${repeatOnDayIds.size})` : ''}
 				</summary>
 				<div class="mt-2 grid grid-cols-2 gap-x-4">
@@ -909,7 +913,9 @@
 		{/if}
 
 		<details open={moreOpen}>
-			<summary class="text-primary w-fit cursor-pointer text-sm">Weitere Angaben</summary>
+			<summary class="text-base-content/75 hover:text-base-content w-fit cursor-pointer text-sm">
+				Weitere Angaben
+			</summary>
 			<div class="mt-3 flex flex-col gap-4">
 				<label class="flex flex-col gap-1">
 					<span class="text-sm font-bold">Zeit-Hinweis</span>
@@ -948,13 +954,13 @@
 					{@const clash = overlapping.get(p.id)}
 					{@const away = elsewhere.get(p.id)}
 					{#if item?.addedIds.includes(p.id)}<i
-							class="fa-solid fa-plus text-sm opacity-70"
+							class="ph-bold ph-plus text-sm opacity-70"
 							title="nachträglich hinzugefügt"
 							aria-label="nachträglich hinzugefügt"
 						></i>{/if}
 					{#if clash}
 						<i
-							class="fa-solid fa-triangle-exclamation text-caution text-sm"
+							class="ph-fill ph-warning text-caution text-sm"
 							title="{clash.time ?? ''}{clash.endTime ? `–${clash.endTime}` : ''} schon {isShuttle(
 								clash
 							)
@@ -965,7 +971,7 @@
 					{/if}
 					{#if away != null && availabilityOf(p) !== 'away'}
 						<i
-							class="fa-solid fa-location-dot text-caution text-sm"
+							class="ph-duotone ph-map-pin text-caution text-sm"
 							title="Ist laut Lagebild dann in {locationPath(away, locationIndex)}"
 							aria-label="Ist laut Lagebild dann in {locationPath(away, locationIndex)}"
 						></i>
@@ -976,7 +982,7 @@
 							class="btn btn-sm btn-square {itemDriverIds.has(p.id)
 								? p.noDriving
 									? 'btn-error'
-									: 'btn-primary'
+									: 'btn-picked'
 								: p.noDriving
 									? 'btn-ghost text-error'
 									: 'btn-ghost opacity-50'}"
@@ -985,20 +991,26 @@
 							aria-pressed={itemDriverIds.has(p.id)}
 							onclick={() => toggleDriver(p.id)}
 						>
-							<i class="fa-solid fa-steering-wheel" aria-hidden="true"></i>
+							<i
+								class="{itemDriverIds.has(p.id) ? 'ph-fill' : 'ph-duotone'} ph-steering-wheel"
+								aria-hidden="true"
+							></i>
 						</button>
 					{:else}
 						<button
 							type="button"
 							class="btn btn-sm btn-square {itemLeadIds.has(p.id)
-								? 'btn-primary'
+								? 'btn-picked'
 								: 'btn-ghost opacity-50'}"
 							title="Verantwortlich"
 							aria-label="{p.name} ist verantwortlich"
 							aria-pressed={itemLeadIds.has(p.id)}
 							onclick={() => toggleLead(p.id)}
 						>
-							<i class="fa-solid fa-crown" aria-hidden="true"></i>
+							<i
+								class="{itemLeadIds.has(p.id) ? 'ph-fill' : 'ph-duotone'} ph-crown"
+								aria-hidden="true"
+							></i>
 						</button>
 					{/if}
 				{/snippet}

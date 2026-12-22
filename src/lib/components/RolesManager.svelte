@@ -251,7 +251,7 @@
 >
 	{#if scopes.length}
 		<button class="btn btn-primary btn-sm" onclick={openAssign}>
-			<i class="fa-solid fa-plus" aria-hidden="true"></i> Rolle zuweisen
+			<i class="ph-bold ph-plus" aria-hidden="true"></i> Rolle zuweisen
 		</button>
 	{/if}
 </PageHead>
@@ -304,9 +304,9 @@
 
 	<section class="flex flex-col">
 		<div class="border-base-300 flex items-center justify-between gap-4 border-b pb-3">
-			<h2 class="text-primary text-xl leading-none font-light">Rollen</h2>
+			<h2 class="text-xl leading-none font-light">Rollen</h2>
 			{#if editRoles}<button class="btn btn-outline btn-sm" onclick={() => openRole(null)}>
-					<i class="fa-solid fa-plus" aria-hidden="true"></i> Neue Rolle
+					<i class="ph-bold ph-plus" aria-hidden="true"></i> Neue Rolle
 				</button>{/if}
 		</div>
 		<ul>

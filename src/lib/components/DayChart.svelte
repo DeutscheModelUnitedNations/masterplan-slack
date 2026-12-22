@@ -140,7 +140,7 @@
 	<section class="bg-base-200 flex flex-col gap-3 px-4 py-4" aria-label="Bildfahrplan">
 		<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
 			<p class="flex flex-wrap items-baseline gap-x-3">
-				<strong class="text-primary text-2xl font-bold tabular-nums">
+				<strong class="text-2xl font-bold tabular-nums">
 					{value == null ? live : hhmm(value)}
 				</strong>
 				<span class="text-base-content/75 text-sm">
@@ -159,7 +159,7 @@
 					aria-label="Vorherige Abfahrt"
 					title="Vorherige Abfahrt"
 				>
-					<i class="fa-solid fa-backward-step" aria-hidden="true"></i>
+					<i class="ph-fill ph-skip-back" aria-hidden="true"></i>
 				</button>
 				<button
 					class="btn btn-ghost btn-sm btn-square"
@@ -168,12 +168,12 @@
 					aria-label="Nächste Abfahrt"
 					title="Nächste Abfahrt"
 				>
-					<i class="fa-solid fa-forward-step" aria-hidden="true"></i>
+					<i class="ph-fill ph-skip-forward" aria-hidden="true"></i>
 				</button>
-				{#if value != null}<button class="btn btn-primary btn-sm" onclick={() => (value = null)}>
+				{#if value != null}<button class="btn btn-outline btn-sm" onclick={() => (value = null)}>
 						{now == null ? 'Nur bestätigte Fahrten zählen' : 'Zurück zu live'}
 					</button>
-				{:else if now == null}<button class="btn btn-primary btn-sm" onclick={() => (value = min)}>
+				{:else if now == null}<button class="btn btn-outline btn-sm" onclick={() => (value = min)}>
 						Zurück zum Plan
 					</button>{/if}
 			</div>
@@ -272,12 +272,12 @@
 			</div>
 			<span></span>
 			<div class="text-base-content/70 relative mt-1 h-4 text-xs tabular-nums" aria-hidden="true">
-				{#each hours as h (h)}<span
+				{#each hours as h, i (h)}<span
 						class="absolute {pct(h) < 4
 							? ''
 							: pct(h) > 96
 								? '-translate-x-full'
-								: '-translate-x-1/2'}"
+								: '-translate-x-1/2'} {i % 2 ? 'max-sm:hidden' : ''}"
 						style:left="{pct(h)}%"
 					>
 						{hhmm(h)}

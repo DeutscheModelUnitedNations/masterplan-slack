@@ -226,7 +226,7 @@
 	<div class="drawer-content bg-base-100 flex min-h-screen min-w-0 flex-col">
 		<div data-theme="dark" class="navbar bg-base-100 text-base-content lg:hidden">
 			<label for="app-drawer" class="btn btn-square btn-ghost" aria-label="Navigation öffnen">
-				<i class="fa-solid fa-bars" aria-hidden="true"></i>
+				<i class="ph-bold ph-list" aria-hidden="true"></i>
 			</label>
 			<span class="px-2 font-bold">TMK-Bot</span>
 		</div>
@@ -236,7 +236,7 @@
 		>
 			{#if isArchived && shownEvent}
 				<p role="status" class="bg-base-200 flex items-center gap-3 px-4 py-2.5 text-sm">
-					<i class="fa-solid fa-box-archive" aria-hidden="true"></i>
+					<i class="ph-duotone ph-archive" aria-hidden="true"></i>
 					<span>
 						Du siehst <strong>{eventLabel(shownEvent)}</strong> aus dem Archiv. Es gibt schon einen neueren
 						Jahrgang.

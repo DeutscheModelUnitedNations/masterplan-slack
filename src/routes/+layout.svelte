@@ -1,5 +1,8 @@
 <script lang="ts">
 	import '../app.css';
+	import '@phosphor-icons/web/duotone/style.css';
+	import '@phosphor-icons/web/fill/style.css';
+	import '@phosphor-icons/web/bold/style.css';
 	import { Toaster } from 'svelte-sonner';
 	import DialogHost from '#lib/components/DialogHost.svelte';
 	import { theme } from '#lib/utils/theme.svelte.ts';

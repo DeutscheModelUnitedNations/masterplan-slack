@@ -182,50 +182,53 @@ const browser = await chromium.launch({
 });
 const failures: string[] = [];
 try {
-	for (const theme of SHOT_THEMES) {
-		await mkdir(`static/handbuch/${theme}`, { recursive: true });
-		for (const shot of shots) {
-			const context = await browser.newContext({
-				locale: 'de-DE',
-				timezoneId: 'Europe/Berlin',
-				viewport: { width: 1440, height: shot.height ?? 900 },
-				colorScheme: theme,
-				reducedMotion: 'reduce'
-			});
-			await context.addCookies(
-				[...sessions[shot.as ?? 'admin'].cookies].map(([name, value]) => ({
-					name,
-					value,
-					domain: hostname,
-					path: '/'
-				}))
-			);
-			await context.addInitScript((t) => localStorage.setItem('theme', t), theme);
-			const page = await context.newPage();
-			page.setDefaultTimeout(15_000);
-			try {
-				const query = new URLSearchParams(shot.query);
-				if (shot.view !== 'plan') query.set('event', String(event));
-				await page.goto(`${BASE}/${shot.view}?${query}`);
-				await page.addStyleTag({ content: FREEZE });
-				await main(page).locator('h1').waitFor();
-				await page.waitForLoadState('networkidle');
-				await shot.steps?.(page);
-				await page.waitForTimeout(800);
-				await page.evaluate(() => document.fonts.ready);
-				const path = `static/handbuch/${theme}/${shot.id}.jpg`;
-				const options = { path, type: 'jpeg', quality: 80 } as const;
-				if (shot.clip) await page.locator(shot.clip).first().screenshot(options);
-				else await page.screenshot(options);
-				console.log(`ok   ${theme}/${shot.id}`);
-			} catch (e) {
-				failures.push(`${theme}/${shot.id}: ${(e as Error).message.split('\n')[0]}`);
-				console.log(`FAIL ${theme}/${shot.id}`);
-			} finally {
-				await context.close();
+	// Hell und dunkel nebeneinander
+	await Promise.all(
+		SHOT_THEMES.map(async (theme) => {
+			await mkdir(`static/handbuch/${theme}`, { recursive: true });
+			for (const shot of shots) {
+				const context = await browser.newContext({
+					locale: 'de-DE',
+					timezoneId: 'Europe/Berlin',
+					viewport: { width: 1440, height: shot.height ?? 900 },
+					colorScheme: theme,
+					reducedMotion: 'reduce'
+				});
+				await context.addCookies(
+					[...sessions[shot.as ?? 'admin'].cookies].map(([name, value]) => ({
+						name,
+						value,
+						domain: hostname,
+						path: '/'
+					}))
+				);
+				await context.addInitScript((t) => localStorage.setItem('theme', t), theme);
+				const page = await context.newPage();
+				page.setDefaultTimeout(15_000);
+				try {
+					const query = new URLSearchParams(shot.query);
+					if (shot.view !== 'plan') query.set('event', String(event));
+					await page.goto(`${BASE}/${shot.view}?${query}`);
+					await page.addStyleTag({ content: FREEZE });
+					await main(page).locator('h1').waitFor();
+					await page.waitForLoadState('networkidle');
+					await shot.steps?.(page);
+					await page.waitForTimeout(800);
+					await page.evaluate(() => document.fonts.ready);
+					const path = `static/handbuch/${theme}/${shot.id}.jpg`;
+					const options = { path, type: 'jpeg', quality: 80 } as const;
+					if (shot.clip) await page.locator(shot.clip).first().screenshot(options);
+					else await page.screenshot(options);
+					console.log(`ok   ${theme}/${shot.id}`);
+				} catch (e) {
+					failures.push(`${theme}/${shot.id}: ${(e as Error).message.split('\n')[0]}`);
+					console.log(`FAIL ${theme}/${shot.id}`);
+				} finally {
+					await context.close();
+				}
 			}
-		}
-	}
+		})
+	);
 } finally {
 	await browser.close();
 }

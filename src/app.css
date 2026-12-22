@@ -60,6 +60,14 @@
 	--color-caution: var(--color-warning-300);
 }
 
+/* Phosphor zeichnet kleiner als die Schrift daneben: etwas größer und auf die Zeile gerückt. */
+@layer base {
+	i[class*='ph-'] {
+		font-size: 1.2em;
+		vertical-align: -0.15em;
+	}
+}
+
 /*
  * Seitenpanel (SidePanel.svelte): auf breiten Bildschirmen rückt die Seite zur Seite, damit die Liste
  * daneben bedienbar bleibt. Darunter liegt das Panel über der Seite, auf dem Handy bildschirmfüllend.
@@ -70,9 +78,29 @@
 	}
 }
 
+/* Gedrückter Knopf (ausgewählte Gruppe, Lenkrad, Krone): getönt, damit nur die Hauptaktion gefüllt ist. */
+@utility btn-picked {
+	--btn-color: color-mix(in oklab, var(--color-primary) 16%, var(--color-base-100));
+	--btn-fg: var(--color-base-content);
+	--btn-border: var(--color-primary);
+}
+
+/* Am Handy: kleine Knöpfe und Aufklapper groß genug für den Finger. */
+@media (pointer: coarse) {
+	.btn-xs,
+	.btn-sm,
+	.select-xs,
+	.select-sm,
+	.input-sm {
+		--size: 2.5rem;
+	}
+	summary:not(.btn) {
+		padding-block: 0.5rem;
+	}
+}
+
 /* Überschrift eines Abschnitts innerhalb einer Seite. */
 @utility section-title {
-	color: var(--color-primary);
 	border-bottom: 1px solid var(--color-base-300);
 	padding-bottom: 0.75rem;
 	font-size: 1.25rem;

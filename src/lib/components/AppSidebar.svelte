@@ -40,29 +40,29 @@
 
 	type Item = { id: View; label: string; icon: string };
 	const groups: { title?: string; items: Item[] }[] = [
-		{ items: [{ id: 'plan', label: 'Mein Plan', icon: 'fa-user' }] },
+		{ items: [{ id: 'plan', label: 'Mein Plan', icon: 'ph-user' }] },
 		{
 			title: 'Planung',
 			items: [
-				{ id: 'ablauf', label: 'Ablaufplan', icon: 'fa-calendar-days' },
-				{ id: 'lage', label: 'Lagebild', icon: 'fa-van-shuttle' },
-				{ id: 'personen', label: 'Personen', icon: 'fa-users' },
-				{ id: 'gruppen', label: 'Gruppen', icon: 'fa-people-group' },
-				{ id: 'orte', label: 'Orte', icon: 'fa-location-dot' }
+				{ id: 'ablauf', label: 'Ablaufplan', icon: 'ph-calendar-dots' },
+				{ id: 'lage', label: 'Lagebild', icon: 'ph-van' },
+				{ id: 'personen', label: 'Personen', icon: 'ph-users' },
+				{ id: 'gruppen', label: 'Gruppen', icon: 'ph-users-three' },
+				{ id: 'orte', label: 'Orte', icon: 'ph-map-pin' }
 			]
 		},
 		{
 			title: 'Versand',
 			items: [
-				{ id: 'versand', label: 'Slack-Versand', icon: 'fa-paper-plane' },
-				{ id: 'daten', label: 'Veranstaltungen & Daten', icon: 'fa-file-spreadsheet' }
+				{ id: 'versand', label: 'Slack-Versand', icon: 'ph-paper-plane-tilt' },
+				{ id: 'daten', label: 'Veranstaltungen & Daten', icon: 'ph-file-xls' }
 			]
 		},
 		{
 			title: 'Verwaltung',
 			items: [
-				{ id: 'rollen', label: 'Rollen', icon: 'fa-user-shield' },
-				{ id: 'ki-zugang', label: 'KI-Zugang', icon: 'fa-robot' }
+				{ id: 'rollen', label: 'Rollen', icon: 'ph-shield-check' },
+				{ id: 'ki-zugang', label: 'KI-Zugang', icon: 'ph-robot' }
 			]
 		}
 	];
@@ -137,7 +137,8 @@
 									class="bg-accent absolute top-1/2 -left-3 h-6 w-2 -translate-y-1/2 rounded-full"
 								></span>
 							{/if}
-							<i class="fa-duotone fa-fw {item.icon}" aria-hidden="true"></i>
+							<i class="{active ? 'ph-fill' : 'ph-duotone'} {item.icon} text-lg" aria-hidden="true"
+							></i>
 							{item.label}
 						</a>
 					</li>
@@ -150,7 +151,7 @@
 
 	<div class="border-base-content/20 mx-5 flex items-center gap-2 border-t pt-4 text-sm">
 		<span
-			class="bg-accent text-accent-content flex size-9 shrink-0 items-center justify-center rounded-full font-bold"
+			class="bg-base-200 flex size-9 shrink-0 items-center justify-center rounded-full font-bold"
 			aria-hidden="true"
 		>
 			{initials}
@@ -165,7 +166,8 @@
 			aria-label={theme.resolved === 'dark' ? 'Helles Design' : 'Dunkles Design'}
 			title={theme.resolved === 'dark' ? 'Helles Design' : 'Dunkles Design'}
 		>
-			<i class="fa-solid {theme.resolved === 'dark' ? 'fa-sun' : 'fa-moon'}" aria-hidden="true"></i>
+			<i class="ph-duotone {theme.resolved === 'dark' ? 'ph-sun' : 'ph-moon'}" aria-hidden="true"
+			></i>
 		</button>
 		<a
 			class="btn btn-ghost btn-sm btn-square"
@@ -175,7 +177,7 @@
 			aria-label="Handbuch"
 			title="Handbuch"
 		>
-			<i class="fa-solid fa-book" aria-hidden="true"></i>
+			<i class="ph-duotone ph-book" aria-hidden="true"></i>
 		</a>
 		<a
 			class="btn btn-ghost btn-sm btn-square"
@@ -184,7 +186,7 @@
 			aria-label="Abmelden"
 			title="Abmelden"
 		>
-			<i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+			<i class="ph-duotone ph-sign-out" aria-hidden="true"></i>
 		</a>
 	</div>
 </aside>

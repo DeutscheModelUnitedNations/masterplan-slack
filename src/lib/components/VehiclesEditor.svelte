@@ -249,7 +249,7 @@
 				target="_blank"
 				rel="noopener"
 			>
-				<i class="fa-solid fa-print" aria-hidden="true"></i> Fahrzeugpläne drucken
+				<i class="ph-duotone ph-printer" aria-hidden="true"></i> Fahrzeugpläne drucken
 			</a>{/if}
 		{#if canEdit}
 			<button
@@ -257,7 +257,8 @@
 				onclick={() => (editing = !editing)}
 				aria-pressed={editing}
 			>
-				<i class="fa-solid {editing ? 'fa-check' : 'fa-pen'}" aria-hidden="true"></i>
+				<i class={editing ? 'ph-bold ph-check' : 'ph-duotone ph-pencil-simple'} aria-hidden="true"
+				></i>
 				{editing ? 'Fertig' : 'Fahrzeuge bearbeiten'}
 			</button>
 		{/if}
@@ -287,22 +288,22 @@
 					aria-label="{v.name} löschen"
 					title="Löschen"
 				>
-					<i class="fa-solid fa-xmark" aria-hidden="true"></i>
+					<i class="ph-bold ph-x" aria-hidden="true"></i>
 				</button>
 			{/each}
 			{@render fields(draft, undefined, ', neues Fahrzeug')}
 			<button
-				class="btn btn-primary btn-sm btn-square"
+				class="btn btn-outline btn-sm btn-square"
 				onclick={add}
 				disabled={!draft.name.trim()}
 				aria-label="Fahrzeug hinzufügen"
 				title="Hinzufügen"
 			>
-				<i class="fa-solid fa-plus" aria-hidden="true"></i>
+				<i class="ph-bold ph-plus" aria-hidden="true"></i>
 			</button>
 		</div>
 	{:else if list.length}
-		<div class="grid grid-cols-[minmax(7rem,12rem)_minmax(0,1fr)] gap-x-4">
+		<div class="grid gap-x-4 sm:grid-cols-[minmax(7rem,12rem)_minmax(0,1fr)]">
 			<span></span>
 			<div class="text-base-content/60 relative h-5 text-xs tabular-nums" aria-hidden="true">
 				{#each hours as h (h)}<span class="absolute -translate-x-1/2" style:left={pct(h * 60)}>
@@ -318,7 +319,7 @@
 					</span>
 					{#if rental(v)}<span class="text-base-content/70 truncate text-sm">{rental(v)}</span>{/if}
 				</div>
-				<div class="border-base-300/70 relative border-t py-2">
+				<div class="border-base-300/70 relative border-t py-2 max-sm:border-t-0 max-sm:pt-0">
 					<div class="bg-base-200 relative h-9 overflow-hidden">
 						{#each hours as h (h)}<span
 								class="bg-base-300 absolute inset-y-0 w-px"
@@ -340,7 +341,7 @@
 						{#each trips as t (t.s.id)}
 							{@const bad = t.full || t.clash || t.out}
 							{@const text = `${hhmm(t.start)}–${hhmm(t.end)} ${t.s.locationLabel ?? t.s.title}: ${riding(t.s)} von ${v.seats} Plätzen${t.full ? ', überbucht' : ''}${t.clash ? ', zur gleichen Zeit wie eine andere Fahrt' : ''}${t.out ? ', außerhalb des Mietzeitraums' : ''}`}
-							{@const cls = `absolute inset-y-1 min-w-1 ${bad ? 'bg-error' : 'bg-primary'}`}
+							{@const cls = `absolute inset-y-1 min-w-1 ${bad ? 'bg-error' : 'bg-base-content/50'}`}
 							<span
 								class={cls}
 								style:left={pct(t.start)}
@@ -358,8 +359,9 @@
 								{#if gap}
 									<li class="text-caution flex flex-wrap items-center gap-x-2" title={gap.text}>
 										<span>
-											<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Leerfahrt
-											fehlt{gap.at ? `: steht in ${gap.at}` : ''}
+											<i class="ph-fill ph-warning" aria-hidden="true"></i> Leerfahrt fehlt{gap.at
+												? `: steht in ${gap.at}`
+												: ''}
 										</span>
 										{#if onTransfer}<button
 												type="button"

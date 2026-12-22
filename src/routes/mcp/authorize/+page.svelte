@@ -7,11 +7,11 @@
 
 <main class="mx-auto flex max-w-md flex-col gap-6 px-6 py-16">
 	{#if data.fatal}
-		<h1 class="text-primary text-2xl font-bold">Verbindung nicht möglich</h1>
+		<h1 class="text-2xl font-bold">Verbindung nicht möglich</h1>
 		<p>{data.fatal}</p>
 	{:else}
 		<header class="flex flex-col gap-2">
-			<h1 class="text-primary text-2xl leading-tight font-bold">
+			<h1 class="text-2xl leading-tight font-bold">
 				{data.client} mit TMK-Bot verbinden?
 			</h1>
 			<p>
@@ -28,7 +28,7 @@
 					{#each editions as edition (edition.label)}
 						<li
 							data-project={edition.project}
-							class="border-accent border-l-4 px-3 py-1 font-medium"
+							class="border-base-300 border-l-4 px-3 py-1 font-medium"
 						>
 							{edition.label}
 						</li>

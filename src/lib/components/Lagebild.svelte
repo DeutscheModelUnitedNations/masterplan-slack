@@ -413,7 +413,7 @@
 
 {#snippet warningRow(w: (typeof active)[number])}
 	<li class="border-base-300 flex items-start gap-3 border-b py-2.5 text-sm">
-		<i class="fa-solid fa-triangle-exclamation text-caution mt-0.5" aria-hidden="true"></i>
+		<i class="ph-fill ph-warning text-caution mt-0.5" aria-hidden="true"></i>
 		<span class="min-w-0 flex-1">
 			{#each w.parts as part, pi (pi)}
 				{#if typeof part === 'string'}{part}{:else if linkable(w.kind, part)}<button
@@ -442,7 +442,7 @@
 				title="Stummschalten"
 				aria-label="Diese Warnung stummschalten"
 			>
-				<i class="fa-solid fa-bell-slash" aria-hidden="true"></i>
+				<i class="ph-duotone ph-bell-slash" aria-hidden="true"></i>
 			</button>
 		{/if}
 	</li>
@@ -458,7 +458,7 @@
 
 {#snippet place(title: string, icon: string, color: string, n: number)}
 	<div class="flex items-baseline gap-3">
-		<i class="fa-solid {icon} {color} w-5 text-center" aria-hidden="true"></i>
+		<i class="ph-duotone {icon} {color} w-5 text-center" aria-hidden="true"></i>
 		<h3 class="min-w-0 flex-1 text-lg leading-6 font-bold">{title}</h3>
 		<span class="text-lg">{n}</span>
 	</div>
@@ -477,7 +477,7 @@
 				: 'Keine Live-Verbindung, aktualisiert sich einmal pro Minute'}
 		>
 			{#if live}<i
-					class="fa-solid fa-circle text-success mr-1 align-middle text-[0.5rem]"
+					class="ph-fill ph-circle text-success mr-1 align-middle text-[0.5rem]"
 					aria-hidden="true"
 				></i>{/if}{live ? 'Live, Stand' : 'Stand'}
 			{clock(loadedAt)}
@@ -488,7 +488,7 @@
 			aria-label="Aktualisieren"
 			title="Aktualisieren"
 		>
-			<i class="fa-solid fa-rotate" aria-hidden="true"></i>
+			<i class="ph-bold ph-arrows-clockwise" aria-hidden="true"></i>
 		</button>
 	{/if}
 	{#if canEdit && lage}
@@ -496,7 +496,7 @@
 			class="btn btn-outline btn-sm"
 			onclick={async () => (await leavePanel()) && (showSettings = true)}
 		>
-			<i class="fa-solid fa-gear" aria-hidden="true"></i> Einstellungen
+			<i class="ph-duotone ph-gear" aria-hidden="true"></i> Einstellungen
 			{#if lage.slack.mode !== 'off'}<span
 					class="badge badge-sm {lage.slack.mode === 'live' ? 'badge-success' : 'badge-ghost'}"
 				>
@@ -530,7 +530,7 @@
 				</select>
 				{#if mode === 'now' && warningCount}
 					<button class="btn btn-ghost btn-sm text-caution sm:ml-auto" onclick={showWarnings}>
-						<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+						<i class="ph-fill ph-warning" aria-hidden="true"></i>
 						{warningCount}
 						{warningCount === 1 ? 'Warnung' : 'Warnungen'}
 					</button>
@@ -613,12 +613,7 @@
 					<article
 						class="border-base-300 grid gap-x-8 gap-y-1 border-b py-3 sm:grid-cols-[17rem_minmax(0,1fr)]"
 					>
-						{@render place(
-							sh?.locationLabel ?? 'Shuttle',
-							'fa-van-shuttle',
-							'text-caution',
-							ids.length
-						)}
+						{@render place(sh?.locationLabel ?? 'Shuttle', 'ph-van', 'text-caution', ids.length)}
 						<div class="flex min-w-0 flex-col gap-1 pl-8 sm:pl-0">
 							<span class="text-caution text-sm">
 								Unterwegs{#if scrub != null}{#if sh?.endTime}{` bis ${sh.endTime}`}{/if}{:else if sh?.departedAt}{` seit ${clock(sh.departedAt)}`}{/if}
@@ -631,16 +626,11 @@
 					<article
 						class="border-base-300 grid gap-x-8 gap-y-1 border-b py-3 sm:grid-cols-[17rem_minmax(0,1fr)]"
 					>
-						{@render place(
-							'Ort nicht bekannt',
-							'fa-circle-question',
-							'text-caution',
-							unknown.length
-						)}
+						{@render place('Ort nicht bekannt', 'ph-question', 'text-caution', unknown.length)}
 						<div class="flex min-w-0 flex-col gap-1 pl-8 sm:pl-0">
 							<span class="text-base-content/75 text-sm">
 								Kein Startort und keine Fahrt. {#if canEdit}<button
-										class="link link-primary"
+										class="link"
 										onclick={() => show('startorte')}
 									>
 										Startort festlegen
@@ -654,7 +644,7 @@
 					<article
 						class="border-base-300 grid gap-x-8 gap-y-1 border-b py-3 sm:grid-cols-[17rem_minmax(0,1fr)]"
 					>
-						{@render place(root.name, 'fa-location-dot', 'text-primary', total.get(root.id) ?? 0)}
+						{@render place(root.name, 'ph-map-pin', '', total.get(root.id) ?? 0)}
 						<div class="flex min-w-0 flex-col gap-2 pl-8 sm:pl-0">
 							{#if here.get(root.id)}{@render names(here.get(root.id)!)}{/if}
 							{#each subs as { loc, depth } (loc.id)}

@@ -116,8 +116,8 @@
 			value={layout}
 			onchange={(v) => navigate({ ansicht: v === 'calendar' ? 'kalender' : null })}
 			options={[
-				{ id: 'list', label: 'Liste', icon: 'fa-list' },
-				{ id: 'calendar', label: 'Kalender', icon: 'fa-calendar-day' }
+				{ id: 'list', label: 'Liste', icon: 'ph-list-bullets' },
+				{ id: 'calendar', label: 'Kalender', icon: 'ph-calendar-dot' }
 			]}
 		/>
 	{/if}

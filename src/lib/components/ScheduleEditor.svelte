@@ -327,8 +327,8 @@
 			label="Ansicht"
 			value={layout}
 			options={[
-				{ id: 'list', label: 'Liste', icon: 'fa-list' },
-				{ id: 'calendar', label: 'Kalender', icon: 'fa-calendar-day' }
+				{ id: 'list', label: 'Liste', icon: 'ph-list-bullets' },
+				{ id: 'calendar', label: 'Kalender', icon: 'ph-calendar-dot' }
 			]}
 			onchange={(v) => {
 				localStorage.setItem('ablauf-ansicht', v);
@@ -338,7 +338,7 @@
 		{#if canEdit && eventId}<TrashMenu kind="item" {eventId} onRestored={loadItems} />{/if}
 		{#if canEdit}
 			<button class="btn btn-primary btn-sm" onclick={() => openItem(null)}>
-				<i class="fa-solid fa-plus" aria-hidden="true"></i> Programmpunkt
+				<i class="ph-bold ph-plus" aria-hidden="true"></i> Programmpunkt
 			</button>
 		{/if}
 	{/if}
@@ -358,7 +358,7 @@
 					onclick={() => openDay(null)}
 					title="Neuen Tag anlegen"
 				>
-					<i class="fa-solid fa-plus" aria-hidden="true"></i> Tag
+					<i class="ph-bold ph-plus" aria-hidden="true"></i> Tag
 				</button>
 			{/if}
 		</div>
@@ -404,7 +404,7 @@
 				/>
 				{#if canEdit}
 					<Menu label="Aktionen für diesen Tag">
-						{#snippet trigger()}Tag <i class="fa-solid fa-chevron-down text-xs" aria-hidden="true"
+						{#snippet trigger()}Tag <i class="ph-bold ph-caret-down text-xs" aria-hidden="true"
 							></i>{/snippet}
 						<li><button onclick={() => openDay(selectedDay)}>Name und Datum ändern</button></li>
 						<li>
@@ -423,7 +423,7 @@
 
 			{#if selectedDay.planning}
 				<div role="status" class="bg-base-200 flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
-					<i class="fa-solid fa-eye-slash" aria-hidden="true"></i>
+					<i class="ph-duotone ph-eye-slash" aria-hidden="true"></i>
 					<span class="min-w-60 flex-1">
 						<strong>Planungsmodus:</strong> Nur das Orga-Team sieht diesen Tag. In „Mein Plan“ fehlt er,
 						und die eingeteilten Personen bekommen keine Slack-Nachrichten.
@@ -439,7 +439,7 @@
 			{#if warnings.length}
 				<details class="bg-warning/15 px-4 py-3 text-sm">
 					<summary class="cursor-pointer font-bold">
-						<i class="fa-solid fa-triangle-exclamation text-caution" aria-hidden="true"></i>
+						<i class="ph-fill ph-warning text-caution" aria-hidden="true"></i>
 						{warnings.length === 1 ? 'Eine Warnung' : `${warnings.length} Warnungen`} an diesem Tag
 					</summary>
 					<ul class="mt-2 flex flex-col">

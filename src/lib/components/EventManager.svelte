@@ -195,13 +195,13 @@
 
 <section class="flex flex-col gap-4">
 	<div class="border-base-300 flex items-center justify-between gap-4 border-b pb-3">
-		<h2 class="text-primary text-xl leading-none font-light">Veranstaltungen</h2>
+		<h2 class="text-xl leading-none font-light">Veranstaltungen</h2>
 		{#if canCreate}
 			<button
 				class="btn btn-sm {events.length ? 'btn-outline' : 'btn-primary'}"
 				onclick={() => open(null)}
 			>
-				<i class="fa-solid fa-plus" aria-hidden="true"></i> Veranstaltung
+				<i class="ph-bold ph-plus" aria-hidden="true"></i> Veranstaltung
 			</button>
 		{/if}
 	</div>
@@ -216,9 +216,7 @@
 		{#each editions as list (list[0].editionId)}
 			<div data-project={list[0].project} class="flex flex-col">
 				<h3 class="mb-1 flex items-center gap-2 font-bold">
-					<span aria-hidden="true" class="bg-accent h-2 w-7 rounded-full"></span>{editionLabel(
-						list[0]
-					)}
+					{editionLabel(list[0])}
 				</h3>
 				<ul>
 					{#each list as e (e.id)}

@@ -29,7 +29,7 @@
 				type="button"
 				aria-pressed={on}
 				class="relative flex max-w-48 min-w-24 flex-1 cursor-pointer flex-col items-start gap-0.5 px-3 pt-3.5 pb-2 text-left {on
-					? 'bg-primary text-primary-content'
+					? 'bg-base-100 ring-base-content/40 font-bold ring-1 ring-inset'
 					: 'hover:bg-base-300/60'}"
 				onclick={() => (selectedId = day.id)}
 			>
@@ -40,7 +40,7 @@
 				<span class="text-sm font-bold whitespace-nowrap tabular-nums">
 					{day.date ? formatDayShort(day.date) : 'Ohne Datum'}
 					{#if day.planning}<i
-							class="fa-solid fa-eye-slash ml-0.5 text-xs opacity-75"
+							class="ph-duotone ph-eye-slash ml-0.5 text-xs opacity-75"
 							title="Planungsmodus: nur fürs Orga-Team sichtbar"
 							aria-label="Planungsmodus"
 						></i>{/if}

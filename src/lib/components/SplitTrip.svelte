@@ -91,7 +91,7 @@
 			aria-label="Zurück zum Programmpunkt"
 			title="Zurück"
 		>
-			<i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+			<i class="ph-bold ph-arrow-left" aria-hidden="true"></i>
 		</button>
 		<div class="flex flex-col">
 			<h3 class="text-lg font-bold">Auf Fahrzeuge aufteilen</h3>
@@ -163,7 +163,7 @@
 						</span>
 						<span class="bg-base-200 block h-1.5 overflow-hidden" aria-hidden="true">
 							<span
-								class="block h-full {full ? 'bg-error' : 'bg-primary'}"
+								class="block h-full {full ? 'bg-error' : 'bg-base-content/50'}"
 								style:width="{Math.min(100, (part.personIds.length / v.seats) * 100)}%"
 							></span>
 						</span>
@@ -177,7 +177,7 @@
 									class="btn btn-xs btn-square {drives
 										? noDriving.has(p)
 											? 'btn-error'
-											: 'btn-primary'
+											: 'btn-picked'
 										: noDriving.has(p)
 											? 'btn-ghost text-error'
 											: 'btn-ghost opacity-50'}"
@@ -188,16 +188,16 @@
 									aria-pressed={drives}
 									onclick={() => setDriver(v.id, drives ? null : p)}
 								>
-									<i class="fa-solid fa-steering-wheel" aria-hidden="true"></i>
+									<i
+										class="{drives ? 'ph-fill' : 'ph-duotone'} ph-steering-wheel"
+										aria-hidden="true"
+									></i>
 								</button>
 								<span class="min-w-0 flex-1 truncate {drives ? 'font-semibold' : ''}">
 									{name(p)}
 								</span>
-								<Menu
-									label="Fahrzeug für {name(p)} ändern"
-									class="btn btn-ghost btn-xs btn-square text-primary"
-								>
-									{#snippet trigger()}<i class="fa-solid fa-right-left" aria-hidden="true"
+								<Menu label="Fahrzeug für {name(p)} ändern" class="btn btn-ghost btn-xs btn-square">
+									{#snippet trigger()}<i class="ph-bold ph-arrows-left-right" aria-hidden="true"
 										></i>{/snippet}
 									{#each parts.filter((o) => o.vehicleId !== part.vehicleId) as o (o.vehicleId)}
 										{@const ov = vehicleOf(o.vehicleId)}

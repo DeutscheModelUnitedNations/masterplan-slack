@@ -191,7 +191,7 @@
 					>
 						<span class="badge badge-ghost badge-sm shrink-0">{item.timeNote ?? 'ohne Zeit'}</span>
 						{#if item.info}<i
-								class="fa-solid fa-circle-info shrink-0 opacity-60"
+								class="ph-fill ph-info shrink-0 opacity-60"
 								title="Hinweis"
 								aria-label="Hinweis"
 							></i>{/if}
@@ -271,25 +271,25 @@
 								{ev.item.time}{#if ev.hasEnd}–{ev.item.endTime}{/if}
 							</span>
 							{#if ev.item.info}<i
-									class="fa-solid fa-circle-info text-[0.85em] opacity-60"
+									class="ph-fill ph-info text-[0.85em] opacity-60"
 									title="Hinweis"
 									aria-label="Hinweis"
 								></i>{/if}
 							{#if isShuttle(ev.item)}<i
-									class="fa-solid fa-van-shuttle text-primary text-[0.85em]"
+									class="ph-duotone ph-van text-[0.85em]"
 									aria-label="Shuttle"
 								></i>{/if}
 							<span class={ev.item.info ? 'text-base-content/75' : 'font-medium'}>
 								{ev.item.title}
 							</span>
 							{#if warned.has(ev.id)}<i
-									class="fa-solid fa-triangle-exclamation text-caution text-[0.85em]"
+									class="ph-fill ph-warning text-caution text-[0.85em]"
 									aria-label="Warnung"
 								></i>{/if}
 						</p>
 						{#if ev.item.locationLabel || ev.item.personIds.length}
 							<p data-meta class="text-base-content/75 truncate text-xs leading-snug">
-								{#if ev.item.personIds.length}<i class="fa-solid fa-user" aria-hidden="true"></i>
+								{#if ev.item.personIds.length}<i class="ph-duotone ph-user" aria-hidden="true"></i>
 									<span class="sr-only">Personen:</span>{ev.item.personIds.length}{/if}
 								{ev.item.locationLabel ?? ''}
 							</p>

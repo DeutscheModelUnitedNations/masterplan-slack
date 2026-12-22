@@ -67,7 +67,7 @@
 						<div class="bg-base-200 flex h-10 items-end gap-px px-px" aria-hidden="true">
 							{#each hours[i] as n, h (h)}
 								<span
-									class="bg-primary/80 flex-1"
+									class="bg-base-content/50 flex-1"
 									style:height="{(n / most) * 100}%"
 									title="{h}–{h + 1} Uhr: {n} da"
 								></span>
@@ -120,7 +120,9 @@
 							>
 								{#each segs as [a, b] (a)}
 									<span
-										class="absolute inset-y-0 rounded-full {unset ? 'bg-primary/25' : 'bg-primary'}"
+										class="absolute inset-y-0 rounded-full {unset
+											? 'bg-base-content/20'
+											: 'bg-base-content/50'}"
 										style:left={pct(a)}
 										style:width={pct(b - a)}
 									></span>

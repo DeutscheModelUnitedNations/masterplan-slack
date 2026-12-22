@@ -73,7 +73,7 @@
 		class="text-base-content/70 hover:text-base-content flex w-fit cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden"
 	>
 		<i
-			class="fa-solid fa-chevron-right w-2 text-[0.6rem] transition-transform group-open:rotate-90 motion-reduce:transition-none"
+			class="ph-bold ph-caret-right w-2 text-[0.6rem] transition-transform group-open:rotate-90 motion-reduce:transition-none"
 			aria-hidden="true"
 		></i>
 		Verlauf
