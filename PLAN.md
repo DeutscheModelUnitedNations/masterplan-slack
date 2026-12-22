@@ -1,8 +1,9 @@
 # Plan: Anpassungen am Masterplan (diktiert am 22.12.2026)
 
 33 diktierte Punkte und 6 Ergänzungen (mit „Neu:“ markiert), sortiert in 9 Pakete. Kein Termindruck (nächster Einsatz in mehr als drei Monaten).
-Vorschlag für die Reihenfolge: 1, 2, 4, 3, 5, 6, dann 7, zuletzt 8 und 9 (Paket 4 vor 3, weil der
-Filter in der URL auch für „Nebeneinander“ gebraucht wird). Jedes Paket ist für sich committbar
+Reihenfolge: zuerst SvelteKit 3 und GUARD-Login aus Paket 7 (Auth.js unterstützt SvelteKit 3 nicht,
+beides geht nur zusammen), dann 1, 2, 4, 3, 5, 6, der Rest von 7, zuletzt 8 und 9 (Paket 4 vor 3, weil
+der Filter in der URL auch für „Nebeneinander“ gebraucht wird). Jedes Paket ist für sich committbar
 (alles auf dem Branch `masterplan-anpassungen` von `rumble`, lokal, kein Push). „Vorschlag“ heißt: so wird es gebaut, wenn niemand widerspricht.
 
 Bei jedem sichtbaren Paket gehören dazu: Handbuchseite in `docs/handbuch/`, betroffene Screenshots
@@ -156,7 +157,8 @@ Fahrzeugsuche bauen darauf auf.
 Unabhängig vom Rest, aber heikel.
 
 - [ ] **Zuerst SvelteKit 3:** `@m1212e/sveltekit-oidc` 0.3.3 verlangt `@sveltejs/kit` ^3, hier läuft
-      2.70.4 (DELEGATOR und CHASE: 3.2.0). Eigener Commit, `check:all` grün, bevor am Login etwas passiert.
+      2.70.4 (DELEGATOR und CHASE: 3.2.0). Zusammen mit dem Login, weil
+      `@auth/sveltekit` nur SvelteKit 1 und 2 unterstützt.
 - [ ] **GUARD (Logto) statt Google**, mit `@m1212e/sveltekit-oidc` wie DELEGATOR und CHASE; löst
       Auth.js in `services/auth.ts` ab. E-Mails sind laut Entscheidung 3 gleich.
       Google direkt fällt damit in der App weg, sofern es nicht als zweiter Weg bleiben soll.
