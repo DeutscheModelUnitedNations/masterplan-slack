@@ -182,7 +182,8 @@
 				seats: Number(seats),
 				plate: plate.trim() || null,
 				availableFrom: null,
-				availableUntil: null
+				availableUntil: null,
+				icon: 'van' as const
 			}
 		].sort((a, b) => a.name.localeCompare(b.name));
 		newVehicle = null;

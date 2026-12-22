@@ -112,7 +112,20 @@ export interface Vehicle {
 	// Mietzeitraum, Ortszeit „2026-03-09T10:00“; null = unbegrenzt
 	availableFrom: string | null;
 	availableUntil: string | null;
+	icon: VehicleIcon;
 }
+
+// Feste Auswahl; der Schlüssel ist der Name bei Phosphor („ph-van“)
+export const VEHICLE_ICONS = {
+	car: 'Auto',
+	van: 'Van',
+	bus: 'Bus',
+	truck: 'Transporter',
+	taxi: 'Taxi',
+	bicycle: 'Fahrrad',
+	train: 'Bahn'
+} as const;
+export type VehicleIcon = keyof typeof VEHICLE_ICONS;
 
 export const vehicleLabel = (v: Pick<Vehicle, 'name' | 'plate'>) =>
 	v.plate ? `${v.name} (${v.plate})` : v.name;

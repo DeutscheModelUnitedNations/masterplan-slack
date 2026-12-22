@@ -23,6 +23,7 @@
 
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import VehicleIcon from './VehicleIcon.svelte';
 	import { vehicleLabel, type Person } from '#lib/types.ts';
 	import {
 		colorizer,
@@ -543,7 +544,7 @@
 				<i class="ph-duotone ph-map-pin mr-1" aria-hidden="true"></i>{i.locationLabel}
 			</p>{/if}
 		{#if i.vehicle}<p>
-				<i class="ph-duotone ph-van mr-1" aria-hidden="true"></i>{vehicleLabel(i.vehicle)}
+				<VehicleIcon vehicle={i.vehicle} class="mr-1" />{vehicleLabel(i.vehicle)}
 			</p>{/if}
 		{#if lead.length || i.responsible?.length}<p>
 				<i

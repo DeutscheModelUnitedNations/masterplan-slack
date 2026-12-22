@@ -8,11 +8,29 @@ gleichen Zeit schon in einem anderen Shuttle sitzt.
 
 ## Fahrzeuge anlegen
 
-**Fahrzeuge** (Name, Sitzplätze, Kennzeichen) gelten je Veranstaltung. Im Lagebild-Tab „Fahrzeuge“
+**Fahrzeuge** (Symbol, Name, Sitzplätze, Kennzeichen) gelten je Veranstaltung. Im Lagebild-Tab „Fahrzeuge“
 zeigt eine Zeitleiste je Fahrzeug die Fahrten des Tages (rot: überbucht oder doppelt belegt). Dort legt
 an, ändert und löscht, wer „Startorte setzen, alle Shuttles abhaken …“ hat. Im Programmpunkt einer
 Fahrt wählst du das Fahrzeug; mit derselben Berechtigung legst du dort über **„+ Neues Fahrzeug“**
 gleich eins an.
+
+Das **Symbol** (Auto, Van, Bus, Transporter, Taxi, Fahrrad, Bahn) steht überall neben dem Fahrzeug.
+
+### Wo steht welches Fahrzeug? {#standorte}
+
+Das Bild über den Zeitleisten zeigt je Fahrzeug eine Linie: waagerecht steht es an einem Ort, schräg fährt
+es. Gestrichelt heißt: Hier fehlt eine Leerfahrt. Morgens steht ein Fahrzeug, wo seine letzte Fahrt an
+einem früheren Tag endete.
+
+### Suchen {#suchen}
+
+Das Suchfeld findet Fahrzeuge nach Name, Kennzeichen, Person, Gruppe oder Ort. Passende Fahrten sind
+hervorgehoben, Fahrzeuge ohne Treffer ausgeblendet.
+
+### Drucken {#drucken}
+
+**„Fahrzeugpläne drucken“** macht ein Blatt je Tag mit allen Fahrzeugen untereinander, auf Wunsch
+stattdessen ein Blatt je Fahrzeug.
 
 ### Mietzeitraum
 

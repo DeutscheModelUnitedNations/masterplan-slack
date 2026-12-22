@@ -131,9 +131,13 @@
 	let editingDayItems = $state<ScheduleItem[]>([]);
 	// Der Filter gilt in allen Ansichten
 	const picked = $derived(filterKeys());
-	const selection = $derived(selectionOf(picked, groups));
+	const selection = $derived(selectionOf(picked, groups, locations));
 	let vehicles = $state<Vehicle[]>([]);
-	const options = $derived(filterOptions({ people, groups, vehicles }));
+	// Nach Orten sucht nur der Tab „Fahrzeuge“; ein mitgebrachter Ort bleibt aber überall als Filter lesbar
+	const byPlace = $derived(mode === 'fahrzeuge' || picked.some((k) => k[0] === 'o'));
+	const options = $derived(
+		filterOptions({ people, groups, vehicles, locations: byPlace ? locations : [] })
+	);
 	let openTrip = $state<number | null>(null);
 
 	// Programmpunkt in einer Warnung: mit schedule.edit der Dialog; bei Verspätung (oder ohne Recht)
@@ -545,6 +549,7 @@
 					{options}
 					bind:picked={() => picked, setFilter}
 					hint={mode === 'now' ? whereIs : undefined}
+					placeholder={mode === 'fahrzeuge' ? 'Fahrzeug, Ort oder Person' : undefined}
 				/>
 				{#if mode === 'now' && warningCount}
 					<button class="btn btn-ghost btn-sm text-caution sm:ml-auto" onclick={showWarnings}>
@@ -563,8 +568,14 @@
 				{eventId}
 				date={day.date}
 				shuttles={lage.shuttles}
+				{selection}
+				{index}
+				now={nowMinutes}
 				{canEdit}
-				onChange={load}
+				onChange={async () => {
+					vehicles = await fetchVehicles(eventId!);
+					await load();
+				}}
 				onEditItem={canEditSchedule ? (item) => edit(item) : undefined}
 				transfers={lage.warnings
 					.filter((w) => w.kind === 'vehicle_away' && !w.muted)

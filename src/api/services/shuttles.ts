@@ -17,7 +17,7 @@ import { availability } from '#lib/presence.ts';
 import { isShuttle, overlaps, type VehicleTrip } from '#lib/shuttles.ts';
 import { parseMinutes, formatMinutes } from '#lib/utils/dates.ts';
 import { drivingRoute } from './routing';
-import type { ScheduleItem } from '#lib/types.ts';
+import { VEHICLE_ICONS, type ScheduleItem, type VehicleIcon } from '#lib/types.ts';
 import { db, schema } from '#api/db/db.ts';
 import { listPeople } from './people';
 import { getDay, listDays, listItems } from './schedule';
@@ -412,6 +412,7 @@ type VehicleInput = {
 	plate?: unknown;
 	availableFrom?: unknown;
 	availableUntil?: unknown;
+	icon?: unknown;
 };
 // „2026-03-09T10:00“ oder leer; undefined = nicht ändern
 function moment(v: unknown, label: string): string | null | undefined {
@@ -431,10 +432,13 @@ function vehicleValues(input: VehicleInput) {
 	const availableUntil = moment(input.availableUntil, 'Verfügbar bis');
 	if (availableFrom && availableUntil && availableFrom >= availableUntil)
 		error(400, '„Verfügbar bis“ muss nach „Verfügbar ab“ liegen.');
+	if (input.icon != null && !Object.hasOwn(VEHICLE_ICONS, String(input.icon)))
+		error(400, `Symbol: eins von ${Object.keys(VEHICLE_ICONS).join(', ')}.`);
 	return {
 		name,
 		seats,
 		plate,
+		...(input.icon != null && { icon: input.icon as VehicleIcon }),
 		...(availableFrom !== undefined && { availableFrom }),
 		...(availableUntil !== undefined && { availableUntil })
 	};

@@ -124,19 +124,19 @@ Fahrzeugsuche bauen darauf auf.
 
 ## Paket 5: Lagebild und Fahrzeuge
 
-- [ ] **Belegung, Hover:** Zeile und Spalte hervorheben, Personenzahl und Ort zeigen.
-- [ ] **Belegung, Schnittmenge:** mehrere Zellen anwählbar (z. B. Kiel Hbf morgens und Landtag
+- [x] **Belegung, Hover:** Zeile und Spalte hervorheben, Personenzahl und Ort zeigen.
+- [x] **Belegung, Schnittmenge:** mehrere Zellen anwählbar (z. B. Kiel Hbf morgens und Landtag
       abends); darunter die Personen, die in allen gewählten Zellen sind, oder „keine Überschneidung“. Mit Selbsttest.
-- [ ] **Wege neu darstellen.** Heute Textzeilen je Personengruppe. Vorschlag: Orte als Spalten in
+- [ ] **Wege neu darstellen.** (Bänder als zweite Darstellung gebaut, Standard ist noch die Liste: Ansehen und entscheiden.) Heute Textzeilen je Personengruppe. Vorschlag: Orte als Spalten in
       Reihenfolge des Tages, jede Gruppe mit gleichem Weg als Band, Breite = Personenzahl; Klick zeigt
       Namen und Fahrten. Erst als Entwurf zeigen, dann bauen.
-- [ ] **Autos grafisch je Tag:** wo welches Fahrzeug steht und fährt, auf Basis des
+- [x] **Autos grafisch je Tag:** wo welches Fahrzeug steht und fährt, auf Basis des
       Bildfahrplans (`DayChart.svelte`).
-- [ ] **Fahrzeugpläne drucken** (`/druck?art=fahrzeug`): nach Tagen gegliedert.
-- [ ] **Icon je Fahrzeug:** neue Spalte `icon` in `vehicles`, feste Auswahl (Auto, Van, Bus,
+- [x] **Fahrzeugpläne drucken** (`/druck?art=fahrzeug`): nach Tagen gegliedert.
+- [x] **Icon je Fahrzeug:** neue Spalte `icon` in `vehicles`, feste Auswahl (Auto, Van, Bus,
       Transporter, Taxi, Fahrrad …), angezeigt überall, wo das Fahrzeug steht. Auch beim Kopieren
       einer Veranstaltung übernehmen (`services/copy.ts`).
-- [ ] **Suche bei Fahrzeugen:** Person und Gruppe wirken dort heute nicht. Vorschlag: Suche nach
+- [x] **Suche bei Fahrzeugen:** Person und Gruppe wirken dort heute nicht. Vorschlag: Suche nach
       Fahrzeug, Kennzeichen, Ort oder Person; passende Fahrten hervorheben, Fahrzeuge ohne Treffer
       ausblenden.
 

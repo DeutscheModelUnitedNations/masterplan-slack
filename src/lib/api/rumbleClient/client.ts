@@ -577,6 +577,7 @@ export type Mutation = {
   }) => JSON,
   createVehicle: (p: {
     eventId: Int,
+    icon?: String | null | undefined,
     name: String,
     plate?: String | null | undefined,
     seats: Int
@@ -798,6 +799,7 @@ export type Mutation = {
   updateVehicle: (p: {
     availableFrom?: String | null | undefined,
     availableUntil?: String | null | undefined,
+    icon?: String | null | undefined,
     id: Int,
     name: String,
     plate?: String | null | undefined,
@@ -1406,6 +1408,7 @@ export type Vehicles = {
     where?: EventsWhereInputArgument | null | undefined
   }) => Events,
   eventId: Int,
+  icon: String,
   id: Int,
   items: (p?: {
     limit?: Int | null | undefined,
@@ -1422,6 +1425,7 @@ export type VehiclesOrderInputArgument = {
   availableFrom?: SortingParameter | null | undefined,
   availableUntil?: SortingParameter | null | undefined,
   eventId?: SortingParameter | null | undefined,
+  icon?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
   name?: SortingParameter | null | undefined,
   plate?: SortingParameter | null | undefined,
@@ -1436,6 +1440,7 @@ export type VehiclesWhereInputArgument = {
   availableUntil?: StringWhereInputArgument | null | undefined,
   event?: EventsWhereInputArgument | null | undefined,
   eventId?: IntWhereInputArgument | null | undefined,
+  icon?: StringWhereInputArgument | null | undefined,
   id?: IntWhereInputArgument | null | undefined,
   items?: ScheduleitemsWhereInputArgument | null | undefined,
   name?: StringWhereInputArgument | null | undefined,

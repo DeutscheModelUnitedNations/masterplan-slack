@@ -4,6 +4,7 @@
 	Teilfahrt an (services/split.ts).
 -->
 <script lang="ts">
+	import VehicleIcon from './VehicleIcon.svelte';
 	import { change } from '#lib/api/raw.ts';
 	import { untrack } from 'svelte';
 	import { act } from '#lib/api/call.ts';
@@ -115,7 +116,8 @@
 					onchange={() => toggle(v.id)}
 				/>
 				<span class="flex-1">
-					{v.name} <span class="text-base-content/70">{v.seats} Plätze</span>
+					<VehicleIcon vehicle={v} class="mr-1" />{v.name}
+					<span class="text-base-content/70">{v.seats} Plätze</span>
 				</span>
 				{#if h}<span class="text-caution text-xs">{h}</span>{/if}
 			</label>
@@ -152,7 +154,7 @@
 				<section class="border-base-300 flex flex-col gap-2 border p-3" aria-label={v.name}>
 					<header class="flex flex-col gap-1">
 						<span class="flex items-baseline justify-between gap-2">
-							<strong class="truncate">{v.name}</strong>
+							<strong class="truncate"><VehicleIcon vehicle={v} class="mr-1" />{v.name}</strong>
 							<span
 								class="text-sm tabular-nums {full
 									? 'text-error font-semibold'

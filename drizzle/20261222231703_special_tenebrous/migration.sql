@@ -1,0 +1,1 @@
+ALTER TABLE "vehicles" ADD COLUMN "icon" text DEFAULT 'van' NOT NULL;

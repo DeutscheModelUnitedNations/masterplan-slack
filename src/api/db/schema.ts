@@ -20,6 +20,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { PlanRow } from '../../lib/planChanges';
 import type { Presence } from '../../lib/presence';
+import type { VehicleIcon } from '../../lib/types';
 
 export type TrashKind = 'item' | 'person' | 'location' | 'group';
 
@@ -368,7 +369,9 @@ export const vehicles = snakeCase.table(
 		// Mietzeitraum als Ortszeit „2026-03-09T10:00“ (wie <input type="datetime-local">, als Text
 		// vergleichbar, ohne Zeitzonen); leer = unbegrenzt
 		availableFrom: text(),
-		availableUntil: text()
+		availableUntil: text(),
+		// Schlüssel aus VEHICLE_ICONS (#lib/types)
+		icon: text().$type<VehicleIcon>().notNull().default('van')
 	},
 	(t) => [
 		index('vehicles_event').on(t.eventId),

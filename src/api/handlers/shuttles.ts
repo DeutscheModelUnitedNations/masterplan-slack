@@ -132,13 +132,14 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		createVehicle: t.field({
-			extensions: mcpTool({ textArguments: ['name'] }),
+			extensions: mcpTool({ textArguments: ['name', 'icon'] }),
 			type: 'Int',
 			args: {
 				eventId: id(),
 				name: t.arg.string({ required: true }),
 				seats: id(),
-				plate: t.arg.string()
+				plate: t.arg.string(),
+				icon: t.arg.string()
 			},
 			resolve: async (_root, { eventId, ...input }, ctx) => {
 				// Auch wer Fahrten plant, legt im Programmpunkt ein neues Fahrzeug an
@@ -148,7 +149,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		updateVehicle: t.field({
-			extensions: mcpTool({ textArguments: ['name', 'availableFrom', 'availableUntil'] }),
+			extensions: mcpTool({ textArguments: ['name', 'availableFrom', 'availableUntil', 'icon'] }),
 			type: 'Boolean',
 			// availableFrom/-Until: „2026-03-09T10:00“, leer = unbegrenzt, weggelassen = unverändert
 			args: {
@@ -157,7 +158,8 @@ schemaBuilder.mutationFields((t) => {
 				seats: id(),
 				plate: t.arg.string(),
 				availableFrom: t.arg.string(),
-				availableUntil: t.arg.string()
+				availableUntil: t.arg.string(),
+				icon: t.arg.string()
 			},
 			resolve: async (_root, { id, ...input }, ctx) => {
 				await requireOn(ctx.access, 'shuttles.edit', 'vehicle', id);

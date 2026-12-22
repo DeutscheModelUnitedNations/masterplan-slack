@@ -55,8 +55,8 @@ export async function fetchGroups(eventId: number): Promise<Group[]> {
 	})) as Group[];
 }
 
-export const fetchVehicles = async (eventId: number): Promise<Vehicle[]> => [
-	...(await client.query.vehicles({
+export const fetchVehicles = async (eventId: number): Promise<Vehicle[]> =>
+	(await client.query.vehicles({
 		__args: { eventId },
 		id: true,
 		eventId: true,
@@ -64,9 +64,9 @@ export const fetchVehicles = async (eventId: number): Promise<Vehicle[]> => [
 		seats: true,
 		plate: true,
 		availableFrom: true,
-		availableUntil: true
-	}))
-];
+		availableUntil: true,
+		icon: true
+	})) as Vehicle[];
 
 // Autoroute zwischen zwei Orten (Server -> OSRM); null, wenn keine gefunden oder der Dienst nicht antwortet.
 export type Route = { distance: number; duration: number; coordinates: [number, number][] };

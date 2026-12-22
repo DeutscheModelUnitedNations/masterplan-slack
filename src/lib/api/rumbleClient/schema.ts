@@ -4581,6 +4581,14 @@ export const schema = {
                 }
               },
               {
+                "name": "icon",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              {
                 "name": "name",
                 "type": {
                   "kind": "NON_NULL",
@@ -6531,6 +6539,14 @@ export const schema = {
               },
               {
                 "name": "availableUntil",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "icon",
                 "type": {
                   "kind": "SCALAR",
                   "name": "String",
@@ -11313,6 +11329,18 @@ export const schema = {
             "args": []
           },
           {
+            "name": "icon",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "String",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "id",
             "type": {
               "kind": "NON_NULL",
@@ -11440,6 +11468,14 @@ export const schema = {
             }
           },
           {
+            "name": "icon",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
             "name": "id",
             "type": {
               "kind": "ENUM",
@@ -11542,6 +11578,14 @@ export const schema = {
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "IntWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "icon",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "StringWhereInputArgument",
               "ofType": null
             }
           },

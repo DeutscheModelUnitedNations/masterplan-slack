@@ -2,7 +2,14 @@
 // (Person, Gruppe, Ort, Fahrzeug). Gleiches ergänzt sich (Personen und Gruppen zählen als eins),
 // Verschiedenes schränkt weiter ein. Geprüft von scripts/check-filter.ts.
 import { descendantsOf } from './locations';
-import type { Group, Location, Person, ScheduleItem, Vehicle } from './types';
+import {
+	vehicleLabel,
+	type Group,
+	type Location,
+	type Person,
+	type ScheduleItem,
+	type Vehicle
+} from './types';
 
 export type FilterKind = 'p' | 'g' | 'o' | 'f';
 export interface FilterOption {
@@ -62,5 +69,5 @@ export const filterOptions = (o: {
 	...o.groups.map((g) => ({ key: `g${g.id}`, name: g.name, note: 'Gruppe' })),
 	...o.people.map((p) => ({ key: `p${p.id}`, name: p.name, note: '' })),
 	...(o.locations ?? []).map((l) => ({ key: `o${l.id}`, name: l.name, note: 'Ort' })),
-	...(o.vehicles ?? []).map((v) => ({ key: `f${v.id}`, name: v.name, note: 'Fahrzeug' }))
+	...(o.vehicles ?? []).map((v) => ({ key: `f${v.id}`, name: vehicleLabel(v), note: 'Fahrzeug' }))
 ];

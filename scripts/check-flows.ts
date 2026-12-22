@@ -358,7 +358,7 @@ try {
 	).createItem;
 	const printed = async (query: string) => {
 		await page.goto(`${BASE}/druck?event=${demo}&${query}`);
-		await page.getByText(/Blatt|Blätter/).waitFor();
+		await page.getByText('auf eigener Seite').waitFor();
 		return page.locator('.druck').innerText();
 	};
 	const vanSheet = await printed('art=fahrzeug');
@@ -504,6 +504,67 @@ try {
 		await page.reload();
 		await cols.nth(1).getByRole('button', { name: 'Kai Kiefer entfernen' }).waitFor();
 		check('Kalender: zwei Spalten stehen in der URL', true);
+	}
+
+	// ---- Lagebild: Schnittmenge, Bänder, Fahrzeugsuche, Symbol, Druck je Tag ----
+	{
+		const day = printDays[0].id;
+		const lage = (view: string) =>
+			page.goto(`${BASE}/lage?event=${demo}&tag=${day}&ansicht=${view}`);
+		await lage('belegung');
+		const cells = page.locator('main td button');
+		await cells.first().click();
+		await cells.nth(1).click();
+		await cells.nth(2).click();
+		const both = await page.locator('main section[aria-live]').innerText();
+		check(
+			'Belegung: Schnittmenge oder „Keine Überschneidung“',
+			/in allen gewählten Zellen|Keine Überschneidung/.test(both),
+			both
+		);
+		await lage('wege');
+		await page.getByRole('button', { name: 'Bänder', exact: true }).click();
+		await page.locator('main button[aria-expanded]').first().click();
+		check(
+			'Wege: Band aufgeklappt',
+			(await page.locator('main button[aria-expanded="true"]').count()) === 1
+		);
+		await lage('fahrzeuge');
+		await page.locator('main figure').waitFor();
+		const search = page.locator('main').getByRole('combobox');
+		await search.fill('MU 892');
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Escape');
+		await page.getByRole('button', { name: /Bus 2.*entfernen/ }).waitFor();
+		const rest = await page.locator('main').innerText();
+		check('Fahrzeuge: Suche nach Kennzeichen', !rest.includes('DS-MU 891'), rest);
+		await page.getByRole('button', { name: /Bus 2.*entfernen/ }).click();
+		await page.keyboard.press('Escape');
+		await page.getByRole('button', { name: 'Fahrzeuge bearbeiten' }).click();
+		await page.getByLabel('Symbol von Bus 2').selectOption('taxi');
+		await page.waitForTimeout(800);
+		const { vehicles } = await must(
+			admin,
+			`query($e: Int!) { vehicles(eventId: $e) { id name seats icon } }`,
+			{ e: demo }
+		);
+		const bus = vehicles.find((v: { name: string }) => v.name === 'Bus 2');
+		check('Fahrzeuge: Symbol gespeichert', bus?.icon === 'taxi', vehicles);
+		await must(
+			admin,
+			`mutation($i: Int!, $s: Int!) { updateVehicle(id: $i, name: "Bus 2", seats: $s, plate: "DS-MU 892", icon: "bus") }`,
+			{ i: bus.id, s: bus.seats }
+		);
+		await page.goto(`${BASE}/druck?event=${demo}&art=fahrzeug`);
+		await page.locator('.blatt h1').first().waitFor();
+		const byDay = await page.locator('.blatt h1').allInnerTexts();
+		await page.getByRole('button', { name: 'Ein Blatt je Fahrzeug' }).click();
+		const byVehicle = await page.locator('.blatt h1').allInnerTexts();
+		check(
+			'Druck: je Tag oder je Fahrzeug',
+			byDay[0].startsWith('Anreise') && byVehicle.includes('Bus 1'),
+			{ byDay, byVehicle }
+		);
 	}
 
 	// ---- Personen-Panel: Slack-Konto und Gruppen ----

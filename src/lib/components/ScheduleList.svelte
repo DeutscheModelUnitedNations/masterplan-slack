@@ -3,6 +3,7 @@
 	Genutzt im Ablaufplan (mit Personen und Warnungen) und in „Mein Plan“ (ohne; Fahrten als Karte über `shuttle`).
 -->
 <script lang="ts">
+	import VehicleIcon from './VehicleIcon.svelte';
 	import type { Snippet } from 'svelte';
 	import { availability } from '#lib/presence.ts';
 	import { isShuttle } from '#lib/shuttles.ts';
@@ -186,7 +187,9 @@
 						<span class="text-base-content/70 flex flex-wrap gap-x-3 text-sm leading-5">
 							{#if item.timeNote}<span>{item.timeNote}</span>{/if}
 							{#if item.locationLabel}<span>{item.locationLabel}</span>{/if}
-							{#if item.vehicle}<span>{vehicleLabel(item.vehicle)}</span>{/if}
+							{#if item.vehicle}<span>
+									<VehicleIcon vehicle={item.vehicle} class="mr-1" />{vehicleLabel(item.vehicle)}
+								</span>{/if}
 							{#if item.teamInfo && !item.team}<span>Team-Info</span>{/if}
 						</span>
 						{#if item.team?.length}<span

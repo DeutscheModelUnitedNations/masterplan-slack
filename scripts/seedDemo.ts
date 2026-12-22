@@ -117,7 +117,7 @@ async function fill(admin: Session, e: number) {
 		(
 			await must(
 				admin,
-				`mutation($e: Int!, $n: String!, $s: Int!, $p: String) { createVehicle(eventId: $e, name: $n, seats: $s, plate: $p) }`,
+				`mutation($e: Int!, $n: String!, $s: Int!, $p: String) { createVehicle(eventId: $e, name: $n, seats: $s, plate: $p, icon: "bus") }`,
 				{ e, n: name, s: seats, p: plate }
 			)
 		).createVehicle as number;

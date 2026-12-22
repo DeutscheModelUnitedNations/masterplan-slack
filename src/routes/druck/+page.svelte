@@ -1,5 +1,6 @@
 <!--
 	Druckansichten (als PDF über den Druckdialog des Browsers): ?event=…&art=ort|person|fahrzeug[&id=…].
+	Fahrzeugpläne: ein Blatt je Tag (Fahrzeuge untereinander) oder mit &blatt=fahrzeug je Fahrzeug.
 	Ohne id alle Blätter der Art, jedes auf eigener Seite. Was gelesen werden darf, entscheidet die API.
 	Personen-Pläne lassen Tage im Planungsmodus weg, wie „Mein Plan“.
 -->
@@ -10,6 +11,7 @@
 	import { fetchDays, fetchItems } from '#lib/api/schedule.ts';
 	import { client } from '#lib/api/rumbleClient/client.ts';
 	import { descendantsOf, indexLocations, locationPath } from '#lib/locations.ts';
+	import Segmented from '#lib/components/Segmented.svelte';
 	import { isShuttle } from '#lib/shuttles.ts';
 	import {
 		eventLabel,
@@ -29,6 +31,7 @@
 	};
 	const eventId = Number(page.url.searchParams.get('event'));
 	const kind = (page.url.searchParams.get('art') ?? 'ort') as Kind;
+	let sheetPer = $state(page.url.searchParams.get('blatt') === 'fahrzeug' ? 'fahrzeug' : 'tag');
 	const onlyId = Number(page.url.searchParams.get('id')) || null;
 
 	type Row = { item: ScheduleItem; note: string };
@@ -36,7 +39,8 @@
 		key: number;
 		title: string;
 		subtitle: string;
-		days: { day: ScheduleDay; rows: Row[] }[];
+		// Abschnitte: Tage, bei Fahrzeugplänen je Tag die Fahrzeuge
+		parts: { key: number; title: string; note?: string; rows: Row[] }[];
 	};
 
 	let event = $state<Event | null>(null);
@@ -86,9 +90,10 @@
 			key,
 			title,
 			subtitle,
-			days: days
+			parts: days
 				.map(({ day, items }) => ({
-					day,
+					key: day.id,
+					title: dayTitle(day),
 					rows: items.flatMap((item) => {
 						const note = pick(item, day);
 						return note == null ? [] : [{ item, note }];
@@ -116,7 +121,7 @@
 						return room + (i.info ? 'Hinweis' : count);
 					});
 				})
-				.filter((s) => s.days.length || onlyId);
+				.filter((s) => s.parts.length || onlyId);
 
 		if (kind === 'person')
 			return people
@@ -128,12 +133,12 @@
 						return role + (i.locationLabel ?? '');
 					})
 				)
-				.filter((s) => s.days.length || onlyId);
+				.filter((s) => s.parts.length || onlyId);
 
 		const vehicles = new Map(
 			days.flatMap((d) => d.items).flatMap((i) => (i.vehicle ? [[i.vehicle.id, i.vehicle]] : []))
 		);
-		return [...vehicles.values()]
+		const perVehicle = [...vehicles.values()]
 			.filter((v) => !onlyId || v.id === onlyId)
 			.sort((a, b) => a.name.localeCompare(b.name, 'de'))
 			.map((v) =>
@@ -150,6 +155,18 @@
 						.join('\n');
 				})
 			);
+		if (sheetPer === 'fahrzeug') return perVehicle;
+		return days
+			.map(({ day }) => ({
+				key: day.id,
+				title: dayTitle(day),
+				subtitle: '',
+				parts: perVehicle.flatMap((v) => {
+					const rows = v.parts.find((p) => p.key === day.id)?.rows;
+					return rows ? [{ key: v.key, title: v.title, note: v.subtitle, rows }] : [];
+				})
+			}))
+			.filter((s) => s.parts.length);
 	}
 
 	async function load() {
@@ -198,6 +215,16 @@
 		>
 			<i class="ph-duotone ph-printer" aria-hidden="true"></i> Drucken
 		</button>
+		{#if kind === 'fahrzeug'}
+			<Segmented
+				label="Ein Blatt je"
+				bind:value={sheetPer}
+				options={[
+					{ id: 'tag', label: 'Ein Blatt je Tag' },
+					{ id: 'fahrzeug', label: 'Ein Blatt je Fahrzeug' }
+				]}
+			/>
+		{/if}
 		{#if loaded && loaded.days.length > 1}
 			<fieldset class="flex w-full flex-wrap items-center gap-x-4 gap-y-2">
 				<legend class="sr-only">Tage</legend>
@@ -243,9 +270,11 @@
 				<h1>{s.title}</h1>
 				{#if s.subtitle}<p class="text-sm">{s.subtitle}</p>{/if}
 			</header>
-			{#each s.days as d (d.day.id)}
+			{#each s.parts as d (d.key)}
 				<section>
-					<h2>{dayTitle(d.day)}</h2>
+					<h2>
+						{d.title}{#if d.note}<span class="font-normal"> · {d.note}</span>{/if}
+					</h2>
 					<table>
 						<tbody>
 							{#each d.rows as r (r.item.id)}

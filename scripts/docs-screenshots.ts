@@ -98,6 +98,26 @@ const SHOTS: Shot[] = [
 	{ id: 'lagebild-fahrplan', view: 'lage', steps: tab('Fahrplan') },
 	{ id: 'lagebild-startorte', view: 'lage', steps: tab('Startorte') },
 	{ id: 'fahrzeuge', view: 'lage', steps: tab('Fahrzeuge') },
+	{
+		id: 'lagebild-belegung',
+		view: 'lage',
+		steps: async (page) => {
+			await tab('Belegung')(page);
+			const cells = main(page).locator('td button');
+			await cells.first().click();
+			await cells.nth(3).click();
+			await main(page).getByText('in allen gewählten Zellen').waitFor();
+		}
+	},
+	{
+		id: 'lagebild-wege',
+		view: 'lage',
+		steps: async (page) => {
+			await tab('Wege')(page);
+			await tab('Bänder')(page);
+			await main(page).locator('button[aria-expanded]').first().click();
+		}
+	},
 	{ id: 'personen', view: 'personen' },
 	{ id: 'person', view: 'personen', steps: openFirstRow, height: 1100 },
 	{ id: 'anwesenheit', view: 'personen', steps: tab('Anwesenheit') },

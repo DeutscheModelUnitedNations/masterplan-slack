@@ -23,6 +23,7 @@ nicht mit.
 
 Das Suchfeld filtert alle Tabs. Du kannst darin mehrere Personen und Gruppen wählen; sie ergänzen sich.
 Bei Personen steht gleich, wo sie sind. Mit einem Fahrzeug bleiben nur seine Fahrten und wer darin sitzt.
+Im Tab „Fahrzeuge“ sucht es auch nach Kennzeichen und Ort.
 Der Filter steht in der Adresse der Seite: Ein geteilter Link zeigt dasselbe.
 
 ## Namen anklicken {#namen}
@@ -39,13 +40,20 @@ Zielansicht bleiben die Namen Text.
   wer wo ist (mit Unterorten), die Warnungen und die nächsten Fahrten zum Abhaken. Die Abschnitte
   lassen sich einklappen; der Browser merkt sich das.
 - **Fahrplan:** alle Fahrten des Tages; was gleichzeitig dieselbe Strecke fährt, steht zusammen.
-- **Belegung:** Personen je Ort und Abfahrtszeit, Namen beim Antippen.
-- **Wege:** der Weg jeder Person (Tagesbeginn → Ziele ihrer Shuttles).
+- **Belegung:** Personen je Ort und Abfahrtszeit, Namen beim Antippen. Tippst du mehrere Zahlen an,
+  stehen darunter nur die Personen, die in allen gewählten Zellen sind (z. B. morgens am Bahnhof und
+  abends im Landtag).
+- **Wege:** der Weg jeder Person (Tagesbeginn → Ziele ihrer Shuttles), als Liste oder als **Bänder**: die
+  Orte des Tages stehen nebeneinander, jedes Band sind Personen mit demselben Weg, je dicker, desto mehr.
 - **Startorte:** wer den Tag wo beginnt, für mehrere Personen oder ganze Gruppen auf einmal änderbar
   und von einem anderen Tag kopierbar.
 - **Fahrzeuge:** siehe [Fahrzeuge](fahrzeuge).
 
 ![Der Tab „Fahrplan“](shot:lagebild-fahrplan)
+
+![Der Tab „Belegung“ mit zwei gewählten Zellen](shot:lagebild-belegung)
+
+![Der Tab „Wege“ als Bänder](shot:lagebild-wege)
 
 ![Der Tab „Startorte“](shot:lagebild-startorte)
 

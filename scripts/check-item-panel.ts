@@ -27,6 +27,7 @@ const v = (id: number, seats: number, rental: Partial<Vehicle> = {}): Vehicle =>
 	plate: null,
 	availableFrom: null,
 	availableUntil: null,
+	icon: 'van',
 	...rental
 });
 const trip = (o: Partial<VehicleTrip> & { id: number; vehicleId: number }): VehicleTrip => ({

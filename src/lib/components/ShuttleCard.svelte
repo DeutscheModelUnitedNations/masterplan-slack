@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import FilterLink from './FilterLink.svelte';
+	import VehicleIcon from './VehicleIcon.svelte';
 	import { ask } from '#lib/api/raw.ts';
 	import { client } from '#lib/api/rumbleClient/client.ts';
 	import { toast } from 'svelte-sonner';
@@ -142,7 +143,12 @@
 					<i class="ph-duotone ph-van mr-1" aria-hidden="true"></i>{item.locationLabel}
 				</span>
 				{#if item.vehicle}<span class="text-sm">
-						<FilterLink kind="f" id={item.vehicleId}>{vehicleLabel(item.vehicle)}</FilterLink>
+						<VehicleIcon vehicle={item.vehicle} class="mr-1" /><FilterLink
+							kind="f"
+							id={item.vehicleId}
+						>
+							{vehicleLabel(item.vehicle)}
+						</FilterLink>
 					</span>{/if}
 				<span class="text-sm opacity-70">
 					{drivers} am Steuer, {item.personIds.length - drivers} Mitfahrende{#if item.missedIds.length},

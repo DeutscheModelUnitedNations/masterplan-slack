@@ -3,20 +3,33 @@
 	doppelt belegt. Mit shuttles.edit lassen sich die Fahrzeuge hier anlegen, ändern und löschen.
 -->
 <script lang="ts">
-	import { change } from '#lib/api/raw.ts';
+	import { ask, change } from '#lib/api/raw.ts';
+	import { matchesItem, type Selection } from '#lib/filter.ts';
+	import type { LocationIndex } from '#lib/locations.ts';
+	import VehicleChart from './VehicleChart.svelte';
+	import VehicleIcon from './VehicleIcon.svelte';
 	import { client } from '#lib/api/rumbleClient/client.ts';
 	import { act } from '#lib/api/call.ts';
 	import { fetchVehicles } from '#lib/api/places.ts';
 	import FilterLink from './FilterLink.svelte';
-	import { momentLabel, outsideRental, overlaps } from '#lib/shuttles.ts';
+	import { momentLabel, outsideRental, overlaps, type VehicleTrip } from '#lib/shuttles.ts';
+	import { isoDate } from '#lib/api/schedule.ts';
 	import { parseMinutes, formatMinutes } from '#lib/utils/dates.ts';
-	import type { ScheduleItem, Vehicle } from '#lib/types.ts';
+	import {
+		VEHICLE_ICONS,
+		type ScheduleItem,
+		type Vehicle,
+		type VehicleIcon as Icon
+	} from '#lib/types.ts';
 	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
 
 	let {
 		eventId,
 		date = null,
 		shuttles,
+		selection,
+		index,
+		now = null,
 		canEdit,
 		onChange,
 		onEditItem,
@@ -27,6 +40,10 @@
 		// Tag der Zeitleiste (für den Mietzeitraum)
 		date?: string | null;
 		shuttles: ScheduleItem[];
+		// Filter: Fahrzeuge ohne Treffer fallen weg, passende Fahrten bleiben kräftig
+		selection: Selection;
+		index: LocationIndex;
+		now?: number | null;
 		canEdit: boolean;
 		onChange: () => void;
 		onEditItem?: (item: ScheduleItem) => void;
@@ -39,8 +56,18 @@
 
 	let list = $state<Vehicle[]>([]);
 	let editing = $state(false);
-	let draft = $state({ name: '', seats: 8, plate: '', availableFrom: '', availableUntil: '' });
+	const EMPTY = { name: '', plate: '', availableFrom: '', availableUntil: '' };
+	let draft = $state({ ...EMPTY, seats: 8, icon: 'van' as Icon });
 	const load = async () => (list = await fetchVehicles(eventId));
+	// Alle Fahrten der Veranstaltung: wo ein Fahrzeug morgens steht, sagt der Vortag
+	let allTrips = $state.raw<VehicleTrip[]>([]);
+	$effect(() => {
+		shuttles;
+		ask<VehicleTrip[]>('vehicleTrips', { eventId }).then(
+			(rows) => (allTrips = rows.map((r) => ({ ...r, date: isoDate(r.date)! }))),
+			() => {}
+		);
+	});
 	$effect(() => {
 		eventId;
 		load();
@@ -59,20 +86,22 @@
 					seats: Number(v.seats),
 					plate: v.plate || null,
 					availableFrom: v.availableFrom || null,
-					availableUntil: v.availableUntil || null
+					availableUntil: v.availableUntil || null,
+					icon: v.icon
 				}
 			})
 		);
 	async function add() {
 		if (!draft.name.trim()) return;
-		const { name, seats, plate, availableFrom, availableUntil } = draft;
+		const { name, seats, plate, availableFrom, availableUntil, icon } = draft;
 		let id = 0;
 		await run(async () => {
 			id = await change<number>('createVehicle', {
 				eventId,
 				name,
 				seats: Number(seats),
-				plate: plate || null
+				plate: plate || null,
+				icon
 			});
 			if (availableFrom || availableUntil)
 				await client.mutate.updateVehicle({
@@ -86,7 +115,7 @@
 					}
 				});
 		});
-		draft = { name: '', seats: draft.seats, plate: '', availableFrom: '', availableUntil: '' };
+		draft = { ...EMPTY, seats: draft.seats, icon: draft.icon };
 	}
 	async function remove(v: Vehicle) {
 		if (
@@ -126,14 +155,20 @@
 		)
 	);
 	const pct = (m: number) => `${((m - from) / (to - from)) * 100}%`;
+	// Gesucht wird nach Person, Gruppe oder Ort in den Fahrten; ein Fahrzeug passt auch ohne Fahrt
+	const searching = $derived(selection.people != null || selection.places != null);
+	const fits = (v: Vehicle) =>
+		(!selection.vehicles || selection.vehicles.has(v.id)) &&
+		(!searching || shuttles.some((s) => s.vehicleId === v.id && matchesItem(selection, s)));
 	const riding = (s: ScheduleItem) => s.personIds.filter((id) => !s.missedIds.includes(id)).length;
 	const rows = $derived(
-		list.map((v) => {
+		list.filter(fits).map((v) => {
 			const trips = timed.filter((t) => t.s.vehicleId === v.id);
 			return {
 				v,
 				trips: trips.map((t) => ({
 					...t,
+					dim: searching && !matchesItem(selection, t.s),
 					full: riding(t.s) > v.seats,
 					out: outsideRental(v, date, t.s.time, t.s.endTime) != null,
 					clash: trips.some((o) => o.s.id !== t.s.id && overlaps(o.s, t.s))
@@ -183,10 +218,24 @@
 		plate: string | null;
 		availableFrom: string | null;
 		availableUntil: string | null;
+		icon: Icon;
 	},
 	onchange?: () => void,
 	label = ''
 )}
+	<label class="flex items-center gap-1.5">
+		<VehicleIcon vehicle={v} class="text-lg" />
+		<select
+			class="select select-sm min-w-0 flex-1"
+			aria-label="Symbol{label}"
+			bind:value={v.icon}
+			{onchange}
+		>
+			{#each Object.entries(VEHICLE_ICONS) as [id, name] (id)}<option value={id}>
+					{name}
+				</option>{/each}
+		</select>
+	</label>
 	<input
 		class="input input-sm w-full"
 		placeholder="Name, z.B. Bus 1"
@@ -260,41 +309,56 @@
 		<p class="text-base-content/75 -mt-2 max-w-prose text-sm">
 			Verfügbar ab/bis: der Mietzeitraum. Leer heißt immer verfügbar, etwa bei eigenen Autos.
 		</p>
-		<div
-			class="grid max-w-5xl grid-cols-[minmax(0,1fr)_4.5rem_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)_2rem] items-center gap-2"
-		>
-			<span class="text-base-content/70 text-xs">Name</span><span
-				class="text-base-content/70 text-xs"
+		<!-- Auf dem Handy seitlich scrollen -->
+		<div class="overflow-x-auto pb-1">
+			<div
+				class="grid max-w-6xl min-w-[52rem] grid-cols-[8.5rem_minmax(0,1fr)_4.5rem_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)_2rem] items-center gap-2"
 			>
-				Plätze
-			</span><span class="text-base-content/70 text-xs">Kennzeichen</span><span
-				class="text-base-content/70 text-xs"
-			>
-				Verfügbar ab
-			</span><span class="text-base-content/70 text-xs">Verfügbar bis</span><span></span>
-			{#each list as v (v.id)}
-				{@render fields(v, () => save(v), ` von ${v.name}`)}
-				<button
-					class="btn btn-ghost btn-sm btn-square text-danger"
-					onclick={() => remove(v)}
-					aria-label="{v.name} löschen"
-					title="Löschen"
+				<span class="text-base-content/70 text-xs">Symbol</span>
+				<span class="text-base-content/70 text-xs">Name</span><span
+					class="text-base-content/70 text-xs"
 				>
-					<i class="ph-bold ph-x" aria-hidden="true"></i>
+					Plätze
+				</span><span class="text-base-content/70 text-xs">Kennzeichen</span><span
+					class="text-base-content/70 text-xs"
+				>
+					Verfügbar ab
+				</span><span class="text-base-content/70 text-xs">Verfügbar bis</span><span></span>
+				{#each list as v (v.id)}
+					{@render fields(v, () => save(v), ` von ${v.name}`)}
+					<button
+						class="btn btn-ghost btn-sm btn-square text-danger"
+						onclick={() => remove(v)}
+						aria-label="{v.name} löschen"
+						title="Löschen"
+					>
+						<i class="ph-bold ph-x" aria-hidden="true"></i>
+					</button>
+				{/each}
+				{@render fields(draft, undefined, ', neues Fahrzeug')}
+				<button
+					class="btn btn-outline btn-sm btn-square"
+					onclick={add}
+					disabled={!draft.name.trim()}
+					aria-label="Fahrzeug hinzufügen"
+					title="Hinzufügen"
+				>
+					<i class="ph-bold ph-plus" aria-hidden="true"></i>
 				</button>
-			{/each}
-			{@render fields(draft, undefined, ', neues Fahrzeug')}
-			<button
-				class="btn btn-outline btn-sm btn-square"
-				onclick={add}
-				disabled={!draft.name.trim()}
-				aria-label="Fahrzeug hinzufügen"
-				title="Hinzufügen"
-			>
-				<i class="ph-bold ph-plus" aria-hidden="true"></i>
-			</button>
+			</div>
 		</div>
+	{:else if list.length && !rows.length}
+		<p class="text-sm">An diesem Tag passt kein Fahrzeug zur Suche.</p>
 	{:else if list.length}
+		{#if date}<VehicleChart
+				vehicles={list}
+				shown={new Set(rows.map((r) => r.v.id))}
+				trips={allTrips}
+				{date}
+				{index}
+				range={[from, to]}
+				{now}
+			/>{/if}
 		<div class="grid gap-x-4 sm:grid-cols-[minmax(7rem,12rem)_minmax(0,1fr)]">
 			<span></span>
 			<div class="text-base-content/60 relative h-5 text-xs tabular-nums" aria-hidden="true">
@@ -306,7 +370,9 @@
 				{@const b = blocked(v)}
 				<div class="border-base-300/70 flex flex-col justify-center border-t py-2">
 					<span class="truncate font-semibold">
-						<FilterLink kind="f" id={v.id}>{v.name}</FilterLink>
+						<VehicleIcon vehicle={v} class="mr-1" /><FilterLink kind="f" id={v.id}>
+							{v.name}
+						</FilterLink>
 					</span>
 					<span class="text-base-content/70 truncate text-sm">
 						{v.seats} Plätze{v.plate ? `, ${v.plate}` : ''}
@@ -335,7 +401,7 @@
 						{#each trips as t (t.s.id)}
 							{@const bad = t.full || t.clash || t.out}
 							{@const text = `${hhmm(t.start)}–${hhmm(t.end)} ${t.s.locationLabel ?? t.s.title}: ${riding(t.s)} von ${v.seats} Plätzen${t.full ? ', überbucht' : ''}${t.clash ? ', zur gleichen Zeit wie eine andere Fahrt' : ''}${t.out ? ', außerhalb des Mietzeitraums' : ''}`}
-							{@const cls = `absolute inset-y-1 min-w-1 ${bad ? 'bg-error' : 'bg-base-content/50'}`}
+							{@const cls = `absolute inset-y-1 min-w-1 ${bad ? 'bg-error' : 'bg-base-content/50'} ${t.dim ? 'opacity-30' : ''}`}
 							<span
 								class={cls}
 								style:left={pct(t.start)}
@@ -366,7 +432,11 @@
 											</button>{/if}
 									</li>
 								{/if}
-								<li class={bad ? 'text-error' : ''}>
+								<li
+									class="{bad ? 'text-error' : ''} {searching && !t.dim
+										? 'bg-warning/25 px-1 font-semibold'
+										: ''}"
+								>
 									{#if onEditItem}
 										<button
 											type="button"

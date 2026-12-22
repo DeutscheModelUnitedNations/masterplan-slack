@@ -60,6 +60,7 @@ const FIELDS: Record<string, FieldClass> = {
 	'SlackUser.realName': 'name',
 	'Vehicles.availableFrom': 'visible',
 	'Vehicles.availableUntil': 'visible',
+	'Vehicles.icon': 'visible',
 	'Vehicles.name': 'visible',
 	'Query.drivingRoute': 'json',
 	'Query.lagebild': 'json',
