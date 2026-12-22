@@ -12,7 +12,7 @@ import {
 	type OperationDefinitionNode
 } from 'graphql';
 import type { RequestEvent } from '@sveltejs/kit';
-import { yoga } from '$api/yoga';
+import { yoga } from '#api/yoga.ts';
 import { classify, forbiddenFilter, fragmentsOf, redactResult } from './redact';
 
 /** Eine Ablehnung, deren Meldung der Assistent sehen soll (kein Fehler des Servers). */

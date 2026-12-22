@@ -6,8 +6,8 @@ import {
 	type Permission,
 	type Role,
 	type RoleAssignment
-} from '$lib/permissions';
-import { db, schema } from '$api/db/db';
+} from '#lib/permissions.ts';
+import { db, schema } from '#api/db/db.ts';
 import { parsePermissions } from './access';
 import { normalizeEmail } from './people';
 

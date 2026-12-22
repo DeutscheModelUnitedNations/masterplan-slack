@@ -1,7 +1,7 @@
 // Handbuch: rendert docs/handbuch/<seite>.md. Öffentlich (hooks.server.ts), zeigt nur Demo-Daten.
 import { error, redirect } from '@sveltejs/kit';
 import { Marked } from 'marked';
-import { HANDBUCH, HANDBUCH_PAGES, SHOT_THEMES, shotPath } from '$lib/handbuch';
+import { HANDBUCH, HANDBUCH_PAGES, SHOT_THEMES, shotPath } from '#lib/handbuch.ts';
 
 const sources = import.meta.glob<string>('/docs/handbuch/*.md', {
 	query: '?raw',

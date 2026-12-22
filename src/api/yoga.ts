@@ -1,5 +1,5 @@
 import { getOperationAST, GraphQLError, type DocumentNode, type ExecutionResult } from 'graphql';
-import { dev } from '$app/environment';
+import { dev } from '$app/env';
 import { createYoga } from './rumble';
 import { announceChange } from './services/live';
 import './handlers/register';

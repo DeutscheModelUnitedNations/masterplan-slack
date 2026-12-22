@@ -1,8 +1,8 @@
 <script lang="ts">
 	import '../app.css';
 	import { Toaster } from 'svelte-sonner';
-	import DialogHost from '$lib/components/DialogHost.svelte';
-	import { theme } from '$lib/utils/theme.svelte';
+	import DialogHost from '#lib/components/DialogHost.svelte';
+	import { theme } from '#lib/utils/theme.svelte.ts';
 
 	let { children } = $props();
 </script>

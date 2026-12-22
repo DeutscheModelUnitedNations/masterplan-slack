@@ -1,10 +1,10 @@
 // Ein GraphQL-Typ je Tabelle (rumble braucht jede Tabelle, die in einer Relation vorkommt).
 // Die Regeln dazu stehen in src/api/rules.ts.
-import '$api/rules';
-import { object, query } from '$api/rumble';
-import { editionAliases } from '$api/mcp/alias';
-import { mcpEnabled } from '$api/mcp/oauth';
-import type { Alias } from '$api/mcp/redact';
+import '#api/rules.ts';
+import { object, query } from '#api/rumble.ts';
+import { editionAliases } from '#api/mcp/alias.ts';
+import { mcpEnabled } from '#api/mcp/oauth.ts';
+import type { Alias } from '#api/mcp/redact.ts';
 
 // Je Anfrage einmal pro Jahrgang ausgerechnet.
 const aliasCache = new WeakMap<object, Map<number, Promise<Alias>>>();

@@ -11,18 +11,18 @@
 		type Permission,
 		type Role,
 		type RoleAssignment
-	} from '$lib/permissions';
-	import { editionLabel, type Event } from '$lib/types';
-	import { client } from '$lib/api/rumbleClient/client';
-	import { fetchGroups, fetchPeople } from '$lib/api/places';
+	} from '#lib/permissions.ts';
+	import { editionLabel, type Event } from '#lib/types.ts';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { fetchGroups, fetchPeople } from '#lib/api/places.ts';
 	import { toast } from 'svelte-sonner';
-	import { change } from '$lib/api/raw';
-	import type { Group, Person } from '$lib/types';
+	import { change } from '#lib/api/raw.ts';
+	import type { Group, Person } from '#lib/types.ts';
 	import PeoplePicker from './PeoplePicker.svelte';
-	import { errorMessage } from '$lib/api/call';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
-	import { leavePanel } from '$lib/utils/panel';
-	import { navigate, useOpen } from '$lib/utils/url.svelte';
+	import { errorMessage } from '#lib/api/call.ts';
+	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
+	import { leavePanel } from '#lib/utils/panel.ts';
+	import { navigate, useOpen } from '#lib/utils/url.svelte.ts';
 	import PageHead from './PageHead.svelte';
 	import SidePanel from './SidePanel.svelte';
 

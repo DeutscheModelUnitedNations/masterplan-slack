@@ -1,15 +1,15 @@
 <!--
-	Fahrt auf Fahrzeuge aufteilen (im Programmpunkt-Dialog). Vorschlag aus planSplit ($lib/shuttles):
+	Fahrt auf Fahrzeuge aufteilen (im Programmpunkt-Dialog). Vorschlag aus planSplit (#lib/shuttles):
 	Fahrer*innen zuerst, Gruppen zusammen; danach je Person umsetzbar. „Aufteilen“ legt je Fahrzeug eine
 	Teilfahrt an (services/split.ts).
 -->
 <script lang="ts">
-	import { change } from '$lib/api/raw';
+	import { change } from '#lib/api/raw.ts';
 	import { untrack } from 'svelte';
-	import { act } from '$lib/api/call';
-	import { planSplit, splitBase, type SplitMode, type SplitPart } from '$lib/shuttles';
+	import { act } from '#lib/api/call.ts';
+	import { planSplit, splitBase, type SplitMode, type SplitPart } from '#lib/shuttles.ts';
 	import Segmented from './Segmented.svelte';
-	import type { Group, Person, ScheduleItem, Vehicle } from '$lib/types';
+	import type { Group, Person, ScheduleItem, Vehicle } from '#lib/types.ts';
 	import Menu from './Menu.svelte';
 
 	let {

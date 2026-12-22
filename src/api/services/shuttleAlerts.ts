@@ -2,10 +2,10 @@
 // Person zum nächsten Termin am falschen Ort. Jede Meldung kommt einmal, Stummgeschaltetes nie.
 import { error } from '@sveltejs/kit';
 import { and, eq, inArray, ne } from 'drizzle-orm';
-import { env } from '$env/dynamic/private';
-import { dueAlerts, renderAlerts, type Alert } from '$lib/shuttleSlack';
-import { eventLabel } from '$lib/types';
-import { db, schema } from '$api/db/db';
+import * as env from '$app/env/private';
+import { dueAlerts, renderAlerts, type Alert } from '#lib/shuttleSlack.ts';
+import { eventLabel } from '#lib/types.ts';
+import { db, schema } from '#api/db/db.ts';
 import { getEvent } from './events';
 import { getDay } from './schedule';
 import { berlinNow, settingsOf, type Settings } from './shuttleBot';

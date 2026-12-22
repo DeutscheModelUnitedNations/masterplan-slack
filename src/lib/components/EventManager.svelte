@@ -5,9 +5,9 @@
 	die Veranstaltung die einzige ihres Jahrgangs ist (prüft der Server).
 -->
 <script lang="ts">
-	import { client } from '$lib/api/rumbleClient/client';
-	import { errorMessage } from '$lib/api/call';
-	import { fetchDays } from '$lib/api/schedule';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { errorMessage } from '#lib/api/call.ts';
+	import { fetchDays } from '#lib/api/schedule.ts';
 	import {
 		EVENT_KINDS,
 		PROJECTS,
@@ -16,10 +16,10 @@
 		type Event,
 		type EventKind,
 		type Project
-	} from '$lib/types';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
-	import { leavePanel } from '$lib/utils/panel';
-	import { navigate, useOpen } from '$lib/utils/url.svelte';
+	} from '#lib/types.ts';
+	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
+	import { leavePanel } from '#lib/utils/panel.ts';
+	import { navigate, useOpen } from '#lib/utils/url.svelte.ts';
 	import SidePanel from './SidePanel.svelte';
 
 	let {

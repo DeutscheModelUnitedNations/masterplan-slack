@@ -1,26 +1,26 @@
 <script lang="ts">
-	import { fetchGroups, fetchLocations, fetchPeople } from '$lib/api/places';
+	import { fetchGroups, fetchLocations, fetchPeople } from '#lib/api/places.ts';
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { client } from '$lib/api/rumbleClient/client';
-	import { liveReload } from '$lib/api/live';
-	import AiAccess from '$lib/components/AiAccess.svelte';
-	import AppSidebar from '$lib/components/AppSidebar.svelte';
-	import EventManager from '$lib/components/EventManager.svelte';
-	import GroupsManager from '$lib/components/GroupsManager.svelte';
-	import ImportExport from '$lib/components/ImportExport.svelte';
-	import Lagebild from '$lib/components/Lagebild.svelte';
-	import LocationsManager from '$lib/components/LocationsManager.svelte';
-	import MyPlan from '$lib/components/MyPlan.svelte';
-	import PageHead from '$lib/components/PageHead.svelte';
-	import PeopleManager from '$lib/components/PeopleManager.svelte';
-	import RolesManager from '$lib/components/RolesManager.svelte';
-	import ScheduleEditor from '$lib/components/ScheduleEditor.svelte';
-	import SlackSend from '$lib/components/SlackSend.svelte';
-	import { can, canSomewhere, isStaff, type Permission } from '$lib/permissions';
-	import { leavePanel } from '$lib/utils/panel';
-	import { navigate, paramId } from '$lib/utils/url.svelte';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { liveReload } from '#lib/api/live.ts';
+	import AiAccess from '#lib/components/AiAccess.svelte';
+	import AppSidebar from '#lib/components/AppSidebar.svelte';
+	import EventManager from '#lib/components/EventManager.svelte';
+	import GroupsManager from '#lib/components/GroupsManager.svelte';
+	import ImportExport from '#lib/components/ImportExport.svelte';
+	import Lagebild from '#lib/components/Lagebild.svelte';
+	import LocationsManager from '#lib/components/LocationsManager.svelte';
+	import MyPlan from '#lib/components/MyPlan.svelte';
+	import PageHead from '#lib/components/PageHead.svelte';
+	import PeopleManager from '#lib/components/PeopleManager.svelte';
+	import RolesManager from '#lib/components/RolesManager.svelte';
+	import ScheduleEditor from '#lib/components/ScheduleEditor.svelte';
+	import SlackSend from '#lib/components/SlackSend.svelte';
+	import { can, canSomewhere, isStaff, type Permission } from '#lib/permissions.ts';
+	import { leavePanel } from '#lib/utils/panel.ts';
+	import { navigate, paramId } from '#lib/utils/url.svelte.ts';
 	import {
 		eventLabel,
 		workspaceOf,
@@ -29,7 +29,7 @@
 		type Location,
 		type Person,
 		type View
-	} from '$lib/types';
+	} from '#lib/types.ts';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -49,7 +49,7 @@
 	const selectedEventId = $derived(
 		!eventsLoaded || events.some((e) => e.id === urlEvent) ? urlEvent : (events[0]?.id ?? null)
 	);
-	// Ansicht im Pfad (/ablauf, /personen, ...), der Rest in den Parametern, siehe $lib/utils/url.svelte.
+	// Ansicht im Pfad (/ablauf, /personen, ...), der Rest in den Parametern, siehe #lib/utils/url.svelte.
 	// Ohne Pfad: Orga-Team startet im Ablaufplan, alle anderen sehen nur „Mein Plan“.
 	const view = $derived<View>(
 		(page.params.view as View | undefined) ?? (staff ? 'ablauf' : 'plan')
@@ -145,7 +145,7 @@
 		if (staff && !eventsLoaded) return;
 		if (visibleViews.includes(view)) return;
 		const target = visibleViews.find((v) => v !== 'plan') ?? 'plan';
-		goto(`/${target}${page.url.search}`, { replaceState: true, keepFocus: true, noScroll: true });
+		goto(`/${target}${page.url.search}`, { replace: true, reset: false });
 	});
 	const roleLabel = access.globalAdmin ? 'Global Admin' : staff ? 'Orga-Team' : 'Teammitglied';
 	let navOpen = $state(false);

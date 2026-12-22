@@ -2,11 +2,11 @@
 // Das eigene Protokoll sieht, wer ai.use oder ai.log hat; das aller nur mit ai.log.
 import { and, desc, eq, gt } from 'drizzle-orm';
 import { error } from '@sveltejs/kit';
-import { can } from '$lib/permissions';
-import { db, schema } from '$api/db/db';
-import { schemaBuilder } from '$api/rumble';
-import { getEvent } from '$api/services/events';
-import { requirePermission } from '$api/services/guard';
+import { can } from '#lib/permissions.ts';
+import { db, schema } from '#api/db/db.ts';
+import { schemaBuilder } from '#api/rumble.ts';
+import { getEvent } from '#api/services/events.ts';
+import { requirePermission } from '#api/services/guard.ts';
 
 const { mcpCalls, mcpClients, mcpGrants } = schema;
 const LOG_LIMIT = 300;

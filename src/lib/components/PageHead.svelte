@@ -1,9 +1,9 @@
 <!-- Seitenkopf: Titel, ein Satz dazu, rechts die wichtigsten Aktionen der Seite. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { HELP } from '$lib/help';
-	import { VIEW_PAGE } from '$lib/handbuch';
-	import type { View } from '$lib/types';
+	import { HELP } from '#lib/help.ts';
+	import { VIEW_PAGE } from '#lib/handbuch.ts';
+	import type { View } from '#lib/types.ts';
 
 	let {
 		title,

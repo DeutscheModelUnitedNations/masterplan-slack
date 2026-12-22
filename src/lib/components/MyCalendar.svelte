@@ -1,11 +1,11 @@
 <!-- „Mein Plan“: den eigenen Plan als Kalender abonnieren (geheimer Link, siehe services/calendar.ts). -->
 <script lang="ts">
-	import { change } from '$lib/api/raw';
+	import { change } from '#lib/api/raw.ts';
 	import { toast } from 'svelte-sonner';
-	import { client } from '$lib/api/rumbleClient/client';
-	import { act } from '$lib/api/call';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
-	import { leavePanel } from '$lib/utils/panel';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { act } from '#lib/api/call.ts';
+	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
+	import { leavePanel } from '#lib/utils/panel.ts';
 	import SidePanel from './SidePanel.svelte';
 
 	let {

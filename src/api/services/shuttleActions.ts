@@ -3,9 +3,9 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { error, isHttpError } from '@sveltejs/kit';
 import { and, eq, inArray } from 'drizzle-orm';
-import { ACTIONS, peopleChanges, peopleModal, type PeopleState } from '$lib/shuttleSlack';
-import type { Workspace } from '$lib/types';
-import { db, schema } from '$api/db/db';
+import { ACTIONS, peopleChanges, peopleModal, type PeopleState } from '#lib/shuttleSlack.ts';
+import type { Workspace } from '#lib/types.ts';
+import { db, schema } from '#api/db/db.ts';
 import { loadAccess } from './access';
 import { setAssignment, touchItem } from './schedule';
 import { berlinNow, tripChanged, workspaceOfEvent } from './shuttleBot';

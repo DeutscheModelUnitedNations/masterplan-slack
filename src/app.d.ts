@@ -5,9 +5,9 @@ declare global {
 		// interface Error {}
 		interface Locals {
 			email: string | null;
-			access: import('$lib/permissions').Access;
+			access: import('#lib/permissions.ts').Access;
 			// Nur in Aufrufen von KI-Assistenten: Name → Pseudonym im Jahrgang (src/api/mcp/alias.ts)
-			mcpAlias?: import('$api/mcp/redact').Alias;
+			mcpAlias?: import('#api/mcp/redact.ts').Alias;
 		}
 		// interface PageData {}
 		// interface PageState {}

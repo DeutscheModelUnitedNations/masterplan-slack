@@ -3,9 +3,9 @@
 	Anwesenden pro Stunde. Ohne Eintrag gilt eine Person als da (hell dargestellt).
 -->
 <script lang="ts">
-	import { daySegments, presencesLabel } from '$lib/presence';
-	import type { Person, ScheduleDay } from '$lib/types';
-	import { formatDayShort, formatMinutes } from '$lib/utils/dates';
+	import { daySegments, presencesLabel } from '#lib/presence.ts';
+	import type { Person, ScheduleDay } from '#lib/types.ts';
+	import { formatDayShort, formatMinutes } from '#lib/utils/dates.ts';
 
 	let {
 		people,

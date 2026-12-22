@@ -15,8 +15,8 @@ until docker exec "$NAME-db" pg_isready -U masterplan -d masterplan >/dev/null 2
 
 docker run -d --name "$NAME-app" --network "$NAME" \
 	-e DATABASE_URL=postgres://masterplan:check@$NAME-db:5432/masterplan \
-	-e AUTH_SECRET=image-check-image-check-image-check -e ORIGIN=http://localhost:8888 \
-	-e AUTH_PROVIDER=oidc -e AUTH_OIDC_ISSUER=http://example.invalid -e AUTH_OIDC_ID=x -e AUTH_OIDC_SECRET=y \
+	-e ORIGIN=http://localhost:8888 \
+	-e AUTH_OIDC_ISSUER=http://example.invalid -e AUTH_OIDC_ID=x -e AUTH_OIDC_SECRET=y \
 	-e ADMIN_EMAILS=admin@example.invalid "$IMAGE" >/dev/null
 
 for _ in $(seq 60); do

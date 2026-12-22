@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { WORKSPACES, type Workspace } from '$lib/types';
+import { WORKSPACES, type Workspace } from '#lib/types.ts';
 
 // Optionale Wahl eines anderen Workspaces für genau diese Anfrage; ohne gilt der des Projekts.
 export function workspaceParam(value: unknown): Workspace | null {

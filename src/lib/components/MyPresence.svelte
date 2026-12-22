@@ -1,7 +1,7 @@
 <!-- „Mein Plan“: die eigene Anwesenheit sehen und selbst ändern. -->
 <script lang="ts">
-	import { change } from '$lib/api/raw';
-	import { act } from '$lib/api/call';
+	import { change } from '#lib/api/raw.ts';
+	import { act } from '#lib/api/call.ts';
 	import {
 		fromRow,
 		presencesLabel,
@@ -9,8 +9,8 @@
 		toRow,
 		type Presence,
 		type PresenceRow
-	} from '$lib/presence';
-	import { leavePanel } from '$lib/utils/panel';
+	} from '#lib/presence.ts';
+	import { leavePanel } from '#lib/utils/panel.ts';
 	import PresenceEditor from './PresenceEditor.svelte';
 	import SidePanel from './SidePanel.svelte';
 

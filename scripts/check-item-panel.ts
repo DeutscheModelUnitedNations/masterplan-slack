@@ -1,4 +1,4 @@
-// Selbsttest für die Logik des Programmpunkt-Dialogs ($lib/itemPanel): bun scripts/check-item-panel.ts
+// Selbsttest für die Logik des Programmpunkt-Dialogs (#lib/itemPanel): bun scripts/check-item-panel.ts
 import assert from 'node:assert/strict';
 import { indexLocations } from '../src/lib/locations';
 import {

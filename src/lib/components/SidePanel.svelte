@@ -12,8 +12,8 @@
 		mayLeavePanel,
 		panelDirty,
 		registerPanel
-	} from '$lib/utils/panel';
-	import { isOwnNavigation, whileLeaving } from '$lib/utils/url.svelte';
+	} from '#lib/utils/panel.ts';
+	import { isOwnNavigation, whileLeaving } from '#lib/utils/url.svelte.ts';
 
 	let {
 		title,
@@ -51,7 +51,8 @@
 
 	// Der Wechsel kann nicht auf die Antwort warten: erst abbrechen, nach „Verwerfen“ nachholen.
 	// Beim Schließen oder Neuladen des Tabs fragt der Browser selbst, dort ist nichts Eigenes möglich.
-	beforeNavigate(({ cancel, willUnload, to, delta }) => {
+	beforeNavigate((navigation) => {
+		const { cancel, willUnload, to } = navigation;
 		if (willUnload) {
 			if (dirty) cancel();
 			return;
@@ -62,7 +63,7 @@
 		mayLeavePanel().then((ok) => {
 			if (!ok) return;
 			whileLeaving(closePanel);
-			if (delta) history.go(delta);
+			if (navigation.type === 'popstate') history.go(navigation.delta);
 			else if (to) goto(to.url);
 		});
 	});

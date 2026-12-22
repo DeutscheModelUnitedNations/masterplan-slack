@@ -1,9 +1,9 @@
 <!-- Verlauf eines Eintrags: wer hat wann was geändert. Lädt erst beim Aufklappen. -->
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import { ask, change } from '$lib/api/raw';
-	import { errorMessage } from '$lib/api/call';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
+	import { ask, change } from '#lib/api/raw.ts';
+	import { errorMessage } from '#lib/api/call.ts';
+	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
 
 	let {
 		kind,

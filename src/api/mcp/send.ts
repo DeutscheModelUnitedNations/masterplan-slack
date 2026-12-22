@@ -4,13 +4,13 @@
 // unsichere stehen in der Antwort und werden in der App geprüft. Live liefert ohne confirm nur eine
 // Vorschau; confirm setzt allein die Freigabe in TMK-Bot (approval.ts), nie der Assistent.
 import { error } from '@sveltejs/kit';
-import type { Access } from '$lib/permissions';
-import { workspaceOf } from '$lib/types';
-import { getEvent } from '$api/services/events';
-import { requirePermission, requireSameEvent } from '$api/services/guard';
-import { setPersonSlack } from '$api/services/people';
-import { buildMessagesForDay, getDay, rememberSentPlan } from '$api/services/schedule';
-import { getUsers, sendMessages, slackIdsByEmail } from '$api/services/slack';
+import type { Access } from '#lib/permissions.ts';
+import { workspaceOf } from '#lib/types.ts';
+import { getEvent } from '#api/services/events.ts';
+import { requirePermission, requireSameEvent } from '#api/services/guard.ts';
+import { setPersonSlack } from '#api/services/people.ts';
+import { buildMessagesForDay, getDay, rememberSentPlan } from '#api/services/schedule.ts';
+import { getUsers, sendMessages, slackIdsByEmail } from '#api/services/slack.ts';
 import { editionAliases } from './alias';
 
 export interface SendInput {

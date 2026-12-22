@@ -36,24 +36,30 @@ async function run(name: string, cmd: string[], env: Record<string, string> = {}
 const bunScript = (file: string) => ['bun', '--no-env-file', `scripts/${file}`];
 
 // ---- 1. ohne Server ----
-await run('svelte-check', ['bun', '--no-env-file', 'run', 'check']);
-await run('lint', ['bun', '--no-env-file', 'run', 'lint']);
-for (const s of ['permissions', 'redact'])
-	await run(s, ['node', '--experimental-strip-types', `scripts/check-${s}.ts`]);
-for (const s of [
-	'positions',
-	'presence',
-	'calendar',
-	'plan-changes',
-	'item-state',
-	'item-panel',
-	'matching',
-	'import',
-	'shuttle-slack',
-	'slack-import',
-	'handbuch'
-])
-	await run(s, bunScript(`check-${s}.ts`));
+// Laufen nebeneinander und neben dem Aufbau der Umgebung; nur der Build wartet auf svelte-check,
+// weil beide .svelte-kit schreiben.
+const types = run('svelte-check', ['bun', '--no-env-file', 'run', 'check']);
+const serverless = [
+	types,
+	run('lint', ['bun', '--no-env-file', 'run', 'lint']),
+	...['permissions', 'redact'].map((s) =>
+		run(s, ['node', '--experimental-strip-types', `scripts/check-${s}.ts`])
+	),
+	...[
+		'positions',
+		'presence',
+		'calendar',
+		'plan-changes',
+		'item-state',
+		'item-panel',
+		'matching',
+		'import',
+		'shuttle-slack',
+		'slack-import',
+		'shared-refresh',
+		'handbuch'
+	].map((s) => run(s, bunScript(`check-${s}.ts`)))
+];
 
 // ---- 2./3. eigene Umgebung ----
 if (!quick) {
@@ -75,6 +81,7 @@ if (!quick) {
 			const ready =
 				(await run('Migrationen', ['bun', '--no-env-file', 'src/api/db/migrate.ts'], env)) &&
 				(await run('Startrollen', ['bun', '--no-env-file', 'src/api/db/seed.ts'], env)) &&
+				((await types) || true) &&
 				(await run('Build', ['bun', '--no-env-file', 'run', 'build']));
 			if (ready) {
 				app = Bun.spawn(['node', 'build'], {
@@ -83,11 +90,9 @@ if (!quick) {
 						...env,
 						PORT: String(APP),
 						ORIGIN: env.BASE_URL,
-						AUTH_PROVIDER: 'oidc',
 						AUTH_OIDC_ISSUER: `http://localhost:${OIDC}/default`,
 						AUTH_OIDC_ID: 'tmk-check',
 						AUTH_OIDC_SECRET: 'check',
-						AUTH_SECRET: 'check-only-auth-secret-0123456789abcdef',
 						MCP_SECRET: 'check-only-mcp-secret-0123456789abcdef',
 						SLACK_API_URL: `${slack.url}/api/`,
 						...Object.fromEntries(
@@ -112,8 +117,16 @@ if (!quick) {
 				}
 				if (!up) failed.push('App startet nicht');
 				else if (await run('Demo-Daten', bunScript('seedDemo.ts'), env))
-					for (const s of ['abilities', 'mcp', 'ui', 'flows', 'a11y'])
-						await run(s, bunScript(`check-${s}.ts`), env);
+					// Zwei Reihen nebeneinander: abilities und ui legen beide DMUN 2091 an, flows und a11y
+					// arbeiten beide mit den Demo-Daten - die dürfen sich nicht überschneiden.
+					await Promise.all(
+						[
+							['abilities', 'ui'],
+							['login', 'mcp', 'flows', 'a11y']
+						].map(async (row) => {
+							for (const s of row) await run(s, bunScript(`check-${s}.ts`), env);
+						})
+					);
 			}
 		}
 	} finally {
@@ -128,6 +141,7 @@ if (!quick) {
 	}
 }
 
+await Promise.all(serverless);
 console.log(
 	failed.length ? `\n${failed.length} fehlgeschlagen: ${failed.join(', ')}` : '\nalles ok'
 );

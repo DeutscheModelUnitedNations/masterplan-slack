@@ -1,6 +1,6 @@
-<!-- Zeigt die offene Rückfrage aus $lib/utils/dialogs. Enter bestätigt, Esc oder ein Klick daneben bricht ab. -->
+<!-- Zeigt die offene Rückfrage aus #lib/utils/dialogs. Enter bestätigt, Esc oder ein Klick daneben bricht ab. -->
 <script lang="ts">
-	import { dialogs } from '$lib/utils/dialogs.svelte';
+	import { dialogs } from '#lib/utils/dialogs.svelte.ts';
 
 	const request = $derived(dialogs.current);
 	const id = $props.id();

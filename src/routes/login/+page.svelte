@@ -3,8 +3,7 @@
 
 	const MESSAGES: Record<string, string> = {
 		'keine-email': 'Der Login-Anbieter hat keine E-Mail-Adresse geliefert.',
-		'nicht-bestaetigt': 'Deine E-Mail-Adresse ist beim Login-Anbieter nicht bestätigt.',
-		domain: 'Bitte mit deinem DMUN-Konto anmelden.'
+		'nicht-bestaetigt': 'Deine E-Mail-Adresse ist beim Login-Anbieter nicht bestätigt.'
 	};
 </script>
 

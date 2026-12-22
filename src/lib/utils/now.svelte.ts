@@ -1,5 +1,5 @@
-import { plannedEnd } from '$lib/positions';
-import type { ScheduleItem } from '$lib/types';
+import { plannedEnd } from '#lib/positions.ts';
+import type { ScheduleItem } from '#lib/types.ts';
 import { parseMinutes, toISODate } from './dates';
 
 // Laufende Uhr für die Jetzt-Markierung in Liste und Kalender; tickt, solange die Komponente da ist.

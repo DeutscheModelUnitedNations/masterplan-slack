@@ -1,7 +1,7 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
-import { PERMISSIONS, can, type Permission } from '$lib/permissions';
-import type { Project } from '$lib/types';
+import { PERMISSIONS, can, type Permission } from '#lib/permissions.ts';
+import type { Project } from '#lib/types.ts';
 import { db, schema } from './db/db';
 
 const { editions, events } = schema;

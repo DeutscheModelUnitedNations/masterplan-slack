@@ -4,7 +4,7 @@
 	Tastatur: ↑↓, Enter, Esc; Rücktaste im leeren Feld nimmt die letzte wieder heraus.
 -->
 <script lang="ts">
-	import type { Person } from '$lib/types';
+	import type { Person } from '#lib/types.ts';
 
 	let {
 		people,

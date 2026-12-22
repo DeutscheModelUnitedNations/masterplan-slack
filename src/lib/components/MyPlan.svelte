@@ -1,14 +1,14 @@
 <script lang="ts">
 	// „Mein Plan“: der eigene Zeitplan über die Login-E-Mail, für alle mit und ohne Rolle.
 	import { untrack } from 'svelte';
-	import { ask } from '$lib/api/raw';
-	import { isoDate } from '$lib/api/schedule';
-	import { liveReload } from '$lib/api/live';
-	import type { Presence } from '$lib/presence';
-	import { isShuttle } from '$lib/shuttles';
-	import { eventLabel, type Event, type ScheduleDay, type ScheduleItem } from '$lib/types';
-	import { leavePanel } from '$lib/utils/panel';
-	import { navigate, param, paramId, useDay, useOpen } from '$lib/utils/url.svelte';
+	import { ask } from '#lib/api/raw.ts';
+	import { isoDate } from '#lib/api/schedule.ts';
+	import { liveReload } from '#lib/api/live.ts';
+	import type { Presence } from '#lib/presence.ts';
+	import { isShuttle } from '#lib/shuttles.ts';
+	import { eventLabel, type Event, type ScheduleDay, type ScheduleItem } from '#lib/types.ts';
+	import { leavePanel } from '#lib/utils/panel.ts';
+	import { navigate, param, paramId, useDay, useOpen } from '#lib/utils/url.svelte.ts';
 	import DayTabs from './DayTabs.svelte';
 	import ItemDetails from './ItemDetails.svelte';
 	import MyCalendar from './MyCalendar.svelte';

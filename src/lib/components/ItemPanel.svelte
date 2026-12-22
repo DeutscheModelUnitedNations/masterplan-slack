@@ -3,7 +3,7 @@
 	Liest seine Startwerte einmal beim Öffnen; nach dem Speichern onSaved, dann schließen.
 -->
 <script lang="ts">
-	import { ask, change } from '$lib/api/raw';
+	import { ask, change } from '#lib/api/raw.ts';
 	import { tick } from 'svelte';
 	import { untrack } from 'svelte';
 	import {
@@ -14,7 +14,7 @@
 		type ScheduleDay,
 		type ScheduleItem,
 		type Vehicle
-	} from '$lib/types';
+	} from '#lib/types.ts';
 	import LocationMap from './LocationMap.svelte';
 	import LocationPicker from './LocationPicker.svelte';
 	import PeoplePicker from './PeoplePicker.svelte';
@@ -22,11 +22,11 @@
 	import History from './History.svelte';
 	import SidePanel from './SidePanel.svelte';
 	import SplitTrip from './SplitTrip.svelte';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
-	import { navigate } from '$lib/utils/url.svelte';
-	import { availability } from '$lib/presence';
-	import { parseMinutes, formatMinutes } from '$lib/utils/dates';
-	import { indexLocations, locationCoords, locationPath } from '$lib/locations';
+	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
+	import { navigate } from '#lib/utils/url.svelte.ts';
+	import { availability } from '#lib/presence.ts';
+	import { parseMinutes, formatMinutes } from '#lib/utils/dates.ts';
+	import { indexLocations, locationCoords, locationPath } from '#lib/locations.ts';
 	import {
 		DEFAULT_SHUTTLE_DETAIL,
 		SHUTTLE_DETAILS,
@@ -35,8 +35,8 @@
 		overlaps,
 		type ShuttleDetail,
 		type VehicleTrip
-	} from '$lib/shuttles';
-	import { doubleBooked } from '$lib/positions';
+	} from '#lib/shuttles.ts';
+	import { doubleBooked } from '#lib/positions.ts';
 	import {
 		placesAt,
 		splitChanges,
@@ -44,10 +44,10 @@
 		suggestVehicle,
 		vehicleNote,
 		type TripDraft
-	} from '$lib/itemPanel';
-	import { client } from '$lib/api/rumbleClient/client';
-	import { act } from '$lib/api/call';
-	import { fetchRoute, type Route } from '$lib/api/places';
+	} from '#lib/itemPanel.ts';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { act } from '#lib/api/call.ts';
+	import { fetchRoute, type Route } from '#lib/api/places.ts';
 	import {
 		describeChanges,
 		mergeStates,
@@ -55,7 +55,7 @@
 		type ItemConflict,
 		type ItemState,
 		type Names
-	} from '$lib/itemState';
+	} from '#lib/itemState.ts';
 
 	let {
 		item,
@@ -353,7 +353,7 @@
 		itemEndTime = formatMinutes(end);
 	}
 
-	// ---- Speichern mit Überschreibschutz ($lib/itemState) ----------------------
+	// ---- Speichern mit Überschreibschutz (#lib/itemState) ----------------------
 	// Der Stand, auf dem diese Bearbeitung aufsetzt.
 	let base = $state.raw<ItemState | null>(untrack(() => item) && stateOf(start as ScheduleItem));
 	let conflict = $state.raw<ItemConflict | null>(null);
@@ -504,7 +504,7 @@
 					: ''
 	);
 	const day = $derived(days.find((d) => d.id === (base?.dayId ?? dayId)));
-	// Fahrzeug-Hinweise, Vorschlag und wer welches Fahrzeug zuletzt fuhr ($lib/itemPanel)
+	// Fahrzeug-Hinweise, Vorschlag und wer welches Fahrzeug zuletzt fuhr (#lib/itemPanel)
 	const draftTrip = $derived<TripDraft>({
 		id: item?.id ?? null,
 		date: day?.date ?? null,

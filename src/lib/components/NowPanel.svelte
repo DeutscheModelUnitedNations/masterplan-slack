@@ -3,9 +3,9 @@
 	als Nächstes kommt – nur am heutigen Tag. Ohne Endzeit gilt ein Punkt bis zum nächsten.
 -->
 <script lang="ts">
-	import type { ScheduleDay, ScheduleItem } from '$lib/types';
-	import { plannedEnd } from '$lib/positions';
-	import { parseMinutes, toISODate } from '$lib/utils/dates';
+	import type { ScheduleDay, ScheduleItem } from '#lib/types.ts';
+	import { plannedEnd } from '#lib/positions.ts';
+	import { parseMinutes, toISODate } from '#lib/utils/dates.ts';
 
 	let { days }: { days: { day: ScheduleDay; items: ScheduleItem[] }[] } = $props();
 

@@ -36,15 +36,14 @@ export function navigate(patch: Patch, replace = false): Promise<void> {
 async function flush() {
 	const patch = pending;
 	if (!Object.keys(patch).length) return;
-	const replaceState = !push;
+	const replace = !push;
 	push = false;
-	const url = new URL(page.url);
+	const url = new URL(page.url.href);
 	for (const [k, v] of Object.entries(patch))
 		v == null ? url.searchParams.delete(k) : url.searchParams.set(k, String(v));
 	try {
 		own = url.href;
-		if (url.href !== page.url.href)
-			await goto(url, { replaceState, keepFocus: true, noScroll: true });
+		if (url.href !== page.url.href) await goto(url, { replace, reset: false });
 	} finally {
 		own = null;
 		// Was während des Wechsels dazukam, bleibt stehen.

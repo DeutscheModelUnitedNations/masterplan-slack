@@ -67,7 +67,7 @@ try {
 	// ---- Ablaufplan: Verantwortliche im Programmpunkt ----
 	const page = await signIn(ADMIN);
 	await page.goto(`${BASE}/ablauf?event=${demo}`);
-	await page.locator('main').getByText('Plenum').first().click();
+	await page.locator('main').getByText('Plenum', { exact: true }).first().click();
 	const crown = page.getByRole('button', { name: `${alma.name} ist verantwortlich` });
 	await crown.waitFor();
 	check(

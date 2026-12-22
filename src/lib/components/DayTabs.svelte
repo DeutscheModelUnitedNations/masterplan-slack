@@ -1,7 +1,7 @@
 <!-- Die Tage einer Veranstaltung zur Auswahl. Viele Tage: seitlich scrollen, der gewählte bleibt im Bild. -->
 <script lang="ts">
-	import type { ScheduleDay } from '$lib/types';
-	import { formatDayShort, todayISO } from '$lib/utils/dates';
+	import type { ScheduleDay } from '#lib/types.ts';
+	import { formatDayShort, todayISO } from '#lib/utils/dates.ts';
 
 	let { days, selectedId = $bindable(null) }: { days: ScheduleDay[]; selectedId: number | null } =
 		$props();

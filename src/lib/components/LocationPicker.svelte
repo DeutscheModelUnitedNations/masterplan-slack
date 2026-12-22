@@ -10,8 +10,8 @@
 		locationPath,
 		locationTree,
 		searchLocations
-	} from '$lib/locations';
-	import type { Location } from '$lib/types';
+	} from '#lib/locations.ts';
+	import type { Location } from '#lib/types.ts';
 
 	let {
 		locations,

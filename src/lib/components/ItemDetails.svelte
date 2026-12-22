@@ -1,11 +1,11 @@
 <!-- Ein Programmpunkt nur zum Ansehen (Mein Plan, oder Ablaufplan ohne Bearbeitungsrecht): Zeit, Ort mit Karte, Personen. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { fetchRoute, type Route } from '$lib/api/places';
-	import { availability, type Availability } from '$lib/presence';
-	import { indexLocations, locationCoords, routeUrls } from '$lib/locations';
-	import { isShuttle } from '$lib/shuttles';
-	import { timeLabel, type Location, type Person, type ScheduleItem } from '$lib/types';
+	import { fetchRoute, type Route } from '#lib/api/places.ts';
+	import { availability, type Availability } from '#lib/presence.ts';
+	import { indexLocations, locationCoords, routeUrls } from '#lib/locations.ts';
+	import { isShuttle } from '#lib/shuttles.ts';
+	import { timeLabel, type Location, type Person, type ScheduleItem } from '#lib/types.ts';
 	import LocationMap from './LocationMap.svelte';
 	import SidePanel from './SidePanel.svelte';
 

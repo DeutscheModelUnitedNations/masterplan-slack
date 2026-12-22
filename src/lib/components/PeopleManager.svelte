@@ -1,23 +1,23 @@
 <!-- Das Team eines Jahrgangs: suchen, fehlende E-Mails finden, im Seitenpanel bearbeiten. -->
 <script lang="ts">
-	import { change } from '$lib/api/raw';
-	import { client } from '$lib/api/rumbleClient/client';
-	import { act } from '$lib/api/call';
-	import type { Group, Person, Workspace } from '$lib/types';
+	import { change } from '#lib/api/raw.ts';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { act } from '#lib/api/call.ts';
+	import type { Group, Person, Workspace } from '#lib/types.ts';
 	import { toast } from 'svelte-sonner';
-	import { expectedLocalPart, nameSimilarity } from '$lib/matching';
-	import { fromRow, presencesLabel, rowError, toRow, type PresenceRow } from '$lib/presence';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
-	import { leavePanel } from '$lib/utils/panel';
-	import { navigate, param, useOpen } from '$lib/utils/url.svelte';
+	import { expectedLocalPart, nameSimilarity } from '#lib/matching.ts';
+	import { fromRow, presencesLabel, rowError, toRow, type PresenceRow } from '#lib/presence.ts';
+	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
+	import { leavePanel } from '#lib/utils/panel.ts';
+	import { navigate, param, useOpen } from '#lib/utils/url.svelte.ts';
 	import History from './History.svelte';
 	import TrashMenu from './TrashMenu.svelte';
 	import PageHead from './PageHead.svelte';
 	import PeoplePicker from './PeoplePicker.svelte';
 	import PresenceEditor from './PresenceEditor.svelte';
 	import PresenceOverview from './PresenceOverview.svelte';
-	import { fetchDays } from '$lib/api/schedule';
-	import type { ScheduleDay } from '$lib/types';
+	import { fetchDays } from '#lib/api/schedule.ts';
+	import type { ScheduleDay } from '#lib/types.ts';
 	import Segmented from './Segmented.svelte';
 	import SidePanel from './SidePanel.svelte';
 	import SlackImport from './SlackImport.svelte';

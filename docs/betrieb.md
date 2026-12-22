@@ -37,6 +37,8 @@ Die App hält einiges nur im eigenen Speicher und läuft deshalb **als genau ein
 - **Anmeldecodes der KI-Assistenten** (`src/api/mcp/oauth.ts`): Der Code von der Zustimmungsseite
   liegt im Speicher des Containers, der sie gezeigt hat. Landet der Token-Abruf beim anderen,
   scheitert die Anmeldung.
+- **Erneuern der Anmeldung** (`src/api/services/sharedRefresh.ts`): Gleichzeitige Anfragen einer Sitzung
+  lösen das Refresh-Token nur einmal ein. Bei zwei Containern könnte GUARD die Sitzung deshalb beenden.
 - **Shuttle-Bot** (`src/api/services/shuttleBot.ts`): Jeder Container hätte seine eigene
   Warteschlange; Nachrichten zu Fahrten gingen doppelt raus.
 
@@ -52,34 +54,39 @@ Adresse nutzen.
 
 ## Login
 
-Den Login macht die App selbst über **Auth.js** (wie der Mitgliedshub), je nach
-`AUTH_PROVIDER` mit einem beliebigen **OIDC-Anbieter** (`oidc`) oder mit
-**Google-Konten** (`google`, optional auf eine Domain beschränkt). Beim Anbieter
-als Redirect-URI `https://<app>/auth/callback/oidc` bzw.
-`https://<app>/auth/callback/google` eintragen. Die Sitzung ist ein
-verschlüsseltes Cookie (7 Tage, `AUTH_SECRET`); die App braucht daraus nur die
-bestätigte E-Mail-Adresse. Abmelden geht über die Seitenleiste.
+Den Login macht die App selbst über **GUARD** (Logto), wie DELEGATOR und CHASE; technisch geht jeder
+OIDC-Anbieter. Dort die App als „Traditional Web“ anlegen und eintragen:
+
+- Redirect-URI: `https://<app>/auth/login-callback`
+- Post-Logout-URI: `https://<app>/auth/logout-callback`
+
+Client-ID und Secret kommen in `AUTH_OIDC_ID` und `AUTH_OIDC_SECRET`, der Issuer (bei Logto
+`https://<guard>/oidc`) in `AUTH_OIDC_ISSUER`. Die App braucht nur die bestätigte E-Mail-Adresse: Ohne
+Adresse oder mit einer unbestätigten kommt niemand hinein. Die Sitzung sind die Tokens des Anbieters in
+httpOnly-Cookies; sie endet nach 7 Tagen ohne Nutzung oder wenn der Anbieter sie beendet. Abmelden geht
+über die Seitenleiste und meldet auch bei GUARD ab.
+
+Ohne `AUTH_OIDC_RESOURCE` gibt Logto Access-Tokens aus, zu denen die App bei jeder Anfrage dort nachfragt.
+Mit einer in GUARD angelegten API-Resource prüft sie die Tokens selbst, das ist schneller.
 
 Global Admins stehen in `ADMIN_EMAILS`; alle anderen Rechte vergeben Rollen in der App (siehe
 [Handbuch: Rollen](handbuch/rollen.md)).
 
 ## Konfiguration (Umgebungsvariablen)
 
-| Variable                                                              | Zweck                                                                                                                |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `SLACK_TOKEN_MUNBW` / `_MUNSH` / `_DMUN`                              | Slack-Bot-Token je Workspace                                                                                         |
-| `SLACK_SIGNING_SECRET_MUNBW` / `_MUNSH` / `_DMUN`                     | Signing Secret je Workspace, für die Buttons in den Nachrichten zu Fahrten                                           |
-| `TEST_CHANNEL_MUNBW` / `_MUNSH` / `_DMUN`                             | Channel-ID für Testversand je Workspace                                                                              |
-| `AUTH_PROVIDER`                                                       | `oidc` (Standard) oder `google`                                                                                      |
-| `AUTH_OIDC_ISSUER` / `AUTH_OIDC_ID` / `AUTH_OIDC_SECRET`              | OIDC-Anbieter                                                                                                        |
-| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` / `AUTH_GOOGLE_HOSTED_DOMAIN` | Google-Login, optional auf eine Domain beschränkt                                                                    |
-| `AUTH_SECRET`                                                         | Verschlüsselt das Session-Cookie (z.B. `openssl rand -base64 48`)                                                    |
-| `MCP_SECRET`                                                          | Schaltet den MCP-Server für KI-Assistenten ein und signiert dessen Tokens (≥ 32 Zeichen; leer = aus)                 |
-| `ORIGIN`                                                              | Öffentliche Adresse der App (hinter einem Proxy wichtig)                                                             |
-| `ADMIN_EMAILS`                                                        | Kommagetrennte Liste der Global Admins (haben immer alle Berechtigungen)                                             |
-| `DATABASE_URL`                                                        | PostgreSQL-Verbindung (`postgres://user:pass@host:port/db`); in `docker-compose.yaml` aus `POSTGRES_PASSWORD` gebaut |
-| `GOOGLEAUTH_EMAIL` / `GOOGLEAUTH_SECRET`                              | Optional: Service-Account für den Sheets-Import                                                                      |
-| `TZ`                                                                  | Zeitzone des Containers (`Europe/Berlin`)                                                                            |
+| Variable                                                 | Zweck                                                                                                                |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `SLACK_TOKEN_MUNBW` / `_MUNSH` / `_DMUN`                 | Slack-Bot-Token je Workspace                                                                                         |
+| `SLACK_SIGNING_SECRET_MUNBW` / `_MUNSH` / `_DMUN`        | Signing Secret je Workspace, für die Buttons in den Nachrichten zu Fahrten                                           |
+| `TEST_CHANNEL_MUNBW` / `_MUNSH` / `_DMUN`                | Channel-ID für Testversand je Workspace                                                                              |
+| `AUTH_OIDC_ISSUER` / `AUTH_OIDC_ID` / `AUTH_OIDC_SECRET` | Login-Anbieter (GUARD), siehe oben                                                                                   |
+| `AUTH_OIDC_RESOURCE`                                     | Optional: API-Resource in GUARD                                                                                      |
+| `MCP_SECRET`                                             | Schaltet den MCP-Server für KI-Assistenten ein und signiert dessen Tokens (≥ 32 Zeichen; leer = aus)                 |
+| `ORIGIN`                                                 | Öffentliche Adresse der App (hinter einem Proxy wichtig)                                                             |
+| `ADMIN_EMAILS`                                           | Kommagetrennte Liste der Global Admins (haben immer alle Berechtigungen)                                             |
+| `DATABASE_URL`                                           | PostgreSQL-Verbindung (`postgres://user:pass@host:port/db`); in `docker-compose.yaml` aus `POSTGRES_PASSWORD` gebaut |
+| `GOOGLEAUTH_EMAIL` / `GOOGLEAUTH_SECRET`                 | Optional: Service-Account für den Sheets-Import                                                                      |
+| `TZ`                                                     | Zeitzone des Containers (`Europe/Berlin`)                                                                            |
 
 ## Slack-API-Token erstellen
 
@@ -116,7 +123,7 @@ die produktive: Socket Mode schaltet bei ihr die Request URL ab.
 5. Klicken darf nur, wessen Slack-E-Mail in der lokalen Datenbank in der Fahrt sitzt
    oder eine Rolle mit `shuttles.edit` hat.
 
-Einen Tunnel auf den Dev-Server vermeiden: sein `AUTH_SECRET` steht im Repository.
+Einen Tunnel auf den Dev-Server vermeiden: Sein Mock-Login lässt jede E-Mail-Adresse hinein.
 
 Bot-Token, App-Token und Signing Secret nie in den Code oder ins Repository schreiben, sondern
 ausschließlich als Umgebungsvariable setzen.
@@ -146,7 +153,7 @@ herumreichen.
 
 `MCP_SECRET` (mindestens 32 Zeichen, z.B. `openssl rand -base64 48`) schaltet den MCP-Server unter
 `/mcp` ein; leer antwortet er mit 404. TMK-Bot ist dafür selbst der OAuth-Server, auf dem normalen
-Login (egal ob OIDC oder Google): dynamische Registrierung, PKCE, Zustimmungsseite
+Login: dynamische Registrierung, PKCE, Zustimmungsseite
 `/mcp/authorize`. Access-Token 1 Stunde, Refresh-Token 30 Tage ab Zustimmung. Ein Client braucht nur
 die Adresse `https://<app>/mcp`. Abgelaufene Verbindungen und nie bestätigte Clients räumt die App
 bei jeder neuen Registrierung auf.

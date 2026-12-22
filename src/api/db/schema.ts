@@ -23,14 +23,14 @@ import type { Presence } from '../../lib/presence';
 
 export type TrashKind = 'item' | 'person' | 'location' | 'group';
 
-// Projekt: bestimmt Akzentfarbe, Logo und Slack-Workspace (siehe PROJECTS in $lib/types).
+// Projekt: bestimmt Akzentfarbe, Logo und Slack-Workspace (siehe PROJECTS in #lib/types).
 export const project = pgEnum('project', ['dmun', 'munsh', 'munbw']);
 // Art der Veranstaltung innerhalb eines Jahrgangs.
 export const eventKind = pgEnum('event_kind', ['konferenz', 'vbt', 'epl']);
 // Reichweite von Gruppen und Orten: nur die eigene Veranstaltung, der ganze Jahrgang oder - nur
 // Orte - alle Jahrgänge des Projekts.
 export const scope = pgEnum('scope', ['event', 'year', 'project']);
-// Was die Slack-Nachricht zu einem Shuttle zusätzlich nennt (siehe SHUTTLE_DETAILS in $lib/shuttles).
+// Was die Slack-Nachricht zu einem Shuttle zusätzlich nennt (siehe SHUTTLE_DETAILS in #lib/shuttles).
 export const shuttleDetail = pgEnum('shuttle_detail', ['line', 'driver', 'roles', 'all']);
 // Automatische Slack-Nachrichten zu Shuttles: aus, nur in den Test-Channel oder echt per DM.
 export const shuttleSlack = pgEnum('shuttle_slack', ['off', 'test', 'live']);
@@ -61,7 +61,7 @@ export const editions = snakeCase.table(
 );
 
 // Eine Veranstaltung (Konferenz, VBT, EPL-WE) eines Jahrgangs. Der Name ist optional - ohne wird
-// er aus Projekt, Jahr und Art gebildet (eventLabel in $lib/types).
+// er aus Projekt, Jahr und Art gebildet (eventLabel in #lib/types).
 export const events = snakeCase.table(
 	'events',
 	{
@@ -94,7 +94,7 @@ export const people = snakeCase.table(
 			.references(() => editions.id, { onDelete: 'cascade' }),
 		name: text().notNull(),
 		email: text(),
-		// Wann die Person da ist, je Veranstaltung: { [eventId]: Presence[] } ($lib/presence). Fehlt die
+		// Wann die Person da ist, je Veranstaltung: { [eventId]: Presence[] } (#lib/presence). Fehlt die
 		// Veranstaltung oder ist die Liste leer = immer da. Gelesen und ersetzt wird je Veranstaltung im Ganzen.
 		presences: jsonb().$type<Record<string, Presence[]>>().notNull().default({}),
 		// „Kann/Will nicht fahren“: am Steuer eines Shuttles gibt es dann eine Warnung
@@ -227,7 +227,7 @@ export const scheduleAssignments = snakeCase.table(
 );
 
 // Wo eine Person einen Tag beginnt (z.B. ihr Hotel). Ohne Eintrag gilt, wo sie am Vortag aufgehört
-// hat (siehe $lib/positions).
+// hat (siehe #lib/positions).
 export const personDayStarts = snakeCase.table(
 	'person_day_starts',
 	{
@@ -381,7 +381,7 @@ export const vehicles = snakeCase.table(
 );
 
 // Stummgeschaltete Lagebild-Warnungen. Der Schlüssel enthält die beteiligten Daten (siehe
-// $lib/positions) - ändern die sich, ist die Warnung neu und wieder sichtbar.
+// #lib/positions) - ändern die sich, ist die Warnung neu und wieder sichtbar.
 export const mutedWarnings = snakeCase.table(
 	'muted_warnings',
 	{
@@ -396,7 +396,7 @@ export const mutedWarnings = snakeCase.table(
 	(t) => [unique('muted_warnings_event_key').on(t.eventId, t.key)]
 );
 
-// Rollen = Bündel von Berechtigungen (siehe $lib/permissions). Der Global Admin steht nicht hier,
+// Rollen = Bündel von Berechtigungen (siehe #lib/permissions). Der Global Admin steht nicht hier,
 // sondern kommt aus ADMIN_EMAILS.
 export const roles = snakeCase.table('roles', {
 	id: id(),

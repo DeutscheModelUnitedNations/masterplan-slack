@@ -80,7 +80,9 @@ filter. Editing `src/api/**` restarts the dev server (vite plugin). The urql cli
 a date exchange that turns date strings (also inside JSON scalars) into `Date` objects;
 normalise with `isoDate()` from `src/lib/api/schedule.ts`.
 
-**Login:** OIDC only, via Auth.js (`src/api/services/auth.ts`; `AUTH_PROVIDER=oidc|google`).
+**Login:** OIDC only (GUARD), via `@m1212e/sveltekit-oidc` (`src/api/services/auth.ts`; the session is the
+provider's tokens in cookies, checked per request; concurrent refreshes are shared in `sharedRefresh.ts`).
+Environment variables are declared in `src/env.ts` and imported from `$app/env/private`.
 `hooks.server.ts` loads `locals.access` (`services/access.ts`): `globalAdmin` (email in
 `ADMIN_EMAILS`) plus role permissions per event. Catalog, `can()` and implications
 (`.edit` ⇒ `.read`, `send_live` ⇒ `send_test`) live in `src/lib/permissions.ts`. Roles are

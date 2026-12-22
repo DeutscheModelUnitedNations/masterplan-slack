@@ -1,7 +1,7 @@
 // Tage und Programmpunkte über GraphQL, in die Form der App-Typen gebracht.
-import { indexLocations, locationAddress, locationCoords } from '$lib/locations';
-import { isShuttle, itemLocationLabel } from '$lib/shuttles';
-import type { Location, ScheduleDay, ScheduleItem } from '$lib/types';
+import { indexLocations, locationAddress, locationCoords } from '#lib/locations.ts';
+import { isShuttle, itemLocationLabel } from '#lib/shuttles.ts';
+import type { Location, ScheduleDay, ScheduleItem } from '#lib/types.ts';
 import { client } from './rumbleClient/client';
 
 // Der Client ist auf Date getippt, geliefert wird "YYYY-MM-DD".

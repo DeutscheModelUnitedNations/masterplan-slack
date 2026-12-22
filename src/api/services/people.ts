@@ -1,8 +1,8 @@
 import { error } from '@sveltejs/kit';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
-import { readPresences } from '$lib/presence';
-import type { Event, Person } from '$lib/types';
-import { db, schema, type Executor } from '$api/db/db';
+import { readPresences } from '#lib/presence.ts';
+import type { Event, Person } from '#lib/types.ts';
+import { db, schema, type Executor } from '#api/db/db.ts';
 import { getEvent, listEvents } from './events';
 import { describe, record, trashPerson } from './trash';
 

@@ -2,7 +2,7 @@
 // Fahrt aufteilen, aufgeteilte Fahrt löschen, Leerfahrt anlegen, Mietzeitraum.
 // Legt eine eigene Veranstaltung DMUN 2091 mit Testnamen an und löscht sie danach wieder.
 // Browser: der von Playwright (bunx playwright-core install chromium-headless-shell) oder CHROMIUM_PATH.
-import { chromium } from 'playwright-core';
+import { chromium, type Request } from 'playwright-core';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:8888';
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
@@ -10,7 +10,25 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 1100 }, lo
 page.on('pageerror', (e) => console.log('Seitenfehler:', e.message.split('\n')[0]));
 const panel = page.locator('.side-panel');
 const main = page.locator('main');
-const wait = (ms = 900) => page.waitForTimeout(ms);
+
+// Warten, bis die App 300 ms lang nichts mehr lädt, höchstens `ms` plus 3 s. Der Live-Kanal bleibt immer offen.
+const loading = new Set<Request>();
+let lastActivity = Date.now();
+page.on('request', (r) => {
+	if (r.resourceType() !== 'eventsource') loading.add(r);
+	lastActivity = Date.now();
+});
+const loaded = (r: Request) => {
+	loading.delete(r);
+	lastActivity = Date.now();
+};
+page.on('requestfinished', loaded);
+page.on('requestfailed', loaded);
+async function wait(ms = 900) {
+	const start = (lastActivity = Date.now());
+	do await page.waitForTimeout(50);
+	while ((loading.size || Date.now() - lastActivity < 300) && Date.now() - start < ms + 3000);
+}
 
 let failures = 0;
 function check(name: string, ok: boolean, detail?: unknown) {

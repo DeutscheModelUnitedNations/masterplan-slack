@@ -1,6 +1,6 @@
 <!-- Zeiträume, in denen jemand da ist. Ohne Uhrzeit zählt der ganze Tag, ohne Zeitraum gilt: immer da. -->
 <script lang="ts">
-	import { rowError, type PresenceRow } from '$lib/presence';
+	import { rowError, type PresenceRow } from '#lib/presence.ts';
 
 	let { rows = $bindable() }: { rows: PresenceRow[] } = $props();
 </script>

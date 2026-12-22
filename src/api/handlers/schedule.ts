@@ -1,11 +1,11 @@
 import { error } from '@sveltejs/kit';
 import { assertFindFirstExists } from '@m1212e/rumble';
-import { db } from '$api/db/db';
-import { schemaBuilder } from '$api/rumble';
-import { mcpTool } from '$api/mcp/mcpTool';
-import { requireOn, requirePermission, requireSameEvent } from '$api/services/guard';
-import { splitTrip, syncSplit } from '$api/services/split';
-import type { SplitField } from '$lib/shuttles';
+import { db } from '#api/db/db.ts';
+import { schemaBuilder } from '#api/rumble.ts';
+import { mcpTool } from '#api/mcp/mcpTool.ts';
+import { requireOn, requirePermission, requireSameEvent } from '#api/services/guard.ts';
+import { splitTrip, syncSplit } from '#api/services/split.ts';
+import type { SplitField } from '#lib/shuttles.ts';
 import {
 	createDay,
 	createItemOnDays,
@@ -17,15 +17,15 @@ import {
 	touchItem,
 	updateDay,
 	updateItem
-} from '$api/services/schedule';
-import { requirePeopleOfEvent } from '$api/services/shuttles';
-import type { ItemState } from '$lib/itemState';
+} from '#api/services/schedule.ts';
+import { requirePeopleOfEvent } from '#api/services/shuttles.ts';
+import type { ItemState } from '#lib/itemState.ts';
 import { DayRef, ItemRef } from './objects';
 
 const ItemPerson = schemaBuilder.inputType('ItemPerson', {
 	fields: (t) => ({ id: t.int({ required: true }), driver: t.boolean(), responsible: t.boolean() })
 });
-// Ein Fahrzeug beim Aufteilen ($lib/shuttles SplitPart)
+// Ein Fahrzeug beim Aufteilen (#lib/shuttles SplitPart)
 const SplitPartInput = schemaBuilder.inputType('SplitPartInput', {
 	fields: (t) => ({
 		vehicleId: t.int({ required: true }),
@@ -195,7 +195,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		// dayId: Punkt auf einen anderen Tag derselben Veranstaltung verschieben.
-		// Liefert null (gespeichert) oder, wenn base nicht mehr stimmt, einen ItemConflict ($lib/itemState).
+		// Liefert null (gespeichert) oder, wenn base nicht mehr stimmt, einen ItemConflict (#lib/itemState).
 		updateItem: t.field({
 			extensions: mcpTool({
 				textArguments: ['title', 'time', 'endTime', 'timeNote', 'shuttleDetail'],

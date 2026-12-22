@@ -4,11 +4,11 @@
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { availability } from '$lib/presence';
-	import { isShuttle } from '$lib/shuttles';
-	import { vehicleLabel, type Group, type Person, type ScheduleItem } from '$lib/types';
-	import { parseMinutes } from '$lib/utils/dates';
-	import { phaseOf, useNow } from '$lib/utils/now.svelte';
+	import { availability } from '#lib/presence.ts';
+	import { isShuttle } from '#lib/shuttles.ts';
+	import { vehicleLabel, type Group, type Person, type ScheduleItem } from '#lib/types.ts';
+	import { parseMinutes } from '#lib/utils/dates.ts';
+	import { phaseOf, useNow } from '#lib/utils/now.svelte.ts';
 
 	let {
 		items,

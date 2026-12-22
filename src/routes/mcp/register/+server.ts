@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { CORS, mcpEnabled, OAuthFailure, oauthJson, registerClient } from '$api/mcp/oauth';
+import { CORS, mcpEnabled, OAuthFailure, oauthJson, registerClient } from '#api/mcp/oauth.ts';
 import type { RequestHandler } from './$types';
 
 // RFC 7591: KI-Assistenten registrieren sich hier selbst.

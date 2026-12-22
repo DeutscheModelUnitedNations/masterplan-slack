@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
-import { env } from '$env/dynamic/private';
-import { NO_ACCESS, PERMISSIONS, type Access, type Permission } from '$lib/permissions';
-import { db, schema } from '$api/db/db';
+import * as env from '$app/env/private';
+import { NO_ACCESS, PERMISSIONS, type Access, type Permission } from '#lib/permissions.ts';
+import { db, schema } from '#api/db/db.ts';
 
 const { events, roleAssignments, roles } = schema;
 

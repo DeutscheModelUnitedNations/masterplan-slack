@@ -1,17 +1,17 @@
 // Personen, Orte, Gruppen und die Adresssuche.
 import { assertFindFirstExists } from '@m1212e/rumble';
-import { db } from '$api/db/db';
-import { schemaBuilder, type ApiContext } from '$api/rumble';
-import { mcpTool } from '$api/mcp/mcpTool';
-import { searchAddress, type GeocodeResult } from '$api/services/geocode';
-import { drivingRoute, validPoint } from '$api/services/routing';
+import { db } from '#api/db/db.ts';
+import { schemaBuilder, type ApiContext } from '#api/rumble.ts';
+import { mcpTool } from '#api/mcp/mcpTool.ts';
+import { searchAddress, type GeocodeResult } from '#api/services/geocode.ts';
+import { drivingRoute, validPoint } from '#api/services/routing.ts';
 import {
 	requireOn,
 	requirePermission,
 	requireSameEvent,
 	requireSomewhere
-} from '$api/services/guard';
-import { viewerOf } from '$api/services/ownership';
+} from '#api/services/guard.ts';
+import { viewerOf } from '#api/services/ownership.ts';
 import {
 	createPerson,
 	deletePerson,
@@ -19,8 +19,8 @@ import {
 	mergePerson,
 	setPresences,
 	updatePerson
-} from '$api/services/people';
-import { requirePeopleOfEvent } from '$api/services/shuttles';
+} from '#api/services/people.ts';
+import { requirePeopleOfEvent } from '#api/services/shuttles.ts';
 import {
 	createGroup,
 	createLocation,
@@ -32,7 +32,7 @@ import {
 	setLocationParent,
 	setLocationScope,
 	updateLocation
-} from '$api/services/places';
+} from '#api/services/places.ts';
 import { GroupRef, LocationRef, PersonRef } from './objects';
 
 // Orte/Gruppen, die in der Veranstaltung sichtbar sind: eigene, im Jahrgang geteilte und
@@ -165,7 +165,7 @@ schemaBuilder.mutationFields((t) => {
 				return done(updatePerson(args.id, args.name, args.email, args.noDriving, ctx.email));
 			}
 		}),
-		// presences: Presence[] ($lib/presence), ersetzt die bisherigen in dieser Veranstaltung. Die eigenen
+		// presences: Presence[] (#lib/presence), ersetzt die bisherigen in dieser Veranstaltung. Die eigenen
 		// darf jede Person selbst setzen.
 		setPresences: t.field({
 			extensions: mcpTool({

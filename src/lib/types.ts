@@ -146,7 +146,7 @@ export interface Location {
 	lng: number | null;
 	// Postanschrift (aus der Adresssuche), sonst geerbt wie die Koordinaten
 	address: string | null;
-	// Übergeordneter Ort (Landtag › Plenarsaal), siehe $lib/locations
+	// Übergeordneter Ort (Landtag › Plenarsaal), siehe #lib/locations
 	parentId: number | null;
 }
 
@@ -162,7 +162,7 @@ export interface ScheduleItem {
 	locationId: number | null;
 	// Koordinaten ggf. vom Eltern-Ort geerbt
 	location: Location | null;
-	// Gesetzt = Shuttle von hier nach locationId (siehe $lib/shuttles)
+	// Gesetzt = Shuttle von hier nach locationId (siehe #lib/shuttles)
 	fromLocationId: number | null;
 	// Was die Slack-Nachricht zu diesem Shuttle nennt (siehe SHUTTLE_DETAILS)
 	shuttleDetail: 'line' | 'driver' | 'roles' | 'all';

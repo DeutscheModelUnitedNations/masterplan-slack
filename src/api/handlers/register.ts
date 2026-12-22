@@ -8,8 +8,8 @@ import './shuttles';
 import './ai';
 import './trash';
 
-import { building, dev } from '$app/environment';
-import { clientCreator } from '$api/rumble';
+import { building, dev } from '$app/env';
+import { clientCreator } from '#api/rumble.ts';
 
 // Im Dev-Server und beim Build den typisierten Client neu schreiben (wie im Delegator).
 if (dev || building) {

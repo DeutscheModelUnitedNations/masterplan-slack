@@ -1,6 +1,6 @@
 <!-- Handbuch: links die Seiten, rechts der Text mit Bildern im gewählten Design. -->
 <script lang="ts">
-	import { theme } from '$lib/utils/theme.svelte';
+	import { theme } from '#lib/utils/theme.svelte.ts';
 
 	let { data } = $props();
 </script>

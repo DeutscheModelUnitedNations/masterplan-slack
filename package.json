@@ -12,6 +12,7 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:all": "bun --no-env-file scripts/checkAll.ts",
 		"check:quick": "bun --no-env-file scripts/checkAll.ts --quick",
+		"check:login": "bun --env-file=.env.oidc scripts/check-login.ts",
 		"check:abilities": "bun --env-file=.env.oidc scripts/check-abilities.ts",
 		"check:positions": "bun scripts/check-positions.ts",
 		"check:shuttle-slack": "bun scripts/check-shuttle-slack.ts",
@@ -38,8 +39,8 @@
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
-		"@sveltejs/adapter-node": "^5.5.7",
-		"@sveltejs/kit": "^2.70.4",
+		"@sveltejs/adapter-node": "^6.0.0",
+		"@sveltejs/kit": "^3.0.0",
 		"@sveltejs/vite-plugin-svelte": "^7.1.2",
 		"@tailwindcss/vite": "^4.1.16",
 		"@types/pg": "^8.23.1",
@@ -53,18 +54,17 @@
 		"playwright-core": "1.66.0",
 		"prettier": "^3.10.3",
 		"prettier-plugin-svelte": "^4.2.0",
-		"svelte": "^5.56.1",
-		"svelte-check": "^4.6.0",
+		"svelte": "^5.57.2",
+		"svelte-check": "^4.7.5",
 		"tailwindcss": "^4.1.16",
 		"typescript": "^6.0.3",
 		"typescript-eslint": "^8.76.0",
-		"vite": "^8.0.16"
+		"vite": "^8.4.0"
 	},
 	"dependencies": {
-		"@auth/core": "0.41.3",
-		"@auth/sveltekit": "^1.11.3",
 		"@deutschemodelunitednations/corporate-identity": "^2.1.0",
 		"@m1212e/rumble": "0.36.3",
+		"@m1212e/sveltekit-oidc": "^0.3.3",
 		"@modelcontextprotocol/server": "2.4.0",
 		"@slack/web-api": "^7.11.0",
 		"@urql/core": "^6.0.4",
@@ -83,5 +83,9 @@
 	"overrides": {
 		"unzipper": "^0.12.5",
 		"uuid": "^11.1.1"
+	},
+	"imports": {
+		"#api/*": "./src/api/*",
+		"#lib/*": "./src/lib/*"
 	}
 }

@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { can, canSomewhere, type Access, type Permission } from '$lib/permissions';
+import { can, canSomewhere, type Access, type Permission } from '#lib/permissions.ts';
 import { eventIdsOf, type OwnedKind } from './ownership';
 
 const DENIED = 'Dafür fehlt dir die Berechtigung.';

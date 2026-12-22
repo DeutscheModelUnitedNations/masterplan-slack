@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { change } from '$lib/api/raw';
-	import { timeLabel, type Group, type Person } from '$lib/types';
-	import { errorMessage } from '$lib/api/call';
+	import { change } from '#lib/api/raw.ts';
+	import { timeLabel, type Group, type Person } from '#lib/types.ts';
+	import { errorMessage } from '#lib/api/call.ts';
 	import {
 		HEAD_FIELDS,
 		HEAD_FIELD_LABELS,
@@ -18,7 +18,7 @@
 		type ImportSummary,
 		type RawSheet,
 		type SheetRole
-	} from '$lib/import';
+	} from '#lib/import.ts';
 
 	let {
 		eventId,

@@ -1,5 +1,5 @@
 // TMK-Bot als OAuth-2.1-Server für KI-Assistenten (MCP). Die Anmeldung selbst bleibt die der App
-// (Auth.js, Google oder OIDC): /mcp/authorize verlangt die normale Sitzung und fragt nach Zustimmung.
+// (OIDC, services/auth.ts): /mcp/authorize verlangt die normale Sitzung und fragt nach Zustimmung.
 // Danach gibt es
 //   - ein Access-Token (JWT, HS256 mit MCP_SECRET, 1 Stunde, aud = <origin>/mcp, sub = E-Mail),
 //   - ein Refresh-Token (30 Tage ab Zustimmung, nicht verlängert, bei jeder Nutzung neu).
@@ -7,8 +7,8 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { and, eq, gt, lt, notExists } from 'drizzle-orm';
 import { jwtVerify, SignJWT } from 'jose';
-import { env } from '$env/dynamic/private';
-import { db, schema } from '$api/db/db';
+import * as env from '$app/env/private';
+import { db, schema } from '#api/db/db.ts';
 
 const { mcpClients, mcpGrants } = schema;
 

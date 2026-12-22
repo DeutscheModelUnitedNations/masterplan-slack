@@ -3,13 +3,13 @@
 	doppelt belegt. Mit shuttles.edit lassen sich die Fahrzeuge hier anlegen, ändern und löschen.
 -->
 <script lang="ts">
-	import { change } from '$lib/api/raw';
-	import { client } from '$lib/api/rumbleClient/client';
-	import { act } from '$lib/api/call';
-	import { momentLabel, outsideRental, overlaps } from '$lib/shuttles';
-	import { parseMinutes, formatMinutes } from '$lib/utils/dates';
-	import type { ScheduleItem, Vehicle } from '$lib/types';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
+	import { change } from '#lib/api/raw.ts';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { act } from '#lib/api/call.ts';
+	import { momentLabel, outsideRental, overlaps } from '#lib/shuttles.ts';
+	import { parseMinutes, formatMinutes } from '#lib/utils/dates.ts';
+	import type { ScheduleItem, Vehicle } from '#lib/types.ts';
+	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
 
 	let {
 		eventId,

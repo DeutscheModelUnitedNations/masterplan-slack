@@ -5,11 +5,11 @@
 	  Wege      – Personen mit gleichem Weg zusammengefasst.
 -->
 <script lang="ts">
-	import { ancestry, indexLocations, locationPath, locationTree } from '$lib/locations';
-	import { presentAt, presentOn } from '$lib/presence';
-	import { plannedFrom } from '$lib/positions';
-	import { vehicleLabel, type Location, type Person, type ScheduleItem } from '$lib/types';
-	import { parseMinutes, formatMinutes } from '$lib/utils/dates';
+	import { ancestry, indexLocations, locationPath, locationTree } from '#lib/locations.ts';
+	import { presentAt, presentOn } from '#lib/presence.ts';
+	import { plannedFrom } from '#lib/positions.ts';
+	import { vehicleLabel, type Location, type Person, type ScheduleItem } from '#lib/types.ts';
+	import { parseMinutes, formatMinutes } from '#lib/utils/dates.ts';
 	import ShuttleCard from './ShuttleCard.svelte';
 
 	let {

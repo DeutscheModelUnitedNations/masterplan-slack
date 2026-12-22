@@ -1,10 +1,10 @@
 <!-- Ein Tag als Kalender: Parallele Punkte stehen nebeneinander. Klick auf freie Zeit legt einen Punkt an (onCreate). -->
 <script lang="ts">
-	import type { ScheduleItem } from '$lib/types';
-	import { plannedEnd } from '$lib/positions';
-	import { isShuttle } from '$lib/shuttles';
-	import { parseMinutes } from '$lib/utils/dates';
-	import { phaseOf, useNow } from '$lib/utils/now.svelte';
+	import type { ScheduleItem } from '#lib/types.ts';
+	import { plannedEnd } from '#lib/positions.ts';
+	import { isShuttle } from '#lib/shuttles.ts';
+	import { parseMinutes } from '#lib/utils/dates.ts';
+	import { phaseOf, useNow } from '#lib/utils/now.svelte.ts';
 
 	let {
 		items,

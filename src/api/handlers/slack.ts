@@ -1,25 +1,25 @@
 // Slack: Status, Nutzerliste, Nachrichten bauen und versenden. Der Workspace folgt dem Projekt der
 // Veranstaltung; die Seite schickt ihn mit (von Hand gewählt gilt er nur für die Anfrage).
-import type { MessageEntry, SlackStatus, SlackUser } from '$lib/types';
+import type { MessageEntry, SlackStatus, SlackUser } from '#lib/types.ts';
 import { error } from '@sveltejs/kit';
-import { workspaceOf } from '$lib/types';
-import { schemaBuilder } from '$api/rumble';
-import { mcpTool } from '$api/mcp/mcpTool';
-import { getEvent } from '$api/services/events';
+import { workspaceOf } from '#lib/types.ts';
+import { schemaBuilder } from '#api/rumble.ts';
+import { mcpTool } from '#api/mcp/mcpTool.ts';
+import { getEvent } from '#api/services/events.ts';
 import {
 	requireOn,
 	requirePermission,
 	requireSameEvent,
 	requireSomewhere
-} from '$api/services/guard';
-import { listPeople, setPersonSlack } from '$api/services/people';
+} from '#api/services/guard.ts';
+import { listPeople, setPersonSlack } from '#api/services/people.ts';
 import {
 	buildMessagesForDay,
 	getDay,
 	outdatedPlans,
 	rememberSentPlan
-} from '$api/services/schedule';
-import { requirePeopleOfEvent } from '$api/services/shuttles';
+} from '#api/services/schedule.ts';
+import { requirePeopleOfEvent } from '#api/services/shuttles.ts';
 import {
 	getStatus,
 	getUsers,
@@ -27,10 +27,10 @@ import {
 	refreshSlackData,
 	sendMessages,
 	summarizeSend
-} from '$api/services/slack';
-import { workspaceParam } from '$api/services/slackParams';
-import { channelsOf, importFromSlack, importPreview } from '$api/services/slackImport';
-import type { Access } from '$lib/permissions';
+} from '#api/services/slack.ts';
+import { workspaceParam } from '#api/services/slackParams.ts';
+import { channelsOf, importFromSlack, importPreview } from '#api/services/slackImport.ts';
+import type { Access } from '#lib/permissions.ts';
 
 // Import aus Slack: legt Personen an und speichert Slack-Konten. Workspace = Projekt der Veranstaltung.
 async function importWorkspace(access: Access, eventId: number) {
@@ -120,7 +120,7 @@ schemaBuilder.queryFields((t) => ({
 		resolve: async (_root, { eventId }, ctx) =>
 			channelsOf(await importWorkspace(ctx.access, eventId))
 	}),
-	// Vorschau des Imports: ImportRow[] ($lib/slackImport)
+	// Vorschau des Imports: ImportRow[] (#lib/slackImport)
 	slackImportPreview: t.field({
 		type: 'JSON',
 		args: {

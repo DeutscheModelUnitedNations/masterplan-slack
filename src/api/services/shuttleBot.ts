@@ -4,7 +4,7 @@
 // sich per Slack, im Lagebild oder im Ablaufplan ändert.
 import { error } from '@sveltejs/kit';
 import { and, eq, gte, inArray, ne, sql } from 'drizzle-orm';
-import { isShuttle } from '$lib/shuttles';
+import { isShuttle } from '#lib/shuttles.ts';
 import {
 	absoluteMinutes,
 	canTest,
@@ -12,9 +12,9 @@ import {
 	renderTrip,
 	type MessageKind,
 	type ShuttleSlackMode
-} from '$lib/shuttleSlack';
-import { workspaceOf, type Person, type ScheduleItem, type Workspace } from '$lib/types';
-import { db, schema } from '$api/db/db';
+} from '#lib/shuttleSlack.ts';
+import { workspaceOf, type Person, type ScheduleItem, type Workspace } from '#lib/types.ts';
+import { db, schema } from '#api/db/db.ts';
 import { announceChange } from './live';
 import { listPeople } from './people';
 import { listItems } from './schedule';

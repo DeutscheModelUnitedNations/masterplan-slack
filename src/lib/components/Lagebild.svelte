@@ -1,16 +1,16 @@
 <!--
-	Lagebild: wer gerade wo ist (aus Startorten und Shuttles, siehe $lib/positions), Warnungen, die
+	Lagebild: wer gerade wo ist (aus Startorten und Shuttles, siehe #lib/positions), Warnungen, die
 	Shuttles des Tages zum Abhaken und die Startorte. Lädt bei jeder Änderung neu (Signal
 	vom Server) und einmal pro Minute, weil Verspätungen allein durch die Uhrzeit entstehen.
 -->
 <script lang="ts">
-	import { ask, change } from '$lib/api/raw';
+	import { ask, change } from '#lib/api/raw.ts';
 	import { onMount, tick, untrack } from 'svelte';
-	import { fetchDays, fetchItems } from '$lib/api/schedule';
-	import { client } from '$lib/api/rumbleClient/client';
-	import { act } from '$lib/api/call';
-	import { ancestry, indexLocations, locationTree } from '$lib/locations';
-	import { presenceChanges, presentAt, presentOn } from '$lib/presence';
+	import { fetchDays, fetchItems } from '#lib/api/schedule.ts';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { act } from '#lib/api/call.ts';
+	import { ancestry, indexLocations, locationTree } from '#lib/locations.ts';
+	import { presenceChanges, presentAt, presentOn } from '#lib/presence.ts';
 	import {
 		groupWarnings,
 		plannedPosition,
@@ -18,13 +18,13 @@
 		type Warning,
 		type WarningKind,
 		type WarningPart
-	} from '$lib/positions';
-	import type { ShuttleSlackMode } from '$lib/shuttleSlack';
-	import { toISODate } from '$lib/utils/dates';
-	import type { Group, Location, Person, ScheduleDay, ScheduleItem } from '$lib/types';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
-	import { leavePanel } from '$lib/utils/panel';
-	import { navigate, param, useDay, useOpen } from '$lib/utils/url.svelte';
+	} from '#lib/positions.ts';
+	import type { ShuttleSlackMode } from '#lib/shuttleSlack.ts';
+	import { toISODate } from '#lib/utils/dates.ts';
+	import type { Group, Location, Person, ScheduleDay, ScheduleItem } from '#lib/types.ts';
+	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
+	import { leavePanel } from '#lib/utils/panel.ts';
+	import { navigate, param, useDay, useOpen } from '#lib/utils/url.svelte.ts';
 	import DayTabs from './DayTabs.svelte';
 	import DayStarts from './DayStarts.svelte';
 	import ShuttleCard from './ShuttleCard.svelte';

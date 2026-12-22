@@ -1,6 +1,6 @@
 # Overlay fuer den echten Betrieb hinter Traefik. Testen/lokal laeuft weiter
 # ganz normal mit "docker compose up", das hier ist nur fuers scharfe Deployment.
-# Login macht die App selbst (Auth.js), keine Forward-Auth-Middleware mehr:
+# Login macht die App selbst (OIDC), keine Forward-Auth-Middleware mehr:
 #
 #   docker compose -f docker-compose.yaml -f docker-compose.prod.yaml up -d --build
 #

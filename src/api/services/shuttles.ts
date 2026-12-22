@@ -1,8 +1,8 @@
 // Shuttles: Startorte pro Tag, Status (losgefahren/angekommen/nicht mitgefahren), Lagebild.
 import { error } from '@sveltejs/kit';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { indexLocations, locationCoords, sameOrNested } from '$lib/locations';
-import { can, type Access } from '$lib/permissions';
+import { indexLocations, locationCoords, sameOrNested } from '#lib/locations.ts';
+import { can, type Access } from '#lib/permissions.ts';
 import {
 	createSituation,
 	missingTransfer,
@@ -12,13 +12,13 @@ import {
 	type Now,
 	type Position,
 	type Warning
-} from '$lib/positions';
-import { availability } from '$lib/presence';
-import { isShuttle, overlaps, type VehicleTrip } from '$lib/shuttles';
-import { parseMinutes, formatMinutes } from '$lib/utils/dates';
+} from '#lib/positions.ts';
+import { availability } from '#lib/presence.ts';
+import { isShuttle, overlaps, type VehicleTrip } from '#lib/shuttles.ts';
+import { parseMinutes, formatMinutes } from '#lib/utils/dates.ts';
 import { drivingRoute } from './routing';
-import type { ScheduleItem } from '$lib/types';
-import { db, schema } from '$api/db/db';
+import type { ScheduleItem } from '#lib/types.ts';
+import { db, schema } from '#api/db/db.ts';
 import { listPeople } from './people';
 import { getDay, listDays, listItems } from './schedule';
 import { viewerOf } from './ownership';

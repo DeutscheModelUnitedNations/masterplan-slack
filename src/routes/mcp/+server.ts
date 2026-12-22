@@ -1,8 +1,8 @@
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { error, type RequestEvent } from '@sveltejs/kit';
-import { loadAccess } from '$api/services/access';
-import { cors, CORS, mcpEnabled, verifyAccess } from '$api/mcp/oauth';
-import { createMcpServer } from '$api/mcp/server';
+import { loadAccess } from '#api/services/access.ts';
+import { cors, CORS, mcpEnabled, verifyAccess } from '#api/mcp/oauth.ts';
+import { createMcpServer } from '#api/mcp/server.ts';
 import type { RequestHandler } from './$types';
 
 // Der MCP-Endpunkt (Streamable HTTP, zustandslos). Ohne gültiges Token antwortet er mit 401 und nennt

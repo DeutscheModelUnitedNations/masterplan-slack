@@ -1,15 +1,15 @@
 <!--
 	Import aus Slack: einen Channel wählen, die Mitglieder prüfen, importieren. Neue Personen bekommen
 	ihre E-Mail auf @dmun.de umgestellt (der Teil vor dem @ bleibt) und ihr Slack-Konto gleich bestätigt;
-	wer schon da ist, bekommt höchstens das Slack-Konto und die Gruppe. Logik: $lib/slackImport.
+	wer schon da ist, bekommt höchstens das Slack-Konto und die Gruppe. Logik: #lib/slackImport.
 -->
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import { ask, change } from '$lib/api/raw';
-	import { errorMessage } from '$lib/api/call';
-	import { DMUN_DOMAIN, type ImportRow, type ImportStatus } from '$lib/slackImport';
-	import type { Group, Workspace } from '$lib/types';
-	import { leavePanel } from '$lib/utils/panel';
+	import { ask, change } from '#lib/api/raw.ts';
+	import { errorMessage } from '#lib/api/call.ts';
+	import { DMUN_DOMAIN, type ImportRow, type ImportStatus } from '#lib/slackImport.ts';
+	import type { Group, Workspace } from '#lib/types.ts';
+	import { leavePanel } from '#lib/utils/panel.ts';
 	import SidePanel from './SidePanel.svelte';
 
 	type Channel = { id: string; name: string; private: boolean; members: number | null };

@@ -8,9 +8,9 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { error } from '@sveltejs/kit';
 import { and, eq, max } from 'drizzle-orm';
-import { toIcs } from '$lib/calendar';
-import { editionLabel } from '$lib/types';
-import { db, schema } from '$api/db/db';
+import { toIcs } from '#lib/calendar.ts';
+import { editionLabel } from '#lib/types.ts';
+import { db, schema } from '#api/db/db.ts';
 import { listEvents } from './events';
 import { getPersonalSchedule } from './schedule';
 

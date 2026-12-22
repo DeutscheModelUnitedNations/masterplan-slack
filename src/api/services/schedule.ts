@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { and, asc, eq, inArray, notInArray, sql } from 'drizzle-orm';
-import { slackMatch } from '$lib/matching';
+import { slackMatch } from '#lib/matching.ts';
 import {
 	timeLabel,
 	type MessageEntry,
@@ -8,8 +8,8 @@ import {
 	type ScheduleDay,
 	type ScheduleItem,
 	type SlackUser
-} from '$lib/types';
-import { indexLocations, locationAddress, locationCoords } from '$lib/locations';
+} from '#lib/types.ts';
+import { indexLocations, locationAddress, locationCoords } from '#lib/locations.ts';
 import {
 	DEFAULT_SHUTTLE_DETAIL,
 	SHUTTLE_DETAILS,
@@ -18,10 +18,10 @@ import {
 	shuttleDetailText,
 	splitTitle,
 	type ShuttleDetail
-} from '$lib/shuttles';
-import { sameState, type ItemConflict, type ItemState } from '$lib/itemState';
-import { parsePlan, planChanges, type PlanRow } from '$lib/planChanges';
-import { db, schema, type Executor } from '$api/db/db';
+} from '#lib/shuttles.ts';
+import { sameState, type ItemConflict, type ItemState } from '#lib/itemState.ts';
+import { parsePlan, planChanges, type PlanRow } from '#lib/planChanges.ts';
+import { db, schema, type Executor } from '#api/db/db.ts';
 import { listPeople } from './people';
 import { describeItem, itemSnapshot, record, trashItem } from './trash';
 

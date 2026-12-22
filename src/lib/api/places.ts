@@ -1,6 +1,6 @@
-import { ask } from '$lib/api/raw';
+import { ask } from '#lib/api/raw.ts';
 // Personen, Orte und Gruppen einer Veranstaltung über GraphQL, in der Form der App-Typen.
-import type { Group, Location, Person } from '$lib/types';
+import type { Group, Location, Person } from '#lib/types.ts';
 import { client } from './rumbleClient/client';
 
 export async function fetchPeople(eventId: number): Promise<Person[]> {

@@ -1,8 +1,8 @@
-import { eventLabel } from '$lib/types';
-import { idParam, requirePermission } from '$api/services/guard';
-import { getEvent } from '$api/services/events';
-import { error, json } from '@sveltejs/kit';
-import { exportEvent, exportToGoogle } from '$api/services/spreadsheet';
+import { eventLabel } from '#lib/types.ts';
+import { idParam, requirePermission } from '#api/services/guard.ts';
+import { getEvent } from '#api/services/events.ts';
+import { error } from '@sveltejs/kit';
+import { exportEvent, exportToGoogle } from '#api/services/spreadsheet.ts';
 
 export async function GET({ url, locals }) {
 	const eventId = idParam(url.searchParams.get('eventId'), 'eventId');
@@ -33,7 +33,9 @@ export async function POST({ request, locals }) {
 	requirePermission(locals.access, 'data.export', eventId);
 	await getEvent(eventId);
 	try {
-		return json(await exportToGoogle(eventId, String(url ?? '').trim(), confirmed === true));
+		return Response.json(
+			await exportToGoogle(eventId, String(url ?? '').trim(), confirmed === true)
+		);
 	} catch (e) {
 		if (e instanceof Error) error(400, e.message);
 		throw e;

@@ -3,7 +3,8 @@ export const BASE = process.env.BASE_URL ?? process.argv[2] ?? 'http://localhost
 export const ADMIN = (process.env.ADMIN_EMAILS ?? '').split(',')[0]?.trim();
 if (!ADMIN) throw new Error('ADMIN_EMAILS fehlt (z.B. --env-file=.env.oidc)');
 
-export type Session = { cookies: Map<string, string> };
+// at: wo der Login endete
+export type Session = { cookies: Map<string, string>; at?: string };
 export type Result = { data?: Record<string, any>; errors?: { message: string }[] };
 
 export async function request(s: Session, url: string, init: RequestInit = {}): Promise<Response> {
@@ -13,15 +14,20 @@ export async function request(s: Session, url: string, init: RequestInit = {}): 
 	for (const c of res.headers.getSetCookie()) {
 		const [pair] = c.split(';');
 		const i = pair.indexOf('=');
-		s.cookies.set(pair.slice(0, i), pair.slice(i + 1));
+		if (/;\s*max-age=0/i.test(c)) s.cookies.delete(pair.slice(0, i));
+		else s.cookies.set(pair.slice(0, i), pair.slice(i + 1));
 	}
 	return res;
 }
 
 // Login wie im Browser: App -> /login -> Mock-Anmeldeseite (Formular) -> Callback -> App.
-export async function login(email: string): Promise<Session> {
+export async function login(
+	email: string,
+	claims: object = { email, email_verified: true },
+	start = '/ablauf'
+): Promise<Session> {
 	const s: Session = { cookies: new Map() };
-	let url = `${BASE}/ablauf`;
+	let url = `${BASE}${start}`;
 	for (let i = 0; i < 10; i++) {
 		const isMockLogin = url.includes('/authorize');
 		const res = isMockLogin
@@ -30,7 +36,11 @@ export async function login(email: string): Promise<Session> {
 					headers: { 'content-type': 'application/x-www-form-urlencoded' },
 					body: new URLSearchParams({
 						username: email,
-						claims: JSON.stringify({ email, email_verified: true })
+						claims: JSON.stringify({
+							...claims,
+							// Für welche App das Token ist; Logto setzt das selbst, der Mock nicht
+							azp: new URL(url).searchParams.get('client_id')
+						})
 					})
 				})
 			: await request(s, url);
@@ -38,6 +48,7 @@ export async function login(email: string): Promise<Session> {
 		if (!next) {
 			if (res.status !== 200)
 				throw new Error(`Login für ${email} endete mit ${res.status} bei ${url}`);
+			s.at = url;
 			return s;
 		}
 		url = new URL(next, url).toString();

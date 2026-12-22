@@ -1,14 +1,15 @@
 import { error, redirect } from '@sveltejs/kit';
-import { editionLabel } from '$lib/types';
-import { checkAuthorize, errorRedirect, issueCode, mcpEnabled } from '$api/mcp/oauth';
-import { usableEvents } from '$api/mcp/server';
+import { editionLabel } from '#lib/types.ts';
+import { checkAuthorize, errorRedirect, issueCode, mcpEnabled } from '#api/mcp/oauth.ts';
+import { usableEvents } from '#api/mcp/server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-// Zustimmung zu einem KI-Assistenten. Die Sitzung verlangt schon hooks.server.ts (sonst Login mit returnTo).
+// Zustimmung zu einem KI-Assistenten. Zurück geht es zur Adresse des Assistenten, geprüft bei der Registrierung.
+// Die Sitzung verlangt schon hooks.server.ts (sonst Login mit returnTo).
 async function check(url: URL) {
 	if (!mcpEnabled()) error(404, 'Not found');
 	const checked = await checkAuthorize(url.searchParams, url.origin);
-	if ('redirect' in checked) redirect(303, checked.redirect);
+	if ('redirect' in checked) redirect(303, checked.redirect, { external: true });
 	return checked;
 }
 
@@ -40,8 +41,9 @@ export const actions: Actions = {
 					auth.state,
 					'access_denied',
 					'The user did not connect the assistant.'
-				)
+				),
+				{ external: true }
 			);
-		redirect(303, issueCode(auth, locals.email));
+		redirect(303, issueCode(auth, locals.email), { external: true });
 	}
 };

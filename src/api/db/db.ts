@@ -1,6 +1,6 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { building } from '$app/environment';
-import { env } from '$env/dynamic/private';
+import { building } from '$app/env';
+import * as env from '$app/env/private';
 import { relations } from './relations';
 import * as schema from './schema';
 

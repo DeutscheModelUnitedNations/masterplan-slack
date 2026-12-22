@@ -4,11 +4,11 @@
 // Rutsch aufruft („Code Mode“), reicht dafür nicht.
 import { error, type RequestEvent } from '@sveltejs/kit';
 import { and, eq, gt, isNull } from 'drizzle-orm';
-import { narrowAccess, type Access } from '$lib/permissions';
-import { db, schema } from '$api/db/db';
-import { getEvent, listEvents } from '$api/services/events';
-import { requireOn, requirePermission, requireSameEvent } from '$api/services/guard';
-import { getDay } from '$api/services/schedule';
+import { narrowAccess, type Access } from '#lib/permissions.ts';
+import { db, schema } from '#api/db/db.ts';
+import { getEvent, listEvents } from '#api/services/events.ts';
+import { requireOn, requirePermission, requireSameEvent } from '#api/services/guard.ts';
+import { getDay } from '#api/services/schedule.ts';
 import { run, schemaOf } from './graphql';
 import { mutationDocument, mutationTools } from './mutations';
 import { sendDayPlans, type SendInput } from './send';

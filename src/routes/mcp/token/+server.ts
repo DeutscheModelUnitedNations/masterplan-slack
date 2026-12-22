@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { CORS, exchange, mcpEnabled, OAuthFailure, oauthJson } from '$api/mcp/oauth';
+import { CORS, exchange, mcpEnabled, OAuthFailure, oauthJson } from '#api/mcp/oauth.ts';
 import type { RequestHandler } from './$types';
 
 // Code bzw. Refresh-Token gegen Tokens (formularcodiert, wie OAuth es vorsieht).

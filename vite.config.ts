@@ -1,7 +1,7 @@
 import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
-import { defineConfig, type ViteDevServer } from 'vite';
+import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
 
 // rumble baut das Schema im Modulzustand von src/api/rumble.ts; ein einzeln neu geladener Handler
 // registrierte seine Felder in den alten Builder. Deshalb bei Änderungen unter src/api/ neu starten
@@ -18,6 +18,18 @@ function restartOnApiChange() {
 	};
 }
 
+// rumble bringt graphql-armor mit, das 'graphql/language/parser' importiert. Vite macht daraus im
+// Server-Bündel den Pfad 'graphql/language/parser.mjs', den die exports von graphql nicht kennen.
+function graphqlParser(): Plugin {
+	return {
+		name: 'graphql-parser',
+		enforce: 'pre',
+		apply: 'build',
+		resolveId: (id, _importer, options) =>
+			id === 'graphql/language/parser' && options?.ssr ? { id: `${id}.js`, external: true } : null
+	};
+}
+
 export default defineConfig({
 	server: {
 		port: 8888,
@@ -25,6 +37,7 @@ export default defineConfig({
 	},
 	plugins: [
 		restartOnApiChange(),
+		graphqlParser(),
 		tailwindcss(),
 		sveltekit({
 			compilerOptions: {
@@ -36,9 +49,7 @@ export default defineConfig({
 			// Standalone Node-Server fuer den Docker-Build, siehe Dockerfile.
 			adapter: adapter(),
 			// Den Schutz gegen fremde Formulare übernimmt src/hooks.server.ts (mit Ausnahme für Slack).
-			csrf: { trustedOrigins: ['*'] },
-			// Server-Code (Datenbank, Dienste, später GraphQL) liegt unter src/api, wie im Delegator.
-			alias: { $api: 'src/api' }
+			csrf: { trustedOrigins: ['*'] }
 		})
 	]
 });

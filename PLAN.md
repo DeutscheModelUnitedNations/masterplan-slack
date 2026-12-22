@@ -156,10 +156,10 @@ Fahrzeugsuche bauen darauf auf.
 
 Unabhängig vom Rest, aber heikel.
 
-- [ ] **Zuerst SvelteKit 3:** `@m1212e/sveltekit-oidc` 0.3.3 verlangt `@sveltejs/kit` ^3, hier läuft
+- [x] **Zuerst SvelteKit 3:** `@m1212e/sveltekit-oidc` 0.3.3 verlangt `@sveltejs/kit` ^3, hier läuft
       2.70.4 (DELEGATOR und CHASE: 3.2.0). Zusammen mit dem Login, weil
       `@auth/sveltekit` nur SvelteKit 1 und 2 unterstützt.
-- [ ] **GUARD (Logto) statt Google**, mit `@m1212e/sveltekit-oidc` wie DELEGATOR und CHASE; löst
+- [x] **GUARD (Logto) statt Google**, mit `@m1212e/sveltekit-oidc` wie DELEGATOR und CHASE; löst
       Auth.js in `services/auth.ts` ab. E-Mails sind laut Entscheidung 3 gleich.
       Google direkt fällt damit in der App weg, sofern es nicht als zweiter Weg bleiben soll.
 - [ ] **Impersonation für Global Admins** wie im DELEGATOR: Token-Tausch über Logto, sichtbarer Hinweis
@@ -167,7 +167,7 @@ Unabhängig vom Rest, aber heikel.
       anderen Person. Andere Global Admins lassen sich nicht auswählen (auf dem Server geprüft). Beginn und Ende im Log, der Verlauf nennt auch die echte Person. Braucht
       Zugangsdaten für die Logto-Management-API und geht nur für Personen mit GUARD-Konto. Vorschlag,
       währenddessen gesperrt: echter Slack-Versand, Rollen ändern, KI-Zugang.
-- [ ] **„Mein Plan“ einer anderen Person ansehen**, mit neuem Recht (`$lib/permissions.ts`), geprüft auf
+- [ ] **„Mein Plan“ einer anderen Person ansehen**, mit neuem Recht (`#lib/permissions.ts`), geprüft auf
       dem Server für die Veranstaltung der Person. Nur lesen: kein Abhaken von Fahrten, keine
       Anwesenheit, kein Kalender-Abo-Link. Vorschlag: eigene Leseansicht nach Person statt
       Token-Tausch; geht dann auch ohne GUARD-Konto und lässt sich vor dem Login-Umbau bauen.

@@ -4,14 +4,14 @@
 	dasselbe noch einmal: alle Eingeteilten dürfen das, Personen entfernen nur mit shuttles.edit.
 -->
 <script lang="ts">
-	import { ask } from '$lib/api/raw';
-	import { client } from '$lib/api/rumbleClient/client';
+	import { ask } from '#lib/api/raw.ts';
+	import { client } from '#lib/api/rumbleClient/client.ts';
 	import { toast } from 'svelte-sonner';
-	import { act } from '$lib/api/call';
-	import { routeUrls } from '$lib/locations';
-	import { canTest, type MessageKind } from '$lib/shuttleSlack';
-	import { DELAYS, delayText } from '$lib/shuttles';
-	import { timeLabel, vehicleLabel, type ScheduleItem } from '$lib/types';
+	import { act } from '#lib/api/call.ts';
+	import { routeUrls } from '#lib/locations.ts';
+	import { canTest, type MessageKind } from '#lib/shuttleSlack.ts';
+	import { DELAYS, delayText } from '#lib/shuttles.ts';
+	import { timeLabel, vehicleLabel, type ScheduleItem } from '#lib/types.ts';
 
 	let {
 		item,

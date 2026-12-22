@@ -1,11 +1,11 @@
 <!-- Gruppen: benannte Personenmengen, die im Ablaufplan mit einem Klick eingeteilt werden. -->
 <script lang="ts">
-	import { client } from '$lib/api/rumbleClient/client';
-	import { act } from '$lib/api/call';
-	import { SCOPES, type Group, type Person, type Scope } from '$lib/types';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
-	import { leavePanel } from '$lib/utils/panel';
-	import { navigate, useOpen } from '$lib/utils/url.svelte';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { act } from '#lib/api/call.ts';
+	import { SCOPES, type Group, type Person, type Scope } from '#lib/types.ts';
+	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
+	import { leavePanel } from '#lib/utils/panel.ts';
+	import { navigate, useOpen } from '#lib/utils/url.svelte.ts';
 	import History from './History.svelte';
 	import TrashMenu from './TrashMenu.svelte';
 	import PageHead from './PageHead.svelte';

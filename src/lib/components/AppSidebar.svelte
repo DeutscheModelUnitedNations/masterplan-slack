@@ -6,10 +6,10 @@
 -->
 <script lang="ts">
 	import { page } from '$app/state';
-	import { eventLabel, projectLabel, type Event, type Project, type View } from '$lib/types';
+	import { eventLabel, projectLabel, type Event, type Project, type View } from '#lib/types.ts';
 	import EventSwitcher from './EventSwitcher.svelte';
-	import { theme } from '$lib/utils/theme.svelte';
-	import { VIEW_PAGE } from '$lib/handbuch';
+	import { theme } from '#lib/utils/theme.svelte.ts';
+	import { VIEW_PAGE } from '#lib/handbuch.ts';
 
 	interface Props {
 		view: View;

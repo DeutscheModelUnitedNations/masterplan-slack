@@ -1,6 +1,6 @@
 // Alle Leseregeln (und Update/Delete-Filter) an einer Stelle. Grundlage ist `reach(perm)` aus dem
 // Kontext: 'all' erlaubt alles, sonst nur Zeilen der Veranstaltungen/Jahrgänge, wo die Berechtigung gilt.
-import { canSeeEvent, canSomewhere, type Permission } from '$lib/permissions';
+import { canSeeEvent, canSomewhere, type Permission } from '#lib/permissions.ts';
 import type { Reach } from './context';
 import { abilityBuilder, type ApiContext } from './rumble';
 

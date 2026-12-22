@@ -2,8 +2,8 @@
      Jahrgang gelöscht wurde, mit „Wiederherstellen“. Lädt beim Aufklappen. -->
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import { ask, change } from '$lib/api/raw';
-	import { errorMessage } from '$lib/api/call';
+	import { ask, change } from '#lib/api/raw.ts';
+	import { errorMessage } from '#lib/api/call.ts';
 	import Menu from './Menu.svelte';
 
 	let {

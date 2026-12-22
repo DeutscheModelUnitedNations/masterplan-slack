@@ -12,7 +12,7 @@
 		eventLabel,
 		type Event,
 		type Project
-	} from '$lib/types';
+	} from '#lib/types.ts';
 
 	let {
 		events,

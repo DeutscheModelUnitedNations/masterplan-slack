@@ -3,9 +3,9 @@
 	Ohne schedule.edit öffnet ein Klick nur die Details.
 -->
 <script lang="ts">
-	import { ask } from '$lib/api/raw';
+	import { ask } from '#lib/api/raw.ts';
 	import { onMount, untrack } from 'svelte';
-	import type { Group, Location, Person, ScheduleDay, ScheduleItem } from '$lib/types';
+	import type { Group, Location, Person, ScheduleDay, ScheduleItem } from '#lib/types.ts';
 	import ItemPanel from './ItemPanel.svelte';
 	import ItemDetails from './ItemDetails.svelte';
 	import Menu from './Menu.svelte';
@@ -17,14 +17,14 @@
 	import Segmented from './Segmented.svelte';
 	import SidePanel from './SidePanel.svelte';
 	import DayTabs from './DayTabs.svelte';
-	import { PLANNING_KINDS, type Warning } from '$lib/positions';
-	import { todayISO, toISODate } from '$lib/utils/dates';
-	import { choiceDialog, confirmDialog } from '$lib/utils/dialogs.svelte';
-	import { leavePanel } from '$lib/utils/panel';
-	import { navigate, param, useDay, useOpen } from '$lib/utils/url.svelte';
-	import { client } from '$lib/api/rumbleClient/client';
-	import { act } from '$lib/api/call';
-	import { fetchDays, fetchItems } from '$lib/api/schedule';
+	import { PLANNING_KINDS, type Warning } from '#lib/positions.ts';
+	import { todayISO, toISODate } from '#lib/utils/dates.ts';
+	import { choiceDialog, confirmDialog } from '#lib/utils/dialogs.svelte.ts';
+	import { leavePanel } from '#lib/utils/panel.ts';
+	import { navigate, param, useDay, useOpen } from '#lib/utils/url.svelte.ts';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { act } from '#lib/api/call.ts';
+	import { fetchDays, fetchItems } from '#lib/api/schedule.ts';
 
 	let {
 		people,

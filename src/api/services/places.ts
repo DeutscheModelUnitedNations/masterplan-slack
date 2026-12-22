@@ -3,8 +3,8 @@
 // Jahrgängen des Projekts sichtbar (siehe visibleTo).
 import { error } from '@sveltejs/kit';
 import { and, asc, eq, inArray, type SQL } from 'drizzle-orm';
-import type { Group, Location, Scope } from '$lib/types';
-import { db, schema, type Executor } from '$api/db/db';
+import type { Group, Location, Scope } from '#lib/types.ts';
+import { db, schema, type Executor } from '#api/db/db.ts';
 import { viewerOf, visibleTo } from './ownership';
 import { requireName } from './people';
 import { describe, describeMembers, record, trashGroup, trashLocation } from './trash';

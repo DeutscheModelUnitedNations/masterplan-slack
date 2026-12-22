@@ -2,12 +2,12 @@
 	// Slack-Versand: Nachrichten eines Tages erstellen, prüfen und an Test-Channel oder Personen schicken.
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { ask, change } from '$lib/api/raw';
-	import { client } from '$lib/api/rumbleClient/client';
-	import { fetchDays } from '$lib/api/schedule';
-	import { errorMessage } from '$lib/api/call';
-	import { formatDayShort } from '$lib/utils/dates';
-	import { navigate, useDay } from '$lib/utils/url.svelte';
+	import { ask, change } from '#lib/api/raw.ts';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { fetchDays } from '#lib/api/schedule.ts';
+	import { errorMessage } from '#lib/api/call.ts';
+	import { formatDayShort } from '#lib/utils/dates.ts';
+	import { navigate, useDay } from '#lib/utils/url.svelte.ts';
 	import {
 		WORKSPACES,
 		workspaceOf,
@@ -17,7 +17,7 @@
 		type SlackStatus,
 		type SlackUser,
 		type Workspace
-	} from '$lib/types';
+	} from '#lib/types.ts';
 	import DayTabs from './DayTabs.svelte';
 	import Menu from './Menu.svelte';
 	import PageHead from './PageHead.svelte';

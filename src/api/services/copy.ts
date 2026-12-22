@@ -6,7 +6,7 @@
 // Anwesenheit und Slack-Konto, die gehören zu einem Jahr. Ohne withPeople: nur der leere Plan.
 import { error } from '@sveltejs/kit';
 import { and, eq, inArray } from 'drizzle-orm';
-import { db, schema, type Executor } from '$api/db/db';
+import { db, schema, type Executor } from '#api/db/db.ts';
 import { createEventIn, type EventFields } from './events';
 import { viewerOf } from './ownership';
 import { listGroups, listLocations } from './places';

@@ -6,8 +6,8 @@
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { presencesLabel, type Availability } from '$lib/presence';
-	import type { Group, Person } from '$lib/types';
+	import { presencesLabel, type Availability } from '#lib/presence.ts';
+	import type { Group, Person } from '#lib/types.ts';
 
 	let {
 		people,

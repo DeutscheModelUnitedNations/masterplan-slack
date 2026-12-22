@@ -2,13 +2,13 @@
 // …read, Papierkorb und Wiederherstellen mit …edit - in der Veranstaltung, der es gehört(e).
 import { error } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
-import { can } from '$lib/permissions';
-import { db, schema } from '$api/db/db';
-import type { TrashKind } from '$api/db/schema';
-import { mcpTool } from '$api/mcp/mcpTool';
-import { schemaBuilder } from '$api/rumble';
-import { getEvent } from '$api/services/events';
-import { requireOn } from '$api/services/guard';
+import { can } from '#lib/permissions.ts';
+import { db, schema } from '#api/db/db.ts';
+import type { TrashKind } from '#api/db/schema.ts';
+import { mcpTool } from '#api/mcp/mcpTool.ts';
+import { schemaBuilder } from '#api/rumble.ts';
+import { getEvent } from '#api/services/events.ts';
+import { requireOn } from '#api/services/guard.ts';
 import {
 	getTrash,
 	listHistory,
@@ -17,7 +17,7 @@ import {
 	restore,
 	revertItem,
 	TRASH_PERMISSION
-} from '$api/services/trash';
+} from '#api/services/trash.ts';
 
 const KINDS: TrashKind[] = ['item', 'person', 'location', 'group'];
 const kindParam = (v: string): TrashKind =>

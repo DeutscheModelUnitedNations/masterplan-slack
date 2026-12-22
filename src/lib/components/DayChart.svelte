@@ -5,10 +5,10 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { ancestry, type LocationIndex } from '$lib/locations';
-	import { plannedEnd, plannedPosition } from '$lib/positions';
-	import type { ScheduleItem } from '$lib/types';
-	import { parseMinutes, formatMinutes } from '$lib/utils/dates';
+	import { ancestry, type LocationIndex } from '#lib/locations.ts';
+	import { plannedEnd, plannedPosition } from '#lib/positions.ts';
+	import type { ScheduleItem } from '#lib/types.ts';
+	import { parseMinutes, formatMinutes } from '#lib/utils/dates.ts';
 
 	let {
 		value = $bindable(null),

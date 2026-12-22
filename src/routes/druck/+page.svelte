@@ -5,12 +5,12 @@
 -->
 <script lang="ts">
 	import { page } from '$app/state';
-	import { errorMessage } from '$lib/api/call';
-	import { fetchLocations, fetchPeople } from '$lib/api/places';
-	import { fetchDays, fetchItems } from '$lib/api/schedule';
-	import { client } from '$lib/api/rumbleClient/client';
-	import { descendantsOf, indexLocations, locationPath } from '$lib/locations';
-	import { isShuttle } from '$lib/shuttles';
+	import { errorMessage } from '#lib/api/call.ts';
+	import { fetchLocations, fetchPeople } from '#lib/api/places.ts';
+	import { fetchDays, fetchItems } from '#lib/api/schedule.ts';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { descendantsOf, indexLocations, locationPath } from '#lib/locations.ts';
+	import { isShuttle } from '#lib/shuttles.ts';
 	import {
 		eventLabel,
 		timeLabel,
@@ -19,7 +19,7 @@
 		type Person,
 		type ScheduleDay,
 		type ScheduleItem
-	} from '$lib/types';
+	} from '#lib/types.ts';
 
 	type Kind = 'ort' | 'person' | 'fahrzeug';
 	const KIND_TITLE: Record<Kind, string> = {

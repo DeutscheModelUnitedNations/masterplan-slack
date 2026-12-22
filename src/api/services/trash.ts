@@ -5,8 +5,8 @@
 import { error } from '@sveltejs/kit';
 import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
-import { db, schema, type Executor } from '$api/db/db';
-import type { TrashKind } from '$api/db/schema';
+import { db, schema, type Executor } from '#api/db/db.ts';
+import type { TrashKind } from '#api/db/schema.ts';
 
 const {
 	events,

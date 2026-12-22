@@ -1,106 +1,75 @@
-// Login über Auth.js, wie im Mitgliederhub. Der Anbieter kommt aus AUTH_PROVIDER:
-//   oidc   - ein beliebiger OIDC-Anbieter (AUTH_OIDC_ISSUER/_ID/_SECRET); Callback <origin>/auth/callback/oidc
-//   google - Google-Konten (AUTH_GOOGLE_ID/_SECRET, optional AUTH_GOOGLE_HOSTED_DOMAIN=dmun.de);
-//            Callback <origin>/auth/callback/google
-// Die Sitzung ist ein verschlüsseltes Cookie (JWT, AUTH_SECRET), keine Datenbankzeile. Die App
-// braucht daraus nur die bestätigte E-Mail-Adresse - Rechte kommen aus den Rollen.
-import { Auth, createActionURL, raw, skipCSRFCheck } from '@auth/core';
-import type { CookieOption } from '@auth/core/types';
-import { SvelteKitAuth, type SvelteKitAuthConfig } from '@auth/sveltekit';
-import Google from '@auth/sveltekit/providers/google';
+// Login über einen OIDC-Anbieter (GUARD, also Logto) mit @m1212e/sveltekit-oidc, wie DELEGATOR und CHASE.
+// Beim Anbieter eintragen: Redirect-URI <origin>/auth/login-callback, Post-Logout-URI <origin>/auth/logout-callback.
+// Die Sitzung sind die Tokens des Anbieters in httpOnly-Cookies; jede Anfrage prüft sie. Die App braucht
+// daraus nur die bestätigte E-Mail-Adresse - Rechte kommen aus den Rollen.
+import { makeOIDC, type OIDC, type OIDCSession } from '@m1212e/sveltekit-oidc';
 import { redirect, type RequestEvent } from '@sveltejs/kit';
-import { env } from '$env/dynamic/private';
+import type { Handle } from '@sveltejs/kit/hooks';
+import * as env from '$app/env/private';
+import { shareRefresh } from './sharedRefresh.ts';
 
-const providerId = () => (env.AUTH_PROVIDER === 'google' ? 'google' : 'oidc');
+const LOGIN_CALLBACK = '/auth/login-callback';
+// So lange darf eine Sitzung ungenutzt bleiben; dazu begrenzt der Anbieter sie selbst.
+const SESSION_SECONDS = 7 * 24 * 3600;
+const SCOPE = 'openid profile email offline_access';
 
-function provider(): SvelteKitAuthConfig['providers'][number] {
-	if (providerId() === 'google') {
-		return Google({
-			clientId: env.AUTH_GOOGLE_ID,
-			clientSecret: env.AUTH_GOOGLE_SECRET,
-			// Nur ein Hinweis an Googles Kontoauswahl; geprüft wird im signIn-Callback.
-			authorization: {
-				params: {
-					prompt: 'select_account',
-					...(env.AUTH_GOOGLE_HOSTED_DOMAIN ? { hd: env.AUTH_GOOGLE_HOSTED_DOMAIN } : {})
-				}
-			}
-		});
-	}
-	return {
-		id: 'oidc',
-		name: 'Login',
-		type: 'oidc',
-		issuer: env.AUTH_OIDC_ISSUER,
-		clientId: env.AUTH_OIDC_ID,
+// Nur ein Anbieter auf dem eigenen Rechner (Mock-OIDC) darf ohne https laufen; die Cookies sind dann ohne „Secure“.
+function isLocalProvider(): boolean {
+	const url = URL.parse(env.AUTH_OIDC_ISSUER ?? '');
+	return url?.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+}
+
+// null = darf hinein, sonst der Grund für /login?fehler=…
+function refusal(session: OIDCSession): string | null {
+	const { email, email_verified } = session.user as { email?: string; email_verified?: unknown };
+	if (!email?.trim()) return 'keine-email';
+	return email_verified === false || email_verified === 'false' ? 'nicht-bestaetigt' : null;
+}
+
+async function connect(): Promise<OIDC> {
+	const oidc = await makeOIDC({
+		issuer: env.AUTH_OIDC_ISSUER ?? '',
+		clientId: env.AUTH_OIDC_ID ?? '',
 		clientSecret: env.AUTH_OIDC_SECRET,
-		authorization: { params: { scope: 'openid email profile' } },
-		checks: ['pkce', 'state']
-	};
-}
-
-function config(): SvelteKitAuthConfig {
-	return {
-		providers: [provider()],
-		secret: env.AUTH_SECRET,
-		// Läuft hinter einem Proxy; die Herkunft kommt aus ORIGIN bzw. den Proxy-Headern.
-		trustHost: true,
-		basePath: '/auth',
-		skipCSRFCheck,
-		session: { strategy: 'jwt', maxAge: 7 * 24 * 3600 },
-		pages: { signIn: '/login', error: '/login' },
-		callbacks: {
-			signIn({ profile }) {
-				if (!profile?.email) return '/login?fehler=keine-email';
-				if (profile.email_verified === false) return '/login?fehler=nicht-bestaetigt';
-				const domain = env.AUTH_GOOGLE_HOSTED_DOMAIN;
-				if (providerId() === 'google' && domain && profile.hd !== domain)
-					return '/login?fehler=domain';
-				return true;
-			},
-			jwt({ token, profile }) {
-				if (profile?.email) token.email = String(profile.email).trim().toLowerCase();
-				return token;
-			},
-			session({ session, token }) {
-				if (session.user) session.user.email = token.email ?? '';
-				return session;
-			}
+		// Logto stellt damit Access-Tokens aus, die sich ohne Rückfrage beim Anbieter prüfen lassen
+		resource: env.AUTH_OIDC_RESOURCE || undefined,
+		// Logto gibt nur damit ein Refresh-Token heraus (OIDC Core §11)
+		prompt: 'consent',
+		scope: SCOPE,
+		development: isLocalProvider(),
+		// Der Mock schreibt die „nonce“ auch ins Access-Token; bei einem echten Anbieter gilt die strenge Prüfung
+		idTokenOnlyClaims: isLocalProvider() ? ['at_hash', 'c_hash', 's_hash'] : undefined,
+		sessionMaxAge: SESSION_SECONDS,
+		loginCallbackRoute: LOGIN_CALLBACK,
+		// Welche Seiten offen sind, entscheidet hooks.server.ts
+		authenticatedRoutes: () => false,
+		// Bearer-Tokens gibt es nur unter /mcp, und das prüft seine eigenen
+		allowBearerToken: false,
+		userLoggedInSuccessfully(session) {
+			const fehler = refusal(session);
+			if (fehler) redirect(302, `/login?fehler=${fehler}`);
 		}
-	};
+	});
+	oidc.core.processTokens = shareRefresh(oidc.core.processTokens);
+	return oidc;
 }
 
-let cached: SvelteKitAuthConfig | undefined;
-// Erst bei der ersten Anfrage gebaut: beim `vite build` gibt es keine Konfiguration.
-const getConfig = () => (cached ??= config());
-
-export const { handle: authHandle } = SvelteKitAuth(async () => getConfig());
-
-export async function sessionEmail(event: RequestEvent): Promise<string | null> {
-	const session = await event.locals.auth();
-	return session?.user?.email?.trim().toLowerCase() || null;
+let connected: Promise<OIDC> | undefined;
+// Erst bei der ersten Anfrage: Beim `vite build` gibt es keine Konfiguration, und ein kurz nicht
+// erreichbarer Anbieter soll den Start nicht verhindern. Nach einem Fehler versucht es die nächste neu.
+function provider(): Promise<OIDC> {
+	return (connected ??= connect().catch((e) => {
+		connected = undefined;
+		throw e;
+	}));
 }
 
-// Auth.js startet An- und Abmeldung nur per POST mit Formular. Diese Helfer rufen die Aktion
-// serverseitig auf, damit /login und /logout einfache Links bleiben (wie im Mitgliederhub).
-async function runAction(
-	event: RequestEvent,
-	path: string,
-	body: URLSearchParams
-): Promise<string> {
-	const cfg = getConfig();
-	const headers = new Headers(event.request.headers);
-	headers.set('Content-Type', 'application/x-www-form-urlencoded');
-	const [action, ...rest] = path.split('/') as ['signin' | 'signout', ...string[]];
-	const base = createActionURL(action, event.url.protocol, headers, env, cfg);
-	const res = await Auth(
-		new Request([base.toString(), ...rest].join('/'), { method: 'POST', headers, body }),
-		{ ...cfg, raw }
-	);
-	for (const cookie of (res.cookies ?? []) as (CookieOption & { value: string })[]) {
-		event.cookies.set(cookie.name, cookie.value, { path: '/', ...cookie.options });
-	}
-	return res.redirect ?? '/';
+export const authHandle: Handle = async (input) => (await provider()).handle(input);
+
+export function sessionEmail(event: RequestEvent): string | null {
+	const session = event.locals.oidc;
+	if (!session || refusal(session)) return null;
+	return session.user.email!.trim().toLowerCase();
 }
 
 // Nur Pfade dieser App - sonst wäre /login?returnTo=https://böse.example ein offener Redirect.
@@ -110,18 +79,30 @@ function safeReturnTo(value: string | null): string {
 		: '/';
 }
 
+// Wie redirectToSignin der Bibliothek, nur mit eigenem Ziel (die kehrt immer zur aufgerufenen Seite zurück).
 export async function startSignIn(event: RequestEvent, returnTo: string): Promise<never> {
-	redirect(
-		302,
-		await runAction(
-			event,
-			`signin/${providerId()}`,
-			new URLSearchParams({ callbackUrl: safeReturnTo(returnTo) })
-		)
-	);
+	const oidc = await provider();
+	const { authorizationUrl, codeVerifier, state } = await oidc.core.startSignin({
+		redirectUri: `${event.url.origin}${LOGIN_CALLBACK}`,
+		returnTo: safeReturnTo(returnTo),
+		scope: SCOPE
+	});
+	const cookie = {
+		path: '/',
+		httpOnly: true,
+		sameSite: 'lax',
+		secure: !isLocalProvider(),
+		maxAge: 300
+	} as const;
+	event.cookies.set(oidc.cookieNames.codeVerifier, codeVerifier, cookie);
+	event.cookies.set(oidc.cookieNames.state, state, cookie);
+	redirect(302, authorizationUrl, { external: [authorizationUrl.origin] });
 }
 
+// Meldet auch beim Anbieter ab. Die Cookies sind sofort weg, auch wenn der Browser nicht zurückkommt.
 export async function signOut(event: RequestEvent): Promise<never> {
-	await runAction(event, 'signout', new URLSearchParams({ callbackUrl: '/' }));
-	redirect(302, '/');
+	const oidc = await provider();
+	const url = await oidc.getLogoutUrl(event);
+	for (const name of Object.values(oidc.cookieNames)) event.cookies.delete(name, { path: '/' });
+	redirect(302, url, { external: [url.origin] });
 }

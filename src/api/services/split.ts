@@ -3,9 +3,9 @@
 // Dialog an, Änderungen für alle zu übernehmen, und die Nummern stimmen nach dem Löschen wieder.
 import { error } from '@sveltejs/kit';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { splitBase, type SplitField, type SplitPart } from '$lib/shuttles';
-import { parseMinutes, formatMinutes } from '$lib/utils/dates';
-import { db, schema } from '$api/db/db';
+import { splitBase, type SplitField, type SplitPart } from '#lib/shuttles.ts';
+import { parseMinutes, formatMinutes } from '#lib/utils/dates.ts';
+import { db, schema } from '#api/db/db.ts';
 import { renumberSplit, touchItem } from './schedule';
 
 const { scheduleAssignments, scheduleItems, vehicles } = schema;

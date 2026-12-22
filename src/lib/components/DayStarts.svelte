@@ -4,16 +4,16 @@
 	Ohne eigenen Startort gilt, wo die Person am Vortag aufgehört hat.
 -->
 <script lang="ts">
-	import { client } from '$lib/api/rumbleClient/client';
-	import { act } from '$lib/api/call';
-	import { presentOn } from '$lib/presence';
-	import { locationPath, indexLocations } from '$lib/locations';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
-	import { leavePanel } from '$lib/utils/panel';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { act } from '#lib/api/call.ts';
+	import { presentOn } from '#lib/presence.ts';
+	import { locationPath, indexLocations } from '#lib/locations.ts';
+	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
+	import { leavePanel } from '#lib/utils/panel.ts';
 	import LocationPicker from './LocationPicker.svelte';
 	import PeoplePicker from './PeoplePicker.svelte';
 	import SidePanel from './SidePanel.svelte';
-	import type { Group, Location, Person, ScheduleDay } from '$lib/types';
+	import type { Group, Location, Person, ScheduleDay } from '#lib/types.ts';
 
 	let {
 		day,

@@ -5,11 +5,11 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
 	import { page } from '$app/state';
-	import { can, type Access } from '$lib/permissions';
-	import { editionLabel, type Event } from '$lib/types';
-	import { act } from '$lib/api/call';
-	import { ask, change } from '$lib/api/raw';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
+	import { can, type Access } from '#lib/permissions.ts';
+	import { editionLabel, type Event } from '#lib/types.ts';
+	import { act } from '#lib/api/call.ts';
+	import { ask, change } from '#lib/api/raw.ts';
+	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
 	import PageHead from './PageHead.svelte';
 
 	let { access, event }: { access: Access; event: Event | null } = $props();

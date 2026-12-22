@@ -1,8 +1,8 @@
 // Socket Mode: Klicks kommen über eine ausgehende Verbindung statt über /api/slack/<workspace>. Für
 // die lokale Entwicklung, wo Slack die App nicht erreicht. Nur aktiv mit SLACK_APP_TOKEN_<SUFFIX>.
 import { WebClient } from '@slack/web-api';
-import { env } from '$env/dynamic/private';
-import { WORKSPACES, type Workspace } from '$lib/types';
+import * as env from '$app/env/private';
+import { WORKSPACES, type Workspace } from '#lib/types.ts';
 import { handleInteraction } from './shuttleActions';
 import { appToken } from './slack';
 

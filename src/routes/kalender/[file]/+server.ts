@@ -1,6 +1,6 @@
 // Kalender-Abo zu „Mein Plan“ (services/calendar.ts). Ohne Login: der geheime Link ist der Zugang.
 import { error } from '@sveltejs/kit';
-import { calendarFeed } from '$api/services/calendar';
+import { calendarFeed } from '#api/services/calendar.ts';
 
 export async function GET({ params }) {
 	const ics = params.file.endsWith('.ics') ? await calendarFeed(params.file.slice(0, -4)) : null;

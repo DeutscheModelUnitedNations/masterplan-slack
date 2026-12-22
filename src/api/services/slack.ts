@@ -1,11 +1,14 @@
 import { ErrorCode, retryPolicies, WebClient, type UsersListResponse } from '@slack/web-api';
-import { env } from '$env/dynamic/private';
-import type { SlackStatus, SlackUser, Workspace } from '$lib/types';
-import type { SlackMember } from '$lib/slackImport';
+import * as env from '$app/env/private';
+import type { SlackStatus, SlackUser, Workspace } from '#lib/types.ts';
+import type { SlackMember } from '#lib/slackImport.ts';
 
 // Pro Workspace ein eigener Bot-Token und Test-Channel, unter einem eigenen Suffix
 // (SLACK_TOKEN_<SUFFIX>, TEST_CHANNEL_<SUFFIX>). "MUN-SH" nutzt "MUNSH".
-const ENV_SUFFIX: Record<Workspace, string> = { MUNBW: 'MUNBW', 'MUN-SH': 'MUNSH', DMUN: 'DMUN' };
+const ENV_SUFFIX = { MUNBW: 'MUNBW', 'MUN-SH': 'MUNSH', DMUN: 'DMUN' } as const satisfies Record<
+	Workspace,
+	string
+>;
 
 // Welcher Workspace gilt, entscheidet jede Anfrage selbst (aus dem Projekt der Veranstaltung) -
 // es gibt keinen prozessweiten "aktuellen" Workspace mehr. Pro Workspace bleiben Client und
@@ -201,9 +204,9 @@ export const workspaceBySuffix = (suffix: string): Workspace | null =>
 export function missingConfig(ws: Workspace, mode: 'test' | 'live'): string[] {
 	const suffix = ENV_SUFFIX[ws];
 	const names = [
-		`SLACK_TOKEN_${suffix}`,
-		...(appToken(ws) ? [] : [`SLACK_SIGNING_SECRET_${suffix}`]),
-		...(mode === 'test' ? [`TEST_CHANNEL_${suffix}`] : [])
+		`SLACK_TOKEN_${suffix}` as const,
+		...(appToken(ws) ? [] : [`SLACK_SIGNING_SECRET_${suffix}` as const]),
+		...(mode === 'test' ? [`TEST_CHANNEL_${suffix}` as const] : [])
 	];
 	return names.filter((n) => !env[n]);
 }

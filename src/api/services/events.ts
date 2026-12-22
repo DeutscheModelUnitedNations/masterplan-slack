@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
-import { EVENT_KINDS, PROJECTS, type Event, type EventKind, type Project } from '$lib/types';
-import { db, schema, type Executor } from '$api/db/db';
+import { EVENT_KINDS, PROJECTS, type Event, type EventKind, type Project } from '#lib/types.ts';
+import { db, schema, type Executor } from '#api/db/db.ts';
 import { viewerOf } from './ownership';
 
 const { editions, events, groups, locations } = schema;

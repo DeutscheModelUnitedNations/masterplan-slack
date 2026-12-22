@@ -1,12 +1,12 @@
 <!-- Orte als Baum (Landtag › Plenarsaal); Name, Adresse, Kartenposition und Reichweite im Seitenpanel. -->
 <script lang="ts">
-	import { client } from '$lib/api/rumbleClient/client';
-	import { act } from '$lib/api/call';
-	import { SCOPES, type Location, type Scope } from '$lib/types';
-	import { indexLocations, locationCoords, locationTree, searchLocations } from '$lib/locations';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
-	import { leavePanel } from '$lib/utils/panel';
-	import { navigate, useOpen } from '$lib/utils/url.svelte';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { act } from '#lib/api/call.ts';
+	import { SCOPES, type Location, type Scope } from '#lib/types.ts';
+	import { indexLocations, locationCoords, locationTree, searchLocations } from '#lib/locations.ts';
+	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
+	import { leavePanel } from '#lib/utils/panel.ts';
+	import { navigate, useOpen } from '#lib/utils/url.svelte.ts';
 	import LocationMap from './LocationMap.svelte';
 	import LocationPicker from './LocationPicker.svelte';
 	import History from './History.svelte';

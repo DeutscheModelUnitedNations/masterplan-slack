@@ -1,12 +1,12 @@
 // Shuttles: Startorte pro Tag, Status, Lagebild.
 import { error } from '@sveltejs/kit';
-import { can } from '$lib/permissions';
+import { can } from '#lib/permissions.ts';
 import { eq } from 'drizzle-orm';
-import { db, schema } from '$api/db/db';
-import { schemaBuilder, type ApiContext } from '$api/rumble';
-import { mcpTool } from '$api/mcp/mcpTool';
-import { requireOn, requirePermission, requireSameEvent } from '$api/services/guard';
-import { setAssignment, touchItem } from '$api/services/schedule';
+import { db, schema } from '#api/db/db.ts';
+import { schemaBuilder, type ApiContext } from '#api/rumble.ts';
+import { mcpTool } from '#api/mcp/mcpTool.ts';
+import { requireOn, requirePermission, requireSameEvent } from '#api/services/guard.ts';
+import { setAssignment, touchItem } from '#api/services/schedule.ts';
 import {
 	addPassengerLive,
 	copyDayStarts,
@@ -27,11 +27,11 @@ import {
 	setMissed,
 	shuttleAccess,
 	shuttlePeople
-} from '$api/services/shuttles';
-import { sendTest, setShuttleSlack, tripChanged } from '$api/services/shuttleBot';
-import { changes } from '$api/services/live';
-import { itemSnapshot, record } from '$api/services/trash';
-import { sendAlertTest, setAlertChannel } from '$api/services/shuttleAlerts';
+} from '#api/services/shuttles.ts';
+import { sendTest, setShuttleSlack, tripChanged } from '#api/services/shuttleBot.ts';
+import { changes } from '#api/services/live.ts';
+import { itemSnapshot, record } from '#api/services/trash.ts';
+import { sendAlertTest, setAlertChannel } from '#api/services/shuttleAlerts.ts';
 import { DayStartRef, VehicleRef } from './objects';
 
 const DENIED = 'Dafür fehlt dir die Berechtigung.';

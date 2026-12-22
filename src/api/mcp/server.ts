@@ -11,10 +11,10 @@ import {
 import type { RequestEvent } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { can, narrowAccess, PERMISSIONS, type Access } from '$lib/permissions';
-import { eventLabel } from '$lib/types';
-import { listEvents } from '$api/services/events';
-import { db, schema } from '$api/db/db';
+import { can, narrowAccess, PERMISSIONS, type Access } from '#lib/permissions.ts';
+import { eventLabel } from '#lib/types.ts';
+import { listEvents } from '#api/services/events.ts';
+import { db, schema } from '#api/db/db.ts';
 import { describe, McpRefusal, run, runQuery, schemaOf } from './graphql';
 import { requestApproval, statusOf } from './approval';
 import { mutationDocument, mutationTools, needsApproval } from './mutations';

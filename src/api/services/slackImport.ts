@@ -1,9 +1,9 @@
 // Import aus Slack: die Mitglieder eines Channels als Personen des Jahrgangs anlegen. Die Vorschau
-// rechnet planImport() ($lib/slackImport); der Import rechnet sie neu und traut der Auswahl nur ihre
+// rechnet planImport() (#lib/slackImport); der Import rechnet sie neu und traut der Auswahl nur ihre
 // Slack-IDs ab, nie Namen oder Adressen aus dem Browser.
 import { error } from '@sveltejs/kit';
-import { planImport, type ImportRow } from '$lib/slackImport';
-import type { Workspace } from '$lib/types';
+import { planImport, type ImportRow } from '#lib/slackImport.ts';
+import type { Workspace } from '#lib/types.ts';
 import { createPerson, listPeople, setPersonSlack } from './people';
 import { listGroups, setGroupMember } from './places';
 import { channelMembers, listChannels, type SlackChannel } from './slack';

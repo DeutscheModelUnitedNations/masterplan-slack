@@ -1,12 +1,12 @@
 // „Mein Plan“ und der Import eines Masterplans.
 import { error } from '@sveltejs/kit';
-import type { ImportPayload } from '$lib/import';
-import { schemaBuilder } from '$api/rumble';
-import { requirePermission } from '$api/services/guard';
-import { calendarStatus, createCalendarLink, deleteCalendarLink } from '$api/services/calendar';
-import { findPeopleForEmail } from '$api/services/people';
-import { getPersonalSchedule } from '$api/services/schedule';
-import { importIntoEvent } from '$api/services/spreadsheet';
+import type { ImportPayload } from '#lib/import.ts';
+import { schemaBuilder } from '#api/rumble.ts';
+import { requirePermission } from '#api/services/guard.ts';
+import { calendarStatus, createCalendarLink, deleteCalendarLink } from '#api/services/calendar.ts';
+import { findPeopleForEmail } from '#api/services/people.ts';
+import { getPersonalSchedule } from '#api/services/schedule.ts';
+import { importIntoEvent } from '#api/services/spreadsheet.ts';
 
 schemaBuilder.queryFields((t) => ({
 	// Bewusst ohne Regel: jede:r Eingeloggte sieht die eigenen Zeitpläne, aber wirklich nur die
