@@ -9,6 +9,7 @@
 	import { eventLabel, type Event } from '#lib/types.ts';
 	import { paramId } from '#lib/utils/url.svelte.ts';
 	import PageHead from './PageHead.svelte';
+	import PersonSelect from './PersonSelect.svelte';
 	import TallyMarks from './TallyMarks.svelte';
 
 	let {
@@ -141,21 +142,15 @@
 		<div>
 			{#if open}
 				<!-- Gefärbt, solange der nächste Strich bei jemand anderem landet -->
-				<label
+				<div
 					class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 {target
 						? 'bg-accent text-accent-content'
 						: 'bg-base-200'}"
 					data-tour="fuer"
 				>
-					<span class="font-bold">Strich für</span>
-					<select
-						class="select bg-base-100 text-base-content min-w-0 flex-1 sm:max-w-xs"
-						bind:value={forId}
-					>
-						<option value={null}>mich</option>
-						{#each data.people as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-					</select>
-				</label>
+					<label class="font-bold" for="strich-fuer">Strich für</label>
+					<PersonSelect id="strich-fuer" people={data.people} bind:value={forId} nobody="mich" />
+				</div>
 			{:else}
 				<p class="bg-base-200 px-4 py-3">
 					Die Liste ist geschlossen, Striche ändern sich nicht mehr.

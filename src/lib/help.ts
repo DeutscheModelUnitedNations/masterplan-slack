@@ -38,7 +38,7 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 		},
 		{
 			title: 'Für andere',
-			text: 'Unter „Strich für“ wählst du jemand anderes. Nach einem Strich steht die Auswahl wieder auf „mich“.',
+			text: 'Unter „Strich für“ tippst du den Namen von jemand anderem. Nach einem Strich steht die Auswahl wieder auf „mich“.',
 			at: 'fuer'
 		},
 		{

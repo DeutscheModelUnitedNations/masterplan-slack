@@ -10,7 +10,7 @@ wird am Ende. Bezahlt wird außerhalb der App.
 „Meine Getränke“ steht links unter „Mein Plan“, für alle, auch ohne Rolle. **„Strich“** zählt eins dazu, der Pfeil
 daneben nimmt deinen letzten Strich zurück.
 
-- **Für jemand anderes:** Bei **„Strich für“** die Person wählen. Die Zeile färbt sich,
+- **Für jemand anderes:** Bei **„Strich für“** den Namen tippen und die Person antippen. Die Zeile färbt sich,
   solange jemand anderes gewählt ist; nach dem Strich steht sie wieder auf „mich“.
 - Hat jemand für dich einen Strich gemacht, erscheint er **von selbst**, und du siehst, **wer und wann**, und kannst ihn zurücknehmen.
 - Zurücknehmen geht, bis die Liste geschlossen ist.
