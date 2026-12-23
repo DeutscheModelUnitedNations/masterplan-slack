@@ -31,6 +31,38 @@ function graphqlParser(): Plugin {
 	};
 }
 
+// Der Login-Mock nimmt beliebige E-Mail-Adressen nur als JSON unter „custom claims“. Dieses Feld oben auf
+// seiner Seite füllt das Formular aus. Nur im Dev-Server; check:all startet den Mock ohne Vite.
+const EMAIL_FIELD = `<form id="any-email">
+	<label for="email">Beliebige E-Mail-Adresse</label>
+	<input type="email" id="email" required autofocus style="width: 100%; padding: 10px; font: inherit">
+	<button class="primary" style="margin-bottom: 20px">Anmelden</button>
+</form>
+<script>
+document.getElementById('any-email').addEventListener('submit', (e) => {
+	e.preventDefault();
+	const email = document.getElementById('email').value.trim().toLowerCase();
+	document.getElementById('custom_sub').value = 'konto-' + email;
+	document.getElementById('custom_claims').value = JSON.stringify({ email, email_verified: true });
+	document.querySelector('button[name=custom]').click();
+});
+</script>`;
+function mockEmailField(): Plugin {
+	return {
+		name: 'mock-email-field',
+		configureServer(server) {
+			server.middlewares.use('/oidc/authorize', (_req, res, next) => {
+				const end = res.end.bind(res) as (body?: unknown) => typeof res;
+				res.end = ((body?: unknown) =>
+					end(
+						typeof body === 'string' ? body.replace('</h1>', () => `</h1>${EMAIL_FIELD}`) : body
+					)) as typeof res.end;
+				next();
+			});
+		}
+	};
+}
+
 export default defineConfig(({ mode }) => ({
 	server: {
 		port: 8888,
@@ -38,6 +70,7 @@ export default defineConfig(({ mode }) => ({
 	},
 	plugins: [
 		// Login-Anbieter für `bun run dev:oidc` (oidc-mock.yaml)
+		mode === 'oidc' && mockEmailField(),
 		mode === 'oidc' && oidcMock(),
 		restartOnApiChange(),
 		graphqlParser(),
