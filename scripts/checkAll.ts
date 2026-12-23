@@ -29,7 +29,10 @@ async function run(name: string, cmd: string[], env: Record<string, string> = {}
 	console.log(`${code === 0 ? 'ok  ' : 'FAIL'} ${name} (${secs} s)`);
 	if (code !== 0) {
 		failed.push(name);
-		console.log((out + err).trim().split('\n').slice(-40).join('\n'));
+		// Die gescheiterten Prüfungen immer, auch wenn sie weit oben stehen
+		const lines = (out + err).trim().split('\n');
+		const early = lines.slice(0, -40).filter((l) => l.startsWith('FAIL'));
+		console.log([...early, ...lines.slice(-40)].join('\n'));
 	}
 	return code === 0;
 }

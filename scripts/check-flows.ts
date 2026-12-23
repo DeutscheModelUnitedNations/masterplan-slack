@@ -220,9 +220,13 @@ try {
 			(await Promise.all((await boxes.all()).map((b) => b.isChecked()))).every((c) => !c)
 	);
 	await page.getByRole('button', { name: /^Alle \d+/ }).click();
-	await page.getByRole('button', { name: /Nachrichten testen/ }).click();
-	await page.getByRole('status').waitFor();
+	const testButton = page.getByRole('button', { name: /Nachrichten testen/ });
+	// Eine Kopfnachricht und je Person eine im Thread
+	const expected = 1 + Number.parseInt(await testButton.innerText());
+	await testButton.click();
+	for (let i = 0; i < 50 && (await sent()).length < expected; i++) await page.waitForTimeout(200);
 	const test = await sent();
+	check('Versand: Test schickt alle ausgewählten', test.length === expected, test.length);
 	check(
 		'Versand: Test geht nur in den Test-Channel',
 		test.length > 0 && test.every((m) => m.channel === TEST_CHANNEL),
