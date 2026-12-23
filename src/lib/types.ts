@@ -126,6 +126,17 @@ export const VEHICLE_ICONS = {
 	train: 'Bahn'
 } as const;
 export type VehicleIcon = keyof typeof VEHICLE_ICONS;
+// Dasselbe für Slack, das die Symbole von Phosphor nicht kennt; ohne Fahrzeug der Van
+const VEHICLE_EMOJI: Record<VehicleIcon, string> = {
+	car: '🚗',
+	van: '🚐',
+	bus: '🚌',
+	truck: '🚚',
+	taxi: '🚕',
+	bicycle: '🚲',
+	train: '🚆'
+};
+export const vehicleEmoji = (v?: { icon?: VehicleIcon } | null) => VEHICLE_EMOJI[v?.icon ?? 'van'];
 
 export const vehicleLabel = (v: Pick<Vehicle, 'name' | 'plate'>) =>
 	v.plate ? `${v.name} (${v.plate})` : v.name;

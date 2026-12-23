@@ -3,7 +3,7 @@
 import { routeUrls } from './locations';
 import { plannedEnd, type Warning } from './positions';
 import { DELAYS, delayText, isShuttle, shuttleDetailText } from './shuttles';
-import { timeLabel, vehicleLabel, type ScheduleItem } from './types';
+import { timeLabel, vehicleEmoji, vehicleLabel, type ScheduleItem } from './types';
 import { parseMinutes } from './utils/dates';
 
 export type ShuttleSlackMode = 'off' | 'test' | 'live';
@@ -114,7 +114,7 @@ export function renderTrip(
 	const status = trip.arrivedAt
 		? `:white_check_mark: Angekommen um ${clock(trip.arrivedAt)}${by(opts.arrivedBy)}`
 		: trip.departedAt
-			? `:minibus: Unterwegs seit ${clock(trip.departedAt)}${by(opts.departedBy)}`
+			? `${vehicleEmoji(trip.vehicle)} Unterwegs seit ${clock(trip.departedAt)}${by(opts.departedBy)}`
 			: 'Bitte bestätigt hier, sobald ihr losgefahren seid.';
 	const reminder =
 		kind === 'late_departure' && !trip.departedAt
@@ -147,7 +147,7 @@ export function renderTrip(
 	blocks.push(
 		section(
 			[
-				`:minibus: *${esc(route)}*`,
+				`${vehicleEmoji(trip.vehicle)} *${esc(route)}*`,
 				esc(trip.title),
 				vehicle && esc(vehicle),
 				personId != null && present(trip.driverIds).includes(personId) ? ':key: Du fährst' : '',

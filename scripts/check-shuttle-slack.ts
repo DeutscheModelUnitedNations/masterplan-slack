@@ -118,6 +118,16 @@ assert.ok(
 		'Fahrzeug: Bus 1 (KI-AB 12)'
 	)
 );
+// Symbol des Fahrzeugs als Emoji, ohne Fahrzeug der Van
+const truck = {
+	id: 1,
+	eventId: 1,
+	name: 'Sprinter',
+	seats: 3,
+	plate: null,
+	icon: 'truck' as const
+};
+assert.ok(show({ vehicle: truck }, 2).includes('🚚 *') && show({}, 2).includes('🚐 *'));
 
 const place = {
 	id: 1,

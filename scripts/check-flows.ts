@@ -285,7 +285,7 @@ try {
 		almaPlan.includes(`👑 Verantwortlich: ${alma.name}, ${DEMO_PEOPLE[1].name}`) &&
 			almaPlan.includes('1× verantwortlich') &&
 			/\n\n🕐 +\*/u.test(almaPlan) &&
-			/\n\n🚐 +\*/u.test(almaPlan),
+			/\n\n🚌 +\*/u.test(almaPlan),
 		almaPlan
 	);
 	check(

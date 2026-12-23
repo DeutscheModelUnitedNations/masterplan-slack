@@ -4,6 +4,7 @@ import { and, asc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { slackMatch } from '#lib/matching.ts';
 import {
 	timeLabel,
+	vehicleEmoji,
 	type MessageEntry,
 	type Person,
 	type ScheduleDay,
@@ -484,7 +485,8 @@ export async function setAssignment(
 // gälte der Plan aller als geändert.
 const shownTitle = (i: ScheduleItem) => (i.info ? `ℹ️ ${i.title}` : i.title);
 // In der Nachricht steht das Symbol vorn und zeigt die Art
-const kindIcon = (i: ScheduleItem) => (isShuttle(i) ? '🚐' : i.info ? 'ℹ️' : '🕐');
+const kindIcon = (i: ScheduleItem) =>
+	isShuttle(i) ? vehicleEmoji(i.vehicle) : i.info ? 'ℹ️' : '🕐';
 
 // Ein Block je Punkt, wie Slack ihn lesbar zeigt (keine Tabelle: Tabs werden dort keine Spalten):
 // Symbol, Zeit fett, Titel; darunter nur, was es gibt - Ort, ob man fährt, wer verantwortlich ist und

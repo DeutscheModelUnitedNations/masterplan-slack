@@ -14,7 +14,8 @@ an, ändert und löscht, wer „Startorte setzen, alle Shuttles abhaken …“ h
 Fahrt wählst du das Fahrzeug; mit derselben Berechtigung legst du dort über **„+ Neues Fahrzeug“**
 gleich eins an.
 
-Das **Symbol** (Auto, Van, Bus, Transporter, Taxi, Fahrrad, Bahn) steht überall neben dem Fahrzeug.
+Das **Symbol** (Auto, Van, Bus, Transporter, Taxi, Fahrrad, Bahn) steht überall neben dem Fahrzeug, in
+Slack als passendes Emoji (🚗 🚐 🚌 🚚 🚕 🚲 🚆).
 
 ### Wo steht welches Fahrzeug? {#standorte}
 
