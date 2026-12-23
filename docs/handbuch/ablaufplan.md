@@ -23,9 +23,10 @@ Ein Import, der den Tag ersetzt, behält den Modus.
 
 ## Liste und Kalender
 
-Die **Liste** ist die Standardansicht, mit Suche nach Punkt, Ort oder Person. Aus den Vorschlägen
-kannst du mehrere Personen, Gruppen und Orte wählen. Dann bleiben die Punkte, bei denen mindestens eine
-der Personen eingeteilt ist und die an einem der Orte (samt Unterorten) stattfinden. Der [**Kalender**](#kalender) zeigt Überschneidungen.
+Die **Liste** ist die Standardansicht, mit Suche nach Punkt, Ort, Person oder Fahrzeug (Name
+oder Kennzeichen). Aus den Vorschlägen kannst du mehrere Personen, Gruppen, Orte und Fahrzeuge wählen.
+Dann bleiben die Punkte, bei denen mindestens eine der Personen eingeteilt ist, die an einem der Orte
+(samt Unterorten) stattfinden und die mit einem der Fahrzeuge fahren. Der [**Kalender**](#kalender) zeigt Überschneidungen.
 
 Beide Ansichten zeigen heute eine Linie mit der aktuellen Uhrzeit, heben laufende Punkte hervor und
 grauen vergangene aus.
@@ -54,7 +55,7 @@ selbst wird nichts gesendet.
 
 ### Nebeneinander {#nebeneinander}
 
-**„Nebeneinander“** zeigt zwei Spalten. In jeder wählst du Personen, Gruppen oder Orte. Sind auf beiden
+**„Nebeneinander“** zeigt zwei Spalten. In jeder wählst du Personen, Gruppen, Orte oder Fahrzeuge. Sind auf beiden
 Seiten Personen oder Gruppen gewählt, siehst du oben und grün im Kalender, wann **beide Seiten frei** sind:
 Fahrten und Termine zählen als belegt, Hinweise nicht, und Abwesende sind nicht frei. Die Auswahl steht in
 der Adresse der Seite und lässt sich als Link teilen. Auf dem Handy stehen die Spalten untereinander.

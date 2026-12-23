@@ -557,6 +557,29 @@ try {
 	await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: tripId });
 	await must(admin, `mutation($i: Int!) { deleteVehicle(id: $i) }`, { i: vanId });
 
+	// ---- Ablaufplan nach Fahrzeug: als Text und als Vorschlag ----
+	{
+		await page.goto(`${BASE}/ablauf?event=${demo}&tag=${printDays[0].id}&ansicht=liste`);
+		const main = page.locator('main');
+		await main.getByText('Pressearbeit').first().waitFor();
+		const search = page.getByRole('combobox', { name: 'Punkt, Ort, Person, Fahrzeug' });
+		await search.fill('bus 1');
+		await main.getByText('Pressearbeit').first().waitFor({ state: 'detached' });
+		check(
+			'Ablaufplan: Textsuche findet das Fahrzeug',
+			(await main.getByText('Shuttle zum Tagungszentrum').count()) > 0
+		);
+		await page.keyboard.press('Enter');
+		await page.waitForURL(/filter=f\d+/);
+		await main.getByRole('button', { name: /^Bus 1.* entfernen$/ }).waitFor();
+		check(
+			'Ablaufplan: nach Fahrzeug gefiltert',
+			(await main.getByText('Shuttle zum Tagungszentrum').count()) > 0 &&
+				(await main.getByText('Abholung am Bahnhof').count()) === 0 &&
+				(await main.getByText('Pressearbeit').count()) === 0
+		);
+	}
+
 	// ---- Namen als Links: Lagebild -> Ablaufplan, auf die Person gefiltert; „Zurück“ stellt alles wieder her ----
 	await page.goto(`${BASE}/lage?event=${demo}&tag=${printDays[0].id}&ansicht=wege`);
 	await page.getByRole('combobox', { name: 'Nach Person oder Gruppe filtern' }).fill('Presse');

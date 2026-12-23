@@ -9,7 +9,16 @@
 	import { stateOf, type ItemConflict, type ItemState } from '#lib/itemState.ts';
 	import { toast } from 'svelte-sonner';
 	import { onMount, untrack } from 'svelte';
-	import type { Group, Location, Person, ScheduleDay, ScheduleItem } from '#lib/types.ts';
+	import { fetchVehicles } from '#lib/api/places.ts';
+	import {
+		vehicleLabel,
+		type Group,
+		type Location,
+		type Person,
+		type ScheduleDay,
+		type ScheduleItem,
+		type Vehicle
+	} from '#lib/types.ts';
 	import ItemPanel from './ItemPanel.svelte';
 	import ItemDetails from './ItemDetails.svelte';
 	import Menu from './Menu.svelte';
@@ -73,6 +82,7 @@
 	const selectedDayId = $derived(chosen.id);
 	let items = $state<ScheduleItem[]>([]);
 	let loadingItems = $state(false);
+	let vehicles = $state<Vehicle[]>([]);
 
 	async function loadDays() {
 		days = eventId ? await fetchDays(eventId) : [];
@@ -90,9 +100,13 @@
 			return;
 		}
 		loadingItems = dayId !== loadedDayId;
-		const rows = await fetchItems(dayId, locations);
+		const [rows, cars] = await Promise.all([
+			fetchItems(dayId, locations),
+			fetchVehicles(eventId!).catch(() => vehicles)
+		]);
 		if (mine !== request) return;
 		items = rows;
+		vehicles = cars;
 		loadedDayId = dayId;
 		loadingItems = false;
 		loadWarnings();
@@ -243,7 +257,7 @@
 	let query = $state('');
 	const picked = $derived(filterKeys());
 	const selection = $derived(selectionOf(picked, groups, locations));
-	const options = $derived(filterOptions({ people, groups, locations }));
+	const options = $derived(filterOptions({ people, groups, locations, vehicles }));
 	const filtered = $derived(query.trim() !== '' || picked.length > 0);
 	const nameOf = $derived(new Map(people.map((p) => [p.id, p.name.toLowerCase()])));
 	const shownItems = $derived.by(() => {
@@ -254,6 +268,7 @@
 			(i) =>
 				i.title.toLowerCase().includes(q) ||
 				i.locationLabel?.toLowerCase().includes(q) ||
+				(i.vehicle && vehicleLabel(i.vehicle).toLowerCase().includes(q)) ||
 				i.personIds.some((id) => nameOf.get(id)?.includes(q))
 		);
 	});
@@ -478,7 +493,7 @@
 						bind:picked={() => picked, setFilter}
 						bind:query
 						hint={countOf}
-						placeholder="Punkt, Ort oder Person"
+						placeholder="Punkt, Ort, Person, Fahrzeug"
 					/>
 				{/if}
 				{#if canEdit}
@@ -588,6 +603,7 @@
 						{people}
 						{groups}
 						{locations}
+						{vehicles}
 						{warned}
 						openId={panel?.item?.id}
 						emptyMessage={empty}

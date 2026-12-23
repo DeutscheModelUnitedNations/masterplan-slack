@@ -8,7 +8,7 @@
 	import { colorizer, COLORS_BY, freeTogether, hourRange, type ColorBy } from '#lib/dayGrid.ts';
 	import { filterOptions, matchesItem, selectionOf } from '#lib/filter.ts';
 	import { indexLocations } from '#lib/locations.ts';
-	import type { Group, Location, Person, ScheduleItem } from '#lib/types.ts';
+	import type { Group, Location, Person, ScheduleItem, Vehicle } from '#lib/types.ts';
 	import { formatMinutes } from '#lib/utils/dates.ts';
 	import { filterKeys, navigate, setFilter } from '#lib/utils/url.svelte.ts';
 	import PersonFilter from './PersonFilter.svelte';
@@ -23,6 +23,7 @@
 		people,
 		groups,
 		locations,
+		vehicles,
 		...rest
 	}: {
 		// nach Suche und Filter; `all` = alle Punkte des Tages (für die Spalten)
@@ -33,6 +34,7 @@
 		people: Person[];
 		groups: Group[];
 		locations: Location[];
+		vehicles: Vehicle[];
 		warned: Map<number, string[]>;
 		openId?: number | null;
 		emptyMessage: string;
@@ -48,7 +50,7 @@
 	});
 	const colorsOf = $derived(colorizer(by, groups, indexLocations(locations), all));
 
-	const options = $derived(filterOptions({ people, groups, locations }));
+	const options = $derived(filterOptions({ people, groups, locations, vehicles }));
 	const columns = $derived(
 		[
 			{ name: 'Links', keys: filterKeys(), set: setFilter },
@@ -154,7 +156,7 @@
 						<PersonFilter
 							{options}
 							bind:picked={() => c.keys, c.set}
-							placeholder="Person, Gruppe oder Ort"
+							placeholder="Person, Gruppe, Ort, Fahrzeug"
 						/>
 					</div>
 					<ScheduleCalendar
