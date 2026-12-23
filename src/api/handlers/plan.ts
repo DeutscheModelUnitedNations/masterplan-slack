@@ -4,11 +4,11 @@ import type { ImportPayload } from '#lib/import.ts';
 import { can } from '#lib/permissions.ts';
 import { schemaBuilder, type ApiContext } from '#api/rumble.ts';
 import { requirePermission } from '#api/services/guard.ts';
-import { listEvents } from '#api/services/events.ts';
+import { currentEvent, listEvents } from '#api/services/events.ts';
 import { calendarStatus, createCalendarLink, deleteCalendarLink } from '#api/services/calendar.ts';
 import { findPeopleForEmail, listPeople } from '#api/services/people.ts';
 import { getPersonalSchedule } from '#api/services/schedule.ts';
-import { cancellingTrips } from '#api/services/shuttleBot.ts';
+import { berlinNow, cancellingTrips } from '#api/services/shuttleBot.ts';
 import { importIntoEvent } from '#api/services/spreadsheet.ts';
 
 schemaBuilder.queryFields((t) => ({
@@ -24,7 +24,15 @@ schemaBuilder.queryFields((t) => ({
 			if (!ctx.email) return empty;
 			const entries = await findPeopleForEmail(ctx.email);
 			if (entries.length === 0) return empty;
-			const entry = entries.find((e) => e.event.id === eventId) ?? entries[0];
+			// Ohne (gültige) Wahl die laufende oder nächste, nicht einfach die neueste: Hier entscheidet sich
+			// auch, auf wessen Getränkeliste ein Strich landet.
+			const wanted = entries.some((e) => e.event.id === eventId)
+				? eventId
+				: await currentEvent(
+						entries.map((e) => e.event.id),
+						berlinNow().date
+					);
+			const entry = entries.find((e) => e.event.id === wanted) ?? entries[0];
 			return {
 				match: {
 					name: entry.person.name,

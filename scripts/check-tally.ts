@@ -29,6 +29,7 @@ const save = (s: Session, name: string, more = '') =>
 
 let deleted = false;
 let otherId = 0;
+let vbtId = 0;
 let roleId = 0;
 try {
 	eventId = (
@@ -51,6 +52,26 @@ try {
 	const [anton, berta, stranger] = await Promise.all(
 		['anton', 'berta', 'fremd'].map((n) => login(`check.${n}@example.invalid`))
 	);
+
+	// ---- Ohne Wahl gilt die laufende Veranstaltung, nicht die neueste im Jahrgang ----
+	const shown = async () =>
+		(await must(anton, `{ mySchedule }`)).mySchedule.match?.eventId as number;
+	const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+	vbtId = (
+		await must(admin, `mutation { createEvent(project: "dmun", year: 2094, kind: "vbt") { id } }`)
+	).createEvent.id;
+	const addDay = (e: number, date: string) =>
+		must(
+			admin,
+			`mutation($e: Int!, $d: String!) { createDay(eventId: $e, label: "Check", date: $d) { id } }`,
+			{ e, d: date }
+		);
+	await addDay(eventId, '2094-03-10');
+	check('Mein Plan: die nächste Veranstaltung', (await shown()) === eventId);
+	await addDay(vbtId, today);
+	check('Mein Plan: die laufende geht vor', (await shown()) === vbtId);
+	await must(admin, `mutation($id: Int!) { deleteEvent(id: $id) }`, { id: vbtId });
+	vbtId = 0;
 
 	// ---- Sorten: nur mit Recht ----
 	check('Sorte anlegen: ohne Recht verweigert', !!(await save(anton, 'Cola')).errors);
@@ -172,6 +193,12 @@ try {
 		t: a
 	});
 	check('Zusammenführen: Striche gehen über', (await mine(anton))?.mine.length === 2);
+	check(
+		'Zusammenführen: die alte Person liegt im Papierkorb',
+		(await must(admin, `query($e: Int!) { trash(eventId: $e) }`, { e: eventId })).trash.some(
+			(t: { label: string }) => t.label === 'Check Doppelt'
+		)
+	);
 	await must(admin, `mutation($id: Int!) { deletePerson(id: $id) }`, { id: b });
 	const { trash } = await must(admin, `query($e: Int!) { trash(eventId: $e) }`, { e: eventId });
 	const entry = trash.find((t: { label: string }) => t.label === 'Check Berta');
@@ -211,6 +238,7 @@ try {
 } finally {
 	if (eventId && !deleted)
 		await gql(admin, `mutation($id: Int!) { deleteEvent(id: $id) }`, { id: eventId });
+	if (vbtId) await gql(admin, `mutation($id: Int!) { deleteEvent(id: $id) }`, { id: vbtId });
 	if (otherId) await gql(admin, `mutation($id: Int!) { deleteEvent(id: $id) }`, { id: otherId });
 	if (roleId) await gql(admin, `mutation($id: Int!) { deleteRole(id: $id) }`, { id: roleId });
 }

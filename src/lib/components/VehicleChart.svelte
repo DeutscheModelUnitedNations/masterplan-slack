@@ -141,7 +141,7 @@
 							onpointerleave={() => (active = null)}
 							role="presentation"
 						>
-							{#each stands as s (s.from)}
+							{#each stands as s, k (k)}
 								{@const d = `M${x(s.from)},${y(s.at, n)}H${x(s.to)}`}
 								<path {d} stroke-width="2" vector-effect="non-scaling-stroke" />
 								<!-- breite unsichtbare Fläche zum Treffen -->
@@ -151,7 +151,7 @@
 									</title>
 								</path>
 							{/each}
-							{#each l.day.jumps as j (j.minutes)}
+							{#each l.day.jumps as j, k (k)}
 								<path
 									d="M{x(j.minutes)},{y(j.from, n)}V{y(j.to, n)}"
 									stroke-width="2"

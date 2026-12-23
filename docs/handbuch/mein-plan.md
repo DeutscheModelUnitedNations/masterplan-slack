@@ -1,7 +1,7 @@
 # Mein Plan
 
 „Mein Plan“ sehen alle, auch ohne Rolle. Er zeigt alles, wofür du eingeteilt bist, über alle
-Veranstaltungen, bei denen du dabei warst; die neueste steht vorn, andere wählst du oben aus.
+Veranstaltungen, bei denen du dabei warst; offen ist die laufende oder nächste, andere wählst du oben aus.
 
 ![„Mein Plan“ einer Person mit Tagen und einem Shuttle zum Abhaken](shot:mein-plan)
 

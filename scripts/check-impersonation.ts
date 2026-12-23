@@ -165,6 +165,20 @@ try {
 	const { mySchedule: stolen } = await must(thief, `{ mySchedule }`);
 	check('Die Tokens nützen in einer fremden Sitzung nichts', stolen.match === null, stolen);
 
+	// ---- Abgelaufen: eine Seite, die noch „angemeldet als“ zeigt, ändert nichts mit den eigenen Rechten ----
+	const expired: Session = {
+		cookies: new Map([...admin.cookies].filter(([name]) => !/impersonat/i.test(name)))
+	};
+	const rename = await request(expired, `${BASE}/api/graphql`, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json', 'x-impersonating': '1' },
+		body: JSON.stringify({ query: `mutation { updatePerson(id: ${target}, name: "Falsch") }` })
+	});
+	check(
+		'Abgelaufen: die offene Seite wird abgewiesen',
+		rename.status === 409 && (await rename.text()).includes('neu laden')
+	);
+
 	// ---- Beenden ----
 	check('Beendet', (await stop(admin)).status === 204);
 	check(

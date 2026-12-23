@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { setImpersonating } from '#lib/api/client.ts';
 	import { fetchGroups, fetchLocations, fetchPeople } from '#lib/api/places.ts';
 	import { onMount, setContext, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -39,6 +40,7 @@
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
+	$effect.pre(() => void setImpersonating(data.impersonated));
 
 	// Berechtigungen hängen am Login und ändern sich während der Sitzung nicht.
 	// svelte-ignore state_referenced_locally

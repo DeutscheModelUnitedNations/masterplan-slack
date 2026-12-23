@@ -302,7 +302,7 @@
 				w.itemId,
 				...w.parts.flatMap((p) => (typeof p !== 'string' && 'itemId' in p ? [p.itemId] : []))
 			]);
-			for (const id of ids) out.set(id, [...(out.get(id) ?? []), w.text]);
+			for (const id of ids) out.set(id, [...new Set([...(out.get(id) ?? []), w.text])]);
 		}
 		return out;
 	});

@@ -33,11 +33,12 @@ const { slackStatus } = await must(admin, `{ slackStatus(workspace: "DMUN") { te
 if (slackStatus.team !== 'Fake-Slack')
 	throw new Error('Die App spricht nicht mit dem Fake-Slack (SLACK_API_URL) - abgebrochen.');
 
+const pageErrors: string[] = [];
 // Anmelden wie ein Mensch, über die Login-Seite des Mock-OIDC.
 async function signIn(email: string): Promise<Page> {
 	const page = await (await browser.newContext({ locale: 'de-DE' })).newPage();
 	page.setDefaultTimeout(15_000);
-	page.on('pageerror', (e) => console.log('Seitenfehler:', e.message.split('\n')[0]));
+	page.on('pageerror', (e) => pageErrors.push(e.message.split('\n')[0]));
 	await signInOn(page, email);
 	return page;
 }
@@ -398,16 +399,31 @@ try {
 	await toCheck.click();
 	for (const box of await boxes.all()) await box.uncheck();
 	// Von Hand gewählt: wird gespeichert und geht mit.
-	const kai = page.locator('li', { hasText: 'Kai Kiefer' });
-	await kai.locator('summary').click();
-	await kai.locator('input[list]').fill('Kalle Kiefer');
-	await page.getByText('Slack-Konto für Kai Kiefer gespeichert.').waitFor();
-	// Bestätigt ist nichts mehr zu prüfen: die Person steht nur noch unter „Alle“.
 	await page.getByRole('button', { name: /^Alle \d+/ }).click();
+	const kai = page
+		.locator('li')
+		.filter({ has: page.getByRole('checkbox', { name: 'An Kai Kiefer senden' }) });
+	await kai.locator('summary').click();
+	// Erst richtig, dann falsch, dann wieder das erste: gespeichert ist am Ende, was dasteht.
+	for (const label of ['Kalle Kiefer', DEMO_PEOPLE[1].name, 'Kalle Kiefer']) {
+		const stored = page.waitForResponse((r) =>
+			(r.request().postData() ?? '').includes('setPersonSlack')
+		);
+		await kai.locator('input[list]').fill(label);
+		await kai.locator('input[list]').press('Tab');
+		await stored;
+		await page.waitForTimeout(100);
+	}
 	check(
 		'Versand: Wahl von Hand nimmt die Person mit',
 		await page.getByRole('checkbox', { name: 'An Kai Kiefer senden' }).isChecked()
 	);
+	const almaBox = page.getByRole('checkbox', { name: `An ${alma.name} senden` });
+	await almaBox.uncheck();
+	await page.getByRole('button', { name: 'Neu erstellen' }).click();
+	await page.locator('button:has-text("Neu erstellen"):not(:has(.loading))').waitFor();
+	check('Versand: „Neu erstellen“ behält, wer abgewählt ist', !(await almaBox.isChecked()));
+	await almaBox.check();
 	await fetch(`${SLACK}/_reset`);
 	await page.getByRole('button', { name: 'Direktnachrichten' }).click();
 	await page.getByRole('button', { name: /Nachrichten senden/ }).click();
@@ -508,7 +524,7 @@ try {
 	await bin.getByText('Zusatztermin').waitFor();
 	await bin.getByRole('button', { name: 'Wiederherstellen' }).first().click();
 	await page.getByText('„Zusatztermin (Anreise)“ wiederhergestellt.').waitFor();
-	await page.getByText('Zusatztermin').first().click();
+	await page.locator('main').getByText('Zusatztermin', { exact: true }).first().click();
 	await page.getByText('Verlauf').click();
 	await page.getByText('Wiederhergestellt').waitFor();
 	const log = await page
@@ -528,7 +544,7 @@ try {
 		{ i: extra, d: sendDays[0].id }
 	);
 	await page.goto(`${BASE}/ablauf?event=${demo}`);
-	await page.getByText('Zusatztermin').first().click();
+	await page.locator('main').getByText('Zusatztermin', { exact: true }).first().click();
 	await page.getByText('Verlauf').click();
 	await page
 		.getByRole('button', { name: /zurücksetzen$/ })
@@ -957,8 +973,15 @@ try {
 		const search = page.getByRole('dialog', { name: 'Suche' });
 		const field = search.getByRole('combobox');
 		const panel = page.locator('.side-panel');
+		// Direkt nach dem Laden hört die Seite noch nicht auf Tasten: drücken, bis die Suche da ist.
+		const openSearch = async () => {
+			for (let i = 0; i < 20 && !(await field.isVisible()); i++) {
+				await page.keyboard.press('Control+k');
+				await field.waitFor({ timeout: 500 }).catch(() => {});
+			}
+		};
 		const find = async (text: string) => {
-			await page.keyboard.press('Control+k');
+			await openSearch();
 			await field.fill(text);
 			await search.getByRole('option').first().waitFor();
 		};
@@ -1020,7 +1043,7 @@ try {
 		await search.getByRole('option', { name: alma.name }).click();
 		await panel.waitFor();
 		check('Suche: Person öffnet ihren Eintrag', new URL(page.url()).pathname === '/personen');
-		await page.keyboard.press('Control+k');
+		await openSearch();
 		await field.fill('gibtesnicht');
 		await search.getByText('Nichts gefunden').waitFor();
 		await page.keyboard.press('Escape');
@@ -1030,8 +1053,10 @@ try {
 		// Teammitglied ohne Rolle: keine Suche
 		const eva = await signIn(DEMO_PEOPLE[0].email);
 		await eva.goto(`${BASE}/plan`);
-		await eva.locator('main h1').waitFor();
+		// Steht der Plan da, läuft die Seite: Er kommt erst im Browser.
+		await eva.getByText(`Für ${DEMO_PEOPLE[0].name}`).waitFor();
 		await eva.keyboard.press('Control+k');
+		await eva.waitForTimeout(500);
 		check(
 			'Suche: ohne Rolle gibt es sie nicht',
 			(await eva.getByRole('dialog', { name: 'Suche' }).count()) === 0 &&
@@ -1260,9 +1285,40 @@ try {
 	);
 	await orga('');
 	await fetch(`${SLACK}/_reset`);
-	await must(admin, `mutation($i: Int!) { sendShuttleTest(itemId: $i, kind: "trip") }`, {
-		i: trips[0].id
-	});
+	const sendTrip = (i: number) =>
+		must(admin, `mutation($i: Int!) { sendShuttleTest(itemId: $i, kind: "trip") }`, { i });
+	await sendTrip(trips[0].id);
+	const tripSent = await sent();
+	// Angekündigte Fahrt gelöscht, einzeln und mit ihrem Tag: die Nachricht sagt es
+	const { createDay: goneDay } = await must(
+		admin,
+		`mutation($e: Int!) { createDay(eventId: $e, label: "Entfällt", date: "2089-03-20") { id } }`,
+		{ e: demo }
+	);
+	const { locations: ends } = await must(
+		admin,
+		`query($e: Int!) { locations(eventId: $e) { id } }`,
+		{ e: demo }
+	);
+	const { createItem: gone } = await must(
+		admin,
+		`mutation($d: [Int!]!, $p: [ItemPerson!], $f: Int, $t: Int) { a: createItem(dayIds: $d, people: $p, title: "Check-Fahrt A", time: "08:00", fromLocationId: $f, locationId: $t) createItem(dayIds: $d, people: $p, title: "Check-Fahrt B", time: "09:00", fromLocationId: $f, locationId: $t) }`,
+		{ d: [goneDay.id], p: [{ id: almaId }], f: ends[0].id, t: ends[1].id }
+	).then((r) => ({ createItem: [r.a[0], r.createItem[0]] as number[] }));
+	for (const id of gone) await sendTrip(id);
+	await fetch(`${SLACK}/_reset`);
+	const cancelled = async (n: number) => {
+		for (let i = 0; i < 25 && (await sent()).length < n; i++) await page.waitForTimeout(200);
+		const all = await sent();
+		return (
+			all.length === n &&
+			all.every((m) => m.method === 'chat.update' && m.text.includes('Diese Fahrt entfällt'))
+		);
+	};
+	await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: gone[0] });
+	check('Fahrten: gelöscht, die Nachricht sagt „entfällt“', await cancelled(1), await sent());
+	await must(admin, `mutation($i: Int!) { deleteDay(id: $i) }`, { i: goneDay.id });
+	check('Fahrten: auch mit dem Tag gelöscht', await cancelled(2), await sent());
 	await must(
 		admin,
 		`mutation($e: Int!) { setShuttleSlack(eventId: $e, mode: "off", leadMinutes: 10) }`,
@@ -1270,7 +1326,7 @@ try {
 			e: demo
 		}
 	);
-	const trip = await sent();
+	const trip = tripSent;
 	check(
 		'Fahrten: Nachricht kommt von Ping',
 		trip.length > 0 &&
@@ -1291,7 +1347,7 @@ try {
 		`mutation($y: Int!) { createEvent(project: "dmun", year: $y, kind: "konferenz") { id } }`,
 		{ y: DEMO_YEAR - 1 }
 	);
-	try {
+	const readFile = async () => {
 		await page.goto(`${BASE}/daten?event=${target.id}`);
 		await page.getByRole('button', { name: 'Import starten' }).click();
 		await page.locator('input[type=file]').setInputFiles({
@@ -1300,6 +1356,9 @@ try {
 			buffer: xlsx
 		});
 		await page.getByRole('button', { name: 'Einlesen' }).click();
+	};
+	try {
+		await readFile();
 		const summary = page.getByText(/\d+ Tag\(e\), \d+ Programmpunkte/);
 		await summary.waitFor();
 		check(
@@ -1315,8 +1374,129 @@ try {
 			e: target.id
 		});
 		check('Import: Personen angelegt', people.length === DEMO_PEOPLE.length, people.length);
+		check(
+			'Import: unbekannte Fahrzeuge werden genannt',
+			await page.getByText(/Fahrzeuge gibt es hier nicht.*Bus 1/s).isVisible()
+		);
+		for (const name of ['Bus 1', 'Bus 2'])
+			await must(
+				admin,
+				`mutation($e: Int!, $n: String!) { createVehicle(eventId: $e, name: $n, seats: 9) }`,
+				{ e: target.id, n: name }
+			);
+		await readFile();
+		await page.getByRole('button', { name: 'Importieren', exact: true }).click();
+		await page.getByRole('button', { name: 'Fertig' }).waitFor();
+		const driven = async (eventId: number) =>
+			(
+				await must(admin, `query($e: Int!) { days(eventId: $e) { items { title vehicleId } } }`, {
+					e: eventId
+				})
+			).days
+				.flatMap((d: { items: { title: string; vehicleId: number | null }[] }) => d.items)
+				.filter((i: { vehicleId: number | null }) => i.vehicleId != null).length as number;
+		const [got, want] = [await driven(target.id), await driven(demo)];
+		check('Import: Fahrten behalten ihr Fahrzeug', got > 0 && got === want, { got, want });
+		// Noch einmal ohne die Spalte: Der Verlust steht da, bevor etwas gespeichert ist.
+		const loss = await must(
+			admin,
+			`mutation($e: Int!, $p: JSON!) { importMasterplan(eventId: $e, payload: $p) }`,
+			{
+				e: target.id,
+				p: {
+					days: (
+						await must(admin, `query($e: Int!) { days(eventId: $e) { label } }`, { e: target.id })
+					).days.map((d: { label: string }) => ({
+						label: d.label,
+						date: null,
+						hasFrom: true,
+						items: []
+					})),
+					groups: [],
+					locations: [],
+					people: [],
+					replaceExistingDays: true
+				}
+			}
+		);
+		check(
+			'Import: fehlende Spalte „Fahrzeug“ fragt nach',
+			JSON.stringify(loss).includes('verlieren ihr Fahrzeug') && (await driven(target.id)) === got,
+			loss
+		);
 	} finally {
 		await must(admin, `mutation($id: Int!) { deleteEvent(id: $id) }`, { id: target.id });
+	}
+
+	// ---- Personen: Speichern ändert nur, was hier geändert wurde ----
+	{
+		const alma2 = (await must(
+			admin,
+			`query($e: Int!) { groups(eventId: $e) { id members { personId } } }`,
+			{
+				e: demo
+			}
+		)) as { groups: { id: number; members: { personId: number }[] }[] };
+		const groupsOf = (list: typeof alma2) =>
+			list.groups.filter((g) => g.members.some((m) => m.personId === almaId)).length;
+		// Gruppen kommen erst, wenn die Leiste über den Link schon offen ist
+		await page.route('**/api/graphql', async (route) => {
+			if (/\bgroups/.test(route.request().postData() ?? ''))
+				await new Promise((r) => setTimeout(r, 1500));
+			await route.continue();
+		});
+		await page.goto(`${BASE}/personen?event=${demo}&offen=${almaId}`);
+		const panel = page.locator('.side-panel');
+		await panel.waitFor();
+		await page.waitForTimeout(2000);
+		await page.unroute('**/api/graphql');
+		// Jemand anderes ändert inzwischen die E-Mail
+		await setEmail('inzwischen@example.invalid');
+		await panel.getByLabel(/nicht fahren/).check();
+		await panel.getByRole('button', { name: 'Speichern' }).click();
+		await panel.waitFor({ state: 'detached' });
+		const now = (await must(
+			admin,
+			`query($e: Int!) { groups(eventId: $e) { id members { personId } } people(eventId: $e) { id email noDriving } }`,
+			{ e: demo }
+		)) as typeof alma2 & { people: { id: number; email: string; noDriving: boolean }[] };
+		check(
+			'Personen: Gruppen bleiben beim Speichern',
+			groupsOf(alma2) > 0 && groupsOf(now) === groupsOf(alma2),
+			[groupsOf(alma2), groupsOf(now)]
+		);
+		const saved = now.people.find((p) => p.id === almaId)!;
+		check(
+			'Personen: fremde Änderung bleibt, eigene ist da',
+			saved.noDriving && saved.email === 'inzwischen@example.invalid',
+			saved
+		);
+		await must(
+			admin,
+			`mutation($i: Int!, $m: String) { updatePerson(id: $i, email: $m, noDriving: false) }`,
+			{ i: almaId, m: alma.email }
+		);
+	}
+
+	// ---- Zwei gleich lautende Warnungen an einem Punkt lassen den Kalender nicht abstürzen ----
+	{
+		const day = printDays[0].id;
+		const twins: number[] = [];
+		for (let i = 0; i < 3; i++)
+			twins.push(
+				(
+					await must(
+						admin,
+						`mutation($d: [Int!]!, $p: [ItemPerson!]) { createItem(dayIds: $d, people: $p, title: "Check-Zwilling", time: "22:00", endTime: "22:30") }`,
+						{ d: [day], p: [{ id: almaId }] }
+					)
+				).createItem[0]
+			);
+		await page.goto(`${BASE}/ablauf?event=${demo}&tag=${day}&ansicht=kalender`);
+		await page.getByText('Check-Zwilling').first().hover();
+		await page.waitForTimeout(700);
+		check('Kalender: gleich lautende Warnungen', !pageErrors.length, pageErrors);
+		for (const i of twins) await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i });
 	}
 
 	// ---- KI-Zugang: in der Liste sehen, trennen, wieder zulassen ----
@@ -1498,10 +1678,15 @@ try {
 	} finally {
 		await gql(admin, `mutation($id: Int!) { deleteEvent(id: $id) }`, { id: imp.id });
 	}
+	check('Keine Fehler auf den Seiten', !pageErrors.length, pageErrors);
 } catch (e) {
-	const shot = `${tmpdir()}/check-flows-fehler.png`;
-	await browser.contexts().at(-1)?.pages().at(-1)?.screenshot({ path: shot, fullPage: true });
-	console.log(`Abbruch, Bildschirm: ${shot}`);
+	if (pageErrors.length) console.log('Seitenfehler:', pageErrors);
+	const pages = browser.contexts().flatMap((c) => c.pages());
+	for (const [i, p] of pages.entries()) {
+		const shot = `${tmpdir()}/check-flows-fehler-${i + 1}.png`;
+		await p.screenshot({ path: shot, fullPage: true }).catch(() => {});
+		console.log(`Abbruch, Bildschirm: ${shot} (${p.url()})`);
+	}
 	throw e;
 } finally {
 	await browser.close();

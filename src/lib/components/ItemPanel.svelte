@@ -656,7 +656,7 @@
 						: ''}.
 				</p>
 				<ul class="list-disc pl-5">
-					{#each describeChanges(base, conflict.current, names) as line (line)}<li>
+					{#each describeChanges(base, conflict.current, names) as line, k (k)}<li>
 							{line}
 						</li>{/each}
 				</ul>

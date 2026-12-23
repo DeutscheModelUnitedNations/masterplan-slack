@@ -1,10 +1,10 @@
 import { error } from '@sveltejs/kit';
-import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import { EVENT_KINDS, PROJECTS, type Event, type EventKind, type Project } from '#lib/types.ts';
 import { db, schema, type Executor } from '#api/db/db.ts';
 import { viewerOf } from './ownership';
 
-const { drinks, drinkStrokes, editions, events, groups, locations } = schema;
+const { drinks, drinkStrokes, editions, events, groups, locations, scheduleDays } = schema;
 
 export type EventFields = Pick<Event, 'project' | 'year' | 'kind' | 'name'>;
 
@@ -47,6 +47,21 @@ export async function getEvent(id: number): Promise<Event> {
 		.where(eq(events.id, id));
 	if (!row) error(404, 'Veranstaltung nicht gefunden.');
 	return row;
+}
+
+// Die laufende Veranstaltung (bis einen Tag nach dem letzten Tag), sonst die nächste, sonst die letzte.
+export async function currentEvent(ids: number[], today: string): Promise<number | undefined> {
+	const spans = await db
+		.select({
+			id: scheduleDays.eventId,
+			from: sql<string>`min(${scheduleDays.date})::text`,
+			until: sql<string>`(max(${scheduleDays.date}) + 1)::text`
+		})
+		.from(scheduleDays)
+		.where(and(inArray(scheduleDays.eventId, ids), isNotNull(scheduleDays.date)))
+		.groupBy(scheduleDays.eventId);
+	spans.sort((a, b) => a.from.localeCompare(b.from));
+	return (spans.find((s) => s.until >= today) ?? spans.at(-1))?.id;
 }
 
 // Jahrgang zu Projekt + Jahr, bei Bedarf neu angelegt.

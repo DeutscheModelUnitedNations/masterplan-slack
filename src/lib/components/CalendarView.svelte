@@ -125,7 +125,7 @@
 	</div>
 	{#if legend.length}
 		<ul class="text-base-content/75 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-			{#each legend as h (h.name)}
+			{#each legend as h (h.color)}
 				<li class="flex items-center gap-1.5">
 					<span class="size-3 shrink-0" style:background={h.color} aria-hidden="true"></span>
 					{h.name}

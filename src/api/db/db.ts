@@ -11,6 +11,13 @@ export const db = building
 	? drizzle.mock(config)
 	: drizzle({ connection: { connectionString: env.DATABASE_URL, max: 10 }, ...config });
 
+// Ohne Zuhörer beendet Node die App, wenn Postgres eine ruhende Verbindung schließt (Neustart der
+// Datenbank). Der Pool ersetzt sie bei der nächsten Abfrage selbst.
+if (!building)
+	(db.$client as import('pg').Pool).on('error', (e) =>
+		console.error('Datenbankverbindung verloren:', e.message)
+	);
+
 export { schema };
 
 /** Der Handle, den ein `db.transaction`-Callback bekommt - für Helfer, die darin laufen. */

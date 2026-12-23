@@ -87,6 +87,8 @@ ein Problem nachzustellen. Oben steht dann durchgehend, als wer sie angemeldet s
 - Es gelten nur die Rechte der anderen Person.
 - Gesperrt sind echter Slack-Versand, Rollen, KI-Zugang, Freigaben und das Kalender-Abo der Person. Fahrten
   lassen sich nicht abhaken, solange das echte Slack-Nachrichten auslöst.
+- Läuft die Anmeldung ab oder beendest du sie in einem anderen Tab, ändert die offene Seite nichts mehr und
+  bittet ums Neuladen.
 - Der Verlauf nennt beide: „Alma Ahorn als Bruno Birke“.
 - Andere Global Admins lassen sich nicht auswählen, und die Person muss sich schon einmal angemeldet haben.
 

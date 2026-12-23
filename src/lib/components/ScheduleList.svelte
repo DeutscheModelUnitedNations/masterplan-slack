@@ -82,7 +82,7 @@
 						)?.name;
 		const missing = item.personIds.length - there(item.personIds).length;
 		// Vorne fett: am Steuer (Shuttle) bzw. verantwortlich (Termin), nie beides
-		const lead = [...item.driverIds, ...item.responsibleIds];
+		const lead = [...new Set([...item.driverIds, ...item.responsibleIds])];
 		return {
 			drivers: list(lead),
 			label: label && missing ? `${label}, ${missing} abwesend` : label,

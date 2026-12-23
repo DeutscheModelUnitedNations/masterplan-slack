@@ -84,7 +84,8 @@ if (!quick) {
 	let app: ReturnType<typeof Bun.spawn> | null = null;
 	const env = {
 		DATABASE_URL: `postgres://masterplan:masterplan@localhost:${PG}/masterplan`,
-		ADMIN_EMAILS: 'admin@dev.test',
+		// Doppelt wie in einer von Hand gepflegten Liste
+		ADMIN_EMAILS: 'admin@dev.test,Admin@dev.test',
 		BASE_URL: `http://localhost:${APP}`,
 		SLACK_FAKE_URL: slack.url,
 		OIDC_URL: mock.issuer

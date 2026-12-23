@@ -88,8 +88,13 @@ const app: Handle = async ({ event, resolve }) => {
 	}
 
 	const target = await impersonated(event, email);
+	if (!target && event.request.headers.has('x-impersonating')) {
+		const message =
+			'Die Anmeldung als andere Person ist zu Ende, nichts wurde geändert. Bitte die Seite neu laden.';
+		return Response.json({ message, errors: [{ message }] }, { status: 409 });
+	}
 	// Freigaben gelten der Person selbst, nicht wem sie gerade zusieht
-	if (target && pathname.startsWith('/freigabe/'))
+	if (target && event.route.id?.startsWith('/freigabe'))
 		error(403, 'Freigeben kann nur die Person selbst.');
 	event.locals.email = target ?? email;
 	if (target) event.locals.impersonator = email!;
