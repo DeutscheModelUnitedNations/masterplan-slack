@@ -59,9 +59,11 @@
 			const preview = await ask<ImportRow[]>('slackImportPreview', { eventId, channel: c.id });
 			if (channel?.id !== c.id) return;
 			rows = preview;
-			// Vorausgewählt: alle neuen, und wer schon da ist, wenn sich für die Person etwas ändert.
+			// Vorausgewählt: alle neuen, und wer sicher schon da ist, wenn sich für die Person etwas ändert.
 			selected = new Set(
-				preview.filter((r) => r.status === 'new' || r.linkSlack).map((r) => r.slackId)
+				preview
+					.filter((r) => r.status === 'new' || (r.linkSlack && !r.uncertain))
+					.map((r) => r.slackId)
 			);
 		} catch (e) {
 			failed = errorMessage(e);
@@ -308,7 +310,11 @@
 											{:else if r.email}
 												<span class="text-base-content/70 truncate">{r.email}</span>
 											{/if}
-											{#if r.note}<span class="text-base-content/70 text-xs">{r.note}</span>{/if}
+											{#if r.note}<span
+													class="text-xs {r.uncertain ? 'text-caution' : 'text-base-content/70'}"
+												>
+													{r.note}
+												</span>{/if}
 										</span>
 									</label>
 								</li>

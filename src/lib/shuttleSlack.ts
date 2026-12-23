@@ -83,6 +83,18 @@ export interface Rendered {
 	blocks: Record<string, unknown>[];
 }
 
+// Gelöscht oder keine Fahrt mehr: ohne Buttons, die ins Leere gingen.
+export function renderCancelled(
+	trip: Pick<Trip, 'time' | 'endTime' | 'timeNote' | 'title' | 'locationLabel'>
+): Rendered {
+	const text = `${timeLabel(trip)} ${trip.locationLabel ?? trip.title}`.trim();
+	const full = `:no_entry_sign: ${esc(text)}: *Diese Fahrt entfällt.* Was jetzt gilt, steht in TMK-Bot unter „Mein Plan“.`;
+	return {
+		text: `${esc(text)}: Diese Fahrt entfällt.`,
+		blocks: [{ type: 'section', text: { type: 'mrkdwn', text: cut(full, 2900) } }]
+	};
+}
+
 export function renderTrip(
 	trip: Trip,
 	opts: {

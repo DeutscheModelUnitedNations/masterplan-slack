@@ -36,7 +36,9 @@ Nach der Wahl des Channels zeigt eine Vorschau, was passiert:
   der Teil vor dem @ bleibt („max.muster@gmail.com“ wird „max.muster@dmun.de“). Das Slack-Konto ist
   gleich bestätigt.
 - **Schon da:** gleiches Slack-Konto, gleiche E-Mail oder gleicher Name im Jahrgang. Name und E-Mail
-  bleiben, gespeichert wird höchstens das Slack-Konto.
+  bleiben, gespeichert wird höchstens das Slack-Konto. Passt nur der Name oder nur die auf @dmun.de
+  umgestellte Adresse, steht dort „Unsicher“ mit Name und Adresse aus Slack, und die Person ist nicht
+  vorausgewählt.
 - **Übersprungen:** Bots, deaktivierte Konten und Konten aus anderen Workspaces.
 
 Einzelne lassen sich abwählen. Mit „Gruppen bearbeiten“ kommen alle Gewählten auf Wunsch auch in eine

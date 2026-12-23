@@ -20,6 +20,7 @@ import {
 	updateDay,
 	updateItem
 } from '#api/services/schedule.ts';
+import { cancellingTrips } from '#api/services/shuttleBot.ts';
 import { requirePeopleOfEvent } from '#api/services/shuttles.ts';
 import type { ItemState } from '#lib/itemState.ts';
 import { DayRef, ItemRef } from './objects';
@@ -187,8 +188,8 @@ schemaBuilder.mutationFields((t) => {
 			type: 'Boolean',
 			args: { id: t.arg.int({ required: true }) },
 			resolve: async (_root, { id }, ctx) => {
-				await requireOn(ctx.access, 'schedule.edit', 'day', id);
-				await deleteDay(id);
+				const eventId = await requireOn(ctx.access, 'schedule.edit', 'day', id);
+				await cancellingTrips(eventId, () => deleteDay(id));
 				return true;
 			}
 		}),
@@ -256,8 +257,8 @@ schemaBuilder.mutationFields((t) => {
 			// all: bei einer aufgeteilten Fahrt alle Teilfahrten (alle in derselben Veranstaltung)
 			args: { id: t.arg.int({ required: true }), all: t.arg.boolean() },
 			resolve: async (_root, { id, all }, ctx) => {
-				await requireOn(ctx.access, 'schedule.edit', 'item', id);
-				await deleteItem(id, all ?? false, ctx.by);
+				const eventId = await requireOn(ctx.access, 'schedule.edit', 'item', id);
+				await cancellingTrips(eventId, () => deleteItem(id, all ?? false, ctx.by));
 				return true;
 			}
 		}),

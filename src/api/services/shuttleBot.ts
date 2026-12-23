@@ -3,12 +3,13 @@
 // niemand bestätigt. Verschickte Nachrichten folgen danach dem Stand in der Datenbank - egal ob der
 // sich per Slack, im Lagebild oder im Ablaufplan ändert.
 import { error } from '@sveltejs/kit';
-import { and, eq, gte, inArray, ne, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { isShuttle } from '#lib/shuttles.ts';
 import {
 	absoluteMinutes,
 	canTest,
 	dueKinds,
+	renderCancelled,
 	renderTrip,
 	type MessageKind,
 	type ShuttleSlackMode
@@ -118,7 +119,12 @@ async function syncTrip(itemId: number, at = new Date(), test?: MessageKind): Pr
 		db.select().from(shuttleMessages).where(eq(shuttleMessages.itemId, itemId))
 	]);
 	const trip = items.find((i) => i.id === itemId);
-	if (!trip || !isShuttle(trip)) return;
+	if (!trip) return;
+	// Aus der Fahrt wurde ein normaler Programmpunkt: angekündigt war sie trotzdem.
+	if (!isShuttle(trip)) {
+		for (const m of sent) await edit(m, renderCancelled(trip));
+		return;
+	}
 
 	const now = berlinNow(at);
 	const due =
@@ -159,30 +165,7 @@ async function syncTrip(itemId: number, at = new Date(), test?: MessageKind): Pr
 		});
 
 	// Schon verschickte aktualisieren - auch nach dem Ausschalten, sonst zeigten sie Falsches.
-	for (const m of sent) {
-		if (!m.ts || !m.channel) continue;
-		const message = render(m.personId, m.kind);
-		const content = JSON.stringify(message);
-		if (content === m.content) continue;
-		try {
-			// attachments leeren: sonst behält Slack beim Bearbeiten eine alte Link-Vorschau (Google Maps).
-			await slackClient(m.workspace as Workspace).chat.update({
-				channel: m.channel,
-				ts: m.ts,
-				...message,
-				attachments: []
-			} as never);
-			await db.update(shuttleMessages).set({ content }).where(eq(shuttleMessages.id, m.id));
-		} catch (e) {
-			console.error(
-				`[shuttle-slack] Nachricht ${m.id} nicht aktualisiert:`,
-				e instanceof Error ? e.message : e
-			);
-			// Z.B. gelöscht: nicht alle 30 Sekunden wieder versuchen.
-			if (isRejected(e))
-				await db.update(shuttleMessages).set({ content }).where(eq(shuttleMessages.id, m.id));
-		}
-	}
+	for (const m of sent) await edit(m, render(m.personId, m.kind));
 
 	if (test) {
 		if (settings.mode !== 'test')
@@ -229,6 +212,73 @@ async function syncTrip(itemId: number, at = new Date(), test?: MessageKind): Pr
 			if (to) await send(itemId, personId, kind, settings.ws, to, render(personId, kind));
 		}
 	}
+}
+
+// Bringt eine verschickte Nachricht auf den neuen Stand, wenn er sich unterscheidet.
+async function edit(
+	m: typeof shuttleMessages.$inferSelect,
+	message: ReturnType<typeof renderTrip>
+): Promise<void> {
+	if (!m.ts || !m.channel) return;
+	const content = JSON.stringify(message);
+	if (content === m.content) return;
+	const remember = () =>
+		db.update(shuttleMessages).set({ content }).where(eq(shuttleMessages.id, m.id));
+	try {
+		// attachments leeren: sonst behält Slack beim Bearbeiten eine alte Link-Vorschau (Google Maps).
+		await slackClient(m.workspace as Workspace).chat.update({
+			channel: m.channel,
+			ts: m.ts,
+			...message,
+			attachments: []
+		} as never);
+		await remember();
+	} catch (e) {
+		console.error(
+			`[shuttle-slack] Nachricht ${m.id} nicht aktualisiert:`,
+			e instanceof Error ? e.message : e
+		);
+		// Z.B. gelöscht: nicht alle 30 Sekunden wieder versuchen.
+		if (isRejected(e)) await remember();
+	}
+}
+
+/**
+ * Führt etwas aus, das Fahrten einer Veranstaltung löschen kann (Punkt, Tag, Import, Veranstaltung).
+ * Mit der Fahrt verschwindet auch der Eintrag ihrer Nachrichten, deshalb vorher gemerkt: Danach
+ * steht in den angekündigten, dass die Fahrt entfällt. Schon Angekommene und Älteres bleiben stehen.
+ */
+export async function cancellingTrips<T>(eventId: number, work: () => Promise<T>): Promise<T> {
+	const sent = await db
+		.select({ message: shuttleMessages, dayId: scheduleItems.dayId })
+		.from(shuttleMessages)
+		.innerJoin(scheduleItems, eq(scheduleItems.id, shuttleMessages.itemId))
+		.where(
+			and(
+				eq(scheduleItems.eventId, eventId),
+				isNull(scheduleItems.arrivedAt),
+				gte(shuttleMessages.createdAt, sql`now() - interval '24 hours'`)
+			)
+		);
+	const items = await listItems([...new Set(sent.map((s) => s.dayId))]);
+	const result = await work();
+	if (sent.length) {
+		const left = new Set(
+			(
+				await db
+					.select({ id: scheduleItems.id })
+					.from(scheduleItems)
+					.where(eq(scheduleItems.eventId, eventId))
+			).map((r) => r.id)
+		);
+		enqueue(async () => {
+			for (const { message } of sent) {
+				const trip = items.find((i) => i.id === message.itemId);
+				if (trip && !left.has(trip.id)) await edit(message, renderCancelled(trip));
+			}
+		});
+	}
+	return result;
 }
 
 // Ergebnis: Fehlertext oder null.

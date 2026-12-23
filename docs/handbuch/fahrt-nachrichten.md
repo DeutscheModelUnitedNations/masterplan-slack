@@ -27,6 +27,8 @@ Im [Lagebild](lagebild) unter „Einstellungen“, je Veranstaltung (Standard: a
   Meldung.
 - **Erinnerungen** an alle, wenn Abfahrt oder Ankunft nach der Verspätungsschwelle nicht bestätigt
   ist.
+- Wird eine angekündigte Fahrt **gelöscht** (auch mit ihrem Tag oder durch einen Import) oder in einen
+  normalen Programmpunkt geändert, steht in ihrer Nachricht danach „Diese Fahrt entfällt“, ohne Knöpfe.
 - Je Shuttle legt **„Namen in der Slack-Nachricht“** fest, ob die Nachricht Fahrer\*innen und
   Mitfahrende nennt.
 

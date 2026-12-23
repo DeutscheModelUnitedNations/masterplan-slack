@@ -6,7 +6,8 @@ import { timeLabel } from '#lib/types.ts';
 import { db, schema } from '#api/db/db.ts';
 import type { RiderTargets } from './mcpTool';
 
-const { events, locations, people, scheduleDays, scheduleItems, trash, vehicles } = schema;
+const { events, locations, people, scheduleDays, scheduleItems, shuttleMessages, trash, vehicles } =
+	schema;
 
 const idsOf = (v: unknown) => [v].flat().map(Number).filter(Number.isInteger);
 
@@ -37,7 +38,11 @@ export async function reachesRiders(t: RiderTargets): Promise<boolean> {
 		.innerJoin(scheduleDays, eq(scheduleDays.id, scheduleItems.dayId))
 		.where(
 			and(
-				live,
+				// Schon Verschicktes folgt dem Stand auch nach dem Ausschalten noch einen Tag (shuttleBot.ts).
+				or(
+					live,
+					sql`exists (select 1 from ${shuttleMessages} m where m.item_id = ${scheduleItems.id} and m.person_id is not null and m.created_at >= now() - interval '24 hours')`
+				),
 				isNotNull(scheduleItems.fromLocationId),
 				or(
 					inArray(scheduleItems.id, idsOf(t.items ?? [])),

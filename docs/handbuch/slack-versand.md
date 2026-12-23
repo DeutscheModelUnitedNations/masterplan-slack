@@ -36,7 +36,8 @@ was Aufmerksamkeit braucht:
   **„Leere Tage ausschließen“** nimmt alle mit einem Klick heraus.
 - **Ausgeschlossen**.
 
-Die Liste gilt für den gewählten Tag und Workspace und wird bei einem Wechsel verworfen.
+Die Liste gilt für den gewählten Tag und Workspace und wird bei einem Wechsel verworfen. **„Neu
+erstellen“** für denselben Tag behält deine Häkchen.
 
 ## Wie die Slack-Konten gefunden werden {#slack-konten}
 

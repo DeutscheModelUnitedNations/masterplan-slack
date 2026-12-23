@@ -123,8 +123,6 @@
 			if (dayId !== selectedDayId || ws !== workspace) return;
 			messages = rows.map((m) => ({ ...m })) as MessageEntry[];
 			builtDayId = dayId;
-			picks = {};
-			includes = {};
 		} finally {
 			building = false;
 		}
@@ -136,6 +134,9 @@
 		workspace;
 		untrack(() => {
 			messages = null;
+			// Nur hier: beim Neuerstellen für denselben Tag bleibt, wer von Hand an- oder abgewählt ist.
+			picks = {};
+			includes = {};
 			sendStatus = null;
 			reviewFilter = 'all';
 			if (autoBuildDay != null && autoBuildDay === selectedDayId) {
@@ -183,6 +184,9 @@
 	};
 	const includedOf = (entry: MessageEntry) => includes[entry.personId] ?? entry.include;
 
+	// Denselben Namen noch einmal eingeben bestätigt den Vorschlag, löst aber kein change aus: dann beim
+	// Verlassen des Felds.
+	let typedFor: number | null = null;
 	// Von Hand gewähltes Konto gleich an der Person speichern: es gilt dann auch bei jedem
 	// späteren Versand, statt neu zu raten.
 	async function pickSlack(entry: MessageEntry, label: string) {
@@ -198,6 +202,13 @@
 				slackId: user.id
 			});
 			includes[entry.personId] = true;
+			Object.assign(entry, {
+				slackId: user.id,
+				nameSlack: user.label,
+				matchedBy: 'saved',
+				matchQuality: 'good'
+			} satisfies Partial<MessageEntry>);
+			if (picks[entry.personId] === label) delete picks[entry.personId];
 			toast.success(`Slack-Konto für ${entry.personName} gespeichert.`);
 		} catch (e) {
 			toast.error(errorMessage(e));
@@ -551,7 +562,15 @@
 											class="input input-sm w-full"
 											list="slack-users"
 											value={recipientOf(entry)}
-											oninput={(e) => pickSlack(entry, e.currentTarget.value)}
+											oninput={() => (typedFor = entry.personId)}
+											onchange={(e) => {
+												typedFor = null;
+												pickSlack(entry, e.currentTarget.value);
+											}}
+											onblur={(e) => {
+												if (typedFor === entry.personId) pickSlack(entry, e.currentTarget.value);
+												typedFor = null;
+											}}
 										/>
 									</label>
 									{#if entry.matchedBy === 'saved' || (picked && slackIdOf(entry))}

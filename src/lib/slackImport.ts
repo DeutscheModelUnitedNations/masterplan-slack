@@ -24,6 +24,8 @@ export interface ImportRow {
 	personId: number | null;
 	/** „schon da“: das Slack-Konto wird an der Person gespeichert. */
 	linkSlack: boolean;
+	/** „schon da“ nur über den Namen oder die geratene @dmun.de-Adresse: nicht vorauswählen. */
+	uncertain: boolean;
 }
 
 interface ExistingPerson {
@@ -48,7 +50,8 @@ const key = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
 /**
  * Die Vorschau: Bots, deaktivierte und fremde Konten werden übersprungen; wer im Jahrgang schon steht
  * (gleiches Slack-Konto, gleiche E-Mail oder gleicher Name), ist „schon da“ und bekommt höchstens das
- * Slack-Konto; alle anderen sind neu. Sortiert nach Name.
+ * Slack-Konto; alle anderen sind neu. Jede Person gehört zu höchstens einem Mitglied, das sicherste
+ * Merkmal zuerst. Sortiert nach Name.
  */
 export function planImport(
 	memberIds: string[],
@@ -64,7 +67,32 @@ export function planImport(
 	const newNames = new Set<string>();
 	const newEmails = new Set<string>();
 
-	const rows = [...new Set(memberIds)].map((id): ImportRow => {
+	const ids = [...new Set(memberIds)];
+	const claims = new Map<string, { person: ExistingPerson; by: 'slack' | 'email' | 'guess' }>();
+	const claimed = new Set<number>();
+	const claim = (
+		by: 'slack' | 'email' | 'guess',
+		find: (m: SlackMember) => ExistingPerson | undefined
+	) => {
+		for (const id of ids) {
+			const m = directory.get(id);
+			if (!m || m.bot || m.deleted || claims.has(id)) continue;
+			const person = find(m);
+			if (!person || claimed.has(person.id)) continue;
+			claims.set(id, { person, by });
+			claimed.add(person.id);
+		}
+	};
+	const guessed = (m: SlackMember) => byEmail.get(dmunEmail(m.email) ?? '');
+	const named = (m: SlackMember) => byName.get(key(m.name));
+	claim('slack', (m) => bySlack.get(m.id));
+	claim('email', (m) => byEmail.get(m.email?.trim().toLowerCase() ?? ''));
+	// Geratene Adresse und Name passen zur selben Person: so sicher wie die Adresse selbst
+	claim('email', (m) => (guessed(m) === named(m) ? guessed(m) : undefined));
+	claim('guess', guessed);
+	claim('guess', named);
+
+	const rows = ids.map((id): ImportRow => {
 		const m = directory.get(id);
 		const base = {
 			slackId: id,
@@ -72,7 +100,8 @@ export function planImport(
 			originalEmail: null,
 			email: null,
 			personId: null,
-			linkSlack: false
+			linkSlack: false,
+			uncertain: false
 		};
 		if (!m) return { ...base, status: 'skipped', note: 'Nicht in diesem Workspace' };
 		if (m.bot) return { ...base, status: 'skipped', note: 'Bot' };
@@ -82,28 +111,34 @@ export function planImport(
 		const email = dmunEmail(m.email);
 		const originalEmail =
 			m.email && m.email.trim().toLowerCase() !== email ? m.email.trim().toLowerCase() : null;
-		const found =
-			bySlack.get(id) ??
-			(email ? byEmail.get(email) : undefined) ??
-			(m.email ? byEmail.get(m.email.toLowerCase()) : undefined) ??
-			byName.get(key(m.name));
-		if (found) {
+		const match = claims.get(id);
+		if (match) {
+			const found = match.person;
 			const linkSlack = !(found.slackId && found.slackWorkspace === workspace);
+			const uncertain = linkSlack && match.by === 'guess';
 			return {
 				...base,
 				name: found.name,
 				email: found.email,
 				status: 'existing',
-				note: linkSlack ? 'Slack-Konto wird verknüpft' : 'Schon verknüpft',
+				note: uncertain
+					? `Unsicher, bitte prüfen: in Slack „${m.name.trim()}“${m.email ? `, ${m.email.trim().toLowerCase()}` : ''}`
+					: linkSlack
+						? 'Slack-Konto wird verknüpft'
+						: match.by === 'slack'
+							? 'Schon verknüpft'
+							: 'Schon mit einem anderen Slack-Konto verknüpft',
 				personId: found.id,
-				linkSlack
+				linkSlack,
+				uncertain
 			};
 		}
 		if (newNames.has(key(m.name)))
 			return { ...base, status: 'skipped', note: 'Name doppelt im Channel' };
+		if (named(m)) return { ...base, status: 'skipped', note: 'Name gehört schon zu einer Person' };
 		newNames.add(key(m.name));
 		// Zwei Konten, eine Adresse (z.B. privat und Verein): die zweite Person bleibt ohne E-Mail.
-		const free = email && !newEmails.has(email) ? email : null;
+		const free = email && !newEmails.has(email) && !byEmail.has(email) ? email : null;
 		if (free) newEmails.add(free);
 		return {
 			...base,

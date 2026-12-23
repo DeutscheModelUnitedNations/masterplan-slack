@@ -4,6 +4,7 @@ import { schemaBuilder, type ApiContext } from '#api/rumble.ts';
 import { EventRef } from './objects';
 import { requirePermission } from '#api/services/guard.ts';
 import { createEvent, deleteEvent, parseEventFields, updateEvent } from '#api/services/events.ts';
+import { cancellingTrips } from '#api/services/shuttleBot.ts';
 import { copyEvent } from '#api/services/copy.ts';
 
 const readable = async (ctx: ApiContext, id: number) =>
@@ -68,7 +69,7 @@ schemaBuilder.mutationFields((t) => {
 			args: { id: t.arg.int({ required: true }) },
 			resolve: async (_root, { id }, ctx) => {
 				requirePermission(ctx.access, 'events.manage', id);
-				await deleteEvent(id);
+				await cancellingTrips(id, () => deleteEvent(id));
 				return true;
 			}
 		})

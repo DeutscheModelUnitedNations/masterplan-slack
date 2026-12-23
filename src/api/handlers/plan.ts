@@ -8,6 +8,7 @@ import { listEvents } from '#api/services/events.ts';
 import { calendarStatus, createCalendarLink, deleteCalendarLink } from '#api/services/calendar.ts';
 import { findPeopleForEmail, listPeople } from '#api/services/people.ts';
 import { getPersonalSchedule } from '#api/services/schedule.ts';
+import { cancellingTrips } from '#api/services/shuttleBot.ts';
 import { importIntoEvent } from '#api/services/spreadsheet.ts';
 
 schemaBuilder.queryFields((t) => ({
@@ -97,7 +98,7 @@ schemaBuilder.mutationFields((t) => ({
 		},
 		resolve: async (_root, { eventId, payload }, ctx) => {
 			requirePermission(ctx.access, 'data.import', eventId);
-			return importIntoEvent(eventId, payload as ImportPayload);
+			return cancellingTrips(eventId, () => importIntoEvent(eventId, payload as ImportPayload));
 		}
 	})
 }));

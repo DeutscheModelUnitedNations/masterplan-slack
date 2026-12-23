@@ -57,6 +57,51 @@ assert.deepEqual(
 	[by('U8').status, by('U8').email, by('U8').note],
 	['new', null, 'E-Mail doppelt, ohne E-Mail']
 );
+// Exakte Adresse vor der geratenen; jede Person nur einmal; nur Geratenes ist unsicher
+const others = planImport(
+	['A1', 'A2', 'A3', 'A4', 'A5'],
+	new Map([
+		// „kim@…“ geraten passte auf Person 1, gehört mit der echten Adresse aber zu Person 2
+		m('A1', 'Kim Kern', 'kim@example.invalid'),
+		m('A2', 'Kim Kastanie', 'kim@dmun.de'),
+		m('A3', 'Mika Mohn', null),
+		m('A4', 'Toni Tanne', 'toni@example.invalid'),
+		m('A5', 'Andere Person', 'uwe@example.invalid')
+	]),
+	[
+		{ id: 1, name: 'Kim Kastanie', email: 'kim@dmun.de' },
+		{ id: 2, name: 'K. Kern', email: 'kim@example.invalid' },
+		{ id: 3, name: 'Mika Mohn', email: 'mika@dmun.de' },
+		{ id: 4, name: 'Toni Tanne', email: 'toni@dmun.de' },
+		{ id: 5, name: 'Uwe Ulme', email: 'uwe@dmun.de' }
+	],
+	'DMUN'
+);
+assert.deepEqual(
+	['A1', 'A2', 'A3', 'A4', 'A5'].map((id) => {
+		const r = others.find((x) => x.slackId === id)!;
+		return [r.personId, r.uncertain];
+	}),
+	[
+		[2, false],
+		[1, false],
+		[3, true],
+		[4, false],
+		[5, true]
+	]
+);
+const taken = planImport(
+	['B1', 'B2'],
+	new Map([m('B1', 'Rio Ried', 'rio@dmun.de'), m('B2', 'Rio Rand', 'rio@example.invalid')]),
+	[{ id: 1, name: 'Rio Ried', email: 'rio@dmun.de' }],
+	'DMUN'
+).find((r) => r.slackId === 'B2')!;
+assert.deepEqual(
+	[taken.status, taken.email],
+	['new', null],
+	'Person schon vergeben: neu, ohne die schon benutzte Adresse'
+);
+
 assert.deepEqual([rows[0].name, rows.at(-1)!.name], ['Agenda', 'Zoe Zeder'], 'nach Name sortiert');
 
 console.log('slack-import ok');
