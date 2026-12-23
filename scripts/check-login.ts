@@ -13,6 +13,18 @@ for (const evil of ['https://evil.example/', '//evil.example', '/\\evil.example'
 	check(`kein fremdes Ziel nach dem Login: ${evil}`, new URL(s.at!).origin === BASE, s.at);
 }
 
+// Browser holen auf der Anmeldeseite /favicon.ico; das darf die laufende Anmeldung nicht überschreiben.
+const waiting: Session = { cookies: new Map() };
+await request(waiting, `${BASE}/login`);
+const before = JSON.stringify([...waiting.cookies]);
+const icon = await request(waiting, `${BASE}/favicon.ico`);
+if (icon.headers.has('location'))
+	await request(waiting, new URL(icon.headers.get('location')!, BASE).href);
+check(
+	'Favicon stört die laufende Anmeldung nicht',
+	JSON.stringify([...waiting.cookies]) === before
+);
+
 for (const [claims, fehler] of [
 	[{ email: ADMIN, email_verified: false }, 'nicht-bestaetigt'],
 	[{ email_verified: true }, 'keine-email']

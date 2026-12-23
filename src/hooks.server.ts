@@ -50,6 +50,9 @@ const isOpen = (pathname: string) =>
 	pathname === '/login' ||
 	pathname === '/logout' ||
 	pathname === '/healthz' ||
+	// Gibt es nicht (404), Browser fragen auf der Anmeldeseite trotzdem danach. Umgeleitet zu /login
+	// begänne eine zweite Anmeldung, und die offene endete mit 400.
+	pathname === '/favicon.ico' ||
 	// Handbuch: öffentlich, die Bilder zeigen nur erfundene Demo-Daten
 	pathname === '/hilfe' ||
 	pathname.startsWith('/hilfe/') ||
