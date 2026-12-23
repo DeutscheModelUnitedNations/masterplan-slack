@@ -9,4 +9,8 @@ visible text fields there). A mutation becomes a tool only with `extensions: mcp
 (`textArguments` for text about things, `outward` for anything reaching participants: the tool only
 creates an approval in `approval.ts` that the user grants at `/freigabe/<id>` in their own session,
 never via the assistant); never opt in arguments
-that carry names or emails.
+that carry names or emails. A mutation that changes a trip (its item, day, vehicle or places) names what
+it touches in `riders`: while the event's shuttle messages are live the bot tells the riders, so
+`riders.ts` asks for the same approval and describes the change for the page. Text an assistant sends
+back holds pseudonyms: `text.ts` turns them into the real names and, with `textOf` (the table), keeps
+unchanged text as stored. Omitted arguments must mean "unchanged" in the service.

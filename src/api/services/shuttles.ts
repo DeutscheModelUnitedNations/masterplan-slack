@@ -427,7 +427,6 @@ function vehicleValues(input: VehicleInput) {
 	if (!name) error(400, 'Das Fahrzeug braucht einen Namen.');
 	const seats = Number(input.seats);
 	if (!Number.isInteger(seats) || seats < 1 || seats > 99) error(400, 'Sitzplätze: 1 bis 99.');
-	const plate = typeof input.plate === 'string' && input.plate.trim() ? input.plate.trim() : null;
 	const availableFrom = moment(input.availableFrom, 'Verfügbar ab');
 	const availableUntil = moment(input.availableUntil, 'Verfügbar bis');
 	if (availableFrom && availableUntil && availableFrom >= availableUntil)
@@ -437,7 +436,7 @@ function vehicleValues(input: VehicleInput) {
 	return {
 		name,
 		seats,
-		plate,
+		...(input.plate !== undefined && { plate: String(input.plate ?? '').trim() || null }),
 		...(input.icon != null && { icon: input.icon as VehicleIcon }),
 		...(availableFrom !== undefined && { availableFrom }),
 		...(availableUntil !== undefined && { availableUntil })

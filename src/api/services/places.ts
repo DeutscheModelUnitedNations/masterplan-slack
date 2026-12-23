@@ -80,21 +80,21 @@ export async function createLocation(
 	return row;
 }
 
-// Ohne `address` bleibt die gespeicherte Adresse stehen.
+// Weggelassen (undefined) bleibt, wie es ist; null leert.
 export async function updateLocation(
 	id: number,
 	input: { name: unknown; lat?: unknown; lng?: unknown; address?: unknown },
 	by: string | null = null
 ): Promise<void> {
+	const [before] = await db.select().from(locations).where(eq(locations.id, id));
+	if (!before) return;
 	const values = {
 		name: requireName(input.name),
-		lat: coordinate(input.lat, 90),
-		lng: coordinate(input.lng, 180),
+		lat: input.lat === undefined ? before.lat : coordinate(input.lat, 90),
+		lng: input.lng === undefined ? before.lng : coordinate(input.lng, 180),
 		...(input.address === undefined ? {} : { address: addressOf(input.address) })
 	};
-	const [before] = await db.select().from(locations).where(eq(locations.id, id));
 	await db.update(locations).set(values).where(eq(locations.id, id));
-	if (!before) return;
 	const position = (l: { lat: number | null; lng: number | null }) =>
 		l.lat == null ? 'keine' : `${l.lat.toFixed(5)}, ${l.lng?.toFixed(5)}`;
 	await record(db, {

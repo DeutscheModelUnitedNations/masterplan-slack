@@ -19,8 +19,10 @@ import { describe, McpRefusal, run, runQuery, schemaOf } from './graphql';
 import { requestApproval, statusOf } from './approval';
 import { mutationDocument, mutationTools, needsApproval } from './mutations';
 import { sendDayPlans } from './send';
+import { realNames } from './text';
 import { editionAliases } from './alias';
 import type { McpPrincipal } from './auth';
+import { redactJson } from './redact';
 
 const INSTRUCTIONS = `TMK-Bot holds the conference schedules ("Masterplan") of DMUN e.V. projects (DMUN, MUN-SH, MUNBW): events with days and schedule items, the people of an edition (a project's year), groups, locations, shuttles with vehicles, and sending each person their daily plan as a Slack DM.
 
@@ -28,9 +30,9 @@ You act with the account of the person who connected you, with exactly their rig
 
 Start with whoami: it lists the events you can work in and the person's permissions there. Every other tool takes the eventId it is about; you then reach that event's whole edition and nothing else.
 
-Personal data is limited: people's names read as made-up animal + plant names with the same initials ("Anna Maria Müller" → "Amsel Mangold"). They are invented, not real names, and the same for one person everywhere in an edition (people list, team and driver lists, warnings, Slack matches), so you can count, compare and group by them. Names inside titles and notes are replaced the same way ("[Name]" where a single first or last name fits several people). Licence plates read "[redacted]". Refer to people by pseudonym when talking to the user: TMK-Bot's people search finds a person by it. Emails, Slack ids and who changed something read "[redacted]". Tools never take names or emails, and you cannot filter by them. Do not ask the user to paste personal data into the conversation. Creating, renaming and merging people, roles, imports and deleting events are done in the app.
+Personal data is limited: people's names read as made-up animal + plant names with the same initials ("Anna Maria Müller" → "Amsel Mangold"). They are invented, not real names, and the same for one person everywhere in an edition (people list, team and driver lists, warnings, Slack matches), so you can count, compare and group by them. Names inside titles and notes are replaced the same way ("[Name]" where a single first or last name fits several people); when you write such a text back, TMK-Bot puts the real names in again, and a field you send exactly as you read it stays as it is. Licence plates read "[redacted]". Refer to people by pseudonym when talking to the user: TMK-Bot's people search finds a person by it. Emails, Slack ids and who changed something read "[redacted]". Tools never take names or emails, and you cannot filter by them. Do not ask the user to paste personal data into the conversation. Creating, renaming and merging people, roles, imports and deleting events are done in the app.
 
-Changes that reach people outside the team (live Slack messages, making a planned day visible to participants) never happen through you: the tool answers with an approvalUrl, and the user approves or rejects it in TMK-Bot themselves. Give them the link; approval_status tells you how it ended.
+Changes that reach people outside the team (live Slack messages, changing a shuttle while its messages are live, making a planned day visible to participants) never happen through you: the tool answers with an approvalUrl, and the user approves or rejects it in TMK-Bot themselves. Give them the link; approval_status tells you how it ended.
 
 Answer the user in their language (usually German).`;
 
@@ -104,6 +106,8 @@ export async function aboutEvent(
 		result = text(await fn(event));
 	} catch (e) {
 		({ outcome, message } = failureOf(e));
+		// Meldungen der App nennen Personen beim Namen.
+		message = event.locals.mcpAlias!.text(message);
 		result = refusal(message);
 	}
 	await db
@@ -206,13 +210,14 @@ export function createMcpServer(call: ToolCall) {
 				annotations: {
 					readOnlyHint: false,
 					destructiveHint: tool.name.startsWith('delete'),
-					openWorldHint: !!tool.options.outward
+					openWorldHint: !!(tool.options.outward || tool.options.riders)
 				}
 			},
 			(input) => {
-				const { eventId, ...args } = input as { eventId: number } & Record<string, unknown>;
-				return aboutEvent(call, tool.name, eventId, args, async (event) => {
-					if (needsApproval(tool, args))
+				const { eventId, ...given } = input as { eventId: number } & Record<string, unknown>;
+				return aboutEvent(call, tool.name, eventId, given, async (event) => {
+					const args = await realNames(tool, given, event.locals.mcpAlias!);
+					if (await needsApproval(tool, { ...args, eventId }))
 						return requestApproval(event, {
 							eventId,
 							tool: tool.name,
@@ -277,14 +282,17 @@ export function createMcpServer(call: ToolCall) {
 			annotations: READ_ONLY
 		},
 		({ eventId, approvalId }) =>
-			aboutEvent(call, 'approval_status', eventId, { approvalId }, async () => {
+			aboutEvent(call, 'approval_status', eventId, { approvalId }, async (event) => {
 				const [row] = await db
 					.select()
 					.from(schema.mcpApprovals)
 					.where(eq(schema.mcpApprovals.id, approvalId));
 				if (!row || row.email !== call.principal.email || row.eventId !== eventId)
 					throw new McpRefusal('There is no such approval for this event.');
-				return { status: statusOf(row), summary: row.summary, result: row.result ?? undefined };
+				return redactJson(
+					{ status: statusOf(row), summary: row.summary, result: row.result ?? undefined },
+					event.locals.mcpAlias!
+				);
 			})
 	);
 

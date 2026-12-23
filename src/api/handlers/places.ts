@@ -232,7 +232,11 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		updateLocation: t.field({
-			extensions: mcpTool({ textArguments: ['name', 'address'] }),
+			extensions: mcpTool({
+				textArguments: ['name', 'address'],
+				textOf: 'locations',
+				riders: (a) => ({ locations: a.id })
+			}),
 			type: 'Boolean',
 			args: {
 				id: id(),
@@ -258,7 +262,7 @@ schemaBuilder.mutationFields((t) => {
 		// parentId null: oberster Ort. Der Eltern-Ort muss in einer Veranstaltung sichtbar sein, in der
 		// man Orte bearbeiten darf; Reichweite und Zyklen prüft der Service.
 		setLocationParent: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ locations: a.id }) }),
 			type: 'Boolean',
 			args: { id: id(), parentId: t.arg.int() },
 			resolve: async (_root, { id, parentId }, ctx) => {
@@ -268,7 +272,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		deleteLocation: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ locations: a.id }) }),
 			type: 'Boolean',
 			args: { id: id() },
 			resolve: async (_root, args, ctx) => {
@@ -296,7 +300,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		renameGroup: t.field({
-			extensions: mcpTool({ textArguments: ['name'] }),
+			extensions: mcpTool({ textArguments: ['name'], textOf: 'groups' }),
 			type: 'Boolean',
 			args: { id: id(), name: t.arg.string({ required: true }) },
 			resolve: async (_root, args, ctx) => {

@@ -152,7 +152,11 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		updateVehicle: t.field({
-			extensions: mcpTool({ textArguments: ['name', 'availableFrom', 'availableUntil', 'icon'] }),
+			extensions: mcpTool({
+				textArguments: ['name', 'availableFrom', 'availableUntil', 'icon'],
+				textOf: 'vehicles',
+				riders: (a) => ({ vehicles: a.id })
+			}),
 			type: 'Boolean',
 			// availableFrom/-Until: „2026-03-09T10:00“, leer = unbegrenzt, weggelassen = unverändert
 			args: {
@@ -172,7 +176,7 @@ schemaBuilder.mutationFields((t) => {
 		}),
 		// Fahrten mit diesem Fahrzeug bleiben, nur ohne Fahrzeug.
 		deleteVehicle: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ vehicles: a.id }) }),
 			type: 'Boolean',
 			args: { id: id() },
 			resolve: async (_root, { id }, ctx) => {
@@ -193,7 +197,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		setShuttleDeparted: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ items: a.itemId }) }),
 			type: 'Boolean',
 			args: { itemId: id(), departed: t.arg.boolean({ required: true }) },
 			resolve: async (_root, { itemId, departed }, ctx) => {
@@ -204,7 +208,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		setShuttleArrived: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ items: a.itemId }) }),
 			type: 'Boolean',
 			args: { itemId: id(), arrived: t.arg.boolean({ required: true }) },
 			resolve: async (_root, { itemId, arrived }, ctx) => {
@@ -216,7 +220,7 @@ schemaBuilder.mutationFields((t) => {
 		}),
 		// Verspätung melden darf, wer mitfährt. 0 = doch pünktlich.
 		setShuttleDelay: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ items: a.itemId }) }),
 			type: 'Boolean',
 			args: { itemId: id(), minutes: id() },
 			resolve: async (_root, { itemId, minutes }, ctx) => {
@@ -227,7 +231,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		setShuttleMissed: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ items: a.itemId }) }),
 			type: 'Boolean',
 			args: { itemId: id(), personId: id(), missed: t.arg.boolean({ required: true }) },
 			resolve: async (_root, { itemId, personId, missed }, ctx) => {
@@ -252,7 +256,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		setShuttleLateMinutes: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ event: a.eventId }) }),
 			type: 'Boolean',
 			args: { eventId: id(), minutes: id() },
 			resolve: async (_root, { eventId, minutes }, ctx) => {
@@ -317,7 +321,7 @@ schemaBuilder.mutationFields((t) => {
 		}),
 		// Hinzufügen dürfen auch alle Eingeteilten, entfernen nur shuttles.edit.
 		setShuttlePassenger: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ items: a.itemId }) }),
 			type: 'Boolean',
 			args: { itemId: id(), personId: id(), assigned: t.arg.boolean({ required: true }) },
 			resolve: async (_root, { itemId, personId, assigned }, ctx) => {

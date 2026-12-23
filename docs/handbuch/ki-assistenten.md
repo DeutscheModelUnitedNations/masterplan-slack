@@ -30,13 +30,16 @@ ein anderer Assistent eine Client-ID, bekommst du sie von den Global Admins.
   sofern du im Jahrgang „KI-Assistent: nutzen“ hast.
   Namen in Titeln und Notizen („Abholung Bruno“) ersetzt TMK-Bot genauso; passt ein einzelner Vor-
   oder Nachname zu mehreren Personen, steht dort „[Name]“. Namen, die TMK-Bot nicht kennt (etwa
-  „Frau Schmidt“), bleiben stehen. Kennzeichen sieht der Assistent nicht.
+  „Frau Schmidt“), bleiben stehen. Schreibt der Assistent einen solchen Text zurück, setzt TMK-Bot die
+  echten Namen wieder ein. Kennzeichen sieht der Assistent nicht.
   Personen anlegen oder umbenennen, Rollen, Import und Veranstaltungen bleiben in der App.
 
 ## Freigabe in TMK-Bot
 
 Was Teilnehmende erreicht (einen Tag aus dem Planungsmodus holen, Fahrt-Nachrichten auf „live“, echter
-Versand), kann der Assistent **nicht selbst auslösen**. Er gibt dir einen Link auf eine Freigabe-Seite
+Versand), kann der Assistent **nicht selbst auslösen**. Stehen die Fahrt-Nachrichten schon auf „live“, gilt
+das auch für jede Änderung an einer Fahrt, denn die Mitfahrenden bekommen sie per Slack: Uhrzeit, Orte,
+Fahrzeug, Einteilung, Verspätung, Abfahrt und Ankunft. Er gibt dir einen Link auf eine Freigabe-Seite
 in TMK-Bot. Dort steht, was passiert und bei Slack-Versand an wen; erst dein Klick auf **„Freigeben“**
 führt es aus.
 

@@ -177,7 +177,8 @@ try {
 		ai,
 		dmun,
 		dmunVbt,
-		munbw
+		munbw,
+		aiPlanner
 	});
 } finally {
 	for (const id of created.events)
@@ -192,6 +193,7 @@ type Ctx = {
 	dmun: { id: number; editionId: number };
 	dmunVbt: { id: number };
 	munbw: { id: number };
+	aiPlanner: number;
 };
 
 async function mcpChecks(c: Ctx) {
@@ -201,7 +203,7 @@ async function mcpChecks(c: Ctx) {
 }
 
 // ---- Ändern: nur freigegebene Mutationen, im Jahrgang, mit Vorschau wo nötig ----
-async function changeChecks({ access, ai, dmun, dmunVbt, munbw }: Ctx) {
+async function changeChecks({ access, ai, dmun, dmunVbt, munbw, aiPlanner }: Ctx) {
 	const { body } = await mcp(access, 'tools/list');
 	const tools = (body?.result?.tools ?? []) as {
 		name: string;
@@ -431,6 +433,159 @@ async function changeChecks({ access, ai, dmun, dmunVbt, munbw }: Ctx) {
 		variables: { i: shuttle }
 	});
 	check('Shuttle: und nicht lesen', peek.isError, peek.text);
+
+	// ---- Fahrt-Nachrichten auf „live“: jede Änderung an einer Fahrt schreibt Leute an ----
+	const place = async (name: string) =>
+		(
+			await must(
+				admin,
+				`mutation($e: Int!, $n: String!) { createLocation(eventId: $e, name: $n, lat: 53.5, lng: 10.1, address: "Weg 1") { id } }`,
+				{ e: dmun.id, n: name }
+			)
+		).createLocation.id as number;
+	const [from, to] = [await place('Check Live-Start'), await place('Check Live-Ziel')];
+	const { createPerson: liveRider } = await must(
+		admin,
+		`mutation($e: Int!) { createPerson(eventId: $e, name: "Check Zora Zylinder", email: "check.ai@example.invalid") { id alias } }`,
+		{ e: dmun.id }
+	);
+	const { createVehicle: car } = await must(
+		admin,
+		`mutation($e: Int!) { createVehicle(eventId: $e, name: "Check Bus", seats: 8, plate: "HH-X 1") }`,
+		{ e: dmun.id }
+	);
+	const make = async (title: string, shuttle: boolean) =>
+		(
+			await must(
+				admin,
+				`mutation($d: [Int!]!, $p: [ItemPerson!], $f: Int, $t: Int, $v: Int, $n: String!) { createItem(dayIds: $d, people: $p, title: $n, time: "08:00", fromLocationId: $f, locationId: $t, vehicleId: $v) }`,
+				{
+					d: [dayId],
+					p: [{ id: liveRider.id }],
+					n: title,
+					f: shuttle ? from : null,
+					t: to,
+					v: shuttle ? car : null
+				}
+			)
+		).createItem[0] as number;
+	const trip = await make('Abholung Check Zora Zylinder', true);
+	const talk = await make('Zora und [Name] reden', false);
+	const row = async (id: number) =>
+		(
+			await must(admin, `query($d: Int!) { items(dayId: $d) { id title time delayMinutes } }`, {
+				d: dayId
+			})
+		).items.find((i: { id: number }) => i.id === id);
+	await must(
+		admin,
+		`mutation($r: Int!, $p: [String!]!, $n: String!) { updateRole(id: $r, name: $n, permissions: $p) }`,
+		{
+			r: aiPlanner,
+			n: 'Check KI Planung',
+			p: ['ai.use', 'schedule.edit', 'people.read', 'shuttles.edit', 'locations.edit']
+		}
+	);
+	const late = (minutes: number) =>
+		tool(access, 'setShuttleDelay', { eventId: dmun.id, itemId: trip, minutes });
+	check(
+		'Fahrt: ohne „live“ geht die Verspätung direkt',
+		(await late(5)).value === true && (await row(trip)).delayMinutes === 5
+	);
+	await must(
+		admin,
+		`mutation($e: Int!) { setShuttleSlack(eventId: $e, mode: "live", leadMinutes: 10) }`,
+		{ e: dmun.id }
+	);
+	const askedLate = await late(15);
+	check(
+		'Fahrt: mit „live“ nur nach Freigabe, Zusammenfassung ohne echten Namen',
+		askedLate.value?.pending === true &&
+			(await row(trip)).delayMinutes === 5 &&
+			String(askedLate.value.summary).includes('Minuten: 15') &&
+			!askedLate.text.includes('Zylinder'),
+		askedLate.text
+	);
+	const latePage = await (await request(ai, approvalPage(askedLate.value?.approvalId))).text();
+	check('Fahrt: die Freigabe-Seite nennt den echten Titel', latePage.includes('Zora Zylinder'));
+	await press(ai, askedLate.value?.approvalId, 'approve');
+	check('Fahrt: nach der Freigabe geändert', (await row(trip)).delayMinutes === 15);
+	const others: [string, Record<string, unknown>][] = [
+		['deleteItem', { id: trip }],
+		['setAssignment', { itemId: trip, personId: liveRider.id, assigned: false }],
+		['setShuttleMissed', { itemId: trip, personId: liveRider.id, missed: true }],
+		['updateItem', { id: trip, dayId, title: 'x', fromLocationId: from, locationId: to }],
+		['updateItem', { id: talk, dayId, title: 'x', fromLocationId: from, locationId: to }],
+		[
+			'createItem',
+			{
+				dayIds: [dayId],
+				title: 'x',
+				fromLocationId: from,
+				locationId: to,
+				people: [{ id: liveRider.id }]
+			}
+		],
+		['updateDay', { id: dayId, label: 'KI-Testtag' }],
+		['deleteDay', { id: dayId }]
+	];
+	for (const [name, args] of others) {
+		const r = await tool(access, name, { eventId: dmun.id, ...args });
+		check(
+			`Fahrt: ${name} mit „live“ nur nach Freigabe`,
+			r.value?.pending === true && !!(await row(trip)) && !r.text.includes('Zylinder'),
+			r.text
+		);
+	}
+
+	// ---- Zurückschreiben: was der Assistent liest, darf den echten Text nicht ersetzen ----
+	const read = await tool(access, 'graphql_query', {
+		eventId: dmun.id,
+		query: `query($d: Int!) { items(dayId: $d) { id title } }`,
+		variables: { d: dayId }
+	});
+	const seen = (read.value?.items ?? []).find((i: { id: number }) => i.id === talk)?.title;
+	const retitle = (title: string) =>
+		tool(access, 'updateItem', { eventId: dmun.id, id: talk, dayId, title, time: '10:00' });
+	const same = await retitle(seen);
+	check(
+		'Text: unverändert zurückgeschickt bleibt wörtlich, die Uhrzeit ändert sich',
+		seen.includes(liveRider.alias) &&
+			!same.isError &&
+			(await row(talk)).title === 'Zora und [Name] reden' &&
+			String((await row(talk)).time).startsWith('10:00'),
+		{ seen, same: same.text }
+	);
+	check('Text: [Name] in neuem Text wird abgelehnt', (await retitle(`Neu: ${seen}`)).isError);
+	await retitle(`Treffen mit ${liveRider.alias}`);
+	check(
+		'Text: Pseudonym wird zum echten Namen',
+		(await row(talk)).title === 'Treffen mit Check Zora Zylinder',
+		await row(talk)
+	);
+
+	// Weggelassen heißt unverändert (das Kennzeichen sieht der Assistent nicht einmal)
+	await must(
+		admin,
+		`mutation($e: Int!) { setShuttleSlack(eventId: $e, mode: "off", leadMinutes: 10) }`,
+		{ e: dmun.id }
+	);
+	await tool(access, 'updateVehicle', { eventId: dmun.id, id: car, name: 'Check Bus 2', seats: 9 });
+	await tool(access, 'updateLocation', { eventId: dmun.id, id: to, name: 'Check Ziel 2' });
+	await tool(access, 'updateDay', { eventId: dmun.id, id: dayId, label: 'KI-Testtag 2' });
+	const kept = await must(
+		admin,
+		`query($e: Int!) { vehicles(eventId: $e) { id name plate } locations(eventId: $e) { id name lat lng address } days(eventId: $e) { id label date } }`,
+		{ e: dmun.id }
+	);
+	const of = (list: { id: number }[], id: number) => JSON.stringify(list.find((x) => x.id === id));
+	check(
+		'Weggelassen: Kennzeichen, Koordinaten und Datum bleiben',
+		/Check Bus 2.*HH-X 1/.test(of(kept.vehicles, car)) &&
+			/Check Ziel 2.*53\.5.*10\.1.*Weg 1/.test(of(kept.locations, to)) &&
+			/KI-Testtag 2.*2092-03-10/.test(of(kept.days, dayId)),
+		kept
+	);
 
 	const log = ((await gql(ai, `query($e: Int!) { aiCalls(eventId: $e) }`, { e: dmun.id })).data
 		?.aiCalls ?? []) as { tool: string; arguments: Record<string, unknown> }[];

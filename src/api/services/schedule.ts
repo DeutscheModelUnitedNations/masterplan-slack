@@ -121,10 +121,14 @@ export async function createDay(
 	return row;
 }
 
+// date weggelassen: bleibt
 export async function updateDay(id: number, label: unknown, date: unknown): Promise<void> {
 	await db
 		.update(scheduleDays)
-		.set({ label: requireLabel(label), date: normalizeDate(date) })
+		.set({
+			label: requireLabel(label),
+			...(date !== undefined && { date: normalizeDate(date) })
+		})
 		.where(eq(scheduleDays.id, id));
 }
 

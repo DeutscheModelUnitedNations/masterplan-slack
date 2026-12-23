@@ -81,6 +81,7 @@ schemaBuilder.mutationFields((t) => ({
 	}),
 	restoreFromTrash: t.field({
 		extensions: mcpTool({
+			riders: (a) => ({ trash: a.id }),
 			description:
 				'Restores something deleted in the last 30 days (a schedule item, person, place or group) with its links; ids from the trash query.'
 		}),

@@ -150,7 +150,11 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		updateDay: t.field({
-			extensions: mcpTool({ textArguments: ['label', 'date'] }),
+			extensions: mcpTool({
+				textArguments: ['label', 'date'],
+				textOf: 'scheduleDays',
+				riders: (a) => ({ days: a.id })
+			}),
 			type: 'Boolean',
 			args: {
 				id: t.arg.int({ required: true }),
@@ -179,7 +183,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		deleteDay: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ days: a.id }) }),
 			type: 'Boolean',
 			args: { id: t.arg.int({ required: true }) },
 			resolve: async (_root, { id }, ctx) => {
@@ -191,6 +195,7 @@ schemaBuilder.mutationFields((t) => {
 		// Mehrere Tage: derselbe Punkt wiederkehrend auf jedem davon. Liefert die neuen ids in Tag-Reihenfolge.
 		createItem: t.field({
 			extensions: mcpTool({
+				riders: (a) => ({ newTripOn: a.fromLocationId == null ? [] : a.dayIds }),
 				textArguments: ['title', 'time', 'endTime', 'timeNote', 'shuttleDetail'],
 				description:
 					'Creates a schedule item on one or more days (the same item on each, returns the new ids). time/endTime as HH:MM; timeNote is free text like "danach"; a shuttle has fromLocationId and locationId (and usually a vehicleId); people with driver: true drive. At least one person is required.'
@@ -215,6 +220,8 @@ schemaBuilder.mutationFields((t) => {
 		// Liefert null (gespeichert) oder, wenn base nicht mehr stimmt, einen ItemConflict (#lib/itemState).
 		updateItem: t.field({
 			extensions: mcpTool({
+				riders: (a) => ({ items: a.id, newTripOn: a.fromLocationId == null ? [] : a.dayId }),
+				textOf: 'scheduleItems',
 				textArguments: ['title', 'time', 'endTime', 'timeNote', 'shuttleDetail'],
 				description:
 					'Replaces a schedule item: pass every field it should keep (read it first with graphql_query), omitted ones are cleared. dayId moves it to another day of the same event; people omitted keeps the assignment.'
@@ -244,7 +251,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		deleteItem: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ items: a.id }) }),
 			type: 'Boolean',
 			// all: bei einer aufgeteilten Fahrt alle Teilfahrten (alle in derselben Veranstaltung)
 			args: { id: t.arg.int({ required: true }), all: t.arg.boolean() },
@@ -256,7 +263,7 @@ schemaBuilder.mutationFields((t) => {
 		}),
 		// Shuttle-Fahrt auf Fahrzeuge aufteilen. parts: [{ vehicleId, personIds, driverIds }] (services/split.ts)
 		splitTrip: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ items: a.itemId }) }),
 			type: ['Int'],
 			args: {
 				itemId: t.arg.int({ required: true }),
@@ -271,7 +278,7 @@ schemaBuilder.mutationFields((t) => {
 		}),
 		// Änderung einer Teilfahrt für die anderen übernehmen (fields: route, title, time, more)
 		syncSplit: t.field({
-			extensions: mcpTool({ textArguments: ['fields'] }),
+			extensions: mcpTool({ textArguments: ['fields'], riders: (a) => ({ items: a.itemId }) }),
 			type: 'Boolean',
 			args: {
 				itemId: t.arg.int({ required: true }),
@@ -290,7 +297,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		setAssignment: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ items: a.itemId }) }),
 			type: 'Boolean',
 			// driver: nur bei Shuttles sinnvoll; weggelassen bleibt die Markierung, wie sie ist.
 			args: {

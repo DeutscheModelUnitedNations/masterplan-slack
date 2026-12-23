@@ -9,8 +9,9 @@ import { db, schema } from '#api/db/db.ts';
 import { getEvent, listEvents } from '#api/services/events.ts';
 import { requireOn, requirePermission, requireSameEvent } from '#api/services/guard.ts';
 import { getDay } from '#api/services/schedule.ts';
-import { run, schemaOf } from './graphql';
+import { McpRefusal, run, schemaOf } from './graphql';
 import { mutationDocument, mutationTools } from './mutations';
+import { describeChange } from './riders';
 import { sendDayPlans, type SendInput } from './send';
 
 const { mcpApprovals, mcpCalls } = schema;
@@ -40,7 +41,7 @@ async function summarize(
 			requirePermission(access, 'slack.send_live', eventId);
 			return `Automatische Shuttle-Nachrichten als echte Direktnachrichten einschalten (${args.leadMinutes} Minuten vor Abfahrt)`;
 		default:
-			return `${tool}: ${JSON.stringify(args)}`;
+			return describeChange(tool, args);
 	}
 }
 
@@ -68,7 +69,8 @@ export async function requestApproval(
 		pending: true,
 		approvalId: row.id,
 		approvalUrl: `${event.url.origin}/freigabe/${row.id}`,
-		summary,
+		// Die Seite zeigt der Person echte Namen, der Assistent bekommt Pseudonyme.
+		summary: event.locals.mcpAlias?.text(summary),
 		expiresAt: row.expiresAt.toISOString(),
 		message: `Nothing has happened yet. This reaches people outside the team, so the user approves it in TMK-Bot themselves: give them the approvalUrl. You cannot approve it. The link is valid for ${VALID_HOURS} hours; approval_status tells you how it ended.`
 	};
@@ -139,7 +141,8 @@ export async function decide(event: RequestEvent, id: string, approve: boolean) 
 			row.arguments
 		);
 	} catch (e) {
-		const message = (e as { body?: { message?: string } })?.body?.message;
+		const message =
+			e instanceof McpRefusal ? e.message : (e as { body?: { message?: string } })?.body?.message;
 		if (!message) console.error('Approved MCP action failed', e);
 		outcome = message ? 'refused' : 'error';
 		result = { error: message ?? 'Unerwarteter Fehler.' };
