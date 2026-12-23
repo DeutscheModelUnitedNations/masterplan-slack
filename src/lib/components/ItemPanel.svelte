@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import { KINDS } from '#lib/dayGrid.ts';
+	import { KINDS, type ItemKind } from '#lib/dayGrid.ts';
 	import { fetchItems } from '#lib/api/schedule.ts';
 	import { ask, change } from '#lib/api/raw.ts';
 	import { tick } from 'svelte';
@@ -233,7 +233,7 @@
 	const kind = $derived(
 		itemShuttle ? 'shuttle' : itemInfo ? 'info' : itemChore ? 'chore' : 'termin'
 	);
-	function setKind(next: 'termin' | 'chore' | 'info' | 'shuttle') {
+	function setKind(next: ItemKind) {
 		itemChore = next === 'chore';
 		itemShuttle = next === 'shuttle';
 		itemInfo = next === 'info';
@@ -690,12 +690,11 @@
 		<Segmented
 			label="Art"
 			value={kind}
-			options={[
-				{ id: 'termin', label: 'Termin', color: KINDS.termin.color },
-				{ id: 'chore', label: 'Aufgabe', color: KINDS.chore.color },
-				{ id: 'info', label: 'Hinweis', color: KINDS.info.color },
-				{ id: 'shuttle', label: 'Shuttle', color: KINDS.shuttle.color }
-			]}
+			options={(Object.keys(KINDS) as ItemKind[]).map((id) => ({
+				id,
+				label: KINDS[id].name,
+				color: KINDS[id].color
+			}))}
 			onchange={setKind}
 		/>
 		{#if kind !== 'termin'}

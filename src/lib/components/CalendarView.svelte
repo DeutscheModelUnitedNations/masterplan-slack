@@ -9,7 +9,7 @@
 	import { filterOptions, matchesItem, selectionOf } from '#lib/filter.ts';
 	import { indexLocations } from '#lib/locations.ts';
 	import type { Group, Location, Person, ScheduleItem, Vehicle } from '#lib/types.ts';
-	import { formatMinutes } from '#lib/utils/dates.ts';
+	import { formatEnd, formatMinutes } from '#lib/utils/dates.ts';
 	import { filterKeys, navigate, setFilter } from '#lib/utils/url.svelte.ts';
 	import PersonFilter from './PersonFilter.svelte';
 	import ScheduleCalendar, { calendarZoom } from './ScheduleCalendar.svelte';
@@ -139,9 +139,7 @@
 		{#if free}
 			<p role="status" class="bg-success/15 px-4 py-2.5 text-sm">
 				{#if free.length}<strong>Beide Seiten frei:</strong>
-					{free
-						.map(([a, b]) => `${formatMinutes(a)}–${b === 1440 ? '24:00' : formatMinutes(b)}`)
-						.join(', ')}
+					{free.map(([a, b]) => `${formatMinutes(a)}–${formatEnd(b)}`).join(', ')}
 				{:else}<strong>Keine gemeinsame freie Zeit</strong> zwischen {range[0]} und {range[1]} Uhr.{/if}
 			</p>
 		{:else}

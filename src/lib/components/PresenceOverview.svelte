@@ -5,7 +5,7 @@
 <script lang="ts">
 	import { daySegments, presencesLabel } from '#lib/presence.ts';
 	import type { Person, ScheduleDay } from '#lib/types.ts';
-	import { formatDayShort, formatMinutes } from '#lib/utils/dates.ts';
+	import { formatDayShort, formatEnd } from '#lib/utils/dates.ts';
 
 	let {
 		people,
@@ -15,7 +15,6 @@
 
 	const dated = $derived(days.filter((d): d is ScheduleDay & { date: string } => d.date != null));
 	const pct = (m: number) => `${(m / 1440) * 100}%`;
-	const hhmm = (m: number) => (m === 1440 ? '24:00' : formatMinutes(m));
 	// Person -> Tag -> Abschnitte
 	const segments = $derived(
 		new Map(people.map((p) => [p.id, dated.map((d) => daySegments(p.presences, d.date))]))
@@ -106,7 +105,7 @@
 						{@const text = unset
 							? 'nichts eingetragen, gilt als da'
 							: segs.length
-								? segs.map(([a, b]) => `${hhmm(a)}–${hhmm(b)}`).join(', ')
+								? segs.map(([a, b]) => `${formatEnd(a)}–${formatEnd(b)}`).join(', ')
 								: 'nicht da'}
 						<div
 							role="cell"

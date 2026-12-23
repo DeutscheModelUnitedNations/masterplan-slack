@@ -22,12 +22,12 @@
 </script>
 
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { cubicOut } from 'svelte/easing';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { fade, fly } from 'svelte/transition';
 	import VehicleIcon from './VehicleIcon.svelte';
-	import { vehicleLabel, type Person } from '#lib/types.ts';
+	import { vehicleLabel, type Person, type ScheduleItem } from '#lib/types.ts';
 	import {
 		colorizer,
 		dragSpan,
@@ -37,12 +37,9 @@
 		type DragMode,
 		type Hue
 	} from '#lib/dayGrid.ts';
-	import { formatMinutes } from '#lib/utils/dates.ts';
-	import type { ScheduleItem } from '#lib/types.ts';
-	import { tick } from 'svelte';
+	import { formatMinutes, parseMinutes } from '#lib/utils/dates.ts';
 	import { plannedEnd } from '#lib/positions.ts';
 	import { isShuttle } from '#lib/shuttles.ts';
-	import { parseMinutes } from '#lib/utils/dates.ts';
 	import { phaseOf, useNow } from '#lib/utils/now.svelte.ts';
 
 	let {

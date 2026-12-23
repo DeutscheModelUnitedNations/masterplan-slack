@@ -4,7 +4,7 @@
 	Tastatur: ↑↓, Enter, Esc. Ohne Wahl bleibt es beim Vorigen.
 -->
 <script lang="ts">
-	import { plain } from '#lib/search.ts';
+	import { fold } from '#lib/locations.ts';
 
 	let {
 		id,
@@ -25,7 +25,7 @@
 	let input: HTMLInputElement;
 
 	const options = $derived([{ id: null, name: nobody }, ...people]);
-	const shown = $derived(options.filter((o) => plain(o.name).includes(plain(query.trim()))));
+	const shown = $derived(options.filter((o) => fold(o.name).includes(fold(query.trim()))));
 	const chosen = $derived(options.find((o) => o.id === value)?.name ?? nobody);
 
 	function start() {

@@ -7,7 +7,6 @@ import { billOf, type Drink, type DrinkList, type MyDrinks } from '#lib/drinks.t
 import { db, schema, type Executor } from '#api/db/db.ts';
 
 const { drinks, drinkStrokes, events, people } = schema;
-const CLOSED = 'Die Getränkeliste ist schon geschlossen.';
 
 const listDrinks = (eventId: number): Promise<Drink[]> =>
 	db
@@ -38,7 +37,7 @@ async function requireOpen(q: Executor, eventId: number) {
 		.where(eq(events.id, eventId))
 		.for('share');
 	if (!row) error(404, 'Veranstaltung nicht gefunden.');
-	if (row.at) error(400, CLOSED);
+	if (row.at) error(400, 'Die Getränkeliste ist schon geschlossen.');
 }
 
 /** Die Person dieser Login-E-Mail im Jahrgang der Veranstaltung (wie „Mein Plan“, kein Raten) */

@@ -68,7 +68,6 @@
 			</div>{/if}
 	</div>
 	{#if note}<p class="text-base-content/70 max-w-prose text-sm">{note}</p>{/if}
-	{#if text && !tips}<p class="text-base-content/70 max-w-prose text-sm">{text}</p>{/if}
 	{#if tips}
 		<!-- Schiebt die Seite, statt sie zu verdecken -->
 		<div

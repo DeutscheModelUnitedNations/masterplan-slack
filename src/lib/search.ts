@@ -1,4 +1,6 @@
 // Suche über alles (Strg + K): reine Funktionen, geprüft von scripts/check-search.ts.
+import { fold } from './locations';
+
 export type HitKind = 'person' | 'group' | 'place' | 'vehicle' | 'item';
 export interface Entry {
 	kind: HitKind;
@@ -14,13 +16,10 @@ export interface Entry {
 	color?: string;
 }
 
-// Ohne Akzente und Umlautpunkte: „larche“ findet „Lärche“
-export const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-
 // Jedes Wort muss vorkommen, im Namen oder daneben („spülen samstag“). Namen, die so anfangen, zuerst;
 // sonst bleibt die Reihenfolge.
 export function search(entries: Entry[], query: string): Entry[] {
-	const words = plain(query).split(/\s+/).filter(Boolean);
+	const words = fold(query).split(/\s+/).filter(Boolean);
 	if (!words.length) return [];
 	const rank = (name: string) =>
 		name.startsWith(words[0])
@@ -32,8 +31,8 @@ export function search(entries: Entry[], query: string): Entry[] {
 					: 3;
 	return entries
 		.flatMap((e) => {
-			const name = plain(e.name);
-			const all = `${name} ${plain(e.note)} ${plain(e.more ?? '')}`;
+			const name = fold(e.name);
+			const all = `${name} ${fold(e.note)} ${fold(e.more ?? '')}`;
 			return words.every((w) => all.includes(w)) ? [{ e, r: rank(name) }] : [];
 		})
 		.sort((a, b) => a.r - b.r)

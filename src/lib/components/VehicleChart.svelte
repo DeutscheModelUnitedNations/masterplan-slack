@@ -8,7 +8,7 @@
 	import { ancestry, type LocationIndex } from '#lib/locations.ts';
 	import type { VehicleTrip } from '#lib/shuttles.ts';
 	import type { Vehicle } from '#lib/types.ts';
-	import { formatMinutes } from '#lib/utils/dates.ts';
+	import { formatEnd, formatMinutes } from '#lib/utils/dates.ts';
 	import VehicleIcon from './VehicleIcon.svelte';
 
 	let {
@@ -147,9 +147,7 @@
 								<!-- breite unsichtbare Fläche zum Treffen -->
 								<path {d} stroke="transparent" stroke-width="9" vector-effect="non-scaling-stroke">
 									<title>
-										{l.v.name}: steht in {name(s.at)}, {formatMinutes(s.from)}–{s.to === 1440
-											? '24:00'
-											: formatMinutes(s.to)}
+										{l.v.name}: steht in {name(s.at)}, {formatMinutes(s.from)}–{formatEnd(s.to)}
 									</title>
 								</path>
 							{/each}

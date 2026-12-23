@@ -27,5 +27,6 @@ assert.deepEqual(
 assert.deepEqual(names('SPÜLEN samstag'), ['Spülen'], 'jedes Wort muss vorkommen, auch im Tag');
 assert.deepEqual(names('landtag'), ['Plenum'], 'über den Ort');
 assert.deepEqual(names('larche'), ['Lena Lärche']);
+assert.equal(search([e('Weiße Straße')], 'strasse').length, 1, 'ß wie ss');
 assert.deepEqual(names('xyz'), []);
 console.log('ok search');

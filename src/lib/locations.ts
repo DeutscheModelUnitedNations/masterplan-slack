@@ -115,11 +115,12 @@ export function descendantsOf(id: number, list: Loc[]): Set<number> {
 	return out;
 }
 
-// Unscharfe Suche für die Ortsauswahl: Treffer im Namen zählen mehr als im Pfad, zusammenhängende
-// Treffer mehr als verstreute Buchstaben ("plsaal" findet "Plenarsaal"). null = kein Treffer.
-const fold = (s: string) =>
+// Für Suchen: ohne Akzente und Umlautpunkte, ß als ss („larche“ findet „Lärche“)
+export const fold = (s: string) =>
 	s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss');
 
+// Unscharfe Suche für die Ortsauswahl: Treffer im Namen zählen mehr als im Pfad, zusammenhängende
+// Treffer mehr als verstreute Buchstaben ("plsaal" findet "Plenarsaal"). null = kein Treffer.
 export function fuzzyScore(query: string, text: string): number | null {
 	const q = fold(query).replace(/\s+/g, '');
 	const t = fold(text);
