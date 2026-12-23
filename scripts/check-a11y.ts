@@ -1,5 +1,6 @@
 // Barrierefreiheit: jede Ansicht der Demo-Veranstaltung mit axe-core prüfen (WCAG 2.1 A/AA), hell und
-// dunkel, mit aufgeklappter Kurzhilfe. Schlägt bei ernsten und kritischen Verstößen fehl.
+// dunkel, mit aufgeklappter Kurzhilfe. Schlägt bei ernsten und kritischen Verstößen fehl. Dazu bei
+// 390 px (Handy): die Seite selbst darf nicht seitlich scrollen.
 // Braucht die Demo-Daten (bun run db:seed:demo) und einen laufenden Server.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -58,6 +59,22 @@ try {
 				bad.length === 0,
 				bad.map((v) => `${v.id}: ${v.nodes.length}× z.B. ${v.nodes[0].target.join(' ')}`)
 			);
+			if (theme !== 'light') continue;
+			await page.setViewportSize({ width: 390, height: 800 });
+			await page.waitForTimeout(150);
+			const wide = await page.evaluate(() => {
+				const width = document.documentElement.clientWidth;
+				if (document.documentElement.scrollWidth <= width) return [];
+				return [...document.querySelectorAll('main *')]
+					.filter((e) => e.getBoundingClientRect().right > width + 1)
+					.slice(0, 3)
+					.map((e) => `${e.tagName}.${e.className}`.slice(0, 120));
+			});
+			const fits = await page.evaluate(
+				() => document.documentElement.scrollWidth <= document.documentElement.clientWidth
+			);
+			check(`${view} (Handy): scrollt nicht seitlich`, fits, wide);
+			await page.setViewportSize({ width: 1280, height: 720 });
 		}
 		await context.close();
 	};
@@ -66,4 +83,4 @@ try {
 } finally {
 	await browser.close();
 }
-if (failed().length) process.exit(1);
+if (failed()) process.exit(1);

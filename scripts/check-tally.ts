@@ -28,6 +28,8 @@ const save = (s: Session, name: string, more = '') =>
 	);
 
 let deleted = false;
+let otherId = 0;
+let roleId = 0;
 try {
 	eventId = (
 		await must(
@@ -61,6 +63,62 @@ try {
 	check(
 		'Excel: ohne Recht verweigert',
 		(await request(anton, `${BASE}/api/drinks?eventId=${eventId}`)).status === 403
+	);
+
+	// ---- Recht aus einem anderen Jahrgang: gilt dort, hier nicht ----
+	const other = (
+		await must(
+			admin,
+			`mutation { createEvent(project: "munsh", year: 2094, kind: "konferenz") { id editionId } }`
+		)
+	).createEvent as { id: number; editionId: number };
+	otherId = other.id;
+	roleId = (
+		await must(
+			admin,
+			`mutation { createRole(name: "Check Getränke", permissions: ["drinks.manage"]) { id } }`
+		)
+	).createRole.id;
+	await must(
+		admin,
+		`mutation($r: Int!, $ed: Int) { createRoleAssignment(email: "check.wirt@example.invalid", roleId: $r, editionId: $ed) { id } }`,
+		{ r: roleId, ed: other.editionId }
+	);
+	const keeper = await login('check.wirt@example.invalid');
+	const take = `mutation($e: Int!, $id: Int!) { saveDrink(eventId: $e, id: $id, name: "Cola", free: true, available: true) }`;
+	check(
+		'Recht nur im anderen Jahrgang: dort ja',
+		!(await refused(keeper, manage, { e: otherId })) &&
+			!(await refused(
+				keeper,
+				`mutation($e: Int!) { saveDrink(eventId: $e, name: "Tee", free: true, available: true) }`,
+				{ e: otherId }
+			))
+	);
+	check(
+		'Recht nur im anderen Jahrgang: hier weder lesen noch ändern',
+		(await refused(keeper, manage, { e: eventId })) &&
+			!!(await save(keeper, 'Saft')).errors &&
+			(await refused(keeper, `mutation($id: Int!) { deleteDrink(id: $id) }`, { id: beer })) &&
+			(await refused(keeper, `mutation($e: Int!) { setDrinksClosed(eventId: $e, closed: true) }`, {
+				e: eventId
+			})) &&
+			(await request(keeper, `${BASE}/api/drinks?eventId=${eventId}`)).status === 403
+	);
+	check(
+		'Fremde Sorte über die eigene Veranstaltung ändern: verweigert',
+		await refused(keeper, take, { e: otherId, id: cola })
+	);
+	const outsider = (
+		await must(
+			admin,
+			`mutation($e: Int!) { createPerson(eventId: $e, name: "Check Fremd") { id } }`,
+			{ e: otherId }
+		)
+	).createPerson.id as number;
+	check(
+		'Strich für jemanden aus einem anderen Jahrgang: verweigert',
+		!!(await add(anton, cola, outsider)).errors
 	);
 
 	// ---- Striche ----
@@ -130,6 +188,14 @@ try {
 	await must(admin, close(true), { e: eventId });
 	check('Geschlossen: kein neuer Strich', !!(await add(anton, cola)).errors);
 	check('Geschlossen: kein Zurücknehmen', await refused(anton, UNDO, { id: first }));
+	check(
+		'Geschlossen: Preis lässt sich noch ändern',
+		!(await refused(
+			admin,
+			`mutation($e: Int!, $id: Int!) { saveDrink(eventId: $e, id: $id, name: "Cola", free: false, priceCents: 130, available: true) }`,
+			{ e: eventId, id: cola }
+		))
+	);
 	const { people } = await list();
 	check(
 		'Abrechnung: Zahl je Person',
@@ -145,6 +211,8 @@ try {
 } finally {
 	if (eventId && !deleted)
 		await gql(admin, `mutation($id: Int!) { deleteEvent(id: $id) }`, { id: eventId });
+	if (otherId) await gql(admin, `mutation($id: Int!) { deleteEvent(id: $id) }`, { id: otherId });
+	if (roleId) await gql(admin, `mutation($id: Int!) { deleteRole(id: $id) }`, { id: roleId });
 }
 console.log(failed() ? `\n${failed()} Prüfung(en) fehlgeschlagen` : '\nalle Prüfungen ok');
 process.exit(failed() ? 1 : 0);

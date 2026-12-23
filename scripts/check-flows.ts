@@ -3,6 +3,7 @@
 // KI-Zugang verbinden und trennen. Läuft in bun run check:all; allein braucht es eine App mit
 // SLACK_API_URL auf einen Fake-Slack (SLACK_FAKE_URL) und MCP_RESOURCE.
 import { tmpdir } from 'node:os';
+import ExcelJS from 'exceljs';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { DEMO_PEOPLE, DEMO_YEAR, FAKE_SLACK_USERS } from './demoData';
 import { IMPORT_CHANNEL, TEST_CHANNEL, type SentMessage } from './fakeSlack';
@@ -159,6 +160,28 @@ try {
 			/3,40/.test(await section.innerText()) && (await section.innerText()).includes('Bruno Birke'),
 			await section.innerText()
 		);
+		// Strich für jemand anderen: Name getippt und angetippt, danach wieder für sich selbst
+		const who = eva.getByRole('combobox', { name: 'Strich für' });
+		await who.click();
+		await who.fill('LARCH');
+		const found = eva.getByRole('option');
+		check(
+			'Getränke: Name tippen findet die Person',
+			(await found.allInnerTexts()).join() === 'Lena Lärche'
+		);
+		await found.first().click();
+		check(
+			'Getränke: nach der Wahl ist die Tastatur zu',
+			(await who.inputValue()) === 'Lena Lärche' &&
+				(await who.evaluate((e) => e !== document.activeElement))
+		);
+		await section.getByRole('button', { name: 'Strich machen für Lena Lärche: Wasser' }).click();
+		const forLena = section.locator('li', { hasText: 'Lena Lärche' });
+		await forLena.waitFor();
+		await eva.waitForTimeout(200);
+		check('Getränke: danach wieder für mich', (await who.inputValue()) === 'mich');
+		await forLena.getByRole('button', { name: 'Zurücknehmen' }).click();
+		await forLena.waitFor({ state: 'detached' });
 	}
 
 	// ---- Getränkeliste: ein Strich von jemand anderem erscheint ohne Neuladen ----
@@ -190,6 +213,79 @@ try {
 		check('Getränke: Strich von anderen erscheint von selbst', seen);
 		await must(bruno, `mutation($i: Int!) { removeDrinkStroke(id: $i) }`, { i: id });
 		await row.getByText('2 Striche').waitFor();
+	}
+
+	// ---- Getränkeliste der Orga: Sorte, Preis, schließen, Abrechnung ----
+	{
+		const boss = await signIn(ADMIN);
+		await boss.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+		await boss.goto(`${BASE}/getraenke?event=${demo}`);
+		const main = boss.locator('main');
+		const panel = boss.locator('.side-panel');
+		const confirm = (name: string) =>
+			boss.locator('dialog.modal[open]').getByRole('button', { name, exact: true }).click();
+		await main.getByText('Alma Ahorn').waitFor();
+		await boss.getByRole('button', { name: 'Sorte', exact: true }).click();
+		await panel.getByLabel('Name').fill('Test-Limo');
+		await panel.getByLabel('Preis in Euro').fill('viel');
+		check(
+			'Getränkeliste: unlesbarer Preis lässt sich nicht speichern',
+			(await panel.getByText('Bitte einen Betrag').isVisible()) &&
+				(await panel.getByRole('button', { name: 'Speichern' }).isDisabled())
+		);
+		await panel.getByLabel('Preis in Euro').fill('1,5');
+		await panel.getByRole('button', { name: 'Speichern' }).click();
+		const limo = main.locator('li', { hasText: 'Test-Limo' });
+		await limo.waitFor();
+		check(
+			'Getränkeliste: neue Sorte mit Preis',
+			/1,50/.test(await limo.innerText()),
+			await limo.innerText()
+		);
+		await limo.getByRole('button').click();
+		await panel.getByRole('button', { name: 'Löschen' }).click();
+		await confirm('Löschen');
+		await limo.waitFor({ state: 'detached' });
+		check('Getränkeliste: Sorte ohne Striche gelöscht', true);
+
+		const bill = await main.locator('tbody tr', { hasText: 'Alma Ahorn' }).innerText();
+		check('Getränkeliste: Abrechnung je Person', /3,40/.test(bill), bill);
+		await main.getByRole('button', { name: 'Kopieren' }).click();
+		await boss.getByText('Abrechnung kopiert.').waitFor();
+		const copied = await boss.evaluate(() => navigator.clipboard.readText());
+		check('Getränkeliste: kopierte Abrechnung', /Alma Ahorn: 3,40.*2× Cola/.test(copied), copied);
+		const [file] = await Promise.all([
+			boss.waitForEvent('download'),
+			main.getByRole('link', { name: 'Excel' }).click()
+		]);
+		const book = new ExcelJS.Workbook();
+		await book.xlsx.readFile(await file.path());
+		const rows: unknown[][] = [];
+		book.worksheets[0].eachRow((r) => void rows.push((r.values as unknown[]).slice(1)));
+		check(
+			'Getränkeliste: Excel mit Betrag',
+			rows.find((r) => r[0] === 'Alma Ahorn')?.at(-1) === 3.4,
+			rows
+		);
+
+		const eva = await signIn(DEMO_PEOPLE[0].email);
+		await eva.goto(`${BASE}/meine-getraenke?event=${demo}`);
+		const stroke = eva.getByRole('button', { name: 'Strich machen' });
+		await stroke.first().waitFor();
+		await main.getByRole('button', { name: 'Liste schließen' }).click();
+		await confirm('Schließen');
+		await main.getByText('Liste geschlossen').waitFor();
+		await stroke.first().waitFor({ state: 'detached' });
+		check(
+			'Getränkeliste: geschlossen, Knöpfe verschwinden bei allen',
+			(await stroke.count()) === 0
+		);
+		await main.getByRole('button', { name: 'Wieder öffnen' }).click();
+		await confirm('Öffnen');
+		await stroke.first().waitFor();
+		check('Getränkeliste: wieder offen', true);
+		await boss.context().close();
+		await eva.context().close();
 	}
 
 	// ---- Als andere Person anmelden und wieder beenden (Alma war oben schon angemeldet) ----
@@ -685,6 +781,75 @@ try {
 			'Kalender: Karte nennt die Verantwortlichen',
 			(await card.innerText()).includes('Verantwortlich: Ella Esche')
 		);
+		await page.mouse.move(5, 5);
+
+		// Zoom: gleiche Punkte höher, bleibt nach dem Neuladen; Farben nach Ort und Gruppe mit Legende
+		const height = async () => (await box.boundingBox())!.height;
+		const normal = await height();
+		await page.getByRole('button', { name: 'Größer', exact: true }).click();
+		await page.waitForTimeout(200);
+		const bigger = await height();
+		await page.reload();
+		await box.waitFor();
+		await page.waitForTimeout(200);
+		check(
+			'Kalender: Zoom vergrößert und bleibt gemerkt',
+			bigger > normal && Math.abs((await height()) - bigger) < 1,
+			[normal, bigger, await height()]
+		);
+		await page.getByRole('button', { name: 'Kleiner', exact: true }).click();
+		const legend = page.locator('main ul', { hasText: 'Kräftiger heißt' }).locator('li');
+		const colorsBy = async (name: string) => {
+			await page
+				.getByRole('group', { name: 'Farbe nach' })
+				.or(page.getByRole('radiogroup', { name: 'Farbe nach' }))
+				.getByText(name, { exact: true })
+				.click();
+			await page.waitForTimeout(200);
+			return legend.evaluateAll((all) =>
+				all.slice(0, -1).map((li) => ({
+					name: li.textContent!.trim(),
+					color: getComputedStyle(li.querySelector('span')!).backgroundColor
+				}))
+			);
+		};
+		const places = await colorsBy('Ort');
+		check(
+			'Kalender: Farben nach Ort, je Ort eine eigene',
+			['Jugendherberge Lindenhof', 'Tagungszentrum am See'].every((n) =>
+				places.some((l) => l.name === n)
+			) && new Set(places.map((l) => l.color)).size === places.length,
+			places
+		);
+		const teams = await colorsBy('Gruppe');
+		check(
+			'Kalender: Farben nach Gruppe',
+			teams.some((l) => l.name === 'Presse') &&
+				new Set(teams.map((l) => l.color)).size === teams.length,
+			teams
+		);
+		await colorsBy('Art');
+
+		// Neuer Punkt während des Plenums: Eingeteilte sind markiert, „Nur freie“ blendet sie aus
+		await page.getByRole('button', { name: 'Programmpunkt', exact: true }).click();
+		const draft = page.locator('.side-panel');
+		await draft.getByLabel('Von').fill('10:00');
+		await draft.getByLabel('Bis').fill('11:00');
+		const alma10 = draft.locator('li', { hasText: alma.name });
+		await alma10.getByText('Plenum').waitFor();
+		const everyone = await draft.locator('li input[type=checkbox]').count();
+		await draft.getByLabel('Nur freie').check();
+		await alma10.waitFor({ state: 'detached' });
+		check(
+			'Einteilen: Belegte markiert, „Nur freie“ blendet sie aus',
+			(await draft.locator('li input[type=checkbox]').count()) < everyone
+		);
+		await draft.getByRole('button', { name: 'Schließen' }).first().click();
+		const leave = page.locator('dialog.modal[open]');
+		await leave.waitFor();
+		await leave.locator('.modal-action button').last().click();
+		await draft.waitFor({ state: 'detached' });
+
 		await page.getByRole('button', { name: 'Nebeneinander' }).click();
 		const cols = page.locator('main section');
 		for (const [n, who] of [
@@ -905,6 +1070,30 @@ try {
 			e: demo
 		}
 	);
+	// „Meldungen testen“: im Testmodus alles in den Test-Channel, auch mit eingetragenem Orga-Channel
+	const orga = (channel: string) =>
+		gql(
+			admin,
+			`mutation($e: Int!, $c: String!) { setShuttleAlertChannel(eventId: $e, channel: $c) }`,
+			{ e: demo, c: channel }
+		);
+	check('Orga-Channel: ohne den Bot abgewiesen', !!(await orga('CPRESSE')).errors);
+	check('Orga-Channel: mit dem Bot gespeichert', !(await orga('CVORSTAND')).errors);
+	await page.goto(`${BASE}/lage?event=${demo}&tag=${printDays[0].id}`);
+	await page.getByRole('button', { name: 'Einstellungen' }).click();
+	await fetch(`${SLACK}/_reset`);
+	await page.getByRole('button', { name: 'Meldungen testen' }).click();
+	await page.getByText(/^\d+ gesendet$/).waitFor();
+	const alerts = await sent();
+	check(
+		'Meldungen testen: eine Nachricht von Ping, nur in den Test-Channel',
+		alerts.length === 1 &&
+			alerts[0].channel === TEST_CHANNEL &&
+			alerts[0].username === 'Ping (TMK-Bot)' &&
+			alerts[0].text.startsWith('Test: '),
+		alerts
+	);
+	await orga('');
 	await fetch(`${SLACK}/_reset`);
 	await must(admin, `mutation($i: Int!) { sendShuttleTest(itemId: $i, kind: "trip") }`, {
 		i: trips[0].id

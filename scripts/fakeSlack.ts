@@ -93,6 +93,11 @@ export function startFakeSlack(port = 9402) {
 						})),
 						response_metadata: { next_cursor: '' }
 					});
+				// Der Bot ist überall drin außer in #presse
+				case 'conversations.info':
+					return channels[body.channel]
+						? ok({ channel: { id: body.channel, is_member: body.channel !== 'CPRESSE' } })
+						: Response.json({ ok: false, error: 'channel_not_found' });
 				case 'conversations.members':
 					return channels[body.channel]
 						? ok({
