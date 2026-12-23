@@ -1,7 +1,7 @@
 <!--
 	Ein Tag als Kalender: Parallele Punkte stehen nebeneinander. Klick auf freie Zeit legt einen Punkt an
 	(onCreate). Mit der Maus lassen sich Punkte verschieben und am Rand verlängern (onMove), nicht mit dem
-	Finger: dort soll Scrollen nichts verschieben. Nach 2 Sekunden Hover (oder mit Tastaturfokus) steht alles
+	Finger: dort soll Scrollen nichts verschieben. Nach kurzem Hover (oder mit Tastaturfokus) steht alles
 	zum Punkt in einer Karte. Strg + Mausrad ändert die Stundenhöhe.
 -->
 <script lang="ts" module>
@@ -153,7 +153,7 @@
 
 	// ---- Karte mit allen Angaben ------------------------------------------------
 	const cardId = $props.id();
-	const HOVER_MS = 2000;
+	const HOVER_MS = 400;
 	const motion = (ms: number) => (prefersReducedMotion.current ? 0 : ms);
 	let card = $state.raw<{ item: ScheduleItem; style: string; from: number } | null>(null);
 	let cardTimer: ReturnType<typeof setTimeout> | undefined;
@@ -550,7 +550,7 @@
 	<div
 		id={cardId}
 		role="tooltip"
-		in:fly|global={{ x: card.from, duration: motion(200), easing: cubicOut }}
+		in:fly|global={{ x: card.from, duration: motion(150), easing: cubicOut }}
 		out:fade|global={{ duration: motion(120) }}
 		class="bg-base-100 border-base-300 pointer-events-none fixed z-40 flex w-72 flex-col gap-1.5 overflow-hidden border p-3 text-sm shadow-lg"
 		style={card.style}

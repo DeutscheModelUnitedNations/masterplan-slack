@@ -45,7 +45,7 @@ selbst wird nichts gesendet.
   Loslassen gibt es zehn Sekunden lang **„Rückgängig“**. Es ändert sich immer nur die Zeit.
 - **Gesperrt** sind Fahrten, die schon losgefahren sind. Bei aufgeteilten Fahrten fragt die App, ob die
   anderen Teilfahrten mitverschoben werden. Auf Touch-Geräten änderst du die Zeit in der Leiste.
-- **Mehr Angaben:** Nach zwei Sekunden mit der Maus auf einem Punkt (oder mit der Tabulatortaste) stehen
+- **Mehr Angaben:** Bleibt die Maus kurz auf einem Punkt (oder mit der Tabulatortaste), stehen
   Zeit, Ort, Personen, Verantwortliche und Warnungen in einer Karte.
 - **Farbe nach** Art, Ort oder Gruppe. Je mehr Personen, desto kräftiger (1–3, 4–10, ab 11). Sind mehrere
   Gruppen dabei, hat jede einen schmalen Streifen. Die sieben Farben gehen an die
