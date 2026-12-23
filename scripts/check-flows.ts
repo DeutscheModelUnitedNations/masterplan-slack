@@ -161,6 +161,37 @@ try {
 		);
 	}
 
+	// ---- Getränkeliste: ein Strich von jemand anderem erscheint ohne Neuladen ----
+	{
+		const eva = await signIn(DEMO_PEOPLE[0].email);
+		await eva.goto(`${BASE}/meine-getraenke?event=${demo}`);
+		const row = eva.locator('main li', { hasText: 'Cola' }).first();
+		await row.getByText('2 Striche').waitFor();
+		await eva.getByTitle('Änderungen erscheinen von selbst').waitFor();
+		const bruno = await login(DEMO_PEOPLE[1].email);
+		const { myDrinks } = await must(bruno, `query($e: Int!) { myDrinks(eventId: $e) }`, {
+			e: demo
+		});
+		const { addDrinkStroke: id } = await must(
+			bruno,
+			`mutation($d: Int!, $p: Int) { addDrinkStroke(drinkId: $d, personId: $p) }`,
+			{
+				d: myDrinks.drinks.find((d: { name: string }) => d.name === 'Cola').id,
+				p: myDrinks.people.find((p: { name: string }) => p.name === DEMO_PEOPLE[0].name).id
+			}
+		);
+		const seen = await row
+			.getByText('3 Striche')
+			.waitFor({ timeout: 6000 })
+			.then(
+				() => true,
+				() => false
+			);
+		check('Getränke: Strich von anderen erscheint von selbst', seen);
+		await must(bruno, `mutation($i: Int!) { removeDrinkStroke(id: $i) }`, { i: id });
+		await row.getByText('2 Striche').waitFor();
+	}
+
 	// ---- Als andere Person anmelden und wieder beenden (Alma war oben schon angemeldet) ----
 	{
 		const boss = await signIn(ADMIN);
@@ -610,13 +641,17 @@ try {
 		// Ohne Endzeit: oben ziehen setzt Beginn und Ende
 		for (const from of ['top', 'line'] as const) {
 			await pull(from, -48);
-			await page.getByText('„Pressearbeit“ ist jetzt 13:00–14:00').waitFor();
+			// Auf den Stand warten, nicht auf die Meldung: die vom Durchgang davor steht noch da
+			for (let i = 0; i < 25 && (await times('Pressearbeit')) === before; i++)
+				await page.waitForTimeout(200);
 			check(
 				`Kalender: nach oben verlängert (${from})`,
 				(await times('Pressearbeit')) === '13:00–14:00',
 				await times('Pressearbeit')
 			);
 			await page.getByRole('button', { name: 'Rückgängig' }).first().click();
+			for (let i = 0; i < 25 && (await times('Pressearbeit')) !== before; i++)
+				await page.waitForTimeout(200);
 			await page.locator('.calendar-item', { hasText: /13:30\s+Presse/ }).waitFor();
 		}
 		await page.mouse.move(5, 5);

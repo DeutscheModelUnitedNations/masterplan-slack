@@ -3,6 +3,7 @@
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { act } from '#lib/api/call.ts';
+	import { liveReload } from '#lib/api/live.ts';
 	import { ask, change } from '#lib/api/raw.ts';
 	import {
 		billOf,
@@ -25,7 +26,7 @@
 	const load = async () => {
 		const id = eventId;
 		if (!id) return;
-		const next = await ask<DrinkList>('drinkList', { eventId: id }).catch(() => null);
+		const next = await ask<DrinkList>('drinkList', { eventId: id }).catch(() => list);
 		if (id === eventId) list = next;
 	};
 	$effect(() => {
@@ -36,6 +37,9 @@
 			load();
 		});
 	});
+
+	let live = $state(false);
+	$effect(() => untrack(() => liveReload(load, (on) => (live = on))));
 
 	const drinks = $derived(list?.drinks ?? []);
 	const people = $derived(list?.people ?? []);
@@ -135,6 +139,7 @@
 	title="Getränkeliste"
 	text="Alle machen ihre Striche selbst unter „Meine Getränke“. Hier pflegst du Sorten und Preise und rechnest ab."
 	help="getraenke"
+	{live}
 >
 	{#if eventId && drinks.length}
 		<a

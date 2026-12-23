@@ -12,7 +12,7 @@ daneben nimmt deinen letzten Strich zurück.
 
 - **Für jemand anderes:** Bei **„Strich für“** die Person wählen. Die Zeile färbt sich,
   solange jemand anderes gewählt ist; nach dem Strich steht sie wieder auf „mich“.
-- Hat jemand für dich einen Strich gemacht, siehst du, **wer und wann**, und kannst ihn zurücknehmen.
+- Hat jemand für dich einen Strich gemacht, erscheint er **von selbst**, und du siehst, **wer und wann**, und kannst ihn zurücknehmen.
 - Zurücknehmen geht, bis die Liste geschlossen ist.
 - Für die Auswahl sehen alle Eingetragenen die Namen des Jahrgangs, aber keine E-Mails.
 

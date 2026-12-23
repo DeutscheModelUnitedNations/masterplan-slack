@@ -3,6 +3,7 @@
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { act } from '#lib/api/call.ts';
+	import { liveReload } from '#lib/api/live.ts';
 	import { ask, change } from '#lib/api/raw.ts';
 	import { billOf, euro, priceLabel, type Drink, type MyDrinks } from '#lib/drinks.ts';
 	import { eventLabel, type Event } from '#lib/types.ts';
@@ -26,12 +27,15 @@
 	let loaded = $state(false);
 	let forId = $state<number | null>(null);
 	let busy = $state(false);
+	let live = $state(false);
 	const urlEvent = $derived(paramId('event'));
 	const shownEvent = $derived(events.find((e) => e.id === eventId));
 
 	// Eine überholte Antwort (Wechsel der Veranstaltung) wird verworfen.
 	let request = 0;
+	let starting = false;
 	async function load() {
+		if (!eventId || starting) return;
 		const mine = ++request;
 		const next = await ask<MyDrinks | null>('myDrinks', { eventId }).catch(() => data);
 		if (mine === request) data = next;
@@ -39,6 +43,7 @@
 	// Welche Veranstaltung die eigene ist, entscheidet der Server wie bei „Mein Plan“.
 	async function start(wanted: number | null) {
 		const mine = ++request;
+		starting = true;
 		type Plan = { match: { name: string; eventId: number } | null; events: Event[] };
 		const plan = await ask<Plan>('mySchedule', { eventId: wanted });
 		if (mine !== request) return;
@@ -47,13 +52,16 @@
 		name = plan.match?.name ?? null;
 		forId = null;
 		data = null;
-		if (eventId) await load();
+		starting = false;
+		await load();
 		loaded = true;
 	}
 	$effect(() => {
 		const wanted = urlEvent;
 		untrack(() => start(wanted));
 	});
+	// Striche von anderen erscheinen von selbst; gestreut, weil viele die Seite offen haben.
+	$effect(() => untrack(() => liveReload(load, (on) => (live = on), 1000)));
 
 	const open = $derived(!data?.closedAt);
 	const counts = $derived(
@@ -109,6 +117,7 @@
 <PageHead
 	help="meine-getraenke"
 	title="Meine Getränke"
+	{live}
 	text={name ? `Für ${name}${shownEvent ? `, ${eventLabel(shownEvent)}` : ''}` : undefined}
 />
 {#if !loaded}
