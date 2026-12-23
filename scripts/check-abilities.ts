@@ -1097,6 +1097,16 @@ try {
 		).buildMessages.find((m: { personName: string }) => m.personName === 'Check Person A')
 			?.messageBody as string;
 	};
+	// Später angelegt, aber früher am Tag: steht trotzdem zuerst
+	const early = await addItem(day.id, 'title: "Check-Früh", time: "00:10"', [pDmun.id]);
+	const ordered = (await body('all')) ?? '';
+	check(
+		'Slack: Plan nach Uhrzeit, auch bei später angelegten Punkten',
+		ordered.startsWith('Erster Termin 00:10') &&
+			ordered.indexOf('Check-Früh') < ordered.indexOf('Check-Shuttle'),
+		ordered
+	);
+	await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: early });
 	check(
 		'Slack: Fahrer*in sieht Mitfahrende (Auswahl „roles“)',
 		(await body('roles'))?.includes('Mitfahrende: Check Person C'),

@@ -68,7 +68,7 @@ schemaBuilder.queryFields((t) => ({
 				query({
 					...(await ctx.abilities.scheduleItems.filter('read')).merge({ where: { dayId } }).query
 						.many,
-					orderBy: { sortOrder: 'asc', id: 'asc' }
+					orderBy: { time: 'asc', sortOrder: 'asc', id: 'asc' }
 				})
 			)
 	}),

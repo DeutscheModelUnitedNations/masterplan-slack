@@ -159,7 +159,8 @@ export async function listItems(dayIds: number[], q: Executor = db): Promise<Sch
 		.leftJoin(locations, eq(locations.id, scheduleItems.locationId))
 		.leftJoin(vehicles, eq(vehicles.id, scheduleItems.vehicleId))
 		.where(inArray(scheduleItems.dayId, dayIds))
-		.orderBy(asc(scheduleItems.sortOrder), asc(scheduleItems.id));
+		// Nach Uhrzeit, ohne Uhrzeit zuletzt; nur nach sortOrder stünde Nachgetragenes immer am Ende
+		.orderBy(asc(scheduleItems.time), asc(scheduleItems.sortOrder), asc(scheduleItems.id));
 	if (rows.length === 0) return [];
 	// Für Pfad und geerbte Koordinaten. ponytail: ganze Ortstabelle, nur die Vorfahren laden, falls sie groß wird.
 	const index = indexLocations(await q.select().from(locations));

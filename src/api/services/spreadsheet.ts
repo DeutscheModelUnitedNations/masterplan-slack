@@ -543,7 +543,10 @@ export async function exportEvent(eventId: number): Promise<ArrayBuffer> {
 		listGroups(eventId),
 		listDays(eventId)
 	]);
-	const items = await listItems(days.map((d) => d.id));
+	// Zeilen in der Reihenfolge der importierten Tabelle, nicht nach Uhrzeit
+	const items = (await listItems(days.map((d) => d.id))).sort(
+		(a, b) => a.sortOrder - b.sortOrder || a.id - b.id
+	);
 	const peopleById = new Map(persons.map((p) => [p.id, p.name]));
 	const workbook = new ExcelJS.Workbook();
 	const used = new Set<string>(['personen', 'orte', 'gruppen']);
