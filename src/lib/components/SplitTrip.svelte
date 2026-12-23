@@ -174,6 +174,9 @@
 						{#each [...part.driverIds, ...part.personIds.filter((p) => !part.driverIds.includes(p))] as p (p)}
 							{@const drives = part.driverIds.includes(p)}
 							<li class="border-base-300/70 flex items-center gap-2 border-t py-1 text-sm">
+								<span class="min-w-0 flex-1 truncate {drives ? 'font-semibold' : ''}">
+									{name(p)}
+								</span>
 								<button
 									type="button"
 									class="btn btn-xs btn-square {drives
@@ -195,9 +198,6 @@
 										aria-hidden="true"
 									></i>
 								</button>
-								<span class="min-w-0 flex-1 truncate {drives ? 'font-semibold' : ''}">
-									{name(p)}
-								</span>
 								<Menu label="Fahrzeug für {name(p)} ändern" class="btn btn-ghost btn-xs btn-square">
 									{#snippet trigger()}<i class="ph-bold ph-arrows-left-right" aria-hidden="true"
 										></i>{/snippet}
