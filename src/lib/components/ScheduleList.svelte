@@ -5,6 +5,7 @@
 <script lang="ts">
 	import VehicleIcon from './VehicleIcon.svelte';
 	import type { Snippet } from 'svelte';
+	import { KINDS, kindOf } from '#lib/dayGrid.ts';
 	import { availability } from '#lib/presence.ts';
 	import { isShuttle } from '#lib/shuttles.ts';
 	import { vehicleLabel, type Group, type Person, type ScheduleItem } from '#lib/types.ts';
@@ -156,16 +157,14 @@
 						? 'text-base-content/60'
 						: ''}"
 				>
-					<!-- Die Pille: geöffnet = Akzentfarbe, sonst Art des Punkts -->
+					<!-- Die Pille: Farbe der Art, wie im Kalender; geöffnet breiter -->
 					<span
 						aria-hidden="true"
-						class="absolute inset-y-0.5 left-0 w-1.5 rounded-full {open
-							? 'bg-accent'
-							: item.info
-								? 'border-base-content/35 border border-dashed'
-								: isShuttle(item)
-									? 'bg-base-content/50'
-									: 'bg-base-300'}"
+						class="absolute inset-y-0.5 left-0 rounded-full {open ? 'w-2.5' : 'w-1.5'} {phase ===
+						'past'
+							? 'opacity-50'
+							: ''}"
+						style:background={KINDS[kindOf(item)].color}
 					></span>
 					<span class="leading-6 break-words">
 						{#if isShuttle(item)}<i

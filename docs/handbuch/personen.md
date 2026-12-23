@@ -24,7 +24,7 @@ Gespeichert wird in Kleinbuchstaben.
 
 ## Aus Slack importieren {#slack-import}
 
-**„Aus Slack“** holt alle Mitglieder eines Channels als Personen in den Jahrgang. Dafür brauchst du
+**„Mehr“ → „Aus Slack“** holt alle Mitglieder eines Channels als Personen in den Jahrgang. Dafür brauchst du
 „Personen bearbeiten“ und „Slack: an Test-Channel senden“; der Workspace folgt dem Projekt der
 Veranstaltung. Private Channels erscheinen nur, wenn der Bot darin ist.
 
@@ -62,7 +62,7 @@ In der Leiste stehen außerdem:
 
 Jede Person kann beliebig viele Zeiträume haben, in denen sie da ist (von Datum/Uhrzeit bis
 Datum/Uhrzeit, ohne Uhrzeit zählt der ganze Tag). **Ohne Eintrag gilt sie als immer da.** Pflegen kann
-das, wer Personen bearbeiten darf, in der Leiste oder unter **„Anwesenheit festlegen“** für mehrere auf
+das, wer Personen bearbeiten darf, in der Leiste oder unter **„Mehr“ → „Anwesenheit festlegen“** für mehrere auf
 einmal, und jede Person selbst in „Mein Plan“.
 
 Die Anwesenheit gilt **je Veranstaltung**: VBT und Konferenz lassen sich unterschiedlich eintragen.

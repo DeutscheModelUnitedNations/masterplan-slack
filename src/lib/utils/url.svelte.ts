@@ -23,6 +23,14 @@ export function param(name: string): string | null {
 }
 export const paramId = (name: string): number | null => Number(param(name)) || null;
 
+// Für Links zwischen Ansichten: Veranstaltung und Tag bleiben.
+export function carried(): string {
+	const keep = new URLSearchParams(
+		[...page.url.searchParams].filter(([k]) => k === 'event' || k === 'tag')
+	).toString();
+	return keep && `?${keep}`;
+}
+
 // Parameter setzen (null = entfernen). `replace` für Vorgaben, zu denen „Zurück“ nicht führen soll.
 export function navigate(patch: Patch, replace = false): Promise<void> {
 	if (leaving) return tail;

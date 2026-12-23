@@ -5,12 +5,15 @@
 		options,
 		label,
 		disabled = false,
+		compact = false,
 		onchange
 	}: {
 		value: T;
-		options: { id: T; label: string; icon?: string; disabled?: boolean }[];
+		options: { id: T; label: string; icon?: string; color?: string; disabled?: boolean }[];
 		label: string;
 		disabled?: boolean;
+		/** auf dem Handy nur die Symbole */
+		compact?: boolean;
 		onchange?: (value: T) => void;
 	} = $props();
 </script>
@@ -37,9 +40,15 @@
 			}}
 		>
 			{#if o.icon}<i
-					class="{value === o.id ? 'ph-fill' : 'ph-duotone'} {o.icon} mr-1.5"
+					class="{value === o.id ? 'ph-fill' : 'ph-duotone'} {o.icon} {compact
+						? 'sm:mr-1.5'
+						: 'mr-1.5'}"
 					aria-hidden="true"
-				></i>{/if}{o.label}
+				></i>{/if}{#if o.color}<span
+					class="mr-1.5 inline-block size-2.5 rounded-full"
+					style:background={o.color}
+					aria-hidden="true"
+				></span>{/if}<span class={compact ? 'max-sm:sr-only' : ''}>{o.label}</span>
 		</button>
 	{/each}
 </div>

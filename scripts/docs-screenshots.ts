@@ -24,6 +24,8 @@ type Shot = {
 	/** nur dieses Element statt der ganzen Seite */
 	clip?: string;
 	height?: number;
+	/** Handy statt Bildschirm: 390 */
+	width?: number;
 };
 
 const main = (page: Page) => page.locator('main');
@@ -42,12 +44,13 @@ const tab = (name: string) => (page: Page) =>
 // Jede Seite des Handbuchs zeigt mindestens eins; check-handbuch prüft, dass es alle Bilder gibt.
 const SHOTS: Shot[] = [
 	{ id: 'mein-plan', view: 'plan', as: 'person', height: 1100 },
+	{ id: 'handy', view: 'plan', as: 'person', width: 390, height: 800 },
 	{ id: 'ablaufplan', view: 'ablauf', height: 1000 },
 	{
 		id: 'rundgang',
 		view: 'ablauf',
 		steps: async (page) => {
-			await page.locator('header summary', { hasText: "So funktioniert's" }).click();
+			await page.locator('header').getByRole('button', { name: "So funktioniert's" }).click();
 			await page.getByRole('button', { name: 'Rundgang starten' }).click();
 			await page.locator('.driver-popover').waitFor();
 			await page.waitForTimeout(500);
@@ -158,7 +161,7 @@ const SHOTS: Shot[] = [
 		steps: async (page) => {
 			await tab('Wege')(page);
 			await tab('Bänder')(page);
-			await main(page).locator('button[aria-expanded]').first().click();
+			await main(page).locator('button[aria-expanded]:not(header *)').first().click();
 		}
 	},
 	{ id: 'personen', view: 'personen' },
@@ -169,6 +172,7 @@ const SHOTS: Shot[] = [
 		id: 'slack-import',
 		view: 'personen',
 		steps: async (page) => {
+			await page.locator('summary[aria-label="Mehr"]').click();
 			await click('Aus Slack')(page);
 			await page.getByRole('button', { name: /orga-team/ }).click();
 			await page.getByRole('heading', { name: /^Neu/ }).waitFor();
@@ -277,7 +281,7 @@ try {
 				const context = await browser.newContext({
 					locale: 'de-DE',
 					timezoneId: 'Europe/Berlin',
-					viewport: { width: 1440, height: shot.height ?? 900 },
+					viewport: { width: shot.width ?? 1440, height: shot.height ?? 900 },
 					colorScheme: theme,
 					reducedMotion: 'reduce'
 				});

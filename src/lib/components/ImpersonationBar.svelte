@@ -4,6 +4,12 @@
 
 	let { email }: { email: string | null } = $props();
 	let busy = $state(false);
+	let height = $state(0);
+	// Platz für die klebenden Tage darunter (.day-strip in app.css)
+	$effect(() => {
+		document.documentElement.style.setProperty('--bar-height', `${height}px`);
+		return () => document.documentElement.style.removeProperty('--bar-height');
+	});
 
 	async function stop() {
 		busy = true;
@@ -18,6 +24,7 @@
 </script>
 
 <div
+	bind:offsetHeight={height}
 	role="status"
 	class="bg-warning text-warning-content sticky top-0 z-40 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-2 text-sm sm:px-8"
 >

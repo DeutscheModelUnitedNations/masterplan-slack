@@ -11,7 +11,7 @@
 	import { leavePanel } from '#lib/utils/panel.ts';
 	import { navigate, param, useOpen } from '#lib/utils/url.svelte.ts';
 	import History from './History.svelte';
-	import TrashMenu from './TrashMenu.svelte';
+	import MoreMenu from './MoreMenu.svelte';
 	import ChoreOverview from './ChoreOverview.svelte';
 	import type { Chore } from '#lib/chores.ts';
 	import PageHead from './PageHead.svelte';
@@ -347,22 +347,24 @@
 	title="Personen"
 	text="Das Team dieses Jahrgangs. Nur mit hinterlegter E-Mail sieht jemand nach dem Login den eigenen Plan."
 >
-	{#if eventId}<a
-			class="btn btn-outline btn-sm"
-			href="/druck?event={eventId}&art=person"
-			target="_blank"
-			rel="noopener"
-		>
-			<i class="ph-duotone ph-printer" aria-hidden="true"></i> Pläne drucken
-		</a>{/if}
-	{#if canEdit && eventId}<TrashMenu kind="person" {eventId} onRestored={reload} />{/if}
+	{#if eventId}<MoreMenu kind={canEdit ? 'person' : undefined} {eventId} onRestored={reload}>
+			{#if canEdit && canSlack}<li>
+					<button onclick={openSlackImport}>
+						<i class="ph-fill ph-slack-logo" aria-hidden="true"></i> Aus Slack
+					</button>
+				</li>{/if}
+			{#if canEdit}<li>
+					<button onclick={openBulk} disabled={!people.length}>
+						<i class="ph-duotone ph-clock" aria-hidden="true"></i> Anwesenheit festlegen
+					</button>
+				</li>{/if}
+			<li>
+				<a href="/druck?event={eventId}&art=person" target="_blank" rel="noopener">
+					<i class="ph-duotone ph-printer" aria-hidden="true"></i> Pläne drucken
+				</a>
+			</li>
+		</MoreMenu>{/if}
 	{#if canEdit}
-		<button class="btn btn-outline btn-sm" onclick={openBulk} disabled={!people.length}>
-			Anwesenheit festlegen
-		</button>
-		{#if canSlack && eventId}<button class="btn btn-outline btn-sm" onclick={openSlackImport}>
-				<i class="ph-fill ph-slack-logo" aria-hidden="true"></i> Aus Slack
-			</button>{/if}
 		<button class="btn btn-primary btn-sm" onclick={() => open(null)} disabled={!eventId}>
 			<i class="ph-bold ph-plus" aria-hidden="true"></i> Person
 		</button>
@@ -375,7 +377,7 @@
 	<p class="bg-base-200 p-6">
 		Noch keine Personen. {canEdit
 			? canSlack
-				? 'Hol sie mit „Aus Slack“ aus einem Channel, lege sie einzeln an oder importiere einen Masterplan unter „Veranstaltungen & Daten“.'
+				? 'Hol sie unter „Mehr“ mit „Aus Slack“ aus einem Channel, lege sie einzeln an oder importiere einen Masterplan unter „Veranstaltungen & Daten“.'
 				: 'Lege sie einzeln an oder importiere einen Masterplan unter „Veranstaltungen & Daten“.'
 			: ''}
 	</p>

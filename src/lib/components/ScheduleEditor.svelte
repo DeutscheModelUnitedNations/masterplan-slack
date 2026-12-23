@@ -23,7 +23,7 @@
 	import ItemDetails from './ItemDetails.svelte';
 	import Menu from './Menu.svelte';
 	import PersonFilter from './PersonFilter.svelte';
-	import TrashMenu from './TrashMenu.svelte';
+	import MoreMenu from './MoreMenu.svelte';
 	import PageHead from './PageHead.svelte';
 	import CalendarView from './CalendarView.svelte';
 	import ScheduleList from './ScheduleList.svelte';
@@ -439,6 +439,7 @@
 	{#if selectedDay}
 		<Segmented
 			label="Ansicht"
+			compact
 			value={layout}
 			options={[
 				{ id: 'list', label: 'Liste', icon: 'ph-list-bullets' },
@@ -449,7 +450,7 @@
 				navigate({ ansicht: v === 'calendar' ? 'kalender' : 'liste' });
 			}}
 		/>
-		{#if canEdit && eventId}<TrashMenu kind="item" {eventId} onRestored={loadItems} />{/if}
+		{#if canEdit && eventId}<MoreMenu kind="item" {eventId} onRestored={loadItems} />{/if}
 		{#if canEdit}
 			<button class="btn btn-primary btn-sm" onclick={() => openItem(null)}>
 				<i class="ph-bold ph-plus" aria-hidden="true"></i> Programmpunkt
@@ -462,7 +463,7 @@
 	<p class="text-base-content/70 text-sm">Wähle zuerst links eine Veranstaltung.</p>
 {:else}
 	<div class="flex flex-col gap-4">
-		<div class="flex items-stretch gap-2">
+		<div class="day-strip bg-base-100 flex items-stretch gap-2">
 			<div class="min-w-0 flex-1">
 				<DayTabs {days} bind:selectedId={() => selectedDayId, selectDay} />
 			</div>

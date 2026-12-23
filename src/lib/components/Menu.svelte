@@ -66,7 +66,12 @@
 		bind:this={list}
 		class="menu dropdown-content bg-base-100 border-base-300 z-30 w-64 border p-1 shadow-lg"
 		style="position: fixed; inset: auto"
-		onclick={(e) => (e.target as HTMLElement).closest('button,a') && (open = false)}
+		onclick={(e) => {
+			if (!(e.target as HTMLElement).closest('button,a')) return;
+			open = false;
+			// Was danach aufgeht (Panel, Rückfrage), gibt den Fokus hierher zurück
+			root.querySelector('summary')?.focus();
+		}}
 	>
 		{@render children()}
 	</ul>

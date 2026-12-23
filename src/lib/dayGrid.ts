@@ -119,6 +119,17 @@ function busiest(ids: number[]): (id: number) => string {
 }
 const GREY = color(-1);
 
+// Eine Farbe je Art, überall dieselbe: Kalender, Listen, Suche und Auswahl der Art
+export type ItemKind = 'termin' | 'chore' | 'info' | 'shuttle';
+export const KINDS: Record<ItemKind, Hue & { icon: string }> = {
+	termin: { color: color(0), name: 'Termin', icon: 'ph-calendar-dot' },
+	chore: { color: color(3), name: 'Aufgabe', icon: 'ph-broom' },
+	info: { color: GREY, name: 'Hinweis', icon: 'ph-info' },
+	shuttle: { color: color(2), name: 'Shuttle', icon: 'ph-van' }
+};
+export const kindOf = (i: Pick<ScheduleItem, 'fromLocationId' | 'info' | 'chore'>): ItemKind =>
+	isShuttle(i) ? 'shuttle' : i.info ? 'info' : i.chore ? 'chore' : 'termin';
+
 // Die Farben eines Punkts: Art und Ort genau eine, Gruppe je beteiligter Gruppe eine (oder keine).
 // day: alle Punkte des Tages, auch weggefilterte - so ändert ein Filter keine Farbe.
 export function colorizer(
@@ -127,14 +138,7 @@ export function colorizer(
 	index: LocationIndex,
 	day: ScheduleItem[]
 ): (i: ScheduleItem) => Hue[] {
-	if (by === 'art')
-		return (i) => [
-			isShuttle(i)
-				? { color: color(2), name: 'Shuttle' }
-				: i.info
-					? { color: GREY, name: 'Hinweis' }
-					: { color: color(0), name: 'Termin' }
-		];
+	if (by === 'art') return (i) => [KINDS[kindOf(i)]];
 	if (by === 'ort') {
 		// Räume zählen zu ihrem Gebäude
 		const rootOf = (i: ScheduleItem) =>

@@ -123,7 +123,7 @@
 <PageHead
 	help={other ? undefined : 'plan'}
 	title={other ? `Plan${match ? ` von ${match.name}` : ''}` : 'Mein Plan'}
-	text={!match
+	note={!match
 		? undefined
 		: other
 			? `So sieht die Person „Mein Plan“${shownEvent ? ` in ${eventLabel(shownEvent)}` : ''}. Hier kannst du nur lesen.`
@@ -133,6 +133,7 @@
 	{#if days.length}
 		<Segmented
 			label="Ansicht"
+			compact
 			value={layout}
 			onchange={(v) => navigate({ ansicht: v === 'calendar' ? 'kalender' : null })}
 			options={[
@@ -155,15 +156,6 @@
 		</p>
 	</div>
 {:else}
-	{#if !other}<div class="flex flex-col gap-1" data-tour="anwesenheit">
-			<MyPresence
-				personId={match.personId}
-				eventId={match.eventId}
-				presences={match.presences}
-				onChange={load}
-			/>
-			<MyCalendar eventId={match.eventId} status={calendar} onChange={load} />
-		</div>{/if}
 	{#if days.length === 0}
 		<p class="bg-base-200 p-6">
 			{other ? 'Für diese Person' : 'Für dich'} ist noch nichts eingetragen.
@@ -194,6 +186,16 @@
 			{/key}
 		{/if}
 	{/if}
+	{#if !other}<section class="flex flex-col gap-2 pt-4" data-tour="anwesenheit">
+			<h2 class="section-title mb-1">Anwesenheit und Kalender</h2>
+			<MyPresence
+				personId={match.personId}
+				eventId={match.eventId}
+				presences={match.presences}
+				onChange={load}
+			/>
+			<MyCalendar eventId={match.eventId} status={calendar} onChange={load} />
+		</section>{/if}
 {/if}
 {#if open}
 	{#key open.id}<ItemDetails

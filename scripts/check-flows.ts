@@ -502,8 +502,9 @@ try {
 
 	// ---- Papierkorb und Verlauf ----
 	await page.goto(`${BASE}/ablauf?event=${demo}`);
-	await page.locator('summary[aria-label="Papierkorb"]').click();
-	const bin = page.locator('details.dropdown[open]');
+	await page.locator('summary[aria-label="Mehr"]').click();
+	await page.getByRole('button', { name: 'Papierkorb' }).click();
+	const bin = page.locator('.side-panel');
 	await bin.getByText('Zusatztermin').waitFor();
 	await bin.getByRole('button', { name: 'Wiederherstellen' }).first().click();
 	await page.getByText('„Zusatztermin (Anreise)“ wiederhergestellt.').waitFor();
@@ -877,6 +878,78 @@ try {
 		await page.reload();
 		await cols.nth(1).getByRole('button', { name: 'Kai Kiefer entfernen' }).waitFor();
 		check('Kalender: zwei Spalten stehen in der URL', true);
+	}
+
+	// ---- Eine Farbe je Art, schlanker Kopf, Leiste auf dem Handy ----
+	{
+		const day = printDays[0].id;
+		await page.goto(`${BASE}/ablauf?event=${demo}&tag=${day}&ansicht=liste`);
+		const pill = (title: string) =>
+			page
+				.locator('main li button', { hasText: title })
+				.first()
+				.locator('span.rounded-full')
+				.first()
+				.evaluate((e) => getComputedStyle(e).backgroundColor);
+		await page.getByText('Spülen').first().waitFor();
+		const [event, chore, trip] = [
+			await pill('Plenum'),
+			await pill('Spülen'),
+			await pill('Shuttle zum Tagungszentrum')
+		];
+		await page.goto(`${BASE}/ablauf?event=${demo}&tag=${day}&ansicht=kalender`);
+		const legend = page.locator('main ul', { hasText: 'Kräftiger heißt' }).locator('li');
+		await legend.first().waitFor();
+		const shown = Object.fromEntries(
+			await legend.evaluateAll((all) =>
+				all
+					.slice(0, -1)
+					.map((li) => [
+						li.textContent!.trim(),
+						getComputedStyle(li.querySelector('span')!).backgroundColor
+					])
+			)
+		);
+		check(
+			'Farben: Liste und Kalender gleich, je Art eine eigene',
+			shown.Termin === event &&
+				shown.Aufgabe === chore &&
+				shown.Shuttle === trip &&
+				new Set([event, chore, trip]).size === 3,
+			{ event, chore, trip, shown }
+		);
+
+		await page.goto(`${BASE}/personen?event=${demo}`);
+		await page.locator('main h1').waitFor();
+		const text = 'Das Team dieses Jahrgangs.';
+		const hiddenFirst = !(await page.getByText(text).isVisible());
+		await page.getByRole('button', { name: "So funktioniert's" }).click();
+		check(
+			'Kopf: Beschreibung und Hilfe erst hinter dem „?“',
+			hiddenFirst && (await page.getByText(text).isVisible())
+		);
+
+		const eva = await signIn(DEMO_PEOPLE[0].email);
+		await eva.setViewportSize({ width: 390, height: 600 });
+		await eva.goto(`${BASE}/plan`);
+		const strip = eva.getByRole('group', { name: 'Tag' });
+		await strip.waitFor();
+		const y = async (l: ReturnType<typeof eva.locator>) => (await l.boundingBox())!.y;
+		check(
+			'Mein Plan: Tage vor Anwesenheit und Kalender-Abo',
+			(await y(strip)) < (await y(eva.getByRole('heading', { name: 'Anwesenheit und Kalender' })))
+		);
+		await eva.evaluate(() => scrollTo(0, 300));
+		await eva.waitForTimeout(200);
+		check('Tage bleiben beim Scrollen oben', Math.abs(await y(strip)) < 1, await y(strip));
+		const bar = eva.getByRole('navigation', { name: 'Schnellzugriff' });
+		check('Handy: ohne Rolle zwei Ansichten unten', (await bar.getByRole('link').count()) === 2);
+		await bar.getByRole('link', { name: 'Getränke' }).click();
+		await eva.waitForURL(/meine-getraenke/);
+		await eva.getByRole('heading', { name: 'Meine Getränke' }).waitFor();
+		const box = (await bar.boundingBox())!;
+		check('Handy: Leiste steht unten am Rand', Math.abs(box.y + box.height - 600) < 1, box);
+		await eva.context().close();
 	}
 
 	// ---- Suche über alles, Duplizieren, Warnungen nach Art ----
@@ -1371,6 +1444,7 @@ try {
 		);
 		const ui = await signIn(ADMIN);
 		await ui.goto(`${BASE}/personen?event=${imp.id}`);
+		await ui.locator('summary[aria-label="Mehr"]').click();
 		await ui.getByRole('button', { name: 'Aus Slack' }).click();
 		await ui.getByRole('button', { name: /orga-team/ }).click();
 		await ui.getByRole('heading', { name: /^Neu/ }).waitFor();

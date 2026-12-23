@@ -6,6 +6,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { KINDS as ITEM_KINDS, kindOf } from '#lib/dayGrid.ts';
 	import { fetchVehicles } from '#lib/api/places.ts';
 	import { fetchDays, fetchItems } from '#lib/api/schedule.ts';
 	import { indexLocations, locationPath } from '#lib/locations.ts';
@@ -120,6 +121,8 @@
 					id: i.id,
 					name: i.title,
 					note: [day.label, timeLabel(i), i.locationLabel].filter(Boolean).join(', '),
+					icon: ITEM_KINDS[kindOf(i)].icon,
+					color: ITEM_KINDS[kindOf(i)].color,
 					more: i.vehicle ? vehicleLabel(i.vehicle) : '',
 					href: link('ablauf', { offen: i.id }, String(day.id))
 				}))
@@ -231,7 +234,12 @@
 								onmousemove={() => (active = i)}
 								onclick={() => go(e)}
 							>
-								<i class="ph-duotone {s.icon} text-lg" aria-hidden="true"></i>
+								{#if e.color}<span
+										class="-mr-1 w-1.5 self-stretch rounded-full"
+										style:background={e.color}
+										aria-hidden="true"
+									></span>{/if}
+								<i class="ph-duotone {e.icon ?? s.icon} text-lg" aria-hidden="true"></i>
 								<span class="flex min-w-0 flex-col leading-snug">
 									<span class="font-bold break-words">{e.name}</span>
 									{#if e.note}<span class="text-base-content/75 text-sm break-words">

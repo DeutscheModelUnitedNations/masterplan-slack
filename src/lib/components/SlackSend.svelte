@@ -594,7 +594,7 @@
 		<!-- Ziel und Knopf stehen zusammen und bleiben im Bild: Beim Klick ist immer sichtbar, wohin es geht. -->
 		<section
 			aria-label="Versenden"
-			class="sticky bottom-0 z-20 -mx-2 flex flex-wrap items-center gap-x-5 gap-y-3 border-t-4 px-4 py-3 shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.5)] {testMode
+			class="sticky bottom-16 z-20 lg:bottom-0 -mx-2 flex flex-wrap items-center gap-x-5 gap-y-3 border-t-4 px-4 py-3 shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.5)] {testMode
 				? 'border-base-300 bg-base-200'
 				: 'border-error bg-base-100'}"
 		>

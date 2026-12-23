@@ -5,10 +5,10 @@
 	Welche Punkte erscheinen, entscheidet die Seite anhand der Berechtigungen (`visibleViews`).
 -->
 <script lang="ts">
-	import { page } from '$app/state';
 	import { eventLabel, projectLabel, type Event, type Project, type View } from '#lib/types.ts';
 	import EventSwitcher from './EventSwitcher.svelte';
 	import { theme } from '#lib/utils/theme.svelte.ts';
+	import { carried } from '#lib/utils/url.svelte.ts';
 	import { VIEW_PAGE } from '#lib/handbuch.ts';
 
 	interface Props {
@@ -90,13 +90,6 @@
 			.map((s) => s[0].toUpperCase())
 			.join('')
 	);
-
-	const carried = $derived.by(() => {
-		const keep = new URLSearchParams(
-			[...page.url.searchParams].filter(([k]) => k === 'event' || k === 'tag')
-		).toString();
-		return keep && `?${keep}`;
-	});
 </script>
 
 <aside
@@ -150,7 +143,7 @@
 					<li>
 						<!-- Echte Links: URL ändert sich, Zurück-Button und neuer Tab funktionieren; Veranstaltung und Tag bleiben. -->
 						<a
-							href="/{item.id}{carried}"
+							href="/{item.id}{carried()}"
 							class="relative {active ? 'menu-active font-bold' : ''}"
 							aria-current={active ? 'page' : undefined}
 						>

@@ -28,6 +28,15 @@ Navigation. Welche Punkte dort erscheinen, hängt von deinen [Rollen](rollen) ab
 Unten in der Seitenleiste stehen dein Login, der Umschalter für helles und dunkles Design, das
 Handbuch und „Abmelden“.
 
+Jede Art von Programmpunkt hat **überall dieselbe Farbe**: Termine blau, Aufgaben gelb, Shuttles grün,
+Hinweise grau. Was du selten brauchst, etwa Drucken und den [Papierkorb](papierkorb), steht oben unter
+**„Mehr“**.
+
+Auf dem **Handy** bringt dich die Leiste unten mit einem Tipp zu „Mein Plan“ und den Getränken, mit Rolle
+auch zu Ablaufplan und Lagebild. Alles andere steht im Menü oben links.
+
+![„Mein Plan“ auf dem Handy mit der Leiste unten](shot:handy)
+
 ## Projekte, Jahrgänge, Veranstaltungen
 
 Jede Veranstaltung hat ein **Projekt** (DMUN, MUN-SH, MUNBW), eine **Art** (Konferenz,
@@ -47,11 +56,11 @@ Handy füllt die Leiste den Bildschirm). **Esc** schließt sie. Hast du etwas ge
 gespeichert, fragt die App nach, auch wenn du die Seite oder Veranstaltung wechselst.
 
 Beim ersten Öffnen einer Ansicht bietet die App einen kurzen **Rundgang** an. „Nein danke“ schaltet das
-Angebot in diesem Browser ganz ab; starten kannst du ihn jederzeit unter „So funktioniert's“.
+Angebot in diesem Browser ganz ab; starten kannst du ihn jederzeit über das **„?“** neben dem Titel.
 
 ![Ein Schritt des Rundgangs im Ablaufplan](shot:rundgang)
 
-Unter jeder Ansicht klappt **„So funktioniert's“** eine Kurzhilfe auf; „Mehr im Handbuch“ führt auf
+Das **„?“** neben dem Titel jeder Ansicht klappt eine Kurzhilfe auf; „Mehr im Handbuch“ führt auf
 die passende Seite hier.
 
 ## Suche {#suche}

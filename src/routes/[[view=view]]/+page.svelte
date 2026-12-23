@@ -7,6 +7,7 @@
 	import { liveReload } from '#lib/api/live.ts';
 	import AiAccess from '#lib/components/AiAccess.svelte';
 	import AppSidebar from '#lib/components/AppSidebar.svelte';
+	import BottomNav from '#lib/components/BottomNav.svelte';
 	import EventManager from '#lib/components/EventManager.svelte';
 	import GlobalSearch from '#lib/components/GlobalSearch.svelte';
 	import GroupsManager from '#lib/components/GroupsManager.svelte';
@@ -270,7 +271,7 @@
 		</div>
 
 		<main
-			class="mx-auto flex w-full max-w-[100rem] flex-col gap-6 px-4 pt-6 pb-12 sm:px-8 lg:px-10 lg:pt-8"
+			class="mx-auto flex w-full max-w-[100rem] flex-1 flex-col gap-4 px-4 pt-4 pb-12 sm:gap-6 sm:px-8 sm:pt-6 lg:px-10 lg:pt-8"
 		>
 			{#if isArchived && shownEvent}
 				<p role="status" class="bg-base-200 flex items-center gap-3 px-4 py-2.5 text-sm">
@@ -389,6 +390,7 @@
 				<AiAccess {access} event={events.find((e) => e.id === selectedEventId) ?? null} />
 			{/if}
 		</main>
+		<BottomNav {view} {visibleViews} />
 	</div>
 
 	<div class="drawer-side z-30">

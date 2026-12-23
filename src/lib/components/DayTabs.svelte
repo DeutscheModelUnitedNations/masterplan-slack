@@ -21,7 +21,7 @@
 		role="group"
 		aria-label="Tag"
 		data-tour="tage"
-		class="bg-base-200 relative flex overflow-x-auto"
+		class="day-strip bg-base-200 flex overflow-x-auto"
 	>
 		{#each days as day (day.id)}
 			{@const isToday = day.date === today}

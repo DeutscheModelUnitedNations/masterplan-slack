@@ -127,6 +127,13 @@
 	}
 }
 
+/* Die Tage bleiben beim Scrollen oben stehen, unter der Leiste „Du bist als … angemeldet“ (ImpersonationBar). */
+.day-strip {
+	position: sticky;
+	top: var(--bar-height, 0px);
+	z-index: 20;
+}
+
 /* Gedrückter Knopf (ausgewählte Gruppe, Lenkrad, Krone): getönt, damit nur die Hauptaktion gefüllt ist. */
 @utility btn-picked {
 	--btn-color: color-mix(in oklab, var(--color-primary) 16%, var(--color-base-100));

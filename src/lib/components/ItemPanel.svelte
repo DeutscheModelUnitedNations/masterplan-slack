@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
+	import { KINDS } from '#lib/dayGrid.ts';
 	import { fetchItems } from '#lib/api/schedule.ts';
 	import { ask, change } from '#lib/api/raw.ts';
 	import { tick } from 'svelte';
@@ -690,10 +691,10 @@
 			label="Art"
 			value={kind}
 			options={[
-				{ id: 'termin', label: 'Termin' },
-				{ id: 'chore', label: 'Aufgabe' },
-				{ id: 'info', label: 'Hinweis' },
-				{ id: 'shuttle', label: 'Shuttle', icon: 'ph-van' }
+				{ id: 'termin', label: 'Termin', color: KINDS.termin.color },
+				{ id: 'chore', label: 'Aufgabe', color: KINDS.chore.color },
+				{ id: 'info', label: 'Hinweis', color: KINDS.info.color },
+				{ id: 'shuttle', label: 'Shuttle', color: KINDS.shuttle.color }
 			]}
 			onchange={setKind}
 		/>

@@ -44,7 +44,7 @@ try {
 			await page.goto(`${BASE}/${view}${view.includes('?') ? '&' : '?'}event=${demo}`);
 			await page.locator('main h1').waitFor();
 			await page.waitForLoadState('networkidle');
-			const help = page.locator('header summary', { hasText: "So funktioniert's" });
+			const help = page.locator('header').getByRole('button', { name: "So funktioniert's" });
 			if (await help.count()) await help.click();
 			await page.addScriptTag({ content: axeSource });
 			const result: AxeResults = await page.evaluate(() =>

@@ -10,7 +10,7 @@
 	import LocationMap from './LocationMap.svelte';
 	import LocationPicker from './LocationPicker.svelte';
 	import History from './History.svelte';
-	import TrashMenu from './TrashMenu.svelte';
+	import MoreMenu from './MoreMenu.svelte';
 	import PageHead from './PageHead.svelte';
 	import SidePanel from './SidePanel.svelte';
 
@@ -165,15 +165,13 @@
 	title="Orte"
 	text="Räume und Treffpunkte. Mit Kartenposition gibt es Karte, Route und Fahrtzeit."
 >
-	{#if eventId}<a
-			class="btn btn-outline btn-sm"
-			href="/druck?event={eventId}&art=ort"
-			target="_blank"
-			rel="noopener"
-		>
-			<i class="ph-duotone ph-printer" aria-hidden="true"></i> Raumpläne drucken
-		</a>{/if}
-	{#if canEdit && eventId}<TrashMenu kind="location" {eventId} onRestored={reload} />{/if}
+	{#if eventId}<MoreMenu kind={canEdit ? 'location' : undefined} {eventId} onRestored={reload}>
+			<li>
+				<a href="/druck?event={eventId}&art=ort" target="_blank" rel="noopener">
+					<i class="ph-duotone ph-printer" aria-hidden="true"></i> Raumpläne drucken
+				</a>
+			</li>
+		</MoreMenu>{/if}
 	{#if canEdit}
 		<button class="btn btn-primary btn-sm" onclick={() => open(null)} disabled={!eventId}>
 			<i class="ph-bold ph-plus" aria-hidden="true"></i> Ort

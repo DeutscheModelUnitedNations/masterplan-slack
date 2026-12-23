@@ -119,7 +119,7 @@
 	help="meine-getraenke"
 	title="Meine Getränke"
 	{live}
-	text={name ? `Für ${name}${shownEvent ? `, ${eventLabel(shownEvent)}` : ''}` : undefined}
+	note={name ? `Für ${name}${shownEvent ? `, ${eventLabel(shownEvent)}` : ''}` : undefined}
 />
 {#if !loaded}
 	<span class="loading loading-spinner loading-sm" aria-label="Lädt"></span>

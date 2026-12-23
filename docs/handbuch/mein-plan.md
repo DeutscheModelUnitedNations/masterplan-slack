@@ -40,13 +40,13 @@ Mehr dazu unter [Nachrichten zu Fahrten](fahrt-nachrichten).
 
 ## Anwesenheit
 
-Oben bei **„Anwesenheit“** trägst du über „Ändern“ ein, wann du da bist: beliebig viele Zeiträume, von Datum/Uhrzeit
+Unter dem Plan bei **„Anwesenheit“** trägst du über „Ändern“ ein, wann du da bist: beliebig viele Zeiträume, von Datum/Uhrzeit
 bis Datum/Uhrzeit. Ohne Uhrzeit zählt der ganze Tag, ohne Eintrag giltst du als immer da. Die
 Anwesenheit gilt je Veranstaltung; du bearbeitest die gerade gewählte.
 
 ## Kalender-Abo
 
-Oben bei **„Kalender-Abo“** erzeugst du über „Einrichten“ einen geheimen Link für Google, Apple oder Outlook. Der Kalender holt
+Unter dem Plan bei **„Kalender-Abo“** erzeugst du über „Einrichten“ einen geheimen Link für Google, Apple oder Outlook. Der Kalender holt
 deinen Plan dann selbst und bleibt aktuell.
 
 - Er enthält nur Titel, Zeit und Ort deiner Punkte, keine Namen anderer und keine Tage im Planungsmodus.

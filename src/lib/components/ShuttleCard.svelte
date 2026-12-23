@@ -4,6 +4,7 @@
 	dasselbe noch einmal: alle Eingeteilten dürfen das, Personen entfernen nur mit shuttles.edit.
 -->
 <script lang="ts">
+	import { KINDS } from '#lib/dayGrid.ts';
 	import FilterLink from './FilterLink.svelte';
 	import VehicleIcon from './VehicleIcon.svelte';
 	import { ask } from '#lib/api/raw.ts';
@@ -125,7 +126,10 @@
 	const route = $derived(routeUrls(dest));
 </script>
 
-<article class="flex flex-col gap-3 {compact ? '' : 'bg-base-200 p-4'}">
+<article
+	class="flex flex-col gap-3 {compact ? '' : 'bg-base-200 border-l-6 p-4'}"
+	style:border-color={compact ? undefined : KINDS.shuttle.color}
+>
 	{#if compact}
 		<span class="text-sm opacity-70">
 			{item.title}{item.vehicle ? ` (${vehicleLabel(item.vehicle)})` : ''}: {drivers} am Steuer, {item

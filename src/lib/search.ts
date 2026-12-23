@@ -9,6 +9,9 @@ export interface Entry {
 	// weitere Wörter, unter denen es gefunden wird
 	more?: string;
 	href: string;
+	// statt des Symbols der Trefferart
+	icon?: string;
+	color?: string;
 }
 
 // Ohne Akzente und Umlautpunkte: „larche“ findet „Lärche“
