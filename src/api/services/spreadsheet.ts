@@ -21,7 +21,8 @@ const {
 	scheduleAssignments,
 	scheduleDays,
 	scheduleItems,
-	shuttleMessages
+	shuttleMessages,
+	vehicles
 } = schema;
 const PATH = ' › ';
 
@@ -185,7 +186,8 @@ export async function importIntoEvent(
 		newPeople: 0,
 		newLocations: 0,
 		newGroups: 0,
-		ambiguousLocations: []
+		ambiguousLocations: [],
+		unknownVehicles: []
 	};
 
 	await db.transaction(async (tx) => {
@@ -324,6 +326,15 @@ export async function importIntoEvent(
 			}
 		}
 
+		const vehicleIds = new Map(
+			(
+				await tx
+					.select({ id: vehicles.id, name: vehicles.name })
+					.from(vehicles)
+					.where(eq(vehicles.eventId, eventId))
+			).map((v) => [key(v.name), v.id])
+		);
+		const unknownVehicles = new Set<string>();
 		const existingDays = await listDays(eventId, tx);
 		const replaced = new Set<number>();
 		for (const day of payload.days) {
@@ -354,6 +365,8 @@ export async function importIntoEvent(
 						400,
 						`Nichts importiert: „${item.title}“ (${day.label}) hat einen Startort, aber ${to == null ? 'keinen Ort als Ziel' : 'Start und Ziel sind gleich'}.`
 					);
+				const vehicleId = item.vehicle ? vehicleIds.get(key(item.vehicle)) : null;
+				if (from != null && vehicleId === undefined) unknownVehicles.add(item.vehicle!.trim());
 				const itemId = await createItem(
 					created,
 					{
@@ -366,6 +379,7 @@ export async function importIntoEvent(
 						chore: from == null && item.title.startsWith('#'),
 						locationId: to,
 						fromLocationId: from,
+						vehicleId,
 						shuttleDetail: SHUTTLE_DETAILS.find((d) => d.id === item.shuttleDetail)?.id,
 						teamInfo: item.teamInfo
 					},
@@ -387,6 +401,7 @@ export async function importIntoEvent(
 			}
 		}
 		summary.ambiguousLocations = [...ambiguous];
+		summary.unknownVehicles = [...unknownVehicles];
 	});
 	return { summary };
 }
@@ -419,7 +434,19 @@ async function importLosses(eventId: number, payload: ImportPayload): Promise<st
 				t.addedIds.length ||
 				messaged.has(t.id)
 		);
+		const driven = old.filter((t) => t.vehicleId != null).length;
+		const split = old.filter((t) => t.splitId != null).length;
 		return [
+			...(driven && day.hasFrom && !day.hasVehicle
+				? [
+						`${day.label}: ${driven} Fahrt(en) verlieren ihr Fahrzeug, weil die Spalte „Fahrzeug“ fehlt.`
+					]
+				: []),
+			...(split && day.hasFrom
+				? [
+						`${day.label}: ${split} aufgeteilte Fahrt(en) sind danach nicht mehr miteinander verbunden.`
+					]
+				: []),
 			...(old.length && !day.hasFrom
 				? [
 						`${day.label}: ${old.length} Fahrt(en) werden zu normalen Programmpunkten, weil die Spalte „Startort“ fehlt.`
@@ -573,6 +600,7 @@ export async function exportEvent(eventId: number): Promise<ArrayBuffer> {
 			'Startort',
 			'Ort',
 			'Fahrt-Details',
+			'Fahrzeug',
 			'Team Info',
 			...(longName ? ['Tagesname'] : []),
 			...persons.map((p) => p.name)
@@ -590,6 +618,7 @@ export async function exportEvent(eventId: number): Promise<ArrayBuffer> {
 				isShuttle(item) ? place(item.fromLocationId) : '',
 				place(item.locationId),
 				isShuttle(item) ? item.shuttleDetail : '',
+				(isShuttle(item) && item.vehicle?.name) || '',
 				item.teamInfo ? 1 : '',
 				...(longName ? [day.label] : []),
 				...persons.map((p) =>

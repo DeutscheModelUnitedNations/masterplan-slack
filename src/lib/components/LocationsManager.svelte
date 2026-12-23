@@ -128,7 +128,12 @@
 			const id =
 				loc?.id ??
 				(await client.mutate.createLocation({ __args: { eventId: event, ...input }, id: true })).id;
-			if (loc) await client.mutate.updateLocation({ __args: { id, ...input } });
+			// Nur Geändertes: was andere inzwischen gespeichert haben, bleibt.
+			const changed = Object.fromEntries(
+				Object.entries(input).filter(([k, v]) => v !== (loc?.[k as keyof typeof input] ?? null))
+			);
+			if (loc && Object.keys(changed).length)
+				await client.mutate.updateLocation({ __args: { id, ...changed } });
 			const before = { parentId: loc?.parentId ?? null, scope: loc?.scope ?? 'event' };
 			// Ein Unterort darf nie weiter sichtbar sein als der Ort darüber: enger werden vor dem Umhängen, weiter danach.
 			const rank = (s: Scope) => SCOPES.findIndex((x) => x.id === s);

@@ -44,6 +44,22 @@ const trips: RawSheet = {
 	]
 };
 const day = parse(trips);
+{
+	const head = ['Uhrzeit', 'Programmpunkt', 'Startort', 'Ort', 'Fahrzeug', 'Anna'];
+	const rows = [
+		head,
+		['08:00', 'Ab', 'A', 'B', 'Bus 1', '1'],
+		['09:00', 'Rede', '', 'B', 'Bus 1', '1']
+	];
+	const { hasVehicle, items } = parse({ name: 'Tag 1', rows });
+	assert.equal(hasVehicle, true);
+	assert.deepEqual(
+		items.map((i) => i.vehicle),
+		['Bus 1', null],
+		'Fahrzeug nur bei Fahrten'
+	);
+	assert.equal(day.hasVehicle, false);
+}
 assert.equal(day.label, 'Tag 1: Anreise / Registrierung');
 assert.equal(day.hasFrom, true);
 assert.deepEqual(

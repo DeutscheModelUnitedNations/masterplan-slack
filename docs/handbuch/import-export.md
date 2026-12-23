@@ -21,8 +21,8 @@ anpassen.
 - **Ein Blatt pro Tag.** Zuerst die Kopfspalten `Uhrzeit`, `Bis`, `Programmpunkt`, `Ort`,
   `Team Info`, optional `Datum`, `Zeit-Hinweis` und `Tagesname`. Danach **eine Spalte pro Person** mit
   `1` (oder `x`) für „nimmt teil“. Spalten wie `Summe`, `Mapping` oder `Gruppe` zählen nicht als Person.
-- **Fahrten** haben zusätzlich einen `Startort` (`Ort` ist das Ziel); Personen am Steuer stehen als `F`
-  statt `1`.
+- **Fahrten** haben zusätzlich einen `Startort` (`Ort` ist das Ziel) und optional ein `Fahrzeug` (Name wie
+  unter [Fahrzeuge](fahrzeuge); unbekannte nennt der Dialog am Ende); Personen am Steuer stehen als `F` statt `1`.
 - **Verantwortliche** stehen bei Terminen und Hinweisen als `V` statt `1`.
 - Ein **Sternchen vor dem Titel** kennzeichnet einen Hinweis statt eines Termins, eine **Raute** (`#Spülen`)
   eine Aufgabe.
@@ -42,8 +42,10 @@ Text („danach“, „open end“) landet im **Zeit-Hinweis**.
 - E-Mails werden übernommen, nie geraten. Gehört eine Adresse schon jemand anderem, bricht der Import
   mit einer Meldung ab.
 - Ein **erneuter Import ersetzt die Programmpunkte gleichnamiger Tage**. Planungsmodus, Startorte und
-  der Stand für „Nur Änderungen“ bleiben; schon eingetragene Anwesenheit auch. Gingen dabei Fahrten oder
-  deren Status verloren, fragt der Dialog vorher nach.
+  der Stand für „Nur Änderungen“ bleiben; schon eingetragene Anwesenheit auch. Gingen dabei Fahrten,
+  deren Status, Fahrzeuge oder die Verbindung aufgeteilter Fahrten verloren, fragt der Dialog vorher nach.
+- Gibt es eine Gruppe in der Tabelle und in der App, gilt für die Zuordnung im Tagesblatt die aus der
+  Tabelle. In der App kommen Mitglieder nur dazu, entfernt wird niemand.
 
 ## Export
 

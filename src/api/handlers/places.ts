@@ -152,17 +152,19 @@ schemaBuilder.mutationFields((t) => {
 					.then(assertFindFirstExists);
 			}
 		}),
+		// Weggelassen = unverändert, email null = keine
 		updatePerson: t.field({
 			type: 'Boolean',
 			args: {
 				id: id(),
-				name: t.arg.string({ required: true }),
+				name: t.arg.string(),
 				email: t.arg.string(),
 				noDriving: t.arg.boolean()
 			},
 			resolve: async (_root, args, ctx) => {
 				await requireOn(ctx.access, 'people.edit', 'person', args.id);
-				return done(updatePerson(args.id, args.name, args.email, args.noDriving, ctx.by));
+				const { id, ...input } = args;
+				return done(updatePerson(id, input, ctx.by));
 			}
 		}),
 		// presences: Presence[] (#lib/presence), ersetzt die bisherigen in dieser Veranstaltung. Die eigenen
@@ -238,9 +240,10 @@ schemaBuilder.mutationFields((t) => {
 				riders: (a) => ({ locations: a.id })
 			}),
 			type: 'Boolean',
+			// Weggelassen = unverändert, null leert
 			args: {
 				id: id(),
-				name: t.arg.string({ required: true }),
+				name: t.arg.string(),
 				lat: t.arg.float(),
 				lng: t.arg.float(),
 				address: t.arg.string()

@@ -19,6 +19,7 @@ export const HEAD_FIELDS = [
 	'from',
 	'location',
 	'shuttleDetail',
+	'vehicle',
 	'teamInfo',
 	'date',
 	'dayLabel',
@@ -34,6 +35,7 @@ export const HEAD_FIELD_LABELS: Record<HeadField, string> = {
 	from: 'Startort (Fahrt)',
 	location: 'Ort',
 	shuttleDetail: 'Fahrt-Details',
+	vehicle: 'Fahrzeug',
 	teamInfo: 'Team-Info',
 	date: 'Datum',
 	dayLabel: 'Tagesname',
@@ -58,6 +60,8 @@ export interface ImportItem {
 	from: string | null;
 	location: string | null;
 	shuttleDetail: string | null;
+	// Name eines Fahrzeugs der Veranstaltung, nur bei Fahrten
+	vehicle?: string | null;
 	teamInfo: boolean;
 	people: string[];
 	// Teil von people; in der Tabelle „F“ statt „1“
@@ -71,6 +75,8 @@ export interface ImportDay {
 	date: string | null;
 	// Gibt es die Spalte „Startort“? Ohne sie würden Fahrten beim Ersetzen zu normalen Punkten.
 	hasFrom: boolean;
+	// Ebenso „Fahrzeug“
+	hasVehicle?: boolean;
 	items: ImportItem[];
 }
 
@@ -100,6 +106,8 @@ export interface ImportSummary {
 	newGroups: number;
 	// Ortsnamen, die es mehrfach gibt und die deshalb nicht eindeutig zuzuordnen waren
 	ambiguousLocations: string[];
+	// Fahrzeuge aus der Tabelle, die es in der Veranstaltung nicht gibt
+	unknownVehicles: string[];
 }
 
 // ---- Erkennung -------------------------------------------------------------
@@ -122,6 +130,7 @@ const HEADER_PATTERNS: Record<HeadField, RegExp> = {
 	from: /^(startort|start ort|von ort|abfahrtsort)$/,
 	location: /^(ort|location|raum|wo|venue)$/,
 	shuttleDetail: /^fahrt ?details?$/,
+	vehicle: /^(fahrzeug|vehicle)$/,
 	teamInfo: /^(team ?info|teammitglieder)$/,
 	date: /^(datum|date|tag)$/,
 	dayLabel: /^tagesname$/,
@@ -400,6 +409,7 @@ export function parseDaySheet(
 			title,
 			from,
 			shuttleDetail: cell(row, columns.shuttleDetail) || null,
+			vehicle: (from && cell(row, columns.vehicle)) || null,
 			location: emptyish(cell(row, columns.location)) ? null : cell(row, columns.location),
 			teamInfo: isAssigned(cell(row, columns.teamInfo)),
 			people: [...people],
@@ -413,6 +423,7 @@ export function parseDaySheet(
 			label: mapping.label.trim() || sheet.name,
 			date: mapping.date || null,
 			hasFrom: columns.from != null,
+			hasVehicle: columns.vehicle != null,
 			items
 		},
 		skippedRows

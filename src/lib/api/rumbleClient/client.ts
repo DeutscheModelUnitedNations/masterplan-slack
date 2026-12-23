@@ -811,12 +811,12 @@ export type Mutation = {
     id: Int,
     lat?: Float | null | undefined,
     lng?: Float | null | undefined,
-    name: String
+    name?: String | null | undefined
   }) => Boolean,
   updatePerson: (p: {
     email?: String | null | undefined,
     id: Int,
-    name: String,
+    name?: String | null | undefined,
     noDriving?: Boolean | null | undefined
   }) => Boolean,
   updateRole: (p: {

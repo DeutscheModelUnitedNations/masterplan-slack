@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { impersonationHeader } from '#lib/api/client.ts';
 	import { change } from '#lib/api/raw.ts';
 	import { timeLabel, type Group, type Person } from '#lib/types.ts';
 	import { errorMessage } from '#lib/api/call.ts';
@@ -77,7 +78,7 @@
 		try {
 			const res = await fetch('/api/export', {
 				method: 'POST',
-				headers: { 'content-type': 'application/json' },
+				headers: { 'content-type': 'application/json', ...impersonationHeader() },
 				body: JSON.stringify({ eventId, url: googleLink, confirmed })
 			});
 			const data = await res.json();
@@ -151,7 +152,8 @@
 			name: g.name,
 			people: g.personIds.map((id) => names.get(id)).filter((n): n is string => !!n)
 		}));
-		return [...fromSheets, ...existing];
+		// Die Tabelle gilt: bei gleichem Namen gewinnt der spätere Eintrag.
+		return [...existing, ...fromSheets];
 	});
 
 	let parsedDays = $derived(
@@ -268,6 +270,11 @@
 							{summary.newLocations} Orte, {summary.newGroups} Gruppen.
 							{#if summary.ambiguousLocations.length}
 								<br />Diese Orte gibt es mehrfach, bitte die Zuordnung prüfen: {summary.ambiguousLocations.join(
+									', '
+								)}.
+							{/if}
+							{#if summary.unknownVehicles.length}
+								<br />Diese Fahrzeuge gibt es hier nicht, die Fahrten haben noch keins: {summary.unknownVehicles.join(
 									', '
 								)}.
 							{/if}
@@ -472,7 +479,7 @@
 							<div>
 								<p class="font-semibold">Noch nichts importiert. Beim Ersetzen geht verloren:</p>
 								<ul class="mt-1 list-inside list-disc">
-									{#each losses as loss (loss)}<li>{loss}</li>{/each}
+									{#each losses as loss, k (k)}<li>{loss}</li>{/each}
 								</ul>
 							</div>
 						</div>

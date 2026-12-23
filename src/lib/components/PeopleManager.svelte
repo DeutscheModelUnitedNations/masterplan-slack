@@ -140,12 +140,12 @@
 		email: string;
 		noDriving: boolean;
 		presences: PresenceRow[];
-		groupIds: number[];
+		// Nur angeklickte Gruppen: die Liste kann beim Öffnen über einen Link noch fehlen oder veralten.
+		groups: Record<number, boolean>;
 	} | null>(null);
-	const memberOf = (id: number | undefined) =>
-		id == null ? [] : groups.filter((g) => g.personIds.includes(id)).map((g) => g.id);
-	const groupsChanged = () =>
-		form != null && [...form.groupIds].sort().join() !== memberOf(form.person?.id).sort().join();
+	const isMember = (g: Group) => form?.person != null && g.personIds.includes(form.person.id);
+	const groupChanges = () =>
+		groups.filter((g) => form && g.id in form.groups && form.groups[g.id] !== isMember(g));
 	let saving = $state(false);
 	// Nur ein Vorschlag auf Knopfdruck - die Adresse entscheidet, wer den Plan sieht.
 	const suggestion = $derived.by(() => {
@@ -162,7 +162,7 @@
 				form.email !== (form.person?.email ?? '') ||
 				form.noDriving !== (form.person?.noDriving ?? false) ||
 				presencesChanged() ||
-				groupsChanged())
+				groupChanges().length > 0)
 	);
 
 	// Einfache Formatprüfung gegen Tippfehler; ein leeres Feld ist gültig.
@@ -178,7 +178,7 @@
 			email: person?.email ?? '',
 			noDriving: person?.noDriving ?? false,
 			presences: (person?.presences ?? []).map(toRow),
-			groupIds: memberOf(person?.id)
+			groups: {}
 		};
 		if (person && canSlack) loadSlackUsers();
 		navigate({ offen: person?.id ?? null });
@@ -205,27 +205,29 @@
 			return;
 		const { person, name, email } = form;
 		const presences = presencesChanged() ? form.presences.map(fromRow) : null;
-		const was = memberOf(person?.id);
-		const groupIds = form.groupIds;
+		const members = groupChanges().map((g) => ({ groupId: g.id, member: form!.groups[g.id] }));
 		const id = eventId;
 		const input = { name: name.trim(), email: email.trim() || null, noDriving: form.noDriving };
+		// Nur Geändertes: was andere inzwischen gespeichert haben, bleibt.
+		const changed = {
+			...(input.name !== person?.name && { name: input.name }),
+			...(input.email !== (person?.email ?? null) && { email: input.email }),
+			...(input.noDriving !== person?.noDriving && { noDriving: input.noDriving })
+		};
 		saving = true;
 		const ok = await act(async () => {
 			let personId = person?.id;
-			if (person) await client.mutate.updatePerson({ __args: { id: person.id, ...input } });
-			else
+			if (person) {
+				if (Object.keys(changed).length)
+					await client.mutate.updatePerson({ __args: { id: person.id, ...changed } });
+			} else
 				personId = (await client.mutate.createPerson({
 					__args: { eventId: id, ...input },
 					id: true
 				}))!.id;
 			if (presences) await setPresences([personId!], presences);
-			for (const g of groups) {
-				const member = groupIds.includes(g.id);
-				if (member !== was.includes(g.id))
-					await client.mutate.setGroupMember({
-						__args: { groupId: g.id, personId: personId!, member }
-					});
-			}
+			for (const m of members)
+				await client.mutate.setGroupMember({ __args: { ...m, personId: personId! } });
 		});
 		if (ok) close();
 		saving = false;
@@ -641,12 +643,8 @@
 									<input
 										type="checkbox"
 										class="checkbox checkbox-sm checkbox-primary"
-										checked={form.groupIds.includes(g.id)}
-										onchange={(e) =>
-											form &&
-											(form.groupIds = e.currentTarget.checked
-												? [...form.groupIds, g.id]
-												: form.groupIds.filter((id) => id !== g.id))}
+										checked={form.groups[g.id] ?? isMember(g)}
+										onchange={(e) => form && (form.groups[g.id] = e.currentTarget.checked)}
 									/>
 									{g.name}
 								</label>

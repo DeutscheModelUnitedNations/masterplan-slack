@@ -83,13 +83,13 @@ export async function createLocation(
 // Weggelassen (undefined) bleibt, wie es ist; null leert.
 export async function updateLocation(
 	id: number,
-	input: { name: unknown; lat?: unknown; lng?: unknown; address?: unknown },
+	input: { name?: unknown; lat?: unknown; lng?: unknown; address?: unknown },
 	by: string | null = null
 ): Promise<void> {
 	const [before] = await db.select().from(locations).where(eq(locations.id, id));
 	if (!before) return;
 	const values = {
-		name: requireName(input.name),
+		name: input.name == null ? before.name : requireName(input.name),
 		lat: input.lat === undefined ? before.lat : coordinate(input.lat, 90),
 		lng: input.lng === undefined ? before.lng : coordinate(input.lng, 180),
 		...(input.address === undefined ? {} : { address: addressOf(input.address) })
