@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import { readPresences } from '#lib/presence.ts';
 import type { Event, Person } from '#lib/types.ts';
 import { db, schema, type Executor } from '#api/db/db.ts';
@@ -87,11 +87,18 @@ export async function updatePerson(
 			const name = input.name == null ? before.name : requireName(input.name);
 			const next = input.email === undefined ? before.email : normalizeEmail(input.email);
 			const noDriving = input.noDriving ?? before.noDriving;
-			// Andere E-Mail: das bestätigte Slack-Konto wurde vielleicht über die alte Adresse gefunden.
+			// Andere E-Mail: das bestätigte Slack-Konto wurde vielleicht über die alte Adresse gefunden. Eine erste
+			// Adresse ändert daran nichts.
 			await tx
 				.update(people)
 				.set({ slackId: null, slackWorkspace: null })
-				.where(and(eq(people.id, id), sql`${people.email} is distinct from ${next}`));
+				.where(
+					and(
+						eq(people.id, id),
+						isNotNull(people.email),
+						sql`${people.email} is distinct from ${next}`
+					)
+				);
 			await tx.update(people).set({ name, email: next, noDriving }).where(eq(people.id, id));
 			// Andere E-Mail = vielleicht eine andere Person: das Kalender-Abo endet, auch wenn die alte zurückkommt.
 			await tx

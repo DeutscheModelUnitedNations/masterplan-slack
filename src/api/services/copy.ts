@@ -6,6 +6,7 @@
 // Anwesenheit und Slack-Konto, die gehören zu einem Jahr. Ohne withPeople: nur der leere Plan.
 import { error } from '@sveltejs/kit';
 import { and, eq, inArray } from 'drizzle-orm';
+import { indexLocations, locationPath } from '#lib/locations.ts';
 import { db, schema, type Executor } from '#api/db/db.ts';
 import { createEventIn, type EventFields } from './events';
 import { viewerOf } from './ownership';
@@ -39,9 +40,18 @@ async function copyAll(
 	const sameEdition = source.editionId === target.editionId;
 
 	// ---- Orte: was die neue Veranstaltung nicht sieht, wird ihr Ort (Reichweite bleibt) ----
-	const seen = new Set((await listLocations(targetId, q)).map((l) => l.id));
-	const toCopy = (await listLocations(sourceId, q)).filter((l) => !seen.has(l.id));
+	const there = await listLocations(targetId, q);
+	const seen = new Set(there.map((l) => l.id));
 	const loc = new Map<number, number>([...seen].map((id) => [id, id]));
+	const sourceLocations = await listLocations(sourceId, q);
+	// Geteilte, die eine frühere Kopie schon mitgebracht hat (gleicher Pfad), gibt es dort schon.
+	const [from, to] = [indexLocations(sourceLocations), indexLocations(there)];
+	const byPath = new Map(there.map((l) => [locationPath(l.id, to), l.id]));
+	for (const l of sourceLocations) {
+		const same = l.scope !== 'event' && !seen.has(l.id) && byPath.get(locationPath(l.id, from));
+		if (same) loc.set(l.id, same);
+	}
+	const toCopy = sourceLocations.filter((l) => !loc.has(l.id));
 	if (toCopy.length) {
 		const fresh = await q
 			.insert(locations)
@@ -85,22 +95,29 @@ async function copyAll(
 	}
 
 	// ---- Gruppen ----
-	const seenGroups = new Set((await listGroups(targetId, q)).map((g) => g.id));
+	const groupsThere = await listGroups(targetId, q);
+	const seenGroups = new Set(groupsThere.map((g) => g.id));
 	const sourceGroups = (await listGroups(sourceId, q)).filter((g) => !seenGroups.has(g.id));
 	const taken = new Set<string>();
 	for (const g of sourceGroups) {
-		let name = g.name;
-		for (let n = 2; taken.has(name); n++) name = `${g.name} (${n})`;
-		taken.add(name);
-		const [row] = await q
-			.insert(groups)
-			.values({ eventId: targetId, name, scope: g.scope })
-			.returning({ id: groups.id });
+		// Eine Jahrgangsgruppe, die eine frühere Kopie schon mitgebracht hat, bekommt nur fehlende Mitglieder
+		let groupId = g.scope === 'year' ? groupsThere.find((t) => t.name === g.name)?.id : undefined;
+		if (groupId == null) {
+			let name = g.name;
+			for (let n = 2; taken.has(name); n++) name = `${g.name} (${n})`;
+			taken.add(name);
+			[{ id: groupId }] = await q
+				.insert(groups)
+				.values({ eventId: targetId, name, scope: g.scope })
+				.returning({ id: groups.id });
+		}
+		const id = groupId;
 		const members = g.personIds.filter((p) => person.has(p));
 		if (members.length)
 			await q
 				.insert(groupMembers)
-				.values(members.map((p) => ({ groupId: row.id, personId: person.get(p)! })));
+				.values(members.map((p) => ({ groupId: id, personId: person.get(p)! })))
+				.onConflictDoNothing();
 	}
 
 	// ---- Fahrzeuge ----

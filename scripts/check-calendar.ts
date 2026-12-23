@@ -24,6 +24,7 @@ const ics = toIcs(
 					time: '23:30',
 					endTime: '00:30',
 					title: 'Party; laut, lang',
+					locationLabel: 'Haus › Saal',
 					location: {
 						id: 1,
 						eventId: 1,
@@ -53,15 +54,14 @@ const ics = toIcs(
 	new Date('2091-01-01T12:00:00Z')
 );
 const lines = ics.split('\r\n');
+assert.ok(lines.includes('LOCATION:Haus › Saal\\, Weg 1\\, Kiel'), 'Raum und Adresse');
 assert.ok(!ics.includes('ohne Datum'), 'ohne Datum nicht im Kalender');
 assert.ok(
 	lines.includes('DTSTART;TZID=Europe/Berlin:20910313T233000') &&
 		lines.includes('DTEND;TZID=Europe/Berlin:20910314T003000'),
 	'über Mitternacht'
 );
-assert.ok(
-	lines.includes('SUMMARY:Party\\; laut\\, lang') && lines.includes('LOCATION:Weg 1\\, Kiel')
-);
+assert.ok(lines.includes('SUMMARY:Party\\; laut\\, lang'));
 assert.ok(
 	lines.includes('DTSTART;VALUE=DATE:20910313') &&
 		lines.includes('DTEND;VALUE=DATE:20910314') &&

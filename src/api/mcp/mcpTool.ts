@@ -29,7 +29,6 @@ export interface RiderTargets {
 	newTripOn?: unknown;
 	vehicles?: unknown;
 	locations?: unknown;
-	trash?: unknown;
 	event?: unknown;
 }
 

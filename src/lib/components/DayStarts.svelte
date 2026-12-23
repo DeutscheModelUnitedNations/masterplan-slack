@@ -56,7 +56,9 @@
 	}
 	$effect(() => {
 		day.id;
-		load();
+		// Neu berechnet nach jedem Live-Signal: dann können sich auch die Startorte geändert haben.
+		planned;
+		load().catch(() => {});
 	});
 
 	// Nach Ort, die meisten zuerst; ohne bekannten Ort ganz oben, da fehlt etwas.

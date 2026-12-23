@@ -203,6 +203,7 @@
 			saving
 		)
 			return;
+		const mine = form;
 		const { person, name, email } = form;
 		const presences = presencesChanged() ? form.presences.map(fromRow) : null;
 		const members = groupChanges().map((g) => ({ groupId: g.id, member: form!.groups[g.id] }));
@@ -229,7 +230,7 @@
 			for (const m of members)
 				await client.mutate.setGroupMember({ __args: { ...m, personId: personId! } });
 		});
-		if (ok) close();
+		if (ok && form === mine) close();
 		saving = false;
 		if (ok) reload();
 	}

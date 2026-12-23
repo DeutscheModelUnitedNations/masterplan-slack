@@ -75,7 +75,8 @@ export const canTest = (trip: Pick<Trip, 'departedAt' | 'arrivedAt'>, kind: Mess
 	(kind === 'late_departure' ? !trip.departedAt : !!trip.departedAt && !trip.arrivedAt);
 
 // Slack deutet &, < und > als Steuerzeichen (<!channel>, <@U…>, Links).
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+export const esc = (s: string) =>
+	s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const cut = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 
 export interface Rendered {

@@ -1237,7 +1237,50 @@ try {
 		sameCopy.items === original.items && sameCopy.assigned === 0,
 		sameCopy
 	);
-	for (const id of [same.id, nextYear].filter(Boolean))
+	// Eine zweite Kopie in dasselbe Jahr verdoppelt weder Jahrgangsgruppen noch geteilte Orte
+	const { createGroup: shared } = await must(
+		admin,
+		`mutation($e: Int!) { createGroup(eventId: $e, name: "Check-Jahrgang") { id } }`,
+		{ e: demo }
+	);
+	const { createLocation: sharedPlace } = await must(
+		admin,
+		`mutation($e: Int!) { createLocation(eventId: $e, name: "Check-Ort") { id } }`,
+		{ e: demo }
+	);
+	await must(
+		admin,
+		`mutation($g: Int!, $l: Int!) { setGroupScope(id: $g, scope: "year") setLocationScope(id: $l, scope: "year") }`,
+		{ g: shared.id, l: sharedPlace.id }
+	);
+	const twice: number[] = [];
+	for (const kind of ['konferenz', 'vbt'])
+		twice.push(
+			(
+				await must(
+					admin,
+					`mutation($s: Int!, $k: String!) { copyEvent(sourceId: $s, days: 0, withPeople: true, project: "dmun", year: ${DEMO_YEAR + 6}, kind: $k) { id } }`,
+					{ s: demo, k: kind }
+				)
+			).copyEvent.id
+		);
+	const there = await must(
+		admin,
+		`query($e: Int!) { groups(eventId: $e) { name } locations(eventId: $e) { name } }`,
+		{ e: twice[1] }
+	);
+	const named = (list: { name: string }[], name: string) =>
+		list.filter((x) => x.name === name).length;
+	check(
+		'Kopie: zwei nacheinander verdoppeln nichts Geteiltes',
+		named(there.groups, 'Check-Jahrgang') === 1 && named(there.locations, 'Check-Ort') === 1,
+		there
+	);
+	await must(admin, `mutation($g: Int!, $l: Int!) { deleteGroup(id: $g) deleteLocation(id: $l) }`, {
+		g: shared.id,
+		l: sharedPlace.id
+	});
+	for (const id of [same.id, nextYear, ...twice].filter(Boolean))
 		await must(admin, `mutation($i: Int!) { deleteEvent(id: $i) }`, { i: id });
 
 	// ---- Fahrt-Nachricht: kommt von Ping (Testmodus, von Hand ausgelöst) ----

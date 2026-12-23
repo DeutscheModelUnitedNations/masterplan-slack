@@ -55,10 +55,12 @@ export async function alertTick(): Promise<void> {
 		if (!channel) continue;
 		const open = await openAlerts(day.id, false);
 		if (open.length === 0) continue;
+		// Im Test Gezeigtes meldet „live“ noch einmal
+		const keyOf = (a: Alert) => (settings.mode === 'test' ? `test:${a.key}` : a.key);
 		// Erst eintragen, dann senden (wie bei den Fahrt-Nachrichten).
 		const rows = await db
 			.insert(shuttleAlerts)
-			.values(open.map((a) => ({ eventId: day.eventId, key: a.key })))
+			.values(open.map((a) => ({ eventId: day.eventId, key: keyOf(a) })))
 			.onConflictDoNothing()
 			.returning({ id: shuttleAlerts.id, key: shuttleAlerts.key });
 		if (rows.length === 0) continue;
@@ -67,7 +69,7 @@ export async function alertTick(): Promise<void> {
 			await post(
 				settings,
 				channel,
-				open.filter((a) => fresh.has(a.key)),
+				open.filter((a) => fresh.has(keyOf(a))),
 				settings.mode === 'test'
 			);
 		} catch (e) {

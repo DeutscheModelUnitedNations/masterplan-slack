@@ -58,13 +58,23 @@
 	let editing = $state(false);
 	const EMPTY = { name: '', plate: '', availableFrom: '', availableUntil: '' };
 	let draft = $state({ ...EMPTY, seats: 8, icon: 'van' as Icon });
-	const load = async () => (list = await fetchVehicles(eventId));
+	// Was gerade getippt wird, bleibt beim Nachladen stehen.
+	let typing: number | null = null;
+	async function load() {
+		const of = eventId;
+		const rows = await fetchVehicles(of);
+		if (of === eventId)
+			list = rows.map((r) => (r.id === typing && list.find((v) => v.id === r.id)) || r);
+	}
 	// Alle Fahrten der Veranstaltung: wo ein Fahrzeug morgens steht, sagt der Vortag
 	let allTrips = $state.raw<VehicleTrip[]>([]);
 	$effect(() => {
 		shuttles;
 		ask<VehicleTrip[]>('vehicleTrips', { eventId }).then(
-			(rows) => (allTrips = rows.map((r) => ({ ...r, date: isoDate(r.date)! }))),
+			(rows) =>
+				(allTrips = rows
+					.map((r) => ({ ...r, date: isoDate(r.date)! }))
+					.filter((r) => !r.planning || r.date === date)),
 			() => {}
 		);
 	});
@@ -77,8 +87,9 @@
 		if (await act(work)) onChange();
 		await load();
 	}
-	const save = (v: Vehicle) =>
-		run(() =>
+	const save = (v: Vehicle) => {
+		typing = null;
+		return run(() =>
 			client.mutate.updateVehicle({
 				__args: {
 					id: v.id,
@@ -91,6 +102,7 @@
 				}
 			})
 		);
+	};
 	async function add() {
 		if (!draft.name.trim()) return;
 		const { name, seats, plate, availableFrom, availableUntil, icon } = draft;
@@ -101,21 +113,13 @@
 				name,
 				seats: Number(seats),
 				plate: plate || null,
-				icon
+				icon,
+				availableFrom: availableFrom || null,
+				availableUntil: availableUntil || null
 			});
-			if (availableFrom || availableUntil)
-				await client.mutate.updateVehicle({
-					__args: {
-						id,
-						name,
-						seats: Number(seats),
-						plate: plate || null,
-						availableFrom: availableFrom || null,
-						availableUntil: availableUntil || null
-					}
-				});
 		});
-		draft = { ...EMPTY, seats: draft.seats, icon: draft.icon };
+		// Nicht angelegt (z.B. Name fehlt): die Eingaben bleiben stehen.
+		if (id) draft = { ...EMPTY, seats: draft.seats, icon: draft.icon };
 	}
 	async function remove(v: Vehicle) {
 		if (
@@ -221,7 +225,8 @@
 		icon: Icon;
 	},
 	onchange?: () => void,
-	label = ''
+	label = '',
+	oninput?: () => void
 )}
 	<label class="flex items-center gap-1.5">
 		<VehicleIcon vehicle={v} class="text-lg" />
@@ -230,6 +235,7 @@
 			aria-label="Symbol{label}"
 			bind:value={v.icon}
 			{onchange}
+			{oninput}
 		>
 			{#each Object.entries(VEHICLE_ICONS) as [id, name] (id)}<option value={id}>
 					{name}
@@ -242,6 +248,7 @@
 		aria-label="Name{label}"
 		bind:value={v.name}
 		{onchange}
+		{oninput}
 	/>
 	<input
 		class="input input-sm w-full"
@@ -251,6 +258,7 @@
 		aria-label="Sitzplätze{label}"
 		bind:value={v.seats}
 		{onchange}
+		{oninput}
 	/>
 	<input
 		class="input input-sm w-full"
@@ -258,6 +266,7 @@
 		aria-label="Kennzeichen{label}"
 		bind:value={v.plate}
 		{onchange}
+		{oninput}
 	/>
 	<input
 		class="input input-sm w-full"
@@ -265,6 +274,7 @@
 		aria-label="Verfügbar ab{label}"
 		bind:value={v.availableFrom}
 		{onchange}
+		{oninput}
 	/>
 	<input
 		class="input input-sm w-full"
@@ -272,6 +282,7 @@
 		aria-label="Verfügbar bis{label}"
 		bind:value={v.availableUntil}
 		{onchange}
+		{oninput}
 	/>
 {/snippet}
 
@@ -325,7 +336,12 @@
 					Verfügbar ab
 				</span><span class="text-base-content/70 text-xs">Verfügbar bis</span><span></span>
 				{#each list as v (v.id)}
-					{@render fields(v, () => save(v), ` von ${v.name}`)}
+					{@render fields(
+						v,
+						() => save(v),
+						` von ${v.name}`,
+						() => (typing = v.id)
+					)}
 					<button
 						class="btn btn-ghost btn-sm btn-square text-danger"
 						onclick={() => remove(v)}

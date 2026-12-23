@@ -47,7 +47,13 @@ export interface VehicleDay {
 }
 // Wo ein Fahrzeug an einem Tag steht und fährt. Es beginnt am Ziel seiner letzten Fahrt an einem
 // früheren Tag, sonst am Start seiner ersten Fahrt. Fahrten ohne Uhrzeit zählen nicht mit.
-export function vehicleDay(trips: VehicleTrip[], vehicleId: number, date: string): VehicleDay {
+// samePlace: Haus und Raum darin gelten als ein Ort, dazwischen fehlt keine Leerfahrt.
+export function vehicleDay(
+	trips: VehicleTrip[],
+	vehicleId: number,
+	date: string,
+	samePlace = (a: number, b: number) => a === b
+): VehicleDay {
 	const own = trips
 		.filter((t) => t.vehicleId === vehicleId && parseMinutes(t.time) != null)
 		.sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
@@ -59,7 +65,7 @@ export function vehicleDay(trips: VehicleTrip[], vehicleId: number, date: string
 		const from = parseMinutes(trip.time)!;
 		const to = plannedEnd(trip) ?? from;
 		if (from > since) day.stands.push({ from: since, to: from, at });
-		if (at != null && trip.fromLocationId != null && at !== trip.fromLocationId)
+		if (at != null && trip.fromLocationId != null && !samePlace(at, trip.fromLocationId))
 			day.jumps.push({ minutes: from, from: at, to: trip.fromLocationId });
 		day.drives.push({ trip, from, to });
 		at = trip.locationId;

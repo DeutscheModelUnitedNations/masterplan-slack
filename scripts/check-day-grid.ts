@@ -25,6 +25,8 @@ assert.deepEqual(dragSpan(span('23:00', '23:30'), 'end', 300), span('23:00', '24
 assert.deepEqual(dragSpan(span('09:00', null), 'end', 30), span('09:00', '10:00'));
 assert.deepEqual(dragSpan(span('09:00', '10:00'), 'start', 300), span('09:45', '10:00'));
 assert.deepEqual(dragSpan(span('01:00', '02:00'), 'start', -300), span('00:00', '02:00'));
+// Endet nach Mitternacht: der Beginn bleibt trotzdem am Tag
+assert.deepEqual(dragSpan(span('23:00', '25:00'), 'start', 120), span('23:45', '25:00'));
 // Ohne Endzeit: oben ziehen hält das gezeichnete Ende (30 Minuten) fest
 assert.deepEqual(dragSpan(span('09:00', null), 'start', -60), span('08:00', '09:30'));
 

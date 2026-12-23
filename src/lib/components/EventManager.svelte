@@ -137,6 +137,7 @@
 
 	async function save() {
 		if (!form || saving) return;
+		const mine = form;
 		const { event } = form;
 		const args = {
 			name: form.name.trim() || null,
@@ -166,7 +167,7 @@
 			return event.id;
 		});
 		if (id == null) return;
-		close();
+		if (form === mine) close();
 		await reload();
 		if (!event) selectedId = id;
 	}

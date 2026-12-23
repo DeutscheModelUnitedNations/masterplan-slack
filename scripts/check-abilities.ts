@@ -711,6 +711,12 @@ try {
 				`title: "Check-Split", time: "23:30", fromLocationId: ${locYear.id}, locationId: ${locEvent.id}, vehicleId: ${bus}`,
 				[pFill.id, p2.id]
 			);
+			// Ein Stand mit beiden Personen im Verlauf, von vor dem Aufteilen
+			await must(
+				admin,
+				`mutation($i: Int!, $d: Int!) { updateItem(id: $i, dayId: $d, title: "Check-Split", time: "23:30", timeNote: "pünktlich", fromLocationId: ${locYear.id}, locationId: ${locEvent.id}, vehicleId: ${bus}) }`,
+				{ i: trip, d: day2Split.id }
+			);
 			const parts = [
 				{ vehicleId: bus, personIds: [pFill.id], driverIds: [] },
 				{ vehicleId: byPlanner, personIds: [p2.id], driverIds: [] }
@@ -749,6 +755,50 @@ try {
 					(await titles())[1].time.startsWith('23:00'),
 				await titles()
 			);
+			const state = async (id: number) =>
+				(
+					await must(
+						admin,
+						`query($d: Int!) { items(dayId: $d) { id time delayMinutes assignments { personId } } }`,
+						{ d: day2Split.id }
+					)
+				).items.find((i: { id: number }) => i.id === id) as {
+					time: string;
+					delayMinutes: number;
+					assignments: { personId: number }[];
+				};
+			await must(admin, `mutation($i: Int!) { setShuttleDelay(itemId: $i, minutes: 10) }`, {
+				i: ids[1]
+			});
+			await sync(-15);
+			const shifted = await state(ids[1]);
+			check(
+				'Übernehmen: neue Uhrzeit, die Verspätung der alten ist weg',
+				shifted.time.startsWith('22:45') && shifted.delayMinutes === 0,
+				shifted
+			);
+			await must(admin, `mutation($i: Int!) { setShuttleDeparted(itemId: $i, departed: true) }`, {
+				i: ids[1]
+			});
+			await sync(-15);
+			check(
+				'Übernehmen: Losgefahrene bleiben',
+				(await state(ids[1])).time.startsWith('22:45'),
+				await state(ids[1])
+			);
+			const { history: log } = await must(
+				admin,
+				`query($i: Int!) { history(kind: "item", id: $i) }`,
+				{ i: ids[0] }
+			);
+			const oldest = log.filter((h: { canRevert: boolean }) => h.canRevert).at(-1);
+			await must(admin, `mutation($h: Int!) { revertHistory(id: $h) }`, { h: oldest.id });
+			const riders = (await state(ids[0])).assignments.map((a) => a.personId);
+			check(
+				'Zurücksetzen einer Teilfahrt: niemand sitzt in zwei Fahrzeugen',
+				riders.length === 1 && riders[0] === pFill.id,
+				riders
+			);
 			await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: ids[1] });
 			const left = await titles();
 			check(
@@ -756,7 +806,69 @@ try {
 				left.length === 1 && left[0].title === 'Check-Split' && left[0].splitId === null,
 				left
 			);
+			const inTrash = async (label: string) =>
+				(await must(admin, `query($e: Int!) { trash(eventId: $e) }`, { e: dmun.id })).trash.find(
+					(t: { label: string }) => t.label.startsWith(label)
+				).id as number;
+			const restore = async (label: string) =>
+				must(admin, `mutation($i: Int!, $e: Int!) { restoreFromTrash(id: $i, eventId: $e) }`, {
+					i: await inTrash(label),
+					e: dmun.id
+				});
+			await restore('Check-Split');
+			const again = await titles();
+			check(
+				'Teilfahrt wiederherstellen: beide gehören wieder zusammen',
+				again.length === 2 && again[0].splitId != null && again[0].splitId === again[1].splitId,
+				again
+			);
+			await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: ids[1] });
+			// oben › Mitte › unten: Mitte löschen, oben unter unten hängen, Mitte zurückholen
+			const place = async (name: string) =>
+				(
+					await must(
+						admin,
+						`mutation($e: Int!, $n: String!) { createLocation(eventId: $e, name: $n) { id } }`,
+						{ e: dmun.id, n: name }
+					)
+				).createLocation.id as number;
+			const under = (i: number, p: number) =>
+				must(admin, `mutation($i: Int!, $p: Int) { setLocationParent(id: $i, parentId: $p) }`, {
+					i,
+					p
+				});
+			const top = await place('Check-Kreis oben');
+			const mid = await place('Check-Kreis Mitte');
+			const low = await place('Check-Kreis unten');
+			await under(mid, top);
+			await under(low, mid);
+			await must(admin, `mutation($i: Int!) { deleteLocation(id: $i) }`, { i: mid });
+			await under(top, low);
+			await restore('Check-Kreis Mitte');
+			const parents = new Map(
+				(
+					await must(admin, `query($e: Int!) { locations(eventId: $e) { id parentId } }`, {
+						e: dmun.id
+					})
+				).locations.map((l: { id: number; parentId: number | null }) => [l.id, l.parentId])
+			);
+			check(
+				'Ort wiederherstellen: kein Kreis',
+				parents.get(mid) === top && parents.get(top) === low && parents.get(low) === null,
+				[...parents]
+			);
 			await must(admin, `mutation($p: Int!) { deletePerson(id: $p) }`, { p: p2.id });
+			// Ein offener Programmpunkt kennt die gelöschte Person noch
+			check(
+				'Speichern geht auch mit einer inzwischen gelöschten Person',
+				!(
+					await gql(
+						admin,
+						`mutation($i: Int!, $d: Int!, $p: [ItemPerson!]) { updateItem(id: $i, dayId: $d, title: "Check-Split", time: "12:00", people: $p) }`,
+						{ i: ids[0], d: day2Split.id, p: [{ id: pFill.id }, { id: p2.id }] }
+					)
+				).errors
+			);
 		}
 		check(
 			'Fahrzeug löschen geht',
@@ -1224,12 +1336,37 @@ try {
 			)
 		).errors
 	);
+	{
+		await must(
+			admin,
+			`mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: false) }`,
+			{ i: itemId, p: pDmun.id }
+		);
+		await must(
+			admin,
+			`mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`,
+			{ i: itemId, p: pDmun.id }
+		);
+		const { history } = await must(admin, `query($i: Int!) { history(kind: "item", id: $i) }`, {
+			i: itemId
+		});
+		check('Einteilen steht im Verlauf', history[0].text.startsWith('Personen'), history[0]);
+	}
 	const { createDay: vbtDay } = await must(
 		admin,
 		`mutation($e: Int!) { createDay(eventId: $e, label: "Check-VBT-Tag") { id } }`,
 		{ e: dmunVbt.id }
 	);
 	const vbtItem = await addItem(vbtDay.id, 'title: "Check-VBT-Punkt"');
+	await must(
+		admin,
+		`mutation($e: Int!) { a: createDay(eventId: $e, label: "History") { id } b: createDay(eventId: $e, label: "'Aufbau'") { id } }`,
+		{ e: dmunVbt.id }
+	);
+	check(
+		'Export: auch mit Tagen, deren Namen Excel nicht mag',
+		(await request(admin, `${BASE}/api/export?eventId=${dmunVbt.id}`)).status === 200
+	);
 	check(
 		'Person aus demselben Jahrgang lässt sich in der VBT zuordnen',
 		!(

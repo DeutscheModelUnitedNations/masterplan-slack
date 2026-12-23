@@ -68,6 +68,8 @@ assert.deepEqual(day.stands, [
 	{ from: 750, to: 1440, at: 6 }
 ]);
 assert.deepEqual(day.jumps, [{ minutes: 720, from: 8, to: 5 }]);
+// Raum im selben Haus: keine Leerfahrt nötig
+assert.deepEqual(vehicleDay(trips, 1, '2091-01-02', (a, b) => a === b || a + b === 13).jumps, []);
 assert.deepEqual(
 	day.drives.map((d) => d.trip.id),
 	[2, 3]

@@ -1,6 +1,6 @@
 // Selbsttest für die Slack-Zuordnung: bun scripts/check-matching.ts
 import assert from 'node:assert/strict';
-import { slackMatch } from '../src/lib/matching';
+import { normalizeName, slackMatch } from '../src/lib/matching';
 
 const user = (id: string, realName: string) => ({ id, realName, label: realName });
 const users = [
@@ -13,6 +13,7 @@ const byEmail = new Map([
 	['anna@x.test', 'U2'],
 	['ben@x.test', 'U4']
 ]);
+assert.equal(normalizeName('Işıl Sørensen'), 'isil sorensen', 'ı und ø bleiben im Namen');
 const run = (name: string, email: string | null) => {
 	const m = slackMatch({ name, email }, users, byEmail);
 	return [m.user?.id, m.by, m.quality];

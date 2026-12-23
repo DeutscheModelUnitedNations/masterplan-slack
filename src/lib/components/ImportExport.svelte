@@ -365,6 +365,9 @@
 													.length} Personen
 												{#if parsed.skippedRows > 0}· {parsed.skippedRows} Zeile(n) ohne Titel übersprungen{/if}
 											</span>
+											{#if parsed.unknownColumns.length}<span class="text-caution text-xs">
+													Nicht übernommen: {parsed.unknownColumns.map((c) => `„${c}“`).join(', ')}
+												</span>{/if}
 										{/if}
 										<button
 											class="btn btn-ghost btn-xs ml-auto"

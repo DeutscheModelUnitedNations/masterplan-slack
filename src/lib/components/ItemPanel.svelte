@@ -5,7 +5,7 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
 	import { KINDS, type ItemKind } from '#lib/dayGrid.ts';
-	import { fetchItems } from '#lib/api/schedule.ts';
+	import { fetchItems, isoDate } from '#lib/api/schedule.ts';
 	import { ask, change } from '#lib/api/raw.ts';
 	import { tick } from 'svelte';
 	import { untrack } from 'svelte';
@@ -124,9 +124,13 @@
 		if (!itemShuttle || !eventId || vehiclesOf === eventId) return;
 		vehiclesOf = eventId;
 		fetchVehicles(eventId).then((v) => (vehicles = v));
-		ask<VehicleTrip[]>('vehicleTrips', { eventId }).then((t) => (vehicleTrips = t));
+		ask<VehicleTrip[]>('vehicleTrips', { eventId }).then((t) => (allVehicleTrips = t));
 	});
-	let vehicleTrips = $state<VehicleTrip[]>([]);
+	let allVehicleTrips = $state<VehicleTrip[]>([]);
+	// Tage in Planung zählen nur für sich selbst
+	const vehicleTrips = $derived(
+		allVehicleTrips.filter((t) => !t.planning || isoDate(t.date) === (day?.date ?? null))
+	);
 	// Fahrt aufteilen: Teilfahrten derselben Aufteilung (gleicher Tag)
 	let splitting = $state(false);
 	let splitItem = $state<ScheduleItem | null>(null);
@@ -370,8 +374,8 @@
 	function takeEndTime() {
 		const startMin = parseMinutes(itemTime || null);
 		if (startMin == null || driveMinutes == null) return;
-		const end = Math.min(24 * 60 - 1, Math.ceil((startMin + driveMinutes) / 5) * 5);
-		itemEndTime = formatMinutes(end);
+		// Nach Mitternacht: ein Ende vor dem Beginn gilt für den nächsten Tag
+		itemEndTime = formatMinutes((Math.ceil((startMin + driveMinutes) / 5) * 5) % 1440);
 	}
 
 	// ---- Speichern mit Überschreibschutz (#lib/itemState) ----------------------
@@ -417,7 +421,9 @@
 	};
 	let clean = $state(untrack(fingerprint));
 	let saved = $state(false);
-	const dirty = $derived(!saved && fingerprint() !== clean);
+	// Von Hand umgesetzt beim Aufteilen
+	let splitTouched = $state(false);
+	const dirty = $derived(!saved && (fingerprint() !== clean || (splitting && splitTouched)));
 
 	function fill(s: ItemState) {
 		itemTime = s.time ?? '';
@@ -643,6 +649,7 @@
 			{vehicles}
 			hint={vehicleHint}
 			{lastDrivers}
+			bind:touched={splitTouched}
 			onCancel={() => (splitItem ? onClose() : (splitting = false))}
 			onDone={() => ((saved = true), onSaved(), onClose())}
 		/>

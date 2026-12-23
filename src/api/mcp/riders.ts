@@ -6,7 +6,7 @@ import { timeLabel } from '#lib/types.ts';
 import { db, schema } from '#api/db/db.ts';
 import type { RiderTargets } from './mcpTool';
 
-const { events, locations, people, scheduleDays, scheduleItems, shuttleMessages, trash, vehicles } =
+const { events, locations, people, scheduleDays, scheduleItems, shuttleMessages, vehicles } =
 	schema;
 
 const idsOf = (v: unknown) => [v].flat().map(Number).filter(Number.isInteger);
@@ -67,18 +67,7 @@ export async function reachesRiders(t: RiderTargets): Promise<boolean> {
 		.innerJoin(events, eq(events.id, scheduleDays.eventId))
 		.where(and(live, inArray(scheduleDays.id, idsOf(t.newTripOn ?? []))))
 		.limit(1);
-	if (day) return true;
-	// Personen im Papierkorb gehören zu keiner Veranstaltung: dann zählt jede des Jahrgangs.
-	const [restored] = await db
-		.select({ id: trash.id })
-		.from(trash)
-		.innerJoin(
-			events,
-			sql`${events.id} = ${trash.eventId} or (${trash.eventId} is null and ${events.editionId} = ${trash.editionId})`
-		)
-		.where(and(live, inArray(trash.id, idsOf(t.trash ?? []))))
-		.limit(1);
-	return !!restored;
+	return !!day;
 }
 
 const ACTIONS: Record<string, string> = {
@@ -100,8 +89,7 @@ const ACTIONS: Record<string, string> = {
 	deleteLocation: 'Ort löschen',
 	setLocationParent: 'Übergeordneten Ort ändern',
 	updateDay: 'Tag ändern',
-	deleteDay: 'Tag löschen',
-	restoreFromTrash: 'Aus dem Papierkorb wiederherstellen'
+	deleteDay: 'Tag löschen'
 };
 const LABELS: Record<string, string> = {
 	title: 'Titel',
@@ -153,15 +141,6 @@ export async function describeChange(tool: string, args: Record<string, unknown>
 		if (tool.includes('Vehicle')) return named(vehicles, id);
 		if (tool.includes('Location')) return named(locations, id);
 		if (tool.includes('Day')) return dayNames(id);
-		if (tool === 'restoreFromTrash')
-			return (
-				(
-					await db
-						.select()
-						.from(trash)
-						.where(inArray(trash.id, idsOf(id)))
-				)[0]?.label ?? 'unbekannt'
-			);
 		const [item] = await db
 			.select()
 			.from(scheduleItems)

@@ -2,11 +2,12 @@
 // sind normale Fahrten (fahren, Abhaken, Slack einzeln) und teilen nur `splitId`: darüber bietet der
 // Dialog an, Änderungen für alle zu übernehmen, und die Nummern stimmen nach dem Löschen wieder.
 import { error } from '@sveltejs/kit';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { splitBase, type SplitField, type SplitPart } from '#lib/shuttles.ts';
 import { parseMinutes, formatMinutes } from '#lib/utils/dates.ts';
 import { db, schema } from '#api/db/db.ts';
 import { renumberSplit, touchItem } from './schedule';
+import { itemSnapshot, recordItem } from './trash';
 
 const { scheduleAssignments, scheduleItems, vehicles } = schema;
 
@@ -46,6 +47,7 @@ export async function splitTrip(
 			.where(and(inArray(vehicles.id, vehicleIds), eq(vehicles.eventId, row.eventId)));
 		if (own.length !== vehicleIds.length) error(400, 'Fahrzeug nicht in dieser Veranstaltung.');
 
+		const before = await itemSnapshot(row.id, tx);
 		const splitId = row.splitId ?? row.id;
 		const ids: number[] = [];
 		for (const [n, part] of parts.entries()) {
@@ -82,6 +84,7 @@ export async function splitTrip(
 			ids.push(id);
 		}
 		await renumberSplit(splitId, tx);
+		for (const id of ids) await recordItem(id, id === row.id ? before : null, by, tx);
 		return ids;
 	});
 }
@@ -99,7 +102,14 @@ export async function syncSplit(
 		const others = await tx
 			.select()
 			.from(scheduleItems)
-			.where(and(eq(scheduleItems.splitId, row.splitId), sql`${scheduleItems.id} <> ${itemId}`));
+			.where(
+				and(
+					eq(scheduleItems.splitId, row.splitId),
+					sql`${scheduleItems.id} <> ${itemId}`,
+					// Losgefahrene bleiben, wie sie waren
+					isNull(scheduleItems.departedAt)
+				)
+			);
 		// Verschieben bleibt am selben Tag: über Mitternacht wird abgelehnt statt still umgebrochen
 		const move = (t: string | null) => {
 			const m = parseMinutes(t);
@@ -111,6 +121,7 @@ export async function syncSplit(
 				);
 			return formatMinutes(m + shift);
 		};
+		const before = await Promise.all(others.map((o) => itemSnapshot(o.id, tx)));
 		for (const o of others) {
 			await tx
 				.update(scheduleItems)
@@ -120,7 +131,13 @@ export async function syncSplit(
 						locationId: row.locationId
 					}),
 					...(fields.includes('title') && { title: splitBase(row.title) }),
-					...(fields.includes('time') && shift && { time: move(o.time), endTime: move(o.endTime) }),
+					...(fields.includes('time') &&
+						shift && {
+							time: move(o.time),
+							endTime: move(o.endTime),
+							// Die gemeldete Verspätung galt der alten Uhrzeit
+							delayMinutes: 0
+						}),
 					...(fields.includes('more') && {
 						teamInfo: row.teamInfo,
 						shuttleDetail: row.shuttleDetail,
@@ -131,5 +148,6 @@ export async function syncSplit(
 			await touchItem(o.id, by, tx);
 		}
 		await renumberSplit(row.splitId, tx);
+		for (const [n, o] of others.entries()) await recordItem(o.id, before[n], by, tx);
 	});
 }

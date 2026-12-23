@@ -584,6 +584,8 @@ export type Mutation = {
     roleId: Int
   }) => JSON,
   createVehicle: (p: {
+    availableFrom?: String | null | undefined,
+    availableUntil?: String | null | undefined,
     eventId: Int,
     icon?: String | null | undefined,
     name: String,

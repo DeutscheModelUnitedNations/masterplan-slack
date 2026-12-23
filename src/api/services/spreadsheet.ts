@@ -53,7 +53,8 @@ function cellText(value: ExcelJS.CellValue): string {
 				.join('')
 				.trim();
 		if ('result' in value) return cellText(value.result as ExcelJS.CellValue);
-		if ('text' in value) return String(value.text).trim();
+		// Bei teils formatierten Links ist auch der Text wieder Rich-Text
+		if ('text' in value) return cellText(value.text as ExcelJS.CellValue);
 		return '';
 	}
 	if (typeof value === 'boolean') return value ? '1' : '0';
@@ -293,7 +294,8 @@ export async function importIntoEvent(
 		for (const l of simple) {
 			if (!l.parent) continue;
 			const loc = locs.find((x) => x.id === known.get(key(l.name)))!;
-			if (loc.parentId != null) continue;
+			// Geteilte Orte anderer Veranstaltungen ändert ein Import nicht
+			if (loc.parentId != null || loc.eventId !== eventId) continue;
 			const parentId = await locationId(l.parent);
 			if (ancestry(parentId, indexLocations(locs)).some((x) => x.id === loc.id)) continue;
 			loc.parentId = parentId;
@@ -302,7 +304,7 @@ export async function importIntoEvent(
 		for (const l of payload.locations) {
 			const id = await locationId(l.name);
 			const loc = locs.find((x) => x.id === id)!;
-			if (l.lat == null || l.lng == null || loc.lat != null) continue;
+			if (l.lat == null || l.lng == null || loc.lat != null || loc.eventId !== eventId) continue;
 			Object.assign(loc, { lat: l.lat, lng: l.lng });
 			await tx.update(locations).set({ lat: l.lat, lng: l.lng }).where(eq(locations.id, id));
 		}
@@ -476,11 +478,12 @@ function parseTimeOrNull(value: string | null): string | null {
 // Veranstaltung) wieder eingelesen werden kann.
 
 function sheetName(name: string, used: Set<string>): string {
-	const base =
-		name
-			.replace(/[[\]:*?/\\]/g, ' ')
-			.trim()
-			.slice(0, 31) || 'Tag';
+	// Excel verbietet auch Apostrophe am Rand und den Namen „History“.
+	const clean = name
+		.replace(/[[\]:*?/\\]/g, ' ')
+		.slice(0, 31)
+		.replace(/^[\s']+|[\s']+$/g, '');
+	const base = /^history$/i.test(clean) ? `${clean} (1)` : clean || 'Tag';
 	let candidate = base;
 	for (let n = 2; used.has(candidate.toLowerCase()); n++) candidate = `${base.slice(0, 27)} (${n})`;
 	used.add(candidate.toLowerCase());

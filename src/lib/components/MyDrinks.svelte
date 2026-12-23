@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { act } from '#lib/api/call.ts';
+	import { act, errorMessage } from '#lib/api/call.ts';
 	import { liveReload } from '#lib/api/live.ts';
 	import { ask, change } from '#lib/api/raw.ts';
 	import { billOf, euro, priceLabel, type Drink, type MyDrinks } from '#lib/drinks.ts';
@@ -26,6 +26,7 @@
 	let name = $state<string | null>(null);
 	let data = $state<MyDrinks | null>(null);
 	let loaded = $state(false);
+	let problem = $state('');
 	let forId = $state<number | null>(null);
 	let busy = $state(false);
 	let live = $state(false);
@@ -46,8 +47,17 @@
 		const mine = ++request;
 		starting = true;
 		type Plan = { match: { name: string; eventId: number } | null; events: Event[] };
-		const plan = await ask<Plan>('mySchedule', { eventId: wanted });
+		let plan: Plan;
+		try {
+			plan = await ask<Plan>('mySchedule', { eventId: wanted });
+		} catch (e) {
+			if (mine !== request) return;
+			starting = false;
+			problem = errorMessage(e);
+			return;
+		}
 		if (mine !== request) return;
+		problem = '';
 		({ events } = plan);
 		eventId = plan.match?.eventId ?? null;
 		name = plan.match?.name ?? null;
@@ -62,7 +72,16 @@
 		untrack(() => start(wanted));
 	});
 	// Striche von anderen erscheinen von selbst; gestreut, weil viele die Seite offen haben.
-	$effect(() => untrack(() => liveReload(load, (on) => (live = on), 1000)));
+	$effect(() =>
+		untrack(() =>
+			liveReload(
+				// Beim ersten Mal gescheitert (kein Netz): mit der Verbindung noch einmal
+				() => (loaded || starting ? load() : start(urlEvent)),
+				(on) => (live = on),
+				1000
+			)
+		)
+	);
 
 	const open = $derived(!data?.closedAt);
 	const counts = $derived(
@@ -121,7 +140,9 @@
 	{live}
 	note={name ? `Für ${name}${shownEvent ? `, ${eventLabel(shownEvent)}` : ''}` : undefined}
 />
-{#if !loaded}
+{#if problem && !loaded}
+	<p class="bg-error/15 px-4 py-3 text-sm" role="alert">{problem}</p>
+{:else if !loaded}
 	<span class="loading loading-spinner loading-sm" aria-label="Lädt"></span>
 {:else if !name}
 	<p class="bg-base-200 max-w-prose p-6">

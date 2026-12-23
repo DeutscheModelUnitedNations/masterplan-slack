@@ -30,7 +30,10 @@ export function dragSpan({ start, end }: Span, mode: DragMode, by: number): Span
 	const snap = (m: number) => Math.round((m + by) / SNAP) * SNAP;
 	if (mode === 'start') {
 		const stop = end ?? start + DEFAULT_LENGTH;
-		return { start: clamp(snap(start), 0, Math.max(0, down(stop - SNAP))), end: stop };
+		return {
+			start: clamp(snap(start), 0, Math.max(0, Math.min(down(stop - SNAP), DAY - SNAP))),
+			end: stop
+		};
 	}
 	if (mode === 'end')
 		return { start, end: clamp(snap(end ?? start + DEFAULT_LENGTH), up(start + SNAP), DAY) };

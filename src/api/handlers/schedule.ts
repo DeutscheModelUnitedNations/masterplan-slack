@@ -21,7 +21,8 @@ import {
 	updateItem
 } from '#api/services/schedule.ts';
 import { cancellingTrips } from '#api/services/shuttleBot.ts';
-import { requirePeopleOfEvent } from '#api/services/shuttles.ts';
+import { itemSnapshot, recordItem } from '#api/services/trash.ts';
+import { requirePeopleOfEvent, withoutDeleted } from '#api/services/shuttles.ts';
 import type { ItemState } from '#lib/itemState.ts';
 import { DayRef, ItemRef } from './objects';
 
@@ -240,13 +241,14 @@ schemaBuilder.mutationFields((t) => {
 				if (people && !people.length) error(400, NOBODY);
 				await requireSameEvent('day', dayId, eventId);
 				await sameEventLocations(input, eventId);
+				const persons = people && (await withoutDeleted(people));
 				await requirePeopleOfEvent(
-					(people ?? []).map((p) => p.id),
+					(persons ?? []).map((p) => p.id),
 					eventId
 				);
 				return updateItem(id, dayId, input, {
 					by: ctx.by,
-					persons: people,
+					persons,
 					base: parseBase(base)
 				});
 			}
@@ -310,8 +312,10 @@ schemaBuilder.mutationFields((t) => {
 			resolve: async (_root, { itemId, personId, assigned, driver }, ctx) => {
 				const eventId = await requireOn(ctx.access, 'schedule.edit', 'item', itemId);
 				await requireSameEvent('person', personId, eventId);
+				const before = await itemSnapshot(itemId, db);
 				await setAssignment(itemId, personId, assigned, { driver });
 				await touchItem(itemId, ctx.by);
+				await recordItem(itemId, before, ctx.by, db);
 				return true;
 			}
 		})

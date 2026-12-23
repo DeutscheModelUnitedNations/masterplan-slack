@@ -144,8 +144,15 @@
 		const { item, was, now, moved } = drag;
 		if (!moved || (was.start === now.start && was.end === now.end)) return void (drag = null);
 		drag = { ...drag, saving: true };
-		await onMove!(item, formatMinutes(now.start), now.end == null ? null : formatMinutes(now.end));
-		drag = null;
+		try {
+			await onMove!(
+				item,
+				formatMinutes(now.start),
+				now.end == null ? null : formatMinutes(now.end)
+			);
+		} finally {
+			drag = null;
+		}
 	}
 
 	// ---- Karte mit allen Angaben ------------------------------------------------

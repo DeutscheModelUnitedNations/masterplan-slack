@@ -563,8 +563,9 @@ const planRows = (
 			isShuttle(i) &&
 			shuttleDetailText(i, personId, i.shuttleDetail, () => 'x').startsWith('Fahrer*')
 				? i.driverIds
-						.map((id) => nameOf.get(id))
+						.map((id) => nameOf.get(id) ?? '')
 						.filter(Boolean)
+						.sort((a, b) => a.localeCompare(b, 'de'))
 						.join(', ')
 				: '',
 		responsible: responsibleNames(i, nameOf)
@@ -645,7 +646,10 @@ export async function buildMessagesForDay(
 			// Unsichere Treffer erst nach Prüfung: sonst geht der Plan womöglich an jemand anderen.
 			include: !!match.user && match.quality === 'good',
 			messageHead: agendaHead(person.name, day, !!before),
-			messageBody: before ? changes : formatMessageBody(relevantItems, people, person.id)
+			messageBody: before
+				? changes
+				: formatMessageBody(relevantItems, people, person.id) ||
+					'An diesem Tag bist du nirgends eingeteilt.'
 		} satisfies MessageEntry;
 	});
 }

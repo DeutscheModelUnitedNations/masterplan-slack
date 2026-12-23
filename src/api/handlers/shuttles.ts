@@ -76,7 +76,7 @@ schemaBuilder.queryFields((t) => ({
 		resolve: async (_root, { eventId }, ctx) => {
 			if (!can(ctx.access, 'schedule.read', eventId))
 				requirePermission(ctx.access, 'shuttles.read', eventId);
-			return vehicleTrips(eventId);
+			return vehicleTrips(eventId, can(ctx.access, 'schedule.edit', eventId));
 		}
 	}),
 	// Vorausgefüllte Leerfahrt vor einer Fahrt (JSON, TransferDraft); angelegt wird erst im Dialog
@@ -135,13 +135,17 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		createVehicle: t.field({
-			extensions: mcpTool({ textArguments: ['name', 'icon'] }),
+			extensions: mcpTool({
+				textArguments: ['name', 'availableFrom', 'availableUntil', 'icon']
+			}),
 			type: 'Int',
 			args: {
 				eventId: id(),
 				name: t.arg.string({ required: true }),
 				seats: id(),
 				plate: t.arg.string(),
+				availableFrom: t.arg.string(),
+				availableUntil: t.arg.string(),
 				icon: t.arg.string()
 			},
 			resolve: async (_root, { eventId, ...input }, ctx) => {

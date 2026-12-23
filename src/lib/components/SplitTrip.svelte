@@ -20,6 +20,7 @@
 		vehicles,
 		hint,
 		lastDrivers,
+		touched = $bindable(false),
 		onDone,
 		onCancel
 	}: {
@@ -29,6 +30,8 @@
 		vehicles: Vehicle[];
 		hint: (vehicleId: number) => string;
 		lastDrivers: Map<number, number[]>;
+		// Jemand hat von Hand umgesetzt: das Panel fragt dann vor dem Schließen
+		touched?: boolean;
 		onDone: () => void;
 		onCancel: () => void;
 	} = $props();
@@ -43,6 +46,7 @@
 	$effect(() => {
 		const list = chosen.map((id) => vehicles.find((v) => v.id === id)!).filter(Boolean);
 		const m = mode;
+		touched = false;
 		parts = untrack(() =>
 			planSplit(riders, list, { mode: m, drivers: item.driverIds, lastDrivers, noDriving, groups })
 		);
@@ -59,6 +63,7 @@
 		(chosen = chosen.includes(id) ? chosen.filter((c) => c !== id) : [...chosen, id]);
 
 	function move(p: number, to: number) {
+		touched = true;
 		parts = parts.map((part) => ({
 			...part,
 			personIds:
@@ -68,10 +73,12 @@
 			driverIds: part.vehicleId === to ? part.driverIds : part.driverIds.filter((x) => x !== p)
 		}));
 	}
-	const setDriver = (vehicleId: number, p: number | null) =>
-		(parts = parts.map((part) =>
+	function setDriver(vehicleId: number, p: number | null) {
+		touched = true;
+		parts = parts.map((part) =>
 			part.vehicleId === vehicleId ? { ...part, driverIds: p == null ? [] : [p] } : part
-		));
+		);
+	}
 
 	let busy = $state(false);
 	async function split() {

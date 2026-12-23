@@ -1,7 +1,14 @@
-import { ErrorCode, retryPolicies, WebClient, type UsersListResponse } from '@slack/web-api';
+import {
+	ErrorCode,
+	retryPolicies,
+	WebClient,
+	type UsersListResponse,
+	type WebClientOptions
+} from '@slack/web-api';
 import * as env from '$app/env/private';
 import type { SlackStatus, SlackUser, Workspace } from '#lib/types.ts';
 import type { SlackMember } from '#lib/slackImport.ts';
+import { esc } from '#lib/shuttleSlack.ts';
 
 // Pro Workspace ein eigener Bot-Token und Test-Channel, unter einem eigenen Suffix
 // (SLACK_TOKEN_<SUFFIX>, TEST_CHANNEL_<SUFFIX>). "MUN-SH" nutzt "MUNSH".
@@ -15,6 +22,8 @@ const ENV_SUFFIX = { MUNBW: 'MUNBW', 'MUN-SH': 'MUNSH', DMUN: 'DMUN' } as const 
 // Nutzerliste im Speicher.
 interface WorkspaceState {
 	client: WebClient;
+	// Nur zum Verschicken
+	poster: WebClient;
 	testChannel: string;
 	users: SlackUser[];
 	// E-Mail (klein) -> Slack-ID, nur echte Konten; braucht den Scope users:read.email
@@ -32,13 +41,19 @@ function stateOf(ws: Workspace): WorkspaceState {
 	let state = states.get(ws);
 	if (!state) {
 		const suffix = ENV_SUFFIX[ws];
-		state = {
-			// SLACK_API_URL nur für Tests gegen einen nachgebauten Slack-Server
-			client: new WebClient(env[`SLACK_TOKEN_${suffix}`] ?? '', {
-				// Der Standard versucht es bis zu 30 Minuten lang.
-				retryConfig: retryPolicies.fiveRetriesInFiveMinutes,
+		// SLACK_API_URL nur für Tests gegen einen nachgebauten Slack-Server
+		const connect = (options: WebClientOptions) =>
+			new WebClient(env[`SLACK_TOKEN_${suffix}`] ?? '', {
+				timeout: 15_000,
+				...options,
 				...(env.SLACK_API_URL ? { slackApiUrl: env.SLACK_API_URL } : {})
-			}),
+			});
+		state = {
+			// Der Standard versucht es bis zu 30 Minuten lang.
+			client: connect({ retryConfig: retryPolicies.fiveRetriesInFiveMinutes }),
+			// Ohne Wiederholen: Kam nur die Antwort nicht an, stünde die Nachricht sonst doppelt da. Bei zu vielen
+			// Anfragen (429) wartet der Client trotzdem und schickt sie danach.
+			poster: connect({ retryConfig: { retries: 0 } }),
 			testChannel: env[`TEST_CHANNEL_${suffix}`] ?? '',
 			users: [],
 			byEmail: new Map(),
@@ -239,7 +254,7 @@ export async function postAs(
 	who: Mascot,
 	args: Record<string, unknown> & { channel: string }
 ): Promise<{ ok?: boolean; channel?: string; ts?: string }> {
-	const client = slackClient(ws);
+	const client = stateOf(ws).poster;
 	if (!withoutCustomize.has(ws)) {
 		try {
 			return await client.chat.postMessage({
@@ -329,8 +344,9 @@ export async function sendMessages<
 		const user = userOf(entry);
 		const to = entry.personName ?? entry.recipient;
 		const text = thread
-			? `:envelope: *An ${to}* → ${user ? `Slack: ${user.label} (${entry.confirmed ? 'bestätigt' : 'unsicher'})` : 'kein Slack-Konto, bekäme nichts'}\n\n${entry.text}`
-			: entry.text;
+			? `:envelope: *An ${esc(to)}* → ${user ? `Slack: ${esc(user.label)} (${entry.confirmed ? 'bestätigt' : 'unsicher'})` : 'kein Slack-Konto, bekäme nichts'}\n\n${esc(entry.text)}`
+			: // Titel wie „<!channel>“ bleiben Text
+				esc(entry.text);
 		try {
 			const res = await postAs(ws, 'agenda', { channel, text, thread_ts: thread });
 			results.push({ personId: entry.personId, recipient: entry.recipient, ok: Boolean(res.ok) });

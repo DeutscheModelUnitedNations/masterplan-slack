@@ -184,7 +184,9 @@ export function guessDayMapping(
 	}
 
 	// Personen beginnen direkt nach der letzten erkannten Kopfspalte.
-	const lastHead = Math.max(-1, ...Object.values(columns).filter((c): c is number => c != null));
+	// Die Gruppen-Spalte zählt nicht: Sie steht oft hinter oder zwischen den Personen und wird dort übersprungen.
+	const { group: _group, ...head } = columns;
+	const lastHead = Math.max(-1, ...Object.values(head).filter((c): c is number => c != null));
 	let firstPersonCol: number | null = null;
 	for (let i = lastHead + 1; i < header.length; i++) {
 		const n = norm(header[i]);
@@ -223,15 +225,21 @@ function firstDateInColumn(sheet: RawSheet, headerRow: number, col: number | nul
 // "2026-03-12", "12.03.2026", "12.03.26", "Mi 12.03." (ohne Jahr -> aktuelles Jahr)
 export function parseDate(raw: string): string | null {
 	const iso = /(\d{4})-(\d{2})-(\d{2})/.exec(raw);
-	if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+	if (iso) return realDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
 	const de = /(\d{1,2})\.(\d{1,2})\.(\d{2,4})?/.exec(raw);
 	if (!de) return null;
 	const d = Number(de[1]);
 	const m = Number(de[2]);
-	if (d < 1 || d > 31 || m < 1 || m > 12) return null;
 	let y = de[3] ? Number(de[3]) : new Date().getFullYear();
 	if (y < 100) y += 2000;
-	return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+	return realDate(y, m, d);
+}
+
+// null, wenn es den Tag nicht gibt (31.02.)
+function realDate(y: number, m: number, d: number): string | null {
+	const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+	const date = new Date(`${iso}T00:00:00Z`);
+	return !Number.isNaN(+date) && date.toISOString().startsWith(iso) ? iso : null;
 }
 
 // „24:00“ bleibt hier stehen: als Ende heißt es Mitternacht, als Beginn ist es keine Uhrzeit.
@@ -251,9 +259,17 @@ export function parseTimeRange(raw: string): {
 	if (!s || /^[-–.]+$/.test(s)) return { time: null, endTime: null, note: null };
 
 	const num = Number(s);
-	if (!Number.isNaN(num) && num > 0 && num < 1) {
+	// „00.30“ und „0.30“ sind Uhrzeiten: Eine Zahl aus einer Zelle hat keine Null vorn oder hinten.
+	if (!Number.isNaN(num) && num > 0 && num < 1 && !/^00|0$/.test(s)) {
 		const total = Math.round(num * 24 * 60);
 		const time = hhmm(Math.floor(total / 60), total % 60);
+		return time ? { time, endTime: null, note: null } : { time: null, endTime: null, note: s };
+	}
+
+	// „15,30“ als Zahl eingetippt kommt als 15.3 an
+	const typed = /^(\d{1,2})[.,](\d)$/.exec(s);
+	if (typed) {
+		const time = hhmm(Number(typed[1]), Number(typed[2]) * 10);
 		return time ? { time, endTime: null, note: null } : { time: null, endTime: null, note: s };
 	}
 
@@ -359,11 +375,17 @@ export function parseDaySheet(
 	sheet: RawSheet,
 	mapping: DaySheetMapping,
 	groups: { name: string; people: string[] }[]
-): { day: ImportDay; skippedRows: number } {
+): { day: ImportDay; skippedRows: number; unknownColumns: string[] } {
 	const { columns } = mapping;
 	const persons = personColumns(sheet, mapping);
 	const groupsByName = new Map(groups.map((g) => [norm(g.name), g.people]));
 	const cell = (row: string[], col: number | null) => (col == null ? '' : (row[col] ?? '').trim());
+
+	// Beschriftete Spalten, mit denen der Import nichts anfängt
+	const known = new Set([...Object.values(columns), ...persons.map((p) => p.col)]);
+	const unknownColumns = (sheet.rows[mapping.headerRow] ?? [])
+		.map((c) => c.trim())
+		.filter((c, i) => c && !known.has(i) && !NON_PERSON_PREFIX.test(norm(c)));
 
 	const items: ImportItem[] = [];
 	let skippedRows = 0;
@@ -426,6 +448,7 @@ export function parseDaySheet(
 			hasVehicle: columns.vehicle != null,
 			items
 		},
-		skippedRows
+		skippedRows,
+		unknownColumns
 	};
 }

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {
 	guessDayMapping,
+	parseDate,
 	parseDaySheet,
 	parseTimeRange,
 	personColumns,
@@ -112,4 +113,26 @@ assert.deepEqual(parseTimeRange('22:00 - 24:30'), {
 	note: '22:00 - 24:30'
 });
 assert.deepEqual(parseTimeRange('09:00 - 10:30'), { time: '09:00', endTime: '10:30', note: null });
+const time = (s: string) => parseTimeRange(s).time;
+assert.deepEqual(['00.30', '0.30', '0.375', '15.3', '15,30', '9.1'].map(time), [
+	'00:30',
+	'00:30',
+	'09:00',
+	'15:30',
+	'15:30',
+	'09:10'
+]);
+assert.equal(parseDate('31.02.2026'), null, 'den Tag gibt es nicht');
+assert.equal(parseDate('2026-02-28'), '2026-02-28');
+{
+	// Gruppen-Spalte zwischen und hinter den Personen, dazu eine Spalte, die der Import nicht kennt
+	const rows = [
+		['Uhrzeit', 'Programmpunkt', 'Bemerkung', 'Ort', 'Anna', 'Mapping', 'Cem'],
+		['09:00', 'Rede', 'x', 'Saal', '1', 'Alle', '']
+	];
+	const sheet = { name: 'Tag', rows };
+	const parsed = parseDaySheet(sheet, guessDayMapping(sheet), []);
+	assert.deepEqual(parsed.day.items[0].people, ['Anna', 'Cem']);
+	assert.deepEqual(parsed.unknownColumns, ['Bemerkung']);
+}
 console.log('import ok');

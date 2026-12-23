@@ -146,7 +146,8 @@
 					if (e.key !== 'Enter') return;
 					e.preventDefault();
 					if (disabled || !query.trim() || !shown[0]) return;
-					onToggle(shown[0].id);
+					// Enter wählt aus, nie ab: Wer schon dabei ist, bleibt es.
+					if (!selected.has(shown[0].id)) onToggle(shown[0].id);
 					query = '';
 				}}
 			/>

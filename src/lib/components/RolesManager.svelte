@@ -176,12 +176,13 @@
 
 	async function saveRole() {
 		if (form?.type !== 'role') return;
+		const mine = form;
 		const { id, name, permissions } = form;
 		const ok = await call(async () => {
 			if (id == null) await client.mutate.createRole({ __args: { name, permissions }, id: true });
 			else await client.mutate.updateRole({ __args: { id, name, permissions } });
 		});
-		if (ok) close();
+		if (ok && form === mine) close();
 	}
 	async function removeRole(id: number, name: string) {
 		if (
@@ -196,6 +197,7 @@
 	}
 	async function saveAssignment() {
 		if (form?.type !== 'assign' || form.roleId == null) return;
+		const mine = form;
 		const { roleId, scope } = form;
 		let result = { added: 0, existing: 0 };
 		if (
@@ -215,7 +217,7 @@
 					.filter(Boolean)
 					.join(', ') + '.'
 			);
-			close();
+			if (form === mine) close();
 		}
 	}
 	async function removeAssignment(a: RoleAssignment) {

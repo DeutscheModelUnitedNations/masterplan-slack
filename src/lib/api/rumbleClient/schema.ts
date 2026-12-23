@@ -4635,6 +4635,22 @@ export const schema = {
             },
             "args": [
               {
+                "name": "availableFrom",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "availableUntil",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              {
                 "name": "eventId",
                 "type": {
                   "kind": "NON_NULL",

@@ -23,6 +23,7 @@ import {
 	type ShuttleAccess
 } from './shuttles';
 import { emailOfSlackUser, slackClient } from './slack';
+import { itemSnapshot, recordItem } from './trash';
 
 const { scheduleAssignments } = schema;
 const MAX_AGE = 5 * 60;
@@ -83,6 +84,7 @@ async function savePeople(
 ): Promise<void> {
 	const { missed, present, added, removed } = peopleChanges(before, after);
 	await requirePeopleOfEvent(added, item.eventId);
+	const snapshot = await itemSnapshot(item.id, db);
 	for (const id of added) await addPassengerLive(item.id, id);
 	if (removed.length) {
 		// Zurücknehmen geht nur bei nachträglich Hinzugefügten, nicht bei Eingeplanten.
@@ -98,7 +100,10 @@ async function savePeople(
 			);
 		for (const { personId } of live) await setAssignment(item.id, personId, false);
 	}
-	if (added.length || removed.length) await touchItem(item.id, by);
+	if (added.length || removed.length) {
+		await touchItem(item.id, by);
+		await recordItem(item.id, snapshot, by, db);
+	}
 	// Inzwischen ausgetragene Personen überspringen, statt alles abzubrechen.
 	const rows = await db
 		.select({ personId: scheduleAssignments.personId })

@@ -39,7 +39,7 @@
 			.map((v, n) => ({
 				v,
 				color: `var(--cal-${n < 7 ? n + 1 : 0})`,
-				day: vehicleDay(trips, v.id, date)
+				day: vehicleDay(trips, v.id, date, (a, b) => rootOf(a) === rootOf(b))
 			}))
 			.filter((l) => shown.has(l.v.id) && l.day.stands.some((s) => s.at != null))
 	);

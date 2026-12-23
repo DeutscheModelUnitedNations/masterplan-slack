@@ -32,7 +32,11 @@
 			.map((id) => nameOf.get(id) ?? '?')
 			.sort((a, b) => a.localeCompare(b, 'de'))
 			.join(', ');
-	const scopeLabel = (s: Scope) => SCOPES.find((x) => x.id === s)?.label ?? s;
+	// Geteilte gehören der Veranstaltung, in der sie angelegt wurden; „nur diese“ hieße dort, nicht hier.
+	const scopeLabel = (s: Scope, group?: Group | null) =>
+		s === 'event' && group && group.eventId !== eventId
+			? 'Nur die Veranstaltung, die sie angelegt hat'
+			: (SCOPES.find((x) => x.id === s)?.label ?? s);
 
 	// ---- Seitenpanel: group null = neu ------------------------------------------
 	let form = $state<{
@@ -87,15 +91,16 @@
 
 	async function save() {
 		if (!form?.name.trim() || !eventId || saving) return;
+		const mine = form;
 		const { group, scope } = form;
 		const name = form.name.trim();
 		const { add, remove } = memberDiff;
 		const event = eventId;
 		saving = true;
+		let groupId = group?.id ?? 0;
 		const ok = await act(async () => {
-			const groupId =
-				group?.id ??
-				(await client.mutate.createGroup({ __args: { eventId: event, name }, id: true })).id;
+			groupId ||= (await client.mutate.createGroup({ __args: { eventId: event, name }, id: true }))
+				.id;
 			if (group && name !== group.name)
 				await client.mutate.renameGroup({ __args: { id: groupId, name } });
 			for (const personId of add)
@@ -105,8 +110,9 @@
 			if (scope !== (group?.scope ?? 'event'))
 				await client.mutate.setGroupScope({ __args: { id: groupId, scope } });
 		});
-		// Beim Anlegen kann die Gruppe trotz Fehler schon da sein; offen lassen hieße doppelt anlegen.
-		if (ok || !group) close();
+		// Beim Anlegen kann die Gruppe trotz Fehler schon da sein; offen lassen hieße doppelt anlegen. Gibt es
+		// sie nicht (z.B. Name vergeben), bleibt alles stehen, auch die Häkchen.
+		if ((ok || (!group && groupId)) && form === mine) close();
 		saving = false;
 		reload();
 	}
@@ -199,7 +205,7 @@
 				<span class="text-sm font-bold">Sichtbar in</span>
 				<select class="select w-full" bind:value={form.scope} disabled={!canEdit}>
 					{#each SCOPES.filter((s) => s.id !== 'project') as s (s.id)}<option value={s.id}>
-							{s.label}
+							{scopeLabel(s.id, form.group)}
 						</option>{/each}
 				</select>
 			</label>

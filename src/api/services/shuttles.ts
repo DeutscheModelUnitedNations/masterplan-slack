@@ -46,6 +46,21 @@ export async function requirePeopleOfEvent(personIds: number[], eventId: number)
 	if (rows.length !== new Set(personIds).size) error(400, 'Gehört zu einer anderen Veranstaltung.');
 }
 
+// Ohne inzwischen gelöschte Personen: Ein offener Programmpunkt kennt sie noch.
+export async function withoutDeleted<T extends { id: number }>(persons: T[]): Promise<T[]> {
+	if (!persons.length) return persons;
+	const rows = await db
+		.select({ id: people.id })
+		.from(people)
+		.where(
+			inArray(
+				people.id,
+				persons.map((p) => p.id)
+			)
+		);
+	return persons.filter((p) => rows.some((r) => r.id === p.id));
+}
+
 // ---- Startorte --------------------------------------------------------------------
 
 // locationId null: Startort entfernen (dann gilt das Ende des Vortags).
@@ -443,7 +458,8 @@ function vehicleValues(input: VehicleInput) {
 	};
 }
 // Alle Fahrten mit Fahrzeug in einer Veranstaltung (Tage mit Datum), für „wo steht es, ist es frei“.
-export async function vehicleTrips(eventId: number): Promise<VehicleTrip[]> {
+// Tage in Planung nur mit `planning`: Die sieht nur, wer plant.
+export async function vehicleTrips(eventId: number, planning = false): Promise<VehicleTrip[]> {
 	const i = schema.scheduleItems;
 	const d = schema.scheduleDays;
 	const rows = await db
@@ -456,6 +472,7 @@ export async function vehicleTrips(eventId: number): Promise<VehicleTrip[]> {
 			fromLocationId: i.fromLocationId,
 			locationId: i.locationId,
 			title: i.title,
+			planning: d.planning,
 			driverIds: sql<
 				number[]
 			>`coalesce((select array_agg(a.person_id) from ${schema.scheduleAssignments} a where a.item_id = ${i.id} and a.driver), '{}')`
@@ -465,7 +482,7 @@ export async function vehicleTrips(eventId: number): Promise<VehicleTrip[]> {
 		.where(
 			and(
 				eq(d.eventId, eventId),
-				eq(d.planning, false),
+				planning ? undefined : eq(d.planning, false),
 				sql`${i.vehicleId} is not null`,
 				sql`${d.date} is not null`
 			)

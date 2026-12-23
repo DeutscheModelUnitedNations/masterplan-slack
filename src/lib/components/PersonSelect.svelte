@@ -32,7 +32,11 @@
 		if (open) return;
 		open = true;
 		query = '';
-		active = 0;
+		// Enter ohne Tippen bleibt so bei der bisherigen Wahl
+		active = Math.max(
+			0,
+			options.findIndex((o) => o.id === value)
+		);
 	}
 	function pick(id: number | null) {
 		value = id;

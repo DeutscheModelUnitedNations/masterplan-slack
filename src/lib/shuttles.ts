@@ -83,6 +83,8 @@ export interface VehicleTrip extends Timed {
 	locationId: number | null;
 	title: string;
 	driverIds?: number[];
+	// Der Tag ist noch in Planung
+	planning?: boolean;
 }
 
 // Wo steht das Fahrzeug vor dieser Fahrt (Ziel seiner letzten Fahrt davor, auch an Vortagen), und

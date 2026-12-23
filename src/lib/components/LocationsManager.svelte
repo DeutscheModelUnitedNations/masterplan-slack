@@ -33,7 +33,11 @@
 				}))
 			: locationTree(locations).map((t) => ({ ...t, path: t.loc.name }))
 	);
-	const scopeLabel = (s: Scope) => SCOPES.find((x) => x.id === s)?.label ?? s;
+	// Geteilte gehören der Veranstaltung, in der sie angelegt wurden; „nur diese“ hieße dort, nicht hier.
+	const scopeLabel = (s: Scope, loc?: Location | null) =>
+		s === 'event' && loc && loc.eventId !== eventId
+			? 'Nur die Veranstaltung, die ihn angelegt hat'
+			: (SCOPES.find((x) => x.id === s)?.label ?? s);
 	function position(loc: Location): { text: string; missing: boolean } {
 		if (loc.lat != null && loc.lng != null)
 			return { text: loc.address ?? 'Auf der Karte gesetzt', missing: false };
@@ -120,14 +124,16 @@
 
 	async function save() {
 		if (!form?.name.trim() || !eventId || saving) return;
+		const mine = form;
 		const { loc, parentId, scope, lat, lng } = form;
 		const input = { name: form.name.trim(), lat, lng, address: form.address.trim() || null };
 		const event = eventId;
 		saving = true;
+		let id = loc?.id ?? 0;
 		const ok = await act(async () => {
-			const id =
-				loc?.id ??
-				(await client.mutate.createLocation({ __args: { eventId: event, ...input }, id: true })).id;
+			id ||= (
+				await client.mutate.createLocation({ __args: { eventId: event, ...input }, id: true })
+			).id;
 			// Nur Geändertes: was andere inzwischen gespeichert haben, bleibt.
 			const changed = Object.fromEntries(
 				Object.entries(input).filter(([k, v]) => v !== (loc?.[k as keyof typeof input] ?? null))
@@ -144,7 +150,7 @@
 			if (rank(scope) > rank(before.scope)) await setScope();
 		});
 		// Beim Anlegen kann der Ort trotz Fehler schon da sein; offen lassen hieße doppelt anlegen.
-		if (ok || !loc) close();
+		if ((ok || (!loc && id)) && form === mine) close();
 		saving = false;
 		reload();
 	}
@@ -371,7 +377,9 @@
 				<label class="flex flex-col gap-1">
 					<span class="text-sm font-bold">Sichtbar in</span>
 					<select class="select w-full" bind:value={form.scope}>
-						{#each SCOPES as s (s.id)}<option value={s.id}>{s.label}</option>{/each}
+						{#each SCOPES as s (s.id)}<option value={s.id}>
+								{scopeLabel(s.id, form.loc)}
+							</option>{/each}
 					</select>
 				</label>
 			</fieldset>

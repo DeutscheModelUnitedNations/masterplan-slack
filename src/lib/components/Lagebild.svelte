@@ -419,6 +419,8 @@
 		)
 			return;
 		if (!(await leavePanel())) return;
+		// Wie in edit(): mit allen Punkten des Tages für die Hinweise
+		editingDayItems = await fetchItems((draft as Partial<ScheduleItem>).dayId!, locations);
 		editing = null;
 		transfer = draft;
 	}
@@ -813,7 +815,11 @@
 					max="240"
 					class="input w-24"
 					value={lage.lateMinutes}
-					onchange={(e) => setLate((e.target as HTMLInputElement).value)}
+					onchange={(e) => {
+						// Leer ist keine Null: der alte Wert bleibt
+						if (e.currentTarget.value) setLate(e.currentTarget.value);
+						else e.currentTarget.value = String(lage!.lateMinutes);
+					}}
 				/> Minuten
 			</span>
 			<span class="text-base-content/70 text-sm">
@@ -874,7 +880,10 @@
 						class="input w-24"
 						value={slack.leadMinutes}
 						disabled={!canSendLive}
-						onchange={(e) => setSlack(slack.mode, Number((e.target as HTMLInputElement).value))}
+						onchange={(e) => {
+							if (e.currentTarget.value) setSlack(slack.mode, Number(e.currentTarget.value));
+							else e.currentTarget.value = String(slack.leadMinutes);
+						}}
 					/> Minuten vor der Abfahrt
 				</span>
 			</label>

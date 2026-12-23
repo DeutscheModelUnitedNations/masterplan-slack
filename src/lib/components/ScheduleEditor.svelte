@@ -3,6 +3,7 @@
 	Ohne schedule.edit öffnet ein Klick nur die Details.
 -->
 <script lang="ts">
+	import { splitBase } from '#lib/shuttles.ts';
 	import { ask, change } from '#lib/api/raw.ts';
 	import { offerSync } from '#lib/api/splitSync.ts';
 	import { splitSiblings } from '#lib/itemPanel.ts';
@@ -208,8 +209,15 @@
 	}
 	// Tagesbeginn je Person und Shuttles des Tages (aus dem Lagebild) für den Hinweis an jeder Person.
 	let plan = $state<{ starts: Map<number, number | null>; shuttles: ScheduleItem[] } | null>(null);
+	let warningsOf: number | null = null;
 	async function loadWarnings() {
 		const dayId = selectedDayId;
+		// Bis die neuen da sind, keine vom vorigen Tag
+		if (dayId !== warningsOf) {
+			warnings = [];
+			plan = null;
+			warningsOf = dayId;
+		}
 		if (!canSeeWarnings || !dayId) {
 			plan = null;
 			return (warnings = []);
@@ -389,7 +397,10 @@
 	async function duplicateItem(item: ScheduleItem) {
 		if (!(await leavePanel())) return;
 		const { dayId } = item;
-		panel = { key: ++panelKey, item: null, dayId, time: null, draft: item, copy: true };
+		// Der Stand von jetzt, nicht der beim Öffnen; eine Teilfahrt wird eine ganze Fahrt
+		const now = items.find((i) => i.id === item.id) ?? item;
+		const draft = { ...now, title: splitBase(now.title), splitId: null };
+		panel = { key: ++panelKey, item: null, dayId, time: null, draft, copy: true };
 		navigate({ offen: null });
 	}
 	function closeItem() {

@@ -12,6 +12,7 @@ import {
 import { globalAdminEmails, loadAccess } from '#api/services/access.ts';
 import { alertTick } from '#api/services/shuttleAlerts.ts';
 import { closeStreams, isClosing } from '#api/services/live.ts';
+import { purge } from '#api/services/trash.ts';
 import { startShuttleBot } from '#api/services/shuttleBot.ts';
 import { startSlackSockets, stopSlackSockets } from '#api/services/slackSocket.ts';
 
@@ -115,6 +116,9 @@ export const init: ServerInit = () => {
 	if (building) return;
 	startShuttleBot(alertTick);
 	startSlackSockets();
+	const tidy = () => purge().catch((e) => console.error('Papierkorb nicht geleert:', e));
+	tidy();
+	setInterval(tidy, 24 * 3600_000).unref();
 	process.once('sveltekit:shutdown', stopSlackSockets);
 	process.once('SIGTERM', closeStreams);
 	process.once('SIGINT', closeStreams);

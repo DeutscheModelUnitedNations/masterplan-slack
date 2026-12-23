@@ -5,7 +5,6 @@ import { eq } from 'drizzle-orm';
 import { can } from '#lib/permissions.ts';
 import { db, schema } from '#api/db/db.ts';
 import type { TrashKind } from '#api/db/schema.ts';
-import { mcpTool } from '#api/mcp/mcpTool.ts';
 import { schemaBuilder } from '#api/rumble.ts';
 import { getEvent } from '#api/services/events.ts';
 import { requireOn } from '#api/services/guard.ts';
@@ -80,11 +79,7 @@ schemaBuilder.mutationFields((t) => ({
 		}
 	}),
 	restoreFromTrash: t.field({
-		extensions: mcpTool({
-			riders: (a) => ({ trash: a.id }),
-			description:
-				'Restores something deleted in the last 30 days (a schedule item, person, place or group) with its links; ids from the trash query.'
-		}),
+		// Nicht für KI-Assistenten: die Liste im Papierkorb nennt Personen und bleibt ihnen verborgen.
 		type: 'Boolean',
 		args: { id: t.arg.int({ required: true }), eventId: t.arg.int({ required: true }) },
 		resolve: async (_root, { id, eventId }, ctx) => {
