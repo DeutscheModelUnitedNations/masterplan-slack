@@ -96,6 +96,8 @@ export interface Warning {
 	personId: number | null;
 	// Doppelbelegung: alle Betroffenen (personId ist dann null)
 	personIds?: number[];
+	// Doppelbelegung an verschiedenen Orten oder mit einem Shuttle: geht sicher nicht
+	apart?: boolean;
 	itemId: number;
 	// „Leerfahrt fehlt“: wo das Fahrzeug laut Plan steht
 	locationId?: number;
@@ -134,6 +136,49 @@ export function groupWarnings<T extends Warning>(
 		parts: [...g.who, ...g.rest]
 	}));
 }
+
+// Reihenfolge und Überschriften der Warnungen. `urgent`: geht so nicht; der Rest kann gewollt sein oder
+// an fehlenden Angaben liegen.
+const SECTIONS: { title: string; urgent: boolean; kinds: WarningKind[]; apart?: boolean }[] = [
+	{ title: 'Fahrten nicht abgehakt', urgent: true, kinds: ['late_departure', 'late_arrival'] },
+	{ title: 'Jetzt am falschen Ort', urgent: true, kinds: ['live_mismatch'] },
+	{ title: 'Eingeteilt, aber nicht da', urgent: true, kinds: ['absent'] },
+	{
+		title: 'Zur gleichen Zeit an zwei Orten',
+		urgent: true,
+		kinds: ['double_booked'],
+		apart: true
+	},
+	{ title: 'Zur gleichen Zeit in zwei Shuttles', urgent: true, kinds: ['overlap'] },
+	{ title: 'Fahrzeug doppelt eingeteilt', urgent: true, kinds: ['vehicle_double'] },
+	{ title: 'Fahrzeug nicht verfügbar', urgent: true, kinds: ['vehicle_unavailable'] },
+	{ title: 'Zu wenig Plätze', urgent: true, kinds: ['overbooked'] },
+	{ title: 'Am Steuer, obwohl kann/will nicht fahren', urgent: true, kinds: ['no_driving'] },
+	{ title: 'Shuttle startet woanders', urgent: false, kinds: ['chain'] },
+	{ title: 'Termin an einem anderen Ort', urgent: false, kinds: ['plan_mismatch'] },
+	{ title: 'Leerfahrt fehlt', urgent: false, kinds: ['vehicle_away'] },
+	{
+		title: 'Zwei Termine zur gleichen Zeit',
+		urgent: false,
+		kinds: ['double_booked'],
+		apart: false
+	}
+];
+export type WarningRow = ReturnType<typeof groupWarnings>[number];
+export interface WarningSection {
+	title: string;
+	urgent: boolean;
+	rows: WarningRow[];
+}
+// Wichtige zuerst, nach Art zusammengefasst; leere Abschnitte fehlen.
+export const warningSections = (warnings: Warning[]): WarningSection[] =>
+	SECTIONS.map(({ title, urgent, kinds, apart }) => ({
+		title,
+		urgent,
+		rows: groupWarnings(
+			warnings.filter((w) => kinds.includes(w.kind) && (apart === undefined || !!w.apart === apart))
+		)
+	})).filter((s) => s.rows.length > 0);
 
 // Text und Teile aus einer Folge von Teilen.
 function say(...parts: WarningPart[]): { text: string; parts: WarningPart[] } {
@@ -333,6 +378,7 @@ function doubleBookings(
 				kind: 'double_booked',
 				personId: null,
 				personIds: ids,
+				apart: apart || isShuttle(a) || isShuttle(b),
 				itemId: b.id,
 				...say(
 					{ itemId: a.id, text: `„${a.title}“` },

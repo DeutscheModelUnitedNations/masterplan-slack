@@ -213,7 +213,7 @@ try {
 	}
 	// Nicht die Kurzhilfe im Seitenkopf, die erwähnt Warnungen auch.
 	const warnings = main.locator('details:not(header details)').filter({ hasText: 'Warnung' });
-	await warnings.locator('summary').click();
+	await warnings.locator('summary').first().click();
 	await wait(300);
 	check(
 		'Warnung „Leerfahrt fehlt“',

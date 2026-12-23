@@ -60,6 +60,7 @@ const serverless = [
 		'drinks',
 		'filter',
 		'sort',
+		'search',
 		'day-grid',
 		'day-routes',
 		'matching',

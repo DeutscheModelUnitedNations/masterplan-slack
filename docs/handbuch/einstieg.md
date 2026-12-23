@@ -54,6 +54,15 @@ Angebot in diesem Browser ganz ab; starten kannst du ihn jederzeit unter „So f
 Unter jeder Ansicht klappt **„So funktioniert's“** eine Kurzhilfe auf; „Mehr im Handbuch“ führt auf
 die passende Seite hier.
 
+## Suche {#suche}
+
+**„Suchen“** in der Seitenleiste oder **Strg + K** (Mac: ⌘ + K) findet Personen, Gruppen, Orte, Fahrzeuge
+und die Programmpunkte **aller Tage** der gewählten Veranstaltung. Mehrere Wörter grenzen ein, z. B.
+„spülen samstag“. Pfeiltasten und Enter genügen; ein Treffer öffnet den Eintrag. Darfst du ihn nicht
+bearbeiten, zeigt der Ablaufplan, was dazu passt. Die Suche gibt es nur mit einer [Rolle](rollen).
+
+![Die Suche mit Treffern](shot:suche)
+
 ## Links teilen
 
 Seite, Veranstaltung, Tag, Ansicht und der geöffnete Eintrag stehen in der Adresse. Du kannst Links

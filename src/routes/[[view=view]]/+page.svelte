@@ -8,6 +8,7 @@
 	import AiAccess from '#lib/components/AiAccess.svelte';
 	import AppSidebar from '#lib/components/AppSidebar.svelte';
 	import EventManager from '#lib/components/EventManager.svelte';
+	import GlobalSearch from '#lib/components/GlobalSearch.svelte';
 	import GroupsManager from '#lib/components/GroupsManager.svelte';
 	import DrinksManager from '#lib/components/DrinksManager.svelte';
 	import ImpersonationBar from '#lib/components/ImpersonationBar.svelte';
@@ -162,6 +163,18 @@
 	const roleLabel = access.globalAdmin ? 'Global Admin' : staff ? 'Orga-Team' : 'Teammitglied';
 	let navOpen = $state(false);
 
+	// Suche über alles (Strg + K) in der gewählten Veranstaltung
+	const searchEvent = $derived(
+		(['schedule.read', 'people.read', 'groups.read', 'locations.read'] as const).some(allowed)
+			? events.find((e) => e.id === selectedEventId)
+			: undefined
+	);
+	let searching = $state(false);
+	function openSearch() {
+		navOpen = false;
+		searching = true;
+	}
+
 	$effect(() => {
 		view;
 		navOpen = false;
@@ -227,6 +240,12 @@
 <svelte:window
 	onkeydown={(e) => {
 		if (e.key === 'Escape' && navOpen) navOpen = false;
+		if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+			if (!searchEvent) return;
+			// Auch bei offener Rückfrage nicht die Adresszeile des Browsers
+			e.preventDefault();
+			if (!document.querySelector('.modal-open, dialog[open]')) openSearch();
+		}
 	}}
 />
 
@@ -239,7 +258,15 @@
 			<label for="app-drawer" class="btn btn-square btn-ghost" aria-label="Navigation öffnen">
 				<i class="ph-bold ph-list" aria-hidden="true"></i>
 			</label>
-			<span class="px-2 font-bold">TMK-Bot</span>
+			<span class="flex-1 px-2 font-bold">TMK-Bot</span>
+			{#if searchEvent}<button
+					type="button"
+					class="btn btn-square btn-ghost"
+					onclick={openSearch}
+					aria-label="Suchen"
+				>
+					<i class="ph-bold ph-magnifying-glass" aria-hidden="true"></i>
+				</button>{/if}
 		</div>
 
 		<main
@@ -376,6 +403,19 @@
 			events={sidebarEvents}
 			selectedEventId={sidebarEventId}
 			onSelectEvent={selectEvent}
+			onSearch={searchEvent && openSearch}
 		/>
 	</div>
 </div>
+
+{#if searching && searchEvent}
+	<GlobalSearch
+		eventId={searchEvent.id}
+		eventName={eventLabel(searchEvent)}
+		{people}
+		{groups}
+		{locations}
+		{allowed}
+		onClose={() => (searching = false)}
+	/>
+{/if}

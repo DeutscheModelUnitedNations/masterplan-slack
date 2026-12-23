@@ -3,6 +3,7 @@
 	Liest seine Startwerte einmal beim Öffnen; nach dem Speichern onSaved, dann schließen.
 -->
 <script lang="ts">
+	import { toast } from 'svelte-sonner';
 	import { fetchItems } from '#lib/api/schedule.ts';
 	import { ask, change } from '#lib/api/raw.ts';
 	import { tick } from 'svelte';
@@ -60,6 +61,7 @@
 		item: opened,
 		newTime = null,
 		draft = null,
+		copy = false,
 		dayId,
 		days,
 		dayItems,
@@ -70,7 +72,8 @@
 		canAddVehicle = false,
 		onClose,
 		onSaved,
-		onDelete
+		onDelete,
+		onDuplicate
 	}: {
 		// null = neuer Programmpunkt
 		item: ScheduleItem | null;
@@ -78,6 +81,8 @@
 		newTime?: string | null;
 		// Vorgaben für einen neuen Punkt, z. B. die vorausgefüllte Leerfahrt
 		draft?: Partial<ScheduleItem> | null;
+		// `draft` ist ein bestehender Punkt, der noch einmal angelegt wird: Die Tage werden ausdrücklich gewählt
+		copy?: boolean;
 		dayId: number;
 		days: ScheduleDay[];
 		// Punkte desselben Tags (für „sitzt schon in einem anderen Shuttle“)
@@ -93,6 +98,8 @@
 		onSaved: () => void;
 		// ohne = kein Löschen anbieten
 		onDelete?: (id: number) => void;
+		// ohne = kein Duplizieren anbieten
+		onDuplicate?: (item: ScheduleItem) => void;
 	} = $props();
 
 	// Startwerte: der Punkt selbst, bei einem neuen die Vorgaben
@@ -200,6 +207,26 @@
 	let itemPersonIds = $state<Set<number>>(new Set(start?.personIds ?? []));
 	// Wiederkehrende Ereignisse: beim Neuanlegen zusaetzlich auf diesen Tagen anlegen.
 	let repeatOnDayIds = $state<Set<number>>(new Set());
+	// Beim Duplizieren gelten die Hinweise an den Personen für die gewählten Tage, nicht für den der Vorlage.
+	let copyItems = $state.raw<ScheduleItem[]>([]);
+	$effect(() => {
+		if (!copy) return;
+		let stale = false;
+		const chosen = [...repeatOnDayIds];
+		Promise.all(chosen.map((id) => (id === dayId ? dayItems : fetchItems(id, locations)))).then(
+			(rows) => {
+				if (!stale) copyItems = rows.flat();
+			},
+			() => {}
+		);
+		return () => {
+			stale = true;
+		};
+	});
+	const nearItems = $derived(copy ? copyItems : dayItems);
+	const nearPlan = $derived(
+		copy && !(repeatOnDayIds.size === 1 && repeatOnDayIds.has(dayId)) ? null : plan
+	);
 
 	// Termin, Aufgabe, Hinweis und Shuttle schließen sich aus.
 	const kind = $derived(
@@ -263,7 +290,7 @@
 				info: !itemShuttle && itemInfo,
 				fromLocationId: itemShuttle ? (itemFromLocationId ?? -1) : null
 			},
-			dayItems
+			nearItems
 		)
 	);
 	const busyOf = (p: Person) =>
@@ -275,7 +302,7 @@
 	const locationIndex = $derived(indexLocations(locations));
 	const places = $derived(
 		placesAt(
-			plan,
+			nearPlan,
 			people.map((p) => p.id),
 			{
 				itemId: item?.id ?? null,
@@ -288,7 +315,7 @@
 	);
 	const elsewhere = $derived(places.elsewhere);
 	const hereGroup = $derived<Group[]>(
-		plan &&
+		nearPlan &&
 			parseMinutes(itemTime || null) != null &&
 			(itemShuttle ? itemFromLocationId : itemLocationId) != null
 			? [
@@ -429,7 +456,9 @@
 				});
 			else
 				[id] = await change<number[]>('createItem', {
-					dayIds: [onDay, ...[...repeatOnDayIds].filter((d) => d !== onDay)],
+					dayIds: copy
+						? [...repeatOnDayIds]
+						: [onDay, ...[...repeatOnDayIds].filter((d) => d !== onDay)],
 					...input
 				});
 		});
@@ -438,6 +467,7 @@
 		conflict = result;
 		if (conflict) return;
 		saved = true;
+		if (copy) toast.success(`„${state.title}“ angelegt: ${chosenLabels}.`);
 		if (item && before) await offerSync(item.id, siblings.length, before, state);
 		onSaved();
 		if (split && id != null) {
@@ -495,15 +525,25 @@
 	}
 
 	const missingText = $derived(
-		!itemTitle.trim()
-			? 'Es fehlt noch der Name des Programmpunkts.'
-			: itemShuttle && (itemFromLocationId == null || itemLocationId == null)
-				? 'Ein Shuttle braucht Start und Ziel.'
-				: !itemPersonIds.size
-					? 'Es ist noch niemand eingeteilt.'
-					: ''
+		copy && !repeatOnDayIds.size
+			? 'Wähle mindestens einen Tag.'
+			: !itemTitle.trim()
+				? 'Es fehlt noch der Name des Programmpunkts.'
+				: itemShuttle && (itemFromLocationId == null || itemLocationId == null)
+					? 'Ein Shuttle braucht Start und Ziel.'
+					: !itemPersonIds.size
+						? 'Es ist noch niemand eingeteilt.'
+						: ''
 	);
-	const day = $derived(days.find((d) => d.id === (base?.dayId ?? dayId)));
+	const day = $derived(
+		days.find((d) => d.id === (base?.dayId ?? (copy ? [...repeatOnDayIds][0] : null) ?? dayId))
+	);
+	const chosenLabels = $derived(
+		days
+			.filter((d) => repeatOnDayIds.has(d.id))
+			.map((d) => d.label)
+			.join(', ')
+	);
 	// Fahrzeug-Hinweise, Vorschlag und wer welches Fahrzeug zuletzt fuhr (#lib/itemPanel)
 	const draftTrip = $derived<TripDraft>({
 		id: item?.id ?? null,
@@ -568,9 +608,29 @@
 	let mapOpen = $state(false);
 </script>
 
+{#snippet dayBoxes(list: ScheduleDay[])}
+	<div class="mt-2 grid grid-cols-2 gap-x-4">
+		{#each list as day (day.id)}
+			<label class="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
+				<input
+					type="checkbox"
+					class="checkbox checkbox-sm checkbox-primary"
+					checked={repeatOnDayIds.has(day.id)}
+					onchange={() => toggleRepeatDay(day.id)}
+				/>
+				{day.label}
+			</label>
+		{/each}
+	</div>
+{/snippet}
+
 <SidePanel
-	title={item ? 'Programmpunkt bearbeiten' : 'Neuer Programmpunkt'}
-	subtitle={dayLabel}
+	title={item
+		? 'Programmpunkt bearbeiten'
+		: copy
+			? 'Programmpunkt duplizieren'
+			: 'Neuer Programmpunkt'}
+	subtitle={copy ? chosenLabels : dayLabel}
 	{dirty}
 	{onClose}
 >
@@ -616,6 +676,14 @@
 					</button>
 				</div>
 			</div>
+		{/if}
+
+		{#if copy}
+			<fieldset class="bg-base-200 px-4 py-3">
+				<legend class="float-left text-sm font-bold">An welchen Tagen anlegen?</legend>
+				<div class="clear-both"></div>
+				{@render dayBoxes(days)}
+			</fieldset>
 		{/if}
 
 		<Segmented
@@ -867,7 +935,7 @@
 							</button>{/each}
 					</p>
 				{/if}
-				{#if itemPersonIds.size > 1 && (item || repeatOnDayIds.size === 0)}
+				{#if itemPersonIds.size > 1 && (item || repeatOnDayIds.size === (copy ? 1 : 0))}
 					{@const pending = !item || dirty}
 					<div class="flex flex-wrap items-center gap-2">
 						<button
@@ -898,24 +966,12 @@
 			/> Team-Info: Eingeteilte sehen, wer noch dabei ist
 		</label>
 
-		{#if !item && days.length > 1}
+		{#if !item && !copy && days.length > 1}
 			<details>
 				<summary class="text-base-content/75 hover:text-base-content w-fit cursor-pointer text-sm">
 					Auch an anderen Tagen anlegen{repeatOnDayIds.size ? ` (${repeatOnDayIds.size})` : ''}
 				</summary>
-				<div class="mt-2 grid grid-cols-2 gap-x-4">
-					{#each days.filter((d) => d.id !== dayId) as day (day.id)}
-						<label class="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-							<input
-								type="checkbox"
-								class="checkbox checkbox-sm checkbox-primary"
-								checked={repeatOnDayIds.has(day.id)}
-								onchange={() => toggleRepeatDay(day.id)}
-							/>
-							{day.label}
-						</label>
-					{/each}
-				</div>
+				{@render dayBoxes(days.filter((d) => d.id !== dayId))}
 			</details>
 		{/if}
 
@@ -1087,6 +1143,11 @@
 					onclick={() => onDelete(item!.id)}
 				>
 					Löschen
+				</button>
+			{/if}
+			{#if item && onDuplicate}
+				<button type="button" class="btn btn-ghost btn-sm" onclick={() => onDuplicate(item!)}>
+					Duplizieren
 				</button>
 			{/if}
 			{#if missingText}<span class="text-base-content/70 ml-auto text-right text-xs">

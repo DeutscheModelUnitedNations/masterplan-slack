@@ -4,6 +4,8 @@
 	Tastatur: ↑↓, Enter, Esc. Ohne Wahl bleibt es beim Vorigen.
 -->
 <script lang="ts">
+	import { plain } from '#lib/search.ts';
+
 	let {
 		id,
 		people,
@@ -22,8 +24,6 @@
 	let active = $state(0);
 	let input: HTMLInputElement;
 
-	// „lar“ findet auch „Lärche“
-	const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 	const options = $derived([{ id: null, name: nobody }, ...people]);
 	const shown = $derived(options.filter((o) => plain(o.name).includes(plain(query.trim()))));
 	const chosen = $derived(options.find((o) => o.id === value)?.name ?? nobody);

@@ -81,6 +81,15 @@ Ein Klick auf einen Punkt öffnet ihn in der Leiste rechts.
 - **Team-Info:** Eingeschaltet sehen alle Eingeteilten, wer noch dabei ist, in Slack und in
   „Mein Plan“. Ausgeschaltet zeigt die App dort keine Namen.
 
+### Duplizieren {#duplizieren}
+
+**„Duplizieren“** unten in der Leiste legt denselben Punkt noch einmal an, mit Zeit, Ort und Personen. Wähle
+oben einen oder mehrere Tage, auch denselben Tag für eine zweite Schicht, und ändere, was anders sein soll.
+Die Kopien sind eigenständig: Änderungen am Original wirken nicht auf sie. Von einer aufgeteilten Fahrt wird
+nur diese eine Teilfahrt kopiert.
+
+![Einen Punkt auf andere Tage duplizieren](shot:duplizieren)
+
 ### Personen einteilen {#personen-einteilen}
 
 Haken bei den Personen setzen, oder mit einem Klick **„Alle“** oder eine [Gruppe](gruppen). Einzelne
@@ -115,7 +124,8 @@ Den Überblick, wer wie oft dran war, zeigt [Personen](personen#aufgaben).
 
 ## Warnungen
 
-Über dem Tag stehen Warnungen, z. B.:
+Über dem Tag stehen Warnungen, nach Art zusammengefasst. **Wichtig** ist, was so nicht geht, etwa zwei
+Orte zur gleichen Zeit. **Bitte prüfen** kann gewollt sein oder an fehlenden Angaben liegen. Zum Beispiel:
 
 - **Doppelbelegung:** Personen sind zur gleichen Zeit für zwei Termine eingeteilt (eine Meldung pro
   Paar von Terminen).

@@ -59,7 +59,8 @@ Zielansicht bleiben die Namen Text.
 
 ## Warnungen
 
-Gleiche Ursache bei mehreren Personen ergibt eine Zeile.
+Die Warnungen sind nach Art zusammengefasst, **Wichtige** zuerst, darunter **„Bitte prüfen“**. Gleiche
+Ursache bei mehreren Personen ergibt eine Zeile.
 
 - Termin woanders, als die Shuttles die Person hinbringen (geplant, und live z. B. nach einem
   verpassten Shuttle). Ein Ort, der den anderen enthält, zählt als gleich.

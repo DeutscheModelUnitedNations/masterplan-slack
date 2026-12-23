@@ -30,7 +30,8 @@
 	import Segmented from './Segmented.svelte';
 	import SidePanel from './SidePanel.svelte';
 	import DayTabs from './DayTabs.svelte';
-	import { PLANNING_KINDS, type Warning } from '#lib/positions.ts';
+	import WarningList from './WarningList.svelte';
+	import { PLANNING_KINDS, warningSections, type Warning } from '#lib/positions.ts';
 	import { parseMinutes, todayISO, toISODate } from '#lib/utils/dates.ts';
 	import { choiceDialog, confirmDialog } from '#lib/utils/dialogs.svelte.ts';
 	import { leavePanel } from '#lib/utils/panel.ts';
@@ -172,6 +173,19 @@
 	const outdatedHere = $derived(outdated.find((o) => o.dayId === selectedDayId)?.count ?? 0);
 
 	let warnings = $state<Warning[]>([]);
+	const sections = $derived(warningSections(warnings));
+	const warningTitle = $derived.by(() => {
+		const count = (urgent: boolean) =>
+			sections.filter((s) => s.urgent === urgent).reduce((n, s) => n + s.rows.length, 0);
+		const [urgent, check] = [count(true), count(false)];
+		return [
+			urgent && (urgent === 1 ? 'Eine wichtige Warnung' : `${urgent} wichtige Warnungen`),
+			check &&
+				(urgent ? `${check} zum Prüfen` : check === 1 ? 'Eine Warnung' : `${check} Warnungen`)
+		]
+			.filter(Boolean)
+			.join(', ');
+	});
 	// „Leerfahrt anlegen“: neuer Punkt, vom Server vorausgefüllt; gespeichert wird erst im Dialog
 	async function addTransfer(itemId: number) {
 		let draft: Partial<ScheduleItem> | null = null;
@@ -362,6 +376,7 @@
 		dayId: number;
 		time: string | null;
 		draft?: Partial<ScheduleItem>;
+		copy?: boolean;
 	} | null>(null);
 	let panelKey = 0;
 	async function openItem(item: ScheduleItem | null, time: string | null = null) {
@@ -369,6 +384,13 @@
 		if (dayId == null || !(await leavePanel())) return;
 		panel = { key: ++panelKey, item, dayId, time };
 		navigate({ offen: item?.id ?? null });
+	}
+	// Der gespeicherte Stand als Vorlage; Ungespeichertes fragt leavePanel vorher ab.
+	async function duplicateItem(item: ScheduleItem) {
+		if (!(await leavePanel())) return;
+		const { dayId } = item;
+		panel = { key: ++panelKey, item: null, dayId, time: null, draft: item, copy: true };
+		navigate({ offen: null });
 	}
 	function closeItem() {
 		panel = null;
@@ -548,25 +570,29 @@
 				<details data-tour="warnungen" class="bg-warning/15 px-4 py-3 text-sm">
 					<summary class="cursor-pointer font-bold">
 						<i class="ph-fill ph-warning text-caution" aria-hidden="true"></i>
-						{warnings.length === 1 ? 'Eine Warnung' : `${warnings.length} Warnungen`} an diesem Tag
+						{warningTitle} an diesem Tag
 					</summary>
-					<ul class="mt-2 flex flex-col">
-						{#each warnings as w (w.key)}
-							{@const item = items.find((i) => i.id === w.itemId)}
-							<li class="flex items-start gap-3 py-1">
-								<span class="flex-1">{w.text}</span>
-								{#if w.kind === 'vehicle_away'}<button
-										class="btn btn-outline btn-xs"
-										onclick={() => addTransfer(w.itemId)}
-									>
-										Leerfahrt anlegen
-									</button>{/if}
-								{#if item}<button class="btn btn-ghost btn-xs" onclick={() => openItem(item)}>
-										Öffnen
-									</button>{/if}
-							</li>
-						{/each}
-					</ul>
+					<div class="mt-3 flex flex-col gap-3">
+						<WarningList {sections}>
+							{#snippet row(w)}
+								{@const item = items.find((i) => i.id === w.itemId)}
+								<li class="flex items-start gap-3 py-1">
+									<span class="min-w-0 flex-1">
+										{w.parts.map((p) => (typeof p === 'string' ? p : p.text)).join('')}
+									</span>
+									{#if w.kind === 'vehicle_away'}<button
+											class="btn btn-outline btn-xs"
+											onclick={() => addTransfer(w.itemId)}
+										>
+											Leerfahrt anlegen
+										</button>{/if}
+									{#if item}<button class="btn btn-ghost btn-xs" onclick={() => openItem(item)}>
+											Öffnen
+										</button>{/if}
+								</li>
+							{/snippet}
+						</WarningList>
+					</div>
 					<p class="text-base-content/70 mt-1">
 						Gewollt? Im Lagebild lassen sich Warnungen stummschalten.
 					</p>
@@ -661,6 +687,7 @@
 				item={panel.item}
 				newTime={panel.time}
 				draft={panel.draft}
+				copy={panel.copy}
 				dayId={panel.dayId}
 				{days}
 				dayItems={items}
@@ -672,6 +699,7 @@
 				onClose={closeItem}
 				onSaved={loadItems}
 				onDelete={removeItem}
+				onDuplicate={duplicateItem}
 			/>
 		{:else if panel.item}
 			<ItemDetails

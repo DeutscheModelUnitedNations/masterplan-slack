@@ -11,6 +11,8 @@ import {
 	transferDriver,
 	type DayInput,
 	groupWarnings,
+	PLANNING_KINDS,
+	warningSections,
 	type WarningKind
 } from '../src/lib/positions';
 
@@ -320,6 +322,26 @@ assert.deepEqual(
 		[1, 'spät']
 	]
 );
+
+// Wichtige zuerst, nach Art; Doppelbelegung an zwei Orten ist wichtig, am selben Ort nicht
+assert.deepEqual(
+	warningSections([
+		same(1, ': a'),
+		{ ...same(2, ': b', 'double_booked'), apart: false },
+		{ ...same(3, ': c', 'double_booked'), apart: true },
+		same(4, ': d', 'absent'),
+		same(5, ': d', 'absent')
+	]).map((x) => [x.urgent, x.title, x.rows.length]),
+	[
+		[true, 'Eingeteilt, aber nicht da', 1],
+		[true, 'Zur gleichen Zeit an zwei Orten', 1],
+		[false, 'Shuttle startet woanders', 1],
+		[false, 'Zwei Termine zur gleichen Zeit', 1]
+	]
+);
+// Keine Art fällt durch
+for (const kind of [...PLANNING_KINDS, 'live_mismatch', 'late_departure', 'late_arrival'] as const)
+	assert.equal(warningSections([same(1, 'x', kind)]).length, 1, kind);
 
 // Fahrzeuge und „Kann/Will nicht fahren“
 {

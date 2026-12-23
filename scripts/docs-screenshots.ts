@@ -77,6 +77,28 @@ const SHOTS: Shot[] = [
 		height: 1200
 	},
 	{
+		id: 'suche',
+		view: 'ablauf',
+		steps: async (page) => {
+			await page.keyboard.press('Control+k');
+			await page.getByRole('dialog', { name: 'Suche' }).getByRole('combobox').fill('see');
+			await page
+				.getByRole('option', { name: /Plenum/ })
+				.first()
+				.waitFor();
+		}
+	},
+	{
+		id: 'duplizieren',
+		view: 'ablauf',
+		steps: async (page) => {
+			await page.locator('main').getByText('Spülen').first().click();
+			await page.locator('.side-panel').getByRole('button', { name: 'Duplizieren' }).click();
+			await page.locator('.side-panel fieldset input').last().check();
+		},
+		height: 1000
+	},
+	{
 		id: 'aufgabe',
 		view: 'ablauf',
 		height: 1300,

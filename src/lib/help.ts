@@ -69,7 +69,7 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 		},
 		{
 			title: 'Warnungen',
-			text: 'Warnungen über dem Tag zeigen Doppelbelegungen, falsche Orte und Fahrzeugprobleme.',
+			text: 'Warnungen über dem Tag zeigen Doppelbelegungen, falsche Orte und Fahrzeugprobleme. Wichtige stehen oben.',
 			at: 'warnungen'
 		}
 	],

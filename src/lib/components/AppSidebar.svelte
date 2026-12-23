@@ -21,6 +21,8 @@
 		events: Event[];
 		selectedEventId: number | null;
 		onSelectEvent: (id: number) => void;
+		/** ohne = keine Suche anbieten */
+		onSearch?: () => void;
 	}
 
 	let {
@@ -32,7 +34,8 @@
 		email,
 		events,
 		selectedEventId,
-		onSelectEvent
+		onSelectEvent,
+		onSearch
 	}: Props = $props();
 
 	// Weiße Logos vom DMUN-CDN; die Schutzzone steckt schon in der Datei.
@@ -121,6 +124,19 @@
 		<p class="mx-6 text-sm opacity-70">
 			Noch keine Veranstaltung – unter „Veranstaltungen &amp; Daten“ anlegen.
 		</p>
+	{/if}
+
+	{#if onSearch}
+		<button
+			type="button"
+			class="btn btn-ghost bg-base-200 mx-5 justify-start gap-3 px-4 font-normal"
+			aria-keyshortcuts="Control+K"
+			onclick={onSearch}
+		>
+			<i class="ph-bold ph-magnifying-glass" aria-hidden="true"></i>
+			Suchen
+			<span class="ml-auto hidden text-sm opacity-75 lg:inline" aria-hidden="true">Strg + K</span>
+		</button>
 	{/if}
 
 	<nav aria-label="Navigation">

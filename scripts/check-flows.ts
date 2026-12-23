@@ -584,9 +584,13 @@ try {
 	);
 
 	// ---- Druckansichten ----
-	const { days: printDays } = await must(admin, `query($e: Int!) { days(eventId: $e) { id } }`, {
-		e: demo
-	});
+	const { days: printDays } = await must(
+		admin,
+		`query($e: Int!) { days(eventId: $e) { id label } }`,
+		{
+			e: demo
+		}
+	);
 	const { items: firstItems } = await must(
 		admin,
 		`query($d: Int!) { items(dayId: $d) { fromLocationId locationId } }`,
@@ -873,6 +877,94 @@ try {
 		await page.reload();
 		await cols.nth(1).getByRole('button', { name: 'Kai Kiefer entfernen' }).waitFor();
 		check('Kalender: zwei Spalten stehen in der URL', true);
+	}
+
+	// ---- Suche über alles, Duplizieren, Warnungen nach Art ----
+	{
+		const search = page.getByRole('dialog', { name: 'Suche' });
+		const field = search.getByRole('combobox');
+		const panel = page.locator('.side-panel');
+		const find = async (text: string) => {
+			await page.keyboard.press('Control+k');
+			await field.fill(text);
+			await search.getByRole('option').first().waitFor();
+		};
+		await page.goto(`${BASE}/orte?event=${demo}`);
+		await page.locator('main h1').waitFor();
+		await find('spul');
+		const hit = search.getByRole('option', { name: /Spülen/ }).first();
+		const where = await hit.innerText();
+		check('Suche: Programmpunkt mit Tag und Uhrzeit', /\d\d:\d\d/.test(where), where);
+		await page.keyboard.press('Enter');
+		await panel.waitFor();
+		check(
+			'Suche: Enter öffnet den Punkt an seinem Tag',
+			new URL(page.url()).pathname === '/ablauf' &&
+				(await panel.getByLabel('Programmpunkt', { exact: true }).last().inputValue()).includes(
+					'Spülen'
+				),
+			page.url()
+		);
+
+		// Von diesem Punkt aus: auf zwei Tage duplizieren
+		const title = await panel.getByLabel('Programmpunkt', { exact: true }).last().inputValue();
+		const from = Number(new URL(page.url()).searchParams.get('tag'));
+		const others = printDays.filter((d: { id: number }) => d.id !== from).slice(0, 2);
+		const itemsOf = async (dayId: number) =>
+			(
+				await must(
+					admin,
+					`query($d: Int!) { items(dayId: $d) { id title assignments { personId } } }`,
+					{
+						d: dayId
+					}
+				)
+			).items.filter((i: { title: string }) => i.title === title);
+		const before = await Promise.all(others.map((d: { id: number }) => itemsOf(d.id)));
+		const [source] = await itemsOf(from);
+		await panel.getByRole('button', { name: 'Duplizieren' }).click();
+		await panel.getByText('An welchen Tagen anlegen?').waitFor();
+		const create = panel.getByRole('button', { name: 'Anlegen', exact: true });
+		check('Duplizieren: ohne Tag geht es nicht', await create.isDisabled());
+		for (const d of others) await panel.getByLabel(d.label, { exact: true }).check();
+		await create.click();
+		await panel.waitFor({ state: 'detached' });
+		const after = await Promise.all(others.map((d: { id: number }) => itemsOf(d.id)));
+		const added = after.flatMap((list, n) =>
+			list.filter((i: { id: number }) => !before[n].some((b: { id: number }) => b.id === i.id))
+		);
+		check(
+			'Duplizieren: an beiden Tagen, mit denselben Personen, das Original bleibt',
+			added.length === others.length &&
+				added.every((i) => i.assignments.length === source.assignments.length) &&
+				(await itemsOf(from)).length === 1,
+			added
+		);
+		for (const i of added)
+			await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: i.id });
+
+		await find(alma.name);
+		await search.getByRole('option', { name: alma.name }).click();
+		await panel.waitFor();
+		check('Suche: Person öffnet ihren Eintrag', new URL(page.url()).pathname === '/personen');
+		await page.keyboard.press('Control+k');
+		await field.fill('gibtesnicht');
+		await search.getByText('Nichts gefunden').waitFor();
+		await page.keyboard.press('Escape');
+		await search.waitFor({ state: 'detached' });
+		check('Suche: Esc schließt nur die Suche', await panel.isVisible());
+
+		// Teammitglied ohne Rolle: keine Suche
+		const eva = await signIn(DEMO_PEOPLE[0].email);
+		await eva.goto(`${BASE}/plan`);
+		await eva.locator('main h1').waitFor();
+		await eva.keyboard.press('Control+k');
+		check(
+			'Suche: ohne Rolle gibt es sie nicht',
+			(await eva.getByRole('dialog', { name: 'Suche' }).count()) === 0 &&
+				(await eva.getByRole('button', { name: 'Suchen' }).count()) === 0
+		);
+		await eva.context().close();
 	}
 
 	// ---- Lagebild: Schnittmenge, Bänder, Fahrzeugsuche, Symbol, Druck je Tag ----

@@ -13,12 +13,13 @@
 	import { ancestry, indexLocations, locationTree } from '#lib/locations.ts';
 	import { presenceChanges, presentAt, presentOn } from '#lib/presence.ts';
 	import {
-		groupWarnings,
 		plannedPosition,
 		type Position,
 		type Warning,
 		type WarningKind,
-		type WarningPart
+		type WarningPart,
+		type WarningRow,
+		warningSections
 	} from '#lib/positions.ts';
 	import type { ShuttleSlackMode } from '#lib/shuttleSlack.ts';
 	import { toISODate } from '#lib/utils/dates.ts';
@@ -35,6 +36,7 @@
 		useOpen
 	} from '#lib/utils/url.svelte.ts';
 	import DayTabs from './DayTabs.svelte';
+	import WarningList from './WarningList.svelte';
 	import DayStarts from './DayStarts.svelte';
 	import ShuttleCard from './ShuttleCard.svelte';
 	import DayMovements from './DayMovements.svelte';
@@ -335,26 +337,14 @@
 			w.personIds ? w.personIds.some(inFilter) : inFilter(w.personId)
 		)
 	);
-	const active = $derived(
-		groupWarnings(
-			warnings.filter((w) => !w.muted && w.kind !== 'double_booked' && !LATE.includes(w.kind))
-		)
-	);
-	const overdue = $derived(
-		groupWarnings(warnings.filter((w) => !w.muted && LATE.includes(w.kind)))
-	);
-	const doubles = $derived(
-		groupWarnings(warnings.filter((w) => !w.muted && w.kind === 'double_booked'))
-	);
-	const warningCount = $derived(overdue.length + active.length + doubles.length);
+	const sections = $derived(warningSections(warnings.filter((w) => !w.muted)));
+	const warningCount = $derived(sections.reduce((n, s) => n + s.rows.length, 0));
 	function showWarnings() {
 		const el = document.getElementById('warnungen') as HTMLDetailsElement | null;
 		if (!el) return;
 		el.open = true;
 		el.scrollIntoView({ behavior: 'smooth' });
 	}
-	const FEW = 5;
-	let allWarnings = $state(false);
 	const muted = $derived(warnings.filter((w) => w.muted));
 
 	async function mute(keys: string[], on: boolean) {
@@ -435,7 +425,7 @@
 	const clock = (d: Date) => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 </script>
 
-{#snippet warningRow(w: (typeof active)[number])}
+{#snippet warningRow(w: WarningRow)}
 	<li class="border-base-300 flex items-start gap-3 border-b py-2.5 text-sm">
 		<i class="ph-fill ph-warning text-caution mt-0.5" aria-hidden="true"></i>
 		<span class="min-w-0 flex-1">
@@ -699,33 +689,7 @@
 			{#if warningCount || muted.length || lage.slack.noEmails || unreachable.length}
 				<Fold id="warnungen" title="Warnungen" count={warningCount}>
 					<div class="flex flex-col gap-3 pt-3">
-						{#if overdue.length}
-							<details class="text-sm" open={overdue.length <= 3}>
-								<summary class="text-caution cursor-pointer font-semibold">
-									{overdue.length}
-									{overdue.length === 1 ? 'Fahrt' : 'Fahrten'} nicht abgehakt
-								</summary>
-								<ul>
-									{#each overdue as w (w.keys[0])}{@render warningRow(w)}{/each}
-								</ul>
-							</details>
-						{/if}
-						{#if active.length}
-							<ul class="border-base-300 {overdue.length ? 'border-t' : '-mt-3'}">
-								{#each allWarnings ? active : active.slice(0, FEW) as w (w.keys[0])}{@render warningRow(
-										w
-									)}{/each}
-							</ul>
-							{#if active.length > FEW}
-								<button
-									class="btn btn-outline btn-sm self-start"
-									aria-expanded={allWarnings}
-									onclick={() => (allWarnings = !allWarnings)}
-								>
-									{allWarnings ? 'Weniger zeigen' : `Alle ${active.length} Unstimmigkeiten zeigen`}
-								</button>
-							{/if}
-						{/if}
+						<WarningList {sections} row={warningRow} />
 						{#if lage.slack.noEmails}
 							<p class="text-sm">
 								Slack liefert keine E-Mail-Adressen, deshalb geht keine Nachricht zu Fahrten raus.
@@ -748,16 +712,6 @@
 										</div>
 									{/if}
 								{/each}
-							</details>
-						{/if}
-						{#if doubles.length}
-							<details class="text-sm">
-								<summary class="cursor-pointer font-semibold">
-									Zwei Termine zur gleichen Zeit: {doubles.length}
-								</summary>
-								<ul>
-									{#each doubles as w (w.keys[0])}{@render warningRow(w)}{/each}
-								</ul>
 							</details>
 						{/if}
 						{#if muted.length}
