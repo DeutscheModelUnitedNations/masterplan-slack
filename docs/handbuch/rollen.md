@@ -1,7 +1,8 @@
 # Rollen und Berechtigungen
 
 Was jemand in TMK-Bot sieht und darf, regeln **Rollen**. Eine Rolle bündelt einzelne Berechtigungen
-und wird per E-Mail zugewiesen. Wer keine Rolle hat, sieht nur [Mein Plan](mein-plan).
+und wird per E-Mail zugewiesen. Wer keine Rolle hat, sieht nur [Mein Plan](mein-plan)
+und [Meine Getränke](getraenkeliste).
 
 ![Die Ansicht „Rollen“ mit Rollen und Zuweisungen](shot:rollen)
 

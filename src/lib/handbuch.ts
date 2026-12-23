@@ -18,6 +18,7 @@ export const HANDBUCH_PAGES = HANDBUCH.flatMap((g) => g.pages);
 /** Seite, auf die „Mehr im Handbuch“ in der Kurzhilfe einer Ansicht zeigt */
 export const VIEW_PAGE: Record<View, string> = {
 	plan: 'mein-plan',
+	'meine-getraenke': 'getraenkeliste',
 	ablauf: 'ablaufplan',
 	lage: 'lagebild',
 	personen: 'personen',

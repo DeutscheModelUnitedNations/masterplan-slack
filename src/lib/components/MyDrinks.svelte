@@ -1,32 +1,58 @@
-<!-- Getränkeliste in „Mein Plan“: ein Tipp = ein Strich, für sich oder für jemand anderes. -->
+<!-- „Meine Getränke“: ein Tipp = ein Strich, für sich oder für jemand anderes. -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { act } from '#lib/api/call.ts';
 	import { ask, change } from '#lib/api/raw.ts';
 	import { billOf, euro, priceLabel, type Drink, type MyDrinks } from '#lib/drinks.ts';
-	import { param } from '#lib/utils/url.svelte.ts';
+	import { eventLabel, type Event } from '#lib/types.ts';
+	import { paramId } from '#lib/utils/url.svelte.ts';
+	import PageHead from './PageHead.svelte';
+	import TallyMarks from './TallyMarks.svelte';
 
-	let { eventId }: { eventId: number } = $props();
+	let {
+		email,
+		events = $bindable([]),
+		eventId = $bindable(null)
+	}: {
+		email: string | null;
+		/** Eigene Veranstaltungen und die gezeigte, wie in MyPlan (für die Seitenleiste) */
+		events?: Event[];
+		eventId?: number | null;
+	} = $props();
 
+	let name = $state<string | null>(null);
 	let data = $state<MyDrinks | null>(null);
+	let loaded = $state(false);
 	let forId = $state<number | null>(null);
 	let busy = $state(false);
-	let section = $state<HTMLElement>();
+	const urlEvent = $derived(paramId('event'));
+	const shownEvent = $derived(events.find((e) => e.id === eventId));
 
-	const load = async () => {
-		data = await ask<MyDrinks | null>('myDrinks', { eventId }).catch(() => data);
-	};
+	// Eine überholte Antwort (Wechsel der Veranstaltung) wird verworfen.
+	let request = 0;
+	async function load() {
+		const mine = ++request;
+		const next = await ask<MyDrinks | null>('myDrinks', { eventId }).catch(() => data);
+		if (mine === request) data = next;
+	}
+	// Welche Veranstaltung die eigene ist, entscheidet der Server wie bei „Mein Plan“.
+	async function start(wanted: number | null) {
+		const mine = ++request;
+		type Plan = { match: { name: string; eventId: number } | null; events: Event[] };
+		const plan = await ask<Plan>('mySchedule', { eventId: wanted });
+		if (mine !== request) return;
+		({ events } = plan);
+		eventId = plan.match?.eventId ?? null;
+		name = plan.match?.name ?? null;
+		forId = null;
+		data = null;
+		if (eventId) await load();
+		loaded = true;
+	}
 	$effect(() => {
-		void eventId;
-		untrack(() => load());
-	});
-	// Vom QR-Code am Kühlschrank: direkt zur Liste
-	let jumped = false;
-	$effect(() => {
-		if (!section || jumped || !param('getraenke')) return;
-		jumped = true;
-		section.scrollIntoView();
+		const wanted = urlEvent;
+		untrack(() => start(wanted));
 	});
 
 	const open = $derived(!data?.closedAt);
@@ -38,9 +64,7 @@
 	);
 	const bill = $derived(billOf(data?.drinks ?? [], counts));
 	const fromOthers = $derived(data?.mine.filter((s) => s.by) ?? []);
-	const shown = $derived(
-		data != null && (data.drinks.length > 0 || data.forOthers.length > 0) ? data : null
-	);
+	const target = $derived(data?.people.find((p) => p.id === forId));
 	const drinkName = (id: number) => data?.drinks.find((d) => d.id === id)?.name ?? 'Getränk';
 	const at = (v: string | Date) =>
 		new Date(v).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
@@ -56,7 +80,7 @@
 		return ok;
 	}
 	async function add(d: Drink) {
-		const other = data?.people.find((p) => p.id === forId);
+		const other = target;
 		if (!(await run(() => change('addDrinkStroke', { drinkId: d.id, personId: other?.id }))))
 			return;
 		// Danach wieder für sich selbst, damit der nächste Strich nicht aus Versehen bei anderen landet
@@ -67,11 +91,11 @@
 </script>
 
 {#snippet strokeList(title: string, rows: { id: number; text: string }[])}
-	<div class="flex flex-col gap-1 text-sm">
-		<h3 class="font-bold">{title}</h3>
-		<ul>
+	<section class="flex flex-col gap-1">
+		<h2 class="font-bold">{title}</h2>
+		<ul class="text-sm">
 			{#each rows as r (r.id)}
-				<li class="flex min-h-9 flex-wrap items-center gap-x-3">
+				<li class="flex min-h-10 flex-wrap items-center gap-x-3">
 					{r.text}
 					{#if open}<button class="link" onclick={() => undo(r.id)} disabled={busy}>
 							Zurücknehmen
@@ -79,84 +103,124 @@
 				</li>
 			{/each}
 		</ul>
-	</div>
+	</section>
 {/snippet}
 
-{#if shown}
-	<section
-		bind:this={section}
-		class="flex max-w-2xl scroll-mt-4 flex-col gap-4"
-		aria-labelledby="getraenke-titel"
-	>
-		<div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-			<h2 id="getraenke-titel" class="text-xl font-bold">Getränkeliste</h2>
-			{#if bill.missing.length}
-				<span class="text-base-content/75 text-sm">Preise folgen</span>
-			{:else if bill.cents}
-				<span class="text-sm">
-					{open ? 'Bisher' : 'Zu zahlen'}: <strong class="tabular-nums">{euro(bill.cents)}</strong>
-				</span>
+<PageHead
+	help="meine-getraenke"
+	title="Meine Getränke"
+	text={name ? `Für ${name}${shownEvent ? `, ${eventLabel(shownEvent)}` : ''}` : undefined}
+/>
+{#if !loaded}
+	<span class="loading loading-spinner loading-sm" aria-label="Lädt"></span>
+{:else if !name}
+	<p class="bg-base-200 max-w-prose p-6">
+		<strong>{email}</strong> steht in keiner Veranstaltung. Bitte das Orga-Team, genau diese Adresse bei
+		dir einzutragen.
+	</p>
+{:else if !data}
+	<p class="bg-base-200 max-w-prose p-6">
+		Die Getränkeliste ließ sich nicht laden. Lade die Seite neu.
+	</p>
+{:else if !data.drinks.length && !data.forOthers.length}
+	<p class="bg-base-200 max-w-prose p-6">
+		Hier gibt es noch keine Getränke. Sobald das Orga-Team Sorten einträgt, machst du hier deine
+		Striche.
+	</p>
+{:else}
+	<div class="flex max-w-3xl flex-col gap-8">
+		<div>
+			{#if open}
+				<!-- Gefärbt, solange der nächste Strich bei jemand anderem landet -->
+				<label
+					class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 {target
+						? 'bg-accent text-accent-content'
+						: 'bg-base-200'}"
+					data-tour="fuer"
+				>
+					<span class="font-bold">Strich für</span>
+					<select
+						class="select bg-base-100 text-base-content min-w-0 flex-1 sm:max-w-xs"
+						bind:value={forId}
+					>
+						<option value={null}>mich</option>
+						{#each data.people as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+					</select>
+				</label>
+			{:else}
+				<p class="bg-base-200 px-4 py-3">
+					Die Liste ist geschlossen, Striche ändern sich nicht mehr.
+				</p>
 			{/if}
-		</div>
-		{#if open}
-			<label class="flex flex-wrap items-center gap-2 text-sm">
-				Strich für
-				<select class="select select-sm w-auto" bind:value={forId}>
-					<option value={null}>mich</option>
-					{#each shown.people as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-				</select>
-			</label>
-		{:else}
-			<p class="text-base-content/75 text-sm">
-				Die Liste ist geschlossen, Striche ändern sich nicht mehr.
-			</p>
-		{/if}
-		<ul class="border-base-300 border-t">
-			{#each shown.drinks as d (d.id)}
-				<li class="border-base-300 flex items-center gap-3 border-b py-2">
-					<span class="flex min-w-0 flex-1 flex-col">
-						<span class="font-medium break-words">{d.name}</span>
-						<span class="text-base-content/75 text-sm">{priceLabel(d)}</span>
-					</span>
-					<span class="text-xl font-bold tabular-nums">
-						{counts[d.id] ?? 0}{' '}<span class="sr-only">Striche</span>
-					</span>
-					{#if open}
-						<button
-							class="btn btn-square btn-ghost"
-							aria-label="Letzten Strich zurücknehmen: {d.name}"
-							title="Letzten Strich zurücknehmen"
-							disabled={busy || !lastOwn(d)}
-							onclick={() => undo(lastOwn(d)!.id)}
+			<ul data-tour="sorten">
+				{#each data.drinks as d (d.id)}
+					<li
+						class="border-base-300 grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-3 border-b py-4 sm:grid-cols-[11rem_1fr_auto]"
+					>
+						<span class="flex min-w-0 flex-col">
+							<span class="text-xl leading-tight font-bold break-words">{d.name}</span>
+							<span class="text-base-content/75 text-sm">{priceLabel(d)}</span>
+						</span>
+						<span
+							class="col-span-2 row-start-2 flex min-h-8 items-center gap-4 sm:col-span-1 sm:row-start-auto"
 						>
-							<i class="ph-bold ph-arrow-u-up-left" aria-hidden="true"></i>
-						</button>
-						{#if d.available}<button
-								class="btn btn-primary"
-								aria-label="Strich machen: {d.name}"
-								disabled={busy}
-								onclick={() => add(d)}
-							>
-								<i class="ph-bold ph-plus" aria-hidden="true"></i> Strich
-							</button>{/if}
-					{/if}
-				</li>
-			{/each}
-		</ul>
+							<TallyMarks count={counts[d.id] ?? 0} />
+							{#if counts[d.id]}
+								<span class="text-lg font-bold tabular-nums">
+									{counts[d.id]}{' '}<span class="sr-only">Striche</span>
+								</span>
+							{:else}
+								<span class="text-base-content/75 text-sm">Noch kein Strich</span>
+							{/if}
+						</span>
+						{#if open}
+							<span class="col-start-2 row-start-1 flex items-center gap-1 sm:col-start-3">
+								<button
+									class="btn btn-square btn-ghost btn-lg"
+									aria-label="Letzten Strich zurücknehmen: {d.name}"
+									title="Letzten Strich zurücknehmen"
+									disabled={busy || !lastOwn(d)}
+									onclick={() => undo(lastOwn(d)!.id)}
+								>
+									<i class="ph-bold ph-arrow-u-up-left" aria-hidden="true"></i>
+								</button>
+								{#if d.available}<button
+										class="btn btn-primary btn-lg"
+										aria-label="Strich machen{target ? ` für ${target.name}` : ''}: {d.name}"
+										disabled={busy}
+										onclick={() => add(d)}
+									>
+										<i class="ph-bold ph-plus" aria-hidden="true"></i> Strich
+									</button>{/if}
+							</span>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+			<p class="flex items-baseline justify-between gap-4 py-4" data-tour="summe">
+				<span class="font-bold">{open ? 'Bisher' : 'Zu zahlen'}</span>
+				<span class="flex flex-col items-end">
+					<strong class="text-2xl tabular-nums">{euro(bill.cents)}</strong>
+					{#if bill.missing.length}<span class="text-base-content/75 text-sm">
+							ohne {bill.missing.map((d) => d.name).join(', ')}, Preis folgt
+						</span>{/if}
+				</span>
+			</p>
+		</div>
 		{#if fromOthers.length}
 			{@render strokeList(
 				'Von anderen für dich eingetragen',
 				fromOthers.map((s) => ({ id: s.id, text: `${drinkName(s.drinkId)}, ${s.by}, ${at(s.at)}` }))
 			)}
 		{/if}
-		{#if shown.forOthers.length}
+		{#if data.forOthers.length}
 			{@render strokeList(
 				'Von dir für andere eingetragen',
-				shown.forOthers.map((s) => ({
+				data.forOthers.map((s) => ({
 					id: s.id,
 					text: `${drinkName(s.drinkId)}, ${s.name}, ${at(s.at)}`
 				}))
 			)}
 		{/if}
-	</section>
+	</div>
 {/if}

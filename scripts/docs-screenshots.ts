@@ -158,9 +158,8 @@ const SHOTS: Shot[] = [
 	{ id: 'getraenke', view: 'getraenke' },
 	{
 		id: 'getraenke-striche',
-		view: 'plan',
-		as: 'person',
-		clip: 'section[aria-labelledby="getraenke-titel"]'
+		view: 'meine-getraenke',
+		as: 'person'
 	},
 	{ id: 'slack-versand', view: 'versand' },
 	{
@@ -277,7 +276,7 @@ try {
 				page.setDefaultTimeout(15_000);
 				try {
 					const query = new URLSearchParams(shot.query);
-					if (shot.view !== 'plan') query.set('event', String(event));
+					if (shot.as !== 'person') query.set('event', String(event));
 					await page.goto(`${BASE}/${shot.view}?${query}`);
 					await page.addStyleTag({ content: FREEZE });
 					await main(page).locator('h1').waitFor();

@@ -14,6 +14,7 @@
 	import ImportExport from '#lib/components/ImportExport.svelte';
 	import Lagebild from '#lib/components/Lagebild.svelte';
 	import LocationsManager from '#lib/components/LocationsManager.svelte';
+	import MyDrinks from '#lib/components/MyDrinks.svelte';
 	import MyPlan from '#lib/components/MyPlan.svelte';
 	import PageHead from '#lib/components/PageHead.svelte';
 	import PeopleManager from '#lib/components/PeopleManager.svelte';
@@ -57,13 +58,14 @@
 	const view = $derived<View>(
 		(page.params.view as View | undefined) ?? (staff ? 'ablauf' : 'plan')
 	);
+	// Ansichten für die eigene Person: Sie zeigen die eigenen Veranstaltungen und gehen ohne Rolle.
+	const own = $derived(view === 'plan' || view === 'meine-getraenke');
 	// Namen als Links (FilterLink): Personen und Orte in den Ablaufplan, Fahrzeuge ins Lagebild
 	setContext(
 		'filter-links',
-		(kind: FilterKind) =>
-			view !== 'plan' && allowed(kind === 'f' ? 'shuttles.read' : 'schedule.read')
+		(kind: FilterKind) => !own && allowed(kind === 'f' ? 'shuttles.read' : 'schedule.read')
 	);
-	// Kommen aus „Mein Plan“ (MyPlan).
+	// Kommen aus „Mein Plan“ (MyPlan) und „Meine Getränke“ (MyDrinks).
 	let myEvents = $state<Event[]>([]);
 	let myEventId = $state<number | null>(null);
 	let people = $state<Person[]>([]);
@@ -128,15 +130,15 @@
 	});
 
 	// ---- Navigation -------------------------------------------------------
-	// Die vorgewählte Veranstaltung gehört in die URL. Nicht in „Mein Plan“: dort zählen die eigenen.
+	// Die vorgewählte Veranstaltung gehört in die URL. Nicht in den eigenen Ansichten: dort zählen die eigenen.
 	$effect(() => {
-		if (view !== 'plan' && eventsLoaded && selectedEventId && selectedEventId !== urlEvent)
+		if (!own && eventsLoaded && selectedEventId && selectedEventId !== urlEvent)
 			navigate({ event: selectedEventId }, true);
 	});
 
 	// Welche Ansicht wofür welche Berechtigung braucht - die meisten pro gewählter Veranstaltung.
 	const visibleViews = $derived.by(() => {
-		const views: View[] = ['plan'];
+		const views: View[] = ['plan', 'meine-getraenke'];
 		if (allowed('schedule.read')) views.push('ablauf');
 		if (allowed('shuttles.read')) views.push('lage');
 		if (allowed('people.read')) views.push('personen');
@@ -154,7 +156,7 @@
 	$effect(() => {
 		if (staff && !eventsLoaded) return;
 		if (visibleViews.includes(view)) return;
-		const target = visibleViews.find((v) => v !== 'plan') ?? 'plan';
+		const target = visibleViews.find((v) => v !== 'plan' && v !== 'meine-getraenke') ?? 'plan';
 		goto(`/${target}${page.url.search}`, { replace: true, reset: false });
 	});
 	const roleLabel = access.globalAdmin ? 'Global Admin' : staff ? 'Orga-Team' : 'Teammitglied';
@@ -194,9 +196,9 @@
 		return untrack(() => liveReload(refreshEvent, (on) => (live = on)));
 	});
 
-	// In „Mein Plan“ wählt die Seitenleiste unter den eigenen Veranstaltungen, sonst unter allen.
-	const sidebarEvents = $derived(view === 'plan' ? myEvents : events);
-	const sidebarEventId = $derived(view === 'plan' ? myEventId : selectedEventId);
+	// In den eigenen Ansichten wählt die Seitenleiste unter den eigenen Veranstaltungen, sonst unter allen.
+	const sidebarEvents = $derived(own ? myEvents : events);
+	const sidebarEventId = $derived(own ? myEventId : selectedEventId);
 	async function selectEvent(id: number) {
 		if (!(await leavePanel())) return;
 		navOpen = false;
@@ -204,17 +206,15 @@
 	}
 
 	// Akzentfarbe und Logo folgen der gerade angezeigten Veranstaltung (siehe app.css):
-	// in „Mein Plan“ der eigenen, sonst der in der Seitenleiste gewählten. Ohne Auswahl: DMUN.
+	// in den eigenen Ansichten der eigenen, sonst der in der Seitenleiste gewählten. Ohne Auswahl: DMUN.
 	const shownEvent = $derived(
-		view === 'plan'
-			? myEvents.find((e) => e.id === myEventId)
-			: events.find((e) => e.id === selectedEventId)
+		own ? myEvents.find((e) => e.id === myEventId) : events.find((e) => e.id === selectedEventId)
 	);
 	const project = $derived(shownEvent?.project ?? 'dmun');
 	// Älterer Jahrgang eines Projekts, für das es schon einen neueren gibt – nur ein Hinweis, kein Schreibschutz.
 	const isArchived = $derived(
 		!!shownEvent &&
-			(view === 'plan' ? myEvents : events).some(
+			(own ? myEvents : events).some(
 				(e) => e.project === shownEvent.project && e.year > shownEvent.year
 			)
 	);
@@ -257,6 +257,8 @@
 
 			{#if view === 'plan'}
 				<MyPlan email={data.email} bind:events={myEvents} bind:eventId={myEventId} />
+			{:else if view === 'meine-getraenke'}
+				<MyDrinks email={data.email} bind:events={myEvents} bind:eventId={myEventId} />
 			{:else if view === 'ablauf'}
 				{#key selectedEventId}
 					<ScheduleEditor

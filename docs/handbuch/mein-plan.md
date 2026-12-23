@@ -56,4 +56,4 @@ deinen Plan dann selbst und bleibt aktuell.
 
 ## Getränkeliste
 
-Gibt es eine [Getränkeliste](getraenkeliste), steht sie ganz unten: Ein Tipp macht einen Strich.
+Deine Striche machst du nebenan unter [Meine Getränke](getraenkeliste).

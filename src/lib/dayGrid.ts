@@ -1,10 +1,10 @@
 // Rechnen für den Kalender im Ablaufplan: Raster, Ziehen, Farben und gemeinsame freie Zeit.
 // Zeiten in Minuten seit Mitternacht. Reine Funktionen, geprüft von scripts/check-day-grid.ts.
-import { ancestry, locationTree, type LocationIndex } from './locations';
+import { ancestry, type LocationIndex } from './locations';
 import { plannedEnd } from './positions';
 import { daySegments, type Presence } from './presence';
 import { isShuttle } from './shuttles';
-import type { Group, Location, ScheduleItem } from './types';
+import type { Group, ScheduleItem } from './types';
 import { parseMinutes } from './utils/dates';
 
 export const SNAP = 15;
@@ -24,12 +24,13 @@ export interface Span {
 export type DragMode = 'move' | 'start' | 'end';
 
 // Neue Zeiten nach dem Ziehen um `by` Minuten: auf 15 Minuten gerastet, mindestens 15 Minuten lang, im
-// Tag. Beim Verschieben bleibt die Länge genau gleich, auch wenn sie kein Vielfaches von 15 ist.
+// Tag. Beim Verschieben bleibt die Länge genau gleich, auch wenn sie kein Vielfaches von 15 ist. Wer an einem Rand
+// zieht, gibt einem Punkt ohne Endzeit eine: das gezeichnete Ende.
 export function dragSpan({ start, end }: Span, mode: DragMode, by: number): Span {
 	const snap = (m: number) => Math.round((m + by) / SNAP) * SNAP;
 	if (mode === 'start') {
 		const stop = end ?? start + DEFAULT_LENGTH;
-		return { start: clamp(snap(start), 0, Math.max(0, down(stop - SNAP))), end };
+		return { start: clamp(snap(start), 0, Math.max(0, down(stop - SNAP))), end: stop };
 	}
 	if (mode === 'end')
 		return { start, end: clamp(snap(end ?? start + DEFAULT_LENGTH), up(start + SNAP), DAY) };
@@ -104,37 +105,56 @@ export interface Hue {
 	color: string;
 	name: string;
 }
+// Die sieben Farben gehen an das, was am häufigsten vorkommt; vergeben nach id, damit ein Punkt mehr oder
+// weniger nicht alle Farben tauscht. Der Rest ist grau.
+function busiest(ids: number[]): (id: number) => string {
+	const uses = new Map<number, number>();
+	for (const id of ids) uses.set(id, (uses.get(id) ?? 0) + 1);
+	const top = [...uses]
+		.sort((a, b) => b[1] - a[1] || a[0] - b[0])
+		.slice(0, HUES)
+		.map(([id]) => id)
+		.sort((a, b) => a - b);
+	return (id) => color(top.indexOf(id));
+}
+const GREY = color(-1);
+
 // Die Farben eines Punkts: Art und Ort genau eine, Gruppe je beteiligter Gruppe eine (oder keine).
-// Fest je Ort und Gruppe, nicht nach dem, was gerade zu sehen ist; ab dem achten grau.
+// day: alle Punkte des Tages, auch weggefilterte - so ändert ein Filter keine Farbe.
 export function colorizer(
 	by: ColorBy,
 	groups: Group[],
-	locations: Location[],
-	index: LocationIndex
+	index: LocationIndex,
+	day: ScheduleItem[]
 ): (i: ScheduleItem) => Hue[] {
 	if (by === 'art')
 		return (i) => [
 			isShuttle(i)
 				? { color: color(2), name: 'Shuttle' }
 				: i.info
-					? { color: color(-1), name: 'Hinweis' }
+					? { color: GREY, name: 'Hinweis' }
 					: { color: color(0), name: 'Termin' }
 		];
 	if (by === 'ort') {
-		const roots = locationTree(locations)
-			.filter((t) => t.depth === 0)
-			.map((t) => t.loc.id);
+		// Räume zählen zu ihrem Gebäude
+		const rootOf = (i: ScheduleItem) =>
+			i.locationId == null ? undefined : ancestry(i.locationId, index)[0];
+		const colorOf = busiest(day.flatMap((i) => rootOf(i)?.id ?? []));
 		return (i) => {
-			const root = i.locationId == null ? undefined : ancestry(i.locationId, index)[0];
-			return [
-				root
-					? { color: color(roots.indexOf(root.id)), name: root.name }
-					: { color: color(-1), name: 'Ohne Ort' }
-			];
+			const root = rootOf(i);
+			if (!root) return [{ color: GREY, name: 'Ohne Ort' }];
+			const c = colorOf(root.id);
+			return [{ color: c, name: c === GREY ? 'Weitere Orte' : root.name }];
 		};
 	}
-	return (i) =>
-		groups.flatMap((g, n) =>
-			g.personIds.some((id) => i.personIds.includes(id)) ? [{ color: color(n), name: g.name }] : []
-		);
+	const groupsIn = (i: ScheduleItem) =>
+		groups.filter((g) => g.personIds.some((id) => i.personIds.includes(id)));
+	const colorOf = busiest(day.flatMap((i) => groupsIn(i).map((g) => g.id)));
+	return (i) => {
+		const hues = groupsIn(i).map((g) => ({ color: colorOf(g.id), name: g.name }));
+		const colored = hues.filter((h) => h.color !== GREY);
+		return colored.length < hues.length
+			? [...colored, { color: GREY, name: 'Weitere Gruppen' }]
+			: colored;
+	};
 }

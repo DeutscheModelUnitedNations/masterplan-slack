@@ -23,6 +23,9 @@
 
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { cubicOut } from 'svelte/easing';
+	import { prefersReducedMotion } from 'svelte/motion';
+	import { fade, fly } from 'svelte/transition';
 	import VehicleIcon from './VehicleIcon.svelte';
 	import { vehicleLabel, type Person } from '#lib/types.ts';
 	import {
@@ -52,7 +55,7 @@
 		onCreate,
 		onMove,
 		people = [],
-		colorsOf = colorizer('art', [], [], new Map()),
+		colorsOf = colorizer('art', [], new Map(), []),
 		range,
 		free = []
 	}: {
@@ -120,9 +123,16 @@
 		hideCard();
 		if (e.button !== 0 || e.pointerType === 'touch' || !movable(item) || drag) return;
 		const was = { start: parseMinutes(item.time)!, end: plannedEnd(item) };
-		const mode = ((e.target as HTMLElement).dataset.edge ?? 'move') as DragMode;
+		const box = e.currentTarget as HTMLElement;
+		// Die Rahmenlinie gehört zum Rand, auch wenn der Griff darin erst darunter beginnt
+		const line = e.offsetY < 0 ? 'start' : e.offsetY >= box.clientHeight ? 'end' : null;
+		const edge =
+			e.target === box && line
+				? box.querySelector<HTMLElement>(`[data-edge=${line}]`)
+				: (e.target as HTMLElement);
+		const mode = (edge?.dataset.edge ?? 'move') as DragMode;
 		drag = { item, mode, fromY: e.pageY, was, now: was, moved: false, saving: false };
-		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+		box.setPointerCapture(e.pointerId);
 	}
 	function pull(e: PointerEvent) {
 		if (!drag || drag.saving) return;
@@ -144,7 +154,8 @@
 	// ---- Karte mit allen Angaben ------------------------------------------------
 	const cardId = $props.id();
 	const HOVER_MS = 2000;
-	let card = $state.raw<{ item: ScheduleItem; style: string } | null>(null);
+	const motion = (ms: number) => (prefersReducedMotion.current ? 0 : ms);
+	let card = $state.raw<{ item: ScheduleItem; style: string; from: number } | null>(null);
 	let cardTimer: ReturnType<typeof setTimeout> | undefined;
 	function hideCard() {
 		clearTimeout(cardTimer);
@@ -161,6 +172,8 @@
 			const y = Math.max(8, box.top);
 			card = {
 				item,
+				// Gleitet von der Seite des Kastens her
+				from: right ? -10 : 10,
 				style:
 					y < innerHeight / 2
 						? `left: ${left}px; top: ${y}px; max-height: ${innerHeight - y - 8}px`
@@ -447,15 +460,15 @@
 								></span>{/each}
 						</span>
 						{#if movable(ev.item)}
-							{#if ev.hasEnd}<span
-									data-edge="start"
-									class="absolute inset-x-0 top-0 h-1.5 cursor-ns-resize"
-									aria-hidden="true"
-								></span>{/if}
+							<span
+								data-edge="start"
+								class="absolute inset-x-0 top-0 h-2 cursor-ns-resize"
+								aria-hidden="true"
+							></span>
 							<!-- Über Mitternacht liegt das Ende außerhalb des Rasters -->
 							{#if (plannedEnd(ev.item) ?? 0) <= 1440}<span
 									data-edge="end"
-									class="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize"
+									class="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize"
 									aria-hidden="true"
 								></span>{/if}
 						{/if}
@@ -537,6 +550,8 @@
 	<div
 		id={cardId}
 		role="tooltip"
+		in:fly|global={{ x: card.from, duration: motion(200), easing: cubicOut }}
+		out:fade|global={{ duration: motion(120) }}
 		class="bg-base-100 border-base-300 pointer-events-none fixed z-40 flex w-72 flex-col gap-1.5 overflow-hidden border p-3 text-sm shadow-lg"
 		style={card.style}
 	>

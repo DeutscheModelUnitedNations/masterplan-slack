@@ -22,6 +22,7 @@
 		"check:item-state": "bun scripts/check-item-state.ts",
 		"check:item-panel": "bun scripts/check-item-panel.ts",
 		"check:filter": "bun scripts/check-filter.ts",
+		"check:sort": "bun scripts/check-sort.ts",
 		"check:day-routes": "bun scripts/check-day-routes.ts",
 		"check:chores": "node --experimental-strip-types scripts/check-chores.ts",
 		"check:drinks": "node --experimental-strip-types scripts/check-drinks.ts",

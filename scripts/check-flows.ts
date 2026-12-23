@@ -127,21 +127,28 @@ try {
 				counts.every((n, i) => !i || Number(counts[i - 1]) <= Number(n)),
 			counts
 		);
+		const column = (n: number) => boss.locator(`main tbody tr td:nth-child(${n})`).allInnerTexts();
+		await boss.getByRole('button', { name: 'Anzahl' }).click();
+		const most = (await column(2)).map(Number);
+		check('Aufgaben: umgekehrt sortiert', most[0] === Math.max(...most) && most.at(-1) === 0, most);
+		await boss.goto(`${BASE}/personen?event=${demo}`);
+		await boss.locator('main tbody tr').first().waitFor();
+		const names = await column(1);
+		await boss.getByRole('columnheader', { name: 'Name' }).getByRole('button').click();
+		check(
+			'Personen: Klick auf „Name“ dreht die Liste um',
+			(await column(1)).join() === names.toReversed().join(),
+			names
+		);
 	}
 
 	// ---- Getränkeliste: über den QR-Link hinein, Strich machen, zurücknehmen ----
 	{
 		const eva = await signIn(DEMO_PEOPLE[0].email);
 		await eva.setViewportSize({ width: 390, height: 800 });
-		await eva.goto(`${BASE}/plan?event=${demo}&getraenke=1`);
-		const section = eva.locator('section', { hasText: 'Getränkeliste' });
-		await section.waitFor();
-		await eva.waitForTimeout(500);
-		check(
-			'Getränke: der QR-Link springt zur Liste',
-			((await section.boundingBox())?.y ?? 9999) < 500,
-			await section.boundingBox()
-		);
+		await eva.goto(`${BASE}/meine-getraenke?event=${demo}`);
+		const section = eva.locator('main');
+		await section.locator('li', { hasText: 'Cola' }).first().waitFor();
 		const row = section.locator('li', { hasText: 'Cola' }).first();
 		await row.getByRole('button', { name: 'Strich machen' }).click();
 		await row.getByText('3 Striche').waitFor();
@@ -164,7 +171,7 @@ try {
 		await boss.getByText('Du bist als').waitFor();
 		await boss.getByText('Für Alma Ahorn').waitFor();
 		check(
-			'Als andere Person: nur „Mein Plan“ in der Navigation',
+			'Als andere Person: nur die eigenen Ansichten in der Navigation',
 			(await boss.getByRole('link', { name: 'Personen' }).count()) === 0
 		);
 		await boss.getByRole('button', { name: 'Beenden' }).click();
@@ -556,19 +563,15 @@ try {
 		const box = page.locator('.calendar-item', { hasText: 'Pressearbeit' });
 		await box.waitFor();
 		const before = await times('Pressearbeit');
-		const pull = async (from: 'middle' | 'bottom', by: number, cancel = false) => {
+		// line: genau auf der Rahmenlinie oben
+		const pull = async (from: 'middle' | 'bottom' | 'top' | 'line', by: number, cancel = false) => {
 			await box.scrollIntoViewIfNeeded();
 			const b = (await box.boundingBox())!;
-			await page.mouse.move(b.x + 40, b.y + (from === 'middle' ? b.height / 2 : b.height - 3));
+			const y = b.y + { middle: b.height / 2, bottom: b.height - 3, top: 4, line: 0.5 }[from];
+			await page.mouse.move(b.x + 40, y);
 			await page.mouse.down();
-			await page.mouse.move(b.x + 40, b.y + b.height / 2 + by / 2, { steps: 3 });
-			await page.mouse.move(
-				b.x + 40,
-				b.y + (from === 'middle' ? b.height / 2 : b.height - 3) + by,
-				{
-					steps: 3
-				}
-			);
+			await page.mouse.move(b.x + 40, y + by / 2, { steps: 3 });
+			await page.mouse.move(b.x + 40, y + by, { steps: 3 });
 			if (cancel) await page.keyboard.press('Escape');
 			await page.mouse.up();
 		};
@@ -604,6 +607,18 @@ try {
 					e.textContent!.includes('14:30')
 				)
 		);
+		// Ohne Endzeit: oben ziehen setzt Beginn und Ende
+		for (const from of ['top', 'line'] as const) {
+			await pull(from, -48);
+			await page.getByText('„Pressearbeit“ ist jetzt 13:00–14:00').waitFor();
+			check(
+				`Kalender: nach oben verlängert (${from})`,
+				(await times('Pressearbeit')) === '13:00–14:00',
+				await times('Pressearbeit')
+			);
+			await page.getByRole('button', { name: 'Rückgängig' }).first().click();
+			await page.locator('.calendar-item', { hasText: /13:30\s+Presse/ }).waitFor();
+		}
 		await page.mouse.move(5, 5);
 		await box.hover();
 		const card = page.getByRole('tooltip');

@@ -14,6 +14,7 @@ Navigation. Welche Punkte dort erscheinen, hängt von deinen [Rollen](rollen) ab
 | Bereich        | Ansicht                                    | Wofür                                            |
 | -------------- | ------------------------------------------ | ------------------------------------------------ |
 | –              | [Mein Plan](mein-plan)                     | dein eigener Zeitplan, für alle                  |
+| –              | [Meine Getränke](getraenkeliste)           | Striche auf der Getränkeliste, für alle          |
 | **Planung**    | [Ablaufplan](ablaufplan)                   | Tage und Programmpunkte                          |
 |                | [Lagebild](lagebild)                       | Shuttles live: wer ist wo, Fahrplan, Warnungen   |
 |                | [Personen](personen)                       | wer dabei ist, E-Mail, Anwesenheit, Slack-Konto  |

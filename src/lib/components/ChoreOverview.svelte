@@ -1,14 +1,17 @@
-<!-- Wer war wie oft dran? Je Person die Aufgaben (Spülen, Kochen …), am seltensten Eingeteilte oben. -->
+<!-- Wer war wie oft dran? Je Person die Aufgaben (Spülen, Kochen …), am seltensten Eingeteilte zuerst oben. -->
 <script lang="ts">
 	import { choresByPerson, type Chore } from '#lib/chores.ts';
+	import { sortRows, type Sort } from '#lib/sort.ts';
 	import type { Person } from '#lib/types.ts';
+	import SortTh from './SortTh.svelte';
 
 	let { people, chores, eventId }: { people: Person[]; chores: Chore[]; eventId: number } =
 		$props();
 
 	const by = $derived(choresByPerson(chores));
 	const count = (p: Person) => by.get(p.id)?.length ?? 0;
-	const rows = $derived(people.toSorted((a, b) => count(a) - count(b)));
+	let sort = $state<Sort>({ by: 'count', desc: false });
+	const rows = $derived(sortRows(people, sort.by === 'name' ? (p) => p.name : count, sort.desc));
 </script>
 
 {#if !chores.length}
@@ -20,8 +23,8 @@
 	<table class="w-full max-w-4xl text-left text-sm">
 		<thead>
 			<tr class="text-base-content/70 border-base-300 border-b">
-				<th class="w-2/5 py-1 pr-4 pl-3 font-normal sm:w-1/4">Name</th>
-				<th class="w-16 py-1 pr-6 text-right font-normal">Anzahl</th>
+				<SortTh label="Name" by="name" bind:sort class="w-2/5 py-1 pr-4 pl-3 sm:w-1/4" />
+				<SortTh label="Anzahl" by="count" bind:sort class="w-24 py-1 pr-6 text-right" />
 				<th class="py-1 font-normal">Aufgaben</th>
 			</tr>
 		</thead>

@@ -5,14 +5,7 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import {
-		colorizer,
-		COLORS_BY,
-		freeTogether,
-		hourRange,
-		type ColorBy,
-		type Hue
-	} from '#lib/dayGrid.ts';
+	import { colorizer, COLORS_BY, freeTogether, hourRange, type ColorBy } from '#lib/dayGrid.ts';
 	import { filterOptions, matchesItem, selectionOf } from '#lib/filter.ts';
 	import { indexLocations } from '#lib/locations.ts';
 	import type { Group, Location, Person, ScheduleItem } from '#lib/types.ts';
@@ -53,7 +46,7 @@
 		const saved = localStorage.getItem('kalender-farbe');
 		by = COLORS_BY.find((c) => c.id === saved)?.id ?? 'art';
 	});
-	const colorsOf = $derived(colorizer(by, groups, locations, indexLocations(locations)));
+	const colorsOf = $derived(colorizer(by, groups, indexLocations(locations), all));
 
 	const options = $derived(filterOptions({ people, groups, locations }));
 	const columns = $derived(
@@ -82,9 +75,16 @@
 			[range[0] * 60, range[1] * 60]
 		);
 	});
-	const legend = $derived([
-		...new Map<string, Hue>(shown.flatMap(colorsOf).map((h) => [h.name, h])).values()
-	]);
+	// Ein Eintrag je Farbe, Grau steht für mehreres und kommt zuletzt
+	const legend = $derived.by(() => {
+		const names = new Map<string, Set<string>>();
+		for (const h of shown.flatMap(colorsOf))
+			names.set(h.color, (names.get(h.color) ?? new Set()).add(h.name));
+		const grey = (c: string) => Number(c === 'var(--cal-0)');
+		return [...names]
+			.sort(([a], [b]) => grey(a) - grey(b))
+			.map(([color, n]) => ({ color, name: [...n].sort().join(', ') }));
+	});
 </script>
 
 <div class="flex flex-col gap-3">

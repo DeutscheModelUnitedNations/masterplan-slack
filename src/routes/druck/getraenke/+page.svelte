@@ -1,10 +1,10 @@
-<!-- Aushang für den Kühlschrank: der QR-Code führt zur Getränkeliste in „Mein Plan“. Enthält nichts Geheimes. -->
+<!-- Aushang für den Kühlschrank: der QR-Code führt zu „Meine Getränke“. Enthält nichts Geheimes. -->
 <script lang="ts">
 	import { renderSVG } from 'uqr';
 	import { page } from '$app/state';
 
 	const event = Number(page.url.searchParams.get('event'));
-	const link = `${page.url.origin}/plan?event=${event}&getraenke=1`;
+	const link = `${page.url.origin}/meine-getraenke?event=${event}`;
 </script>
 
 <svelte:head><title>Aushang Getränkeliste – TMK-Bot</title></svelte:head>

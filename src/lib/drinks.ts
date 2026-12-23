@@ -6,7 +6,7 @@ export interface Drink {
 	// kostenlos; sonst zum Selbstzahlen, der Preis kommt oft erst später
 	free: boolean;
 	priceCents: number | null;
-	// Steht in „Mein Plan“ zum Antippen
+	// Steht unter „Meine Getränke“ zum Antippen
 	available: boolean;
 }
 export interface PersonTally {
@@ -26,7 +26,7 @@ interface Stroke {
 	drinkId: number;
 	at: string | Date;
 }
-// Die eigene Liste in „Mein Plan“
+// Die eigene Liste („Meine Getränke“)
 export interface MyDrinks {
 	closedAt: string | Date | null;
 	drinks: Drink[];

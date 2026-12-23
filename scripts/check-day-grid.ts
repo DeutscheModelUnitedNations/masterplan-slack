@@ -25,6 +25,8 @@ assert.deepEqual(dragSpan(span('23:00', '23:30'), 'end', 300), span('23:00', '24
 assert.deepEqual(dragSpan(span('09:00', null), 'end', 30), span('09:00', '10:00'));
 assert.deepEqual(dragSpan(span('09:00', '10:00'), 'start', 300), span('09:45', '10:00'));
 assert.deepEqual(dragSpan(span('01:00', '02:00'), 'start', -300), span('00:00', '02:00'));
+// Ohne Endzeit: oben ziehen hält das gezeichnete Ende (30 Minuten) fest
+assert.deepEqual(dragSpan(span('09:00', null), 'start', -60), span('08:00', '09:30'));
 
 const item = (time: string | null, endTime: string | null, personIds: number[], o = {}) =>
 	({
@@ -77,9 +79,23 @@ const groups = [
 	{ id: 2, name: 'B', personIds: [2, 3] }
 ] as Group[];
 const names = (by: 'art' | 'ort' | 'gruppe', i: ScheduleItem) =>
-	colorizer(by, groups, locations, indexLocations(locations))(i).map((c) => c.name);
+	colorizer(by, groups, indexLocations(locations), [i])(i).map((c) => c.name);
 assert.deepEqual(names('art', item('09:00', null, [], { fromLocationId: 1 })), ['Shuttle']);
 assert.deepEqual(names('ort', item('09:00', null, [], { locationId: 2 })), ['Ort 1']);
 assert.deepEqual(names('gruppe', item('09:00', null, [1, 3])), ['A', 'B']);
 assert.deepEqual(names('gruppe', item('09:00', null, [9])), []);
+// Mehr als sieben Orte: die häufigsten bekommen die Farben, auch wenn sie in der Liste hinten stehen
+{
+	const many = Array.from({ length: 12 }, (_, n) => ({
+		id: n + 1,
+		name: `O${n + 1}`,
+		parentId: null
+	}));
+	const at = (locationId: number) => item('09:00', null, [], { locationId });
+	const day = [...many.map((l) => at(l.id)), ...[8, 9, 10, 11, 12].map(at)];
+	const hue = colorizer('ort', [], indexLocations(many as unknown as Location[]), day);
+	const colored = many.filter((l) => hue(at(l.id))[0].name !== 'Weitere Orte').map((l) => l.id);
+	assert.deepEqual(colored, [1, 2, 8, 9, 10, 11, 12]);
+	assert.equal(new Set(colored.map((id) => hue(at(id))[0].color)).size, 7);
+}
 console.log('check-day-grid: ok');

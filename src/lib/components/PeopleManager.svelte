@@ -15,6 +15,8 @@
 	import ChoreOverview from './ChoreOverview.svelte';
 	import type { Chore } from '#lib/chores.ts';
 	import PageHead from './PageHead.svelte';
+	import SortTh from './SortTh.svelte';
+	import { sortRows, type Sort } from '#lib/sort.ts';
 	import PeoplePicker from './PeoplePicker.svelte';
 	import PresenceEditor from './PresenceEditor.svelte';
 	import PresenceOverview from './PresenceOverview.svelte';
@@ -116,6 +118,20 @@
 			.filter((g) => g.personIds.includes(id))
 			.map((g) => g.name)
 			.join(', ');
+
+	// Liste: Klick auf den Spaltenkopf sortiert
+	let sort = $state<Sort>({ by: 'name', desc: false });
+	const COLUMNS: Record<string, (p: Person) => string | number | null> = {
+		name: (p) => p.name,
+		email: (p) => p.email,
+		groups: (p) => groupsOf(p.id),
+		// nach dem ersten Tag; wer immer da ist, steht unten
+		presence: (p) => p.presences.map((x) => x.from).sort()[0] ?? null,
+		driving: (p) => (p.noDriving ? 1 : null),
+		slack: (p) => (p.slackId && p.slackWorkspace === workspace ? 1 : null),
+		counts: (p) => counts?.[p.id] ?? 0
+	};
+	const sorted = $derived(sortRows(shown, COLUMNS[sort.by], sort.desc));
 
 	// ---- Seitenpanel: person null = neu ----------------------------------------
 	let form = $state<{
@@ -412,19 +428,37 @@
 				<table class="w-full table-fixed text-left text-sm">
 					<thead>
 						<tr class="text-base-content/70 border-base-300 border-b">
-							<th class="py-1 pr-4 pl-3 font-normal">Name</th>
-							<th class="hidden py-1 pr-4 font-normal @lg:table-cell">E-Mail</th>
-							<th class="py-1 pr-4 font-normal">Gruppen</th>
-							<th class="hidden py-1 pr-4 font-normal @4xl:table-cell">Anwesenheit</th>
-							<th class="hidden w-24 py-1 pr-4 font-normal @3xl:table-cell">Fahren</th>
-							<th class="hidden w-28 py-1 pr-4 font-normal @5xl:table-cell">Slack-Konto</th>
-							{#if counts}<th class="hidden w-28 py-1 pr-3 text-right font-normal @2xl:table-cell">
-									Einteilungen
-								</th>{/if}
+							<SortTh label="Name" by="name" bind:sort class="py-1 pr-4 pl-3" />
+							<SortTh label="E-Mail" by="email" bind:sort class="hidden py-1 pr-4 @lg:table-cell" />
+							<SortTh label="Gruppen" by="groups" bind:sort class="py-1 pr-4" />
+							<SortTh
+								label="Anwesenheit"
+								by="presence"
+								bind:sort
+								class="hidden py-1 pr-4 @4xl:table-cell"
+							/>
+							<SortTh
+								label="Fahren"
+								by="driving"
+								bind:sort
+								class="hidden w-28 py-1 pr-4 @3xl:table-cell"
+							/>
+							<SortTh
+								label="Slack-Konto"
+								by="slack"
+								bind:sort
+								class="hidden w-32 py-1 pr-4 @5xl:table-cell"
+							/>
+							{#if counts}<SortTh
+									label="Einteilungen"
+									by="counts"
+									bind:sort
+									class="hidden w-32 py-1 pr-3 text-right @2xl:table-cell"
+								/>{/if}
 						</tr>
 					</thead>
 					<tbody>
-						{#each shown as p (p.id)}
+						{#each sorted as p (p.id)}
 							{@const on = form?.person?.id === p.id}
 							<tr
 								class="border-base-300/70 relative h-8 border-b pointer-coarse:h-11 {on

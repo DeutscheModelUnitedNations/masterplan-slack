@@ -40,14 +40,16 @@ selbst wird nichts gesendet.
 
 - **Anlegen:** Ein Klick auf eine freie Zeit legt dort einen Punkt an.
 - **Verschieben:** Zieh einen Punkt mit der Maus an eine andere Uhrzeit, im Raster von 15 Minuten. Die
-  Länge bleibt gleich. Am oberen und unteren Rand änderst du Beginn und Ende. **Esc** bricht ab, nach dem
+  Länge bleibt gleich. Am oberen und unteren Rand änderst du Beginn und Ende;
+  ein Punkt ohne Endzeit bekommt dabei eine. **Esc** bricht ab, nach dem
   Loslassen gibt es zehn Sekunden lang **„Rückgängig“**. Es ändert sich immer nur die Zeit.
 - **Gesperrt** sind Fahrten, die schon losgefahren sind. Bei aufgeteilten Fahrten fragt die App, ob die
   anderen Teilfahrten mitverschoben werden. Auf Touch-Geräten änderst du die Zeit in der Leiste.
 - **Mehr Angaben:** Nach zwei Sekunden mit der Maus auf einem Punkt (oder mit der Tabulatortaste) stehen
   Zeit, Ort, Personen, Verantwortliche und Warnungen in einer Karte.
 - **Farbe nach** Art, Ort oder Gruppe. Je mehr Personen, desto kräftiger (1–3, 4–10, ab 11). Sind mehrere
-  Gruppen dabei, hat jede einen schmalen Streifen. Rot heißt immer: läuft gerade.
+  Gruppen dabei, hat jede einen schmalen Streifen. Die sieben Farben gehen an die
+  häufigsten Orte oder Gruppen des Tages, der Rest ist grau. Rot heißt immer: läuft gerade.
 - **Plus und Minus** (oder Strg + Mausrad) ändern die Höhe der Stunden. Dein Browser merkt sich beides.
 
 ### Nebeneinander {#nebeneinander}

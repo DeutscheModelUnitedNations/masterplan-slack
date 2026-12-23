@@ -133,7 +133,7 @@
 
 <PageHead
 	title="Getränkeliste"
-	text="Alle machen ihre Striche selbst in „Mein Plan“. Hier pflegst du Sorten und Preise und rechnest ab."
+	text="Alle machen ihre Striche selbst unter „Meine Getränke“. Hier pflegst du Sorten und Preise und rechnest ab."
 	help="getraenke"
 >
 	{#if eventId && drinks.length}
@@ -157,7 +157,7 @@
 	<span class="loading loading-spinner loading-sm" aria-label="Lädt"></span>
 {:else if !drinks.length}
 	<p class="bg-base-200 max-w-prose p-6">
-		Noch keine Sorten. Sobald du eine anlegst, erscheint die Getränkeliste bei allen in „Mein Plan“.
+		Noch keine Sorten. Sobald du eine anlegst, steht sie bei allen unter „Meine Getränke“.
 	</p>
 {:else}
 	<section class="flex max-w-3xl flex-col gap-3" data-tour="sorten">
@@ -313,7 +313,7 @@
 					bind:checked={f.available}
 				/>
 				<span class="flex flex-col">
-					In „Mein Plan“ auswählbar
+					Unter „Meine Getränke“ auswählbar
 					<span class="text-base-content/70">
 						Ohne Haken bleiben die Striche in der Abrechnung.
 					</span>

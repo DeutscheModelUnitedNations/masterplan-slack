@@ -30,6 +30,23 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 			at: 'anwesenheit'
 		}
 	],
+	'meine-getraenke': [
+		{
+			title: 'Strich machen',
+			text: 'Etwas genommen? Tipp bei der Sorte auf „Strich“. Der Pfeil daneben nimmt deinen letzten Strich zurück.',
+			at: 'sorten'
+		},
+		{
+			title: 'Für andere',
+			text: 'Unter „Strich für“ wählst du jemand anderes. Nach einem Strich steht die Auswahl wieder auf „mich“.',
+			at: 'fuer'
+		},
+		{
+			title: 'Summe',
+			text: 'Unten steht, was zusammenkommt. Ist die Liste geschlossen, ändert sich kein Strich mehr. Bezahlt wird außerhalb der App.',
+			at: 'summe'
+		}
+	],
 	ablauf: [
 		{
 			title: 'Liste oder Kalender',
@@ -162,7 +179,7 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 		},
 		{
 			title: 'Striche',
-			text: 'Alle machen ihre Striche in „Mein Plan“ am eigenen Handy, auch für andere. Der Aushang mit QR-Code führt direkt dorthin.'
+			text: 'Alle machen ihre Striche unter „Meine Getränke“ am eigenen Handy, auch für andere. Der Aushang mit QR-Code führt direkt dorthin.'
 		},
 		{
 			title: 'Abrechnung',

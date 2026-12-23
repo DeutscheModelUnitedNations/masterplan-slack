@@ -14,7 +14,6 @@
 	import DayTabs from './DayTabs.svelte';
 	import ItemDetails from './ItemDetails.svelte';
 	import MyCalendar from './MyCalendar.svelte';
-	import MyDrinks from './MyDrinks.svelte';
 	import MyPresence from './MyPresence.svelte';
 	import NowPanel from './NowPanel.svelte';
 	import PageHead from './PageHead.svelte';
@@ -195,7 +194,6 @@
 			{/key}
 		{/if}
 	{/if}
-	{#if !other}<MyDrinks eventId={match.eventId} />{/if}
 {/if}
 {#if open}
 	{#key open.id}<ItemDetails

@@ -40,7 +40,12 @@
 
 	type Item = { id: View; label: string; icon: string };
 	const groups: { title?: string; items: Item[] }[] = [
-		{ items: [{ id: 'plan', label: 'Mein Plan', icon: 'ph-user' }] },
+		{
+			items: [
+				{ id: 'plan', label: 'Mein Plan', icon: 'ph-user' },
+				{ id: 'meine-getraenke', label: 'Meine Getränke', icon: 'ph-beer-bottle' }
+			]
+		},
 		{
 			title: 'Planung',
 			items: [
@@ -49,14 +54,14 @@
 				{ id: 'personen', label: 'Personen', icon: 'ph-users' },
 				{ id: 'gruppen', label: 'Gruppen', icon: 'ph-users-three' },
 				{ id: 'orte', label: 'Orte', icon: 'ph-map-pin' },
-				{ id: 'getraenke', label: 'Getränkeliste', icon: 'ph-beer-bottle' }
+				{ id: 'getraenke', label: 'Getränkeliste', icon: 'ph-receipt' }
 			]
 		},
 		{
 			title: 'Versand',
 			items: [
 				{ id: 'versand', label: 'Slack-Versand', icon: 'ph-paper-plane-tilt' },
-				{ id: 'daten', label: 'Veranstaltungen & Daten', icon: 'ph-file-xls' }
+				{ id: 'daten', label: 'Veranstaltungen & Daten', icon: 'ph-folders' }
 			]
 		},
 		{

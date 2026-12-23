@@ -1,4 +1,4 @@
-// Getränkeliste: eigene Striche in „Mein Plan“ (ohne Recht, nur für Eingetragene) und Verwaltung.
+// Getränkeliste: eigene Striche unter „Meine Getränke“ (ohne Recht, nur für Eingetragene) und Verwaltung.
 // Bewusst nicht für KI-Assistenten freigegeben.
 import { error } from '@sveltejs/kit';
 import { schemaBuilder, type ApiContext } from '#api/rumble.ts';

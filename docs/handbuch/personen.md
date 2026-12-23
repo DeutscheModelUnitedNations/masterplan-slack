@@ -8,6 +8,8 @@ Personen. Ansehen kann, wer „Personen ansehen“ hat, ändern mit „bearbeite
 Die Liste zeigt je Person E-Mail, Gruppen, Anwesenheit, ob sie nicht fahren kann oder will, das bestätigte
 Slack-Konto und in wie vielen Programmpunkten der Veranstaltung sie eingeteilt ist (mit „Ablaufplan
 ansehen“). Auf schmalen Bildschirmen bleiben Name und Gruppen.
+Ein Klick auf einen Spaltenkopf **sortiert** danach, noch einer dreht die Reihenfolge um; leere Felder
+stehen immer unten.
 
 ## E-Mail
 
@@ -78,7 +80,7 @@ der Anwesenden pro Stunde. Ein Klick auf einen Namen öffnet die Person. Wer feh
 ## Aufgaben {#aufgaben}
 
 Der Tab **„Aufgaben“** zeigt, wer wie oft für [Aufgaben](ablaufplan#aufgaben) wie Spülen oder Kochen
-eingeteilt ist, am seltensten Eingeteilte oben. Ein Klick auf eine Aufgabe öffnet sie im Ablaufplan.
+eingeteilt ist, am seltensten Eingeteilte zuerst oben. Über „Name“ und „Anzahl“ sortierst du um. Ein Klick auf eine Aufgabe öffnet sie im Ablaufplan.
 Sichtbar ist er für alle, die auch den Ablaufplan ansehen dürfen.
 
 ![Wer war wie oft dran](shot:aufgaben)
