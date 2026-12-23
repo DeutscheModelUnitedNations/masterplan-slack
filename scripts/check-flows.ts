@@ -254,7 +254,8 @@ try {
 		'Versand: Tagespläne kommen von Agenda',
 		test.every(
 			(m) =>
-				m.username === 'Agenda (TMK-Bot)' && m.icon_url?.endsWith('/maskottchen/agenda-kopf.png')
+				m.username === 'Agenda (TMK-Bot)' &&
+				m.icon_url === 'https://cdn.dmun.de/cdn/maskottchen/agenda-kopf.png'
 		),
 		test.map((m) => m.username)
 	);
@@ -847,7 +848,9 @@ try {
 		'Fahrten: Nachricht kommt von Ping',
 		trip.length > 0 &&
 			trip.every(
-				(m) => m.username === 'Ping (TMK-Bot)' && m.icon_url?.endsWith('/maskottchen/ping-kopf.png')
+				(m) =>
+					m.username === 'Ping (TMK-Bot)' &&
+					m.icon_url === 'https://cdn.dmun.de/cdn/maskottchen/ping-kopf.png'
 			),
 		trip.map((m) => m.username)
 	);

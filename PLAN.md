@@ -51,13 +51,12 @@ Neue UI-Komponenten immer mit dem Skill `frontend-design:frontend-design` bauen 
 - [x] **Fahrt aufteilen** (`SplitTrip.svelte`): Das Auswahlfeld „am Steuer“ entfällt, stattdessen je
       Person ein Lenkrad-Knopf; wer fährt, steht oben (Sortierung gibt es schon). Dazu die falsche Ebene
       des Menüs „Person verschieben“ beheben. Ursache noch offen: erst im Browser nachstellen.
-- [ ] **Agenda und Ping ins DMUN-CDN.** Slack lädt die Bilder heute über `ORIGIN/maskottchen/…`
+- [x] **Agenda und Ping ins DMUN-CDN.** Slack lädt die Bilder heute über `ORIGIN/maskottchen/…`
       (`slack.ts:245`). Danach überall die CDN-Adresse, `check-flows.ts` und `docs/betrieb.md`
       anpassen. Dateien im Repo `cdn-container` unter `cdn/maskottchen/` ablegen (Branch und Pull
       Request dort). Erst umstellen, wenn die neuen Adressen antworten; das CDN sperrt
       fremde Referer (Aufrufe ohne Referer gehen), also im Test-Channel ansehen, ob Slack die Bilder lädt.
-      **Stand:** Pull Request https://github.com/DeutscheModelUnitedNations/cdn-container/pull/2 offen; Umstellung in
-      der App nach dem Merge.
+      **Stand:** umgestellt; offen ist nur der Blick in den echten Test-Channel.
 
 ## Paket 2: Grundlage Aussehen
 

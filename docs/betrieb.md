@@ -138,9 +138,9 @@ Die App schickt unter zwei Namen: **Agenda (TMK-Bot)**, der Pinguin, schickt Gep
 „Slack-Versand“), **Ping (TMK-Bot)**, die Taube, was unterwegs passiert (Nachrichten zu Fahrten,
 Erinnerungen, Meldungen an den Orga-Channel). Dafür braucht jede Slack-App den Scope
 `chat:write.customize`; danach die App neu installieren. Fehlt er, geht alles wie bisher unter dem Namen
-der App raus. Die Bilder lädt Slack von `ORIGIN/maskottchen/agenda-kopf.png` bzw. `ping-kopf.png`, also
-nur bei öffentlich erreichbarer App. Als Profilbild der Slack-App selbst passt
-`static/maskottchen/duo-kopf.png` (von Hand in der App-Konfiguration hochladen).
+der App raus. Die Bilder lädt Slack aus dem DMUN-CDN
+(`https://cdn.dmun.de/cdn/maskottchen/agenda-kopf.png` bzw. `ping-kopf.png`, Repo `cdn-container`).
+Als Profilbild der Slack-App selbst passt `static/maskottchen/duo-kopf.png` (von Hand in der App-Konfiguration hochladen).
 
 ## Google Sheets
 

@@ -229,7 +229,7 @@ export async function slackIdsByEmail(
 // Absender je Art der Nachricht: Agenda schickt Geplantes (Tagespläne), Ping was unterwegs passiert
 // (Fahrten, Erinnerungen, Orga-Meldungen). Name und Bild pro Nachricht brauchen den Scope
 // chat:write.customize; fehlt er, schreibt die App wie bisher unter eigenem Namen. Das Bild lädt
-// Slack über ORIGIN, lokal (ohne öffentliche Adresse) bleibt es beim App-Bild.
+// Slack aus dem DMUN-CDN (Repo cdn-container), das geht auch ohne öffentliche Adresse der App.
 export type Mascot = 'agenda' | 'ping';
 const MASCOT_NAME: Record<Mascot, string> = { agenda: 'Agenda (TMK-Bot)', ping: 'Ping (TMK-Bot)' };
 const withoutCustomize = new Set<Workspace>();
@@ -245,7 +245,7 @@ export async function postAs(
 			return await client.chat.postMessage({
 				...args,
 				username: MASCOT_NAME[who],
-				...(env.ORIGIN ? { icon_url: `${env.ORIGIN}/maskottchen/${who}-kopf.png` } : {})
+				icon_url: `https://cdn.dmun.de/cdn/maskottchen/${who}-kopf.png`
 			} as never);
 		} catch (e) {
 			if ((e as { data?: { error?: string } }).data?.error !== 'missing_scope') throw e;
