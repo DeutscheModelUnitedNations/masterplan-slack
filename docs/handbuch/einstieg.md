@@ -2,21 +2,21 @@
 
 TMK-Bot macht aus dem zentralen **Masterplan** einer Veranstaltung für jede Person einen eigenen
 Tagesplan und schickt ihn als Slack-Nachricht. Das Orga-Team pflegt Ablauf, Personen, Orte, Gruppen
-und Shuttles an einer Stelle; alle anderen sehen nach dem Login ihren eigenen Plan.
+und Fahrten an einer Stelle; alle anderen sehen nach dem Login ihren eigenen Plan.
 
 ![Der Ablaufplan mit Seitenleiste, Tagen und Programmpunkten](shot:ablaufplan)
 
 ## Aufbau der App
 
 Links steht die dunkle **Seitenleiste**: Logo des Projekts, die Auswahl der Veranstaltung und die
-Navigation. Welche Punkte dort erscheinen, hängt von deinen [Rollen](rollen) ab.
+Navigation. Welche Einträge dort erscheinen, hängt von deinen [Rollen](rollen) ab.
 
 | Bereich        | Ansicht                                    | Wofür                                            |
 | -------------- | ------------------------------------------ | ------------------------------------------------ |
-| –              | [Mein Plan](mein-plan)                     | dein eigener Zeitplan, für alle                  |
+| –              | [Mein Plan](mein-plan)                     | dein eigener Plan, für alle                      |
 | –              | [Meine Getränke](getraenkeliste)           | Striche auf der Getränkeliste, für alle          |
 | **Planung**    | [Ablaufplan](ablaufplan)                   | Tage und Programmpunkte                          |
-|                | [Lagebild](lagebild)                       | Shuttles live: wer ist wo, Fahrplan, Warnungen   |
+|                | [Lagebild](lagebild)                       | Fahrten live: wer ist wo, Fahrplan, Warnungen    |
 |                | [Personen](personen)                       | wer dabei ist, E-Mail, Anwesenheit, Slack-Konto  |
 |                | [Gruppen](gruppen)                         | viele Personen mit einem Klick einteilen         |
 |                | [Orte](orte)                               | Räume und Adressen mit Karte                     |
@@ -30,7 +30,7 @@ Handbuch und „Abmelden“.
 
 Jede Art von Programmpunkt hat **überall dieselbe Farbe**: Termine blau, Aufgaben gelb, Shuttles grün,
 Hinweise grau. Was du selten brauchst, etwa Drucken und den [Papierkorb](papierkorb), steht oben neben
-dem Hauptknopf, reicht der Platz nicht (Handy, offenes Seitenpanel), unter **„Mehr“**.
+dem Hauptknopf. Reicht der Platz nicht (Handy, offenes Seitenpanel), steht es unter **„Mehr“**.
 
 Auf dem **Handy** bringt dich die Leiste unten mit einem Tipp zu „Mein Plan“ und den Getränken, mit Rolle
 auch zu Ablaufplan und Lagebild. Alles andere steht im Menü oben links.
@@ -51,8 +51,8 @@ z. B. „MUNBW 2027 VBT“.
 
 ## Bearbeiten funktioniert überall gleich
 
-Ein Klick auf eine Zeile öffnet rechts eine **Leiste**; die Liste bleibt daneben sichtbar (auf dem
-Handy füllt die Leiste den Bildschirm). **Esc** schließt sie. Hast du etwas geändert und nicht
+Ein Klick auf eine Zeile öffnet rechts das **Seitenpanel**. Die Liste bleibt daneben sichtbar (auf dem
+Handy füllt das Seitenpanel den Bildschirm). **Esc** schließt es. Hast du etwas geändert und nicht
 gespeichert, fragt die App nach, auch wenn du die Seite oder Veranstaltung wechselst.
 
 Beim ersten Öffnen einer Ansicht bietet die App einen kurzen **Rundgang** an. „Nein danke“ schaltet das

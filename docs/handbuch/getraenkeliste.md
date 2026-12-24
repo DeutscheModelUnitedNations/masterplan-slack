@@ -13,7 +13,8 @@ daneben nimmt deinen letzten Strich zurück.
 - **Für jemand anderes:** Unter deiner Liste bei **„Strich für jemand anderes“** die Person wählen und auf die Sorte
   tippen. Der Strich zählt bei ihr; deine Liste oben zeigt immer nur deine eigenen. Was du für andere
   eingetragen hast, steht darunter und lässt sich dort zurücknehmen.
-- Hat jemand für dich einen Strich gemacht, erscheint er **von selbst**, und du siehst, **wer und wann**, und kannst ihn zurücknehmen.
+- Hat jemand für dich einen Strich gemacht, erscheint er **von selbst**. Du siehst, **wer und wann**, und
+  kannst ihn zurücknehmen.
 - Zurücknehmen geht, bis die Liste geschlossen ist.
 - Für die Auswahl sehen alle Eingetragenen die Namen des Jahrgangs, aber keine E-Mails.
 
@@ -37,5 +38,5 @@ zur Liste.
 
 Nach dem Schließen sieht jede Person ihren Betrag unter „Meine Getränke“.
 
-Beim [Zusammenführen](personen) zweier Personen gehen die Striche mit über. Wird die Veranstaltung
+Beim [Zusammenführen](personen#zusammenfuehren) zweier Personen gehen die Striche mit über. Wird die Veranstaltung
 gelöscht, ist auch die Getränkeliste weg.

@@ -23,9 +23,9 @@ anpassen.
   `1` (oder `x`) für „nimmt teil“. Spalten wie `Summe`, `Mapping` oder `Gruppe` zählen nicht als Person.
   Spalten, die der Import nicht kennt, nennt der Dialog unter „Nicht übernommen“.
 - **Fahrten** haben zusätzlich einen `Start` (`Ort` ist das Ziel; in älteren Dateien heißt die Spalte
-  `Startort`, das geht weiterhin) und optional ein `Fahrzeug` (Name wie
-  unter [Fahrzeuge](fahrzeuge); unbekannte nennt der Dialog am Ende); Personen am Steuer stehen als `F` statt `1`.
-- **Verantwortliche** stehen bei Terminen und Hinweisen als `V` statt `1`.
+  `Startort`, das geht weiterhin) und optional ein `Fahrzeug`
+  (Name wie unter [Fahrzeuge](fahrzeuge); unbekannte nennt der Dialog am Ende). Fahrer\*innen stehen als `F` statt `1`.
+- **Verantwortliche** stehen bei Terminen, Aufgaben und Hinweisen als `V` statt `1`.
 - Ein **Sternchen vor dem Titel** kennzeichnet einen Hinweis statt eines Termins, eine **Raute** (`#Spülen`)
   eine Aufgabe.
 - Optional steht in `Benötigt`, wie viele Personen ein Termin oder eine Aufgabe mindestens braucht.
@@ -46,9 +46,9 @@ Text („danach“, „open end“) landet im **Zeit-Hinweis**.
 - E-Mails werden übernommen, nie geraten. Gehört eine Adresse schon jemand anderem, bricht der Import
   mit einer Meldung ab.
 - Ein **erneuter Import ersetzt die Programmpunkte gleichnamiger Tage**. Planungsmodus, Startorte und
-  der Stand für „Nur Änderungen“ bleiben; schon eingetragene Anwesenheit auch. Gingen dabei Fahrten,
-  deren Status, Fahrzeuge, die Verbindung aufgeteilter Fahrten oder die Zahl benötigter Personen verloren,
-  fragt der Dialog vorher nach.
+  der Stand für „Nur Änderungen“ bleiben; schon eingetragene Anwesenheit auch. Der Dialog
+  fragt vorher nach, wenn dabei Fahrten, ihr Status oder Fahrzeug, die Verbindung aufgeteilter Fahrten
+  oder die Zahl benötigter Personen verloren gingen.
 - Gibt es eine Gruppe in der Tabelle und in der App, gilt für die Zuordnung im Tagesblatt die aus der
   Tabelle. In der App kommen Mitglieder nur dazu, entfernt wird niemand.
 

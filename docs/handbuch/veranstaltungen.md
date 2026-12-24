@@ -14,7 +14,7 @@ samt Personen und Rollen mit um.
 ## Löschen
 
 Unter „Bearbeiten“ löscht **„Veranstaltung löschen“** sie mit allen Tagen, Programmpunkten, Fahrzeugen und
-Getränkestrichen. Orte und Gruppen bleiben, wenn eine andere Veranstaltung sie über ihre Reichweite nutzt.
+Getränkestrichen. Orte und Gruppen bleiben, wenn sie auch in einer anderen Veranstaltung sichtbar sind.
 Ist es die letzte ihres Jahrgangs, verschwinden auch dessen Personen und vergebene Rollen.
 
 ![Rückfrage vor dem Löschen einer Veranstaltung](shot:veranstaltung-loeschen)
@@ -28,8 +28,8 @@ lässt sie sich nicht**, auch nicht über den [Papierkorb](papierkorb). Sichere 
 **„Kopieren“** legt eine neue Veranstaltung mit dem Plan einer bestehenden an, z. B. die Konferenz des
 Vorjahres als Vorlage.
 
-- Kopiert werden Tage, Programmpunkte, Fahrzeuge, Orte und Gruppen. Orte und Gruppen, die die neue
-  Veranstaltung über ihre Reichweite schon sieht, werden weiterbenutzt statt verdoppelt.
+- Kopiert werden Tage, Programmpunkte, Fahrzeuge, Orte und Gruppen. Orte und Gruppen, die in
+  der neuen Veranstaltung schon sichtbar sind, werden weiterbenutzt statt verdoppelt.
 - **„Erster Tag“** verschiebt alle Tage und Mietzeiten um denselben Abstand (Vorschlag: 52 Wochen
   später, also derselbe Wochentag).
 - Was unterwegs geschah (losgefahren, Verspätung, nachträglich Mitfahrende), kommt nicht mit.

@@ -1,8 +1,8 @@
 # Fahrzeuge und Fahrten
 
-Ein **Shuttle** ist ein Programmpunkt mit Start und Ziel. Eingeteilt werden Mitfahrende und eine oder
-mehrere Personen am Steuer (Lenkrad-Symbol). Der Programmpunkt zählt live mit und markiert, wer zur
-gleichen Zeit schon in einem anderen Shuttle sitzt.
+**Shuttle** ist die Art eines Programmpunkts mit Start und Ziel, jede einzelne heißt **Fahrt**. Eingeteilt
+werden Mitfahrende und eine oder mehrere Fahrer\*innen (Lenkrad-Symbol). Der Programmpunkt zählt live mit
+und markiert, wer zur gleichen Zeit schon in einer anderen Fahrt eingeteilt ist.
 
 ![Der Lagebild-Tab „Fahrzeuge“ mit Zeitleiste je Fahrzeug](shot:fahrzeuge)
 
@@ -50,27 +50,28 @@ nichts automatisch.
 Reicht ein Fahrzeug nicht, teilst du die Fahrt auf: im Programmpunkt **„Auf Fahrzeuge aufteilen“**
 (neu: „Anlegen und aufteilen“), dann Fahrzeuge wählen.
 
-- **Am Steuer** schlägt die App vor, wer in der Fahrt schon fährt, sonst wer das Fahrzeug zuletzt
-  gefahren hat, sonst jemanden, der fahren kann (nie jemanden mit „Kann/Will nicht fahren“). Ändern: das Lenkrad rechts neben dem Namen antippen.
+- **Fahrer\*innen** schlägt die App vor: zuerst, wer in der Fahrt schon fährt, dann, wer das Fahrzeug
+  zuletzt gefahren hat, sonst eine andere Person, die fahren kann. Wer „Kann/Will nicht fahren“ gesetzt
+  hat, wird nie vorgeschlagen. Zum Ändern tippst du das Lenkrad rechts neben dem Namen an.
 - **Gruppen bleiben zusammen.** Verteilen: „Gleichmäßig“, „Kleine zuerst“ oder „Große zuerst“.
   Personen lassen sich umsetzen.
 - Reichen die Plätze nicht, wird trotzdem aufgeteilt, mit der Warnung „überbucht“.
 
-![Eine Fahrt auf zwei Busse aufteilen: Vorschlag je Fahrzeug, Person am Steuer und Verteilung](shot:fahrt-aufteilen)
+![Eine Fahrt auf zwei Busse aufteilen: Vorschlag je Fahrzeug, Fahrer\*in und Verteilung](shot:fahrt-aufteilen)
 
-Die ursprüngliche Fahrt wird Teil 1, die übrigen sind Kopien („Titel (1/3)“ …). Die Teile fahren
-einzeln (Abfahrt, Abhaken, Slack, Verspätung). Beim Speichern eines Teils fragt die App, ob Strecke,
+So entstehen **Teilfahrten** („Titel (1/3)“ …). Die ursprüngliche Fahrt wird die erste, die übrigen sind
+Kopien. Jede Teilfahrt läuft für sich (Abfahrt, Abhaken, Slack, Verspätung). Beim Speichern einer Teilfahrt fragt die App, ob Strecke,
 Titel, Uhrzeit und weitere Angaben auch für die anderen gelten. Beim Löschen: „Alle löschen“ oder
 „Nur diese“. Slack und „Mein Plan“ erwähnen die anderen Fahrzeuge nicht.
 
 ## Warnungen {#warnungen}
 
-- **Überbucht:** mehr Eingeteilte als Plätze (Personen am Steuer mitgezählt, „nicht mitgefahren“
-  nicht).
+- **Überbucht:** mehr Eingeteilte als Plätze (Fahrer\*innen zählen mit, wer fehlt nicht).
 - **Doppelt belegt:** zwei Fahrten zur gleichen Zeit.
 - **Nicht verfügbar:** Abfahrt vor bzw. Ankunft nach dem Mietzeitraum.
-- **Kann/Will nicht fahren:** am Steuer sitzt jemand mit diesem Schalter an der Person.
+- **Fährt, obwohl die Person nicht fahren kann oder will:** Als Fahrer\*in ist jemand eingeteilt, bei dem
+  „Kann/Will nicht fahren“ gesetzt ist.
 - **Leerfahrt fehlt:** Das Fahrzeug steht laut Plan nicht am Start seiner nächsten Fahrt.
-  **„Leerfahrt anlegen“** (unter „Lösen“) öffnet einen vorausgefüllten Programmpunkt vom Standort zum Start, Ankunft =
-  Abfahrt der nächsten Fahrt, mit passender Person am Steuer, falls jemand dort ist. Angelegt wird erst
-  mit „Anlegen“.
+  **„Leerfahrt anlegen“** (unter „Lösen“) öffnet einen vorausgefüllten Programmpunkt vom Standort zum
+  Start. Die Ankunft ist die Abfahrt der nächsten Fahrt. Ist jemand Passendes dort, ist die Person als
+  Fahrer\*in eingetragen. Angelegt wird erst mit „Anlegen“.

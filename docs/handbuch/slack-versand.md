@@ -78,8 +78,7 @@ denselben Namen, steht die E-Mail dahinter.
 ## Nur Änderungen
 
 Die App merkt sich je Person und Tag, welcher Plan zuletzt verschickt wurde. Mit **„Nur Änderungen“**
-bekommen nur Personen eine Nachricht, deren Plan sich seitdem geändert hat (Uhrzeit, Programmpunkt, Ort,
-Fahrer\*innen, Verantwortliche, neu, entfällt), z. B. „Uhrzeit: 08:30 statt 08:00“. Wer noch nie etwas bekommen hat,
+bekommen nur Personen eine Nachricht, deren Plan sich seitdem geändert hat (Uhrzeit, Titel, Ort, Fahrer\*innen, Verantwortliche, neu, entfällt), z. B. „Uhrzeit: 08:30 statt 08:00“. Wer noch nie etwas bekommen hat,
 bekommt den ganzen Plan. Test-Channel und echter Versand zählen getrennt: Ein Test ändert nichts daran,
 was die Personen noch bekommen.
 
@@ -93,10 +92,14 @@ Tage im Planungsmodus erscheinen hier nicht.
 ## So sieht die Nachricht aus
 
 Tagespläne kommen von **Agenda (TMK-Bot)**, dem Pinguin: „Hallo Alma, hier ist Agenda 🐧 Das steht für
-dich an – Anreise (09.03.2089):“. Danach eine Zeile Überblick („Erster Termin 07:30 · 1 Fahrt am
-Steuer · 1× verantwortlich“) und ein Block je Punkt: Symbol (🕐 Termin, ℹ️ Hinweis,
-bei Fahrten das des [Fahrzeugs](fahrzeuge), etwa 🚌 oder 🚗, ohne Fahrzeug 🚐), Uhrzeit fett, Titel, darunter 📍 Ort, 🔑 ob du fährst, 👑 wer verantwortlich ist und bei
-Team-Info 👥 wer noch dabei ist. Änderungen beginnen mit 🆕 neu, ✏️ geändert oder ❌ entfällt.
+dich an – Anreise (09.03.2089):“. Danach eine Zeile Überblick („Erster Programmpunkt 07:30 · du fährst eine
+Fahrt · 1× verantwortlich“) und ein Block je Programmpunkt:
+
+- Symbol, Uhrzeit (fett) und Titel. Das Symbol ist 🕐 beim Termin, ℹ️ beim Hinweis und bei Fahrten das des
+  [Fahrzeugs](fahrzeuge), etwa 🚌 oder 🚗, ohne Fahrzeug 🚐.
+- Darunter 📍 der Ort, 🔑 ob du fährst, 👑 wer verantwortlich ist und bei Team-Info 👥 wer noch dabei ist.
+
+Änderungen beginnen mit 🆕 neu, ✏️ geändert oder ❌ entfällt.
 
 ## Workspaces
 

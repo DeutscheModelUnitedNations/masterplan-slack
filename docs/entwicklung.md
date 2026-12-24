@@ -70,7 +70,7 @@ Nie gegen den Dev-Server: Der liest `.env` mit echten Slack-Tokens, echte Namen 
 
 `scripts/fakeSlack.ts` beantwortet die Slack-Aufrufe der App (`auth.test`, `users.list`,
 `chat.postMessage` …) und merkt sich gesendete Nachrichten (`GET /_sent`, `POST /_reset`). Seine
-Nutzer sind die Demo-Personen: die meisten mit derselben E-Mail, „Kai Kiefer“ nur als ähnlicher Name
+Konten gehören den Demo-Personen: die meisten mit derselben E-Mail, „Kai Kiefer“ nur als ähnlicher Name
 „Kalle Kiefer“, die letzten zwei gar nicht.
 
 ## Technik
