@@ -137,15 +137,16 @@ An jeder Warnung:
 
 - **Lösen** schlägt vor, was hilft: aus einem der Termine austragen, eine freie Person als Ersatz, in
   einem früheren Shuttle mitfahren, ein anderes Fahrzeug, die Fahrt aufteilen oder die Leerfahrt anlegen.
-  Direkt nach der Änderung kannst du sie **rückgängig** machen. Ersatz ist nur, wer die ganze Zeit da und
-  frei ist und laut Plan nicht woanders.
+  Ein Klick speichert sofort, danach kannst du es kurz **rückgängig** machen; nur Aufteilen und Leerfahrt
+  öffnen erst das Seitenpanel. Ersatz ist nur, wer die ganze Zeit da und frei ist und laut Plan nicht
+  woanders. Den Knopf siehst du mit „Ablaufplan bearbeiten“, und nur, wenn es einen Vorschlag gibt und
+  die Fahrt noch nicht losgefahren ist.
 - **Öffnen** zeigt den Kalender [nebeneinander](#nebeneinander): links die Betroffenen oder das Fahrzeug,
   rechts die Orte. Die Termine der Warnung leuchten kurz auf.
 - Ein Klick auf einen Termin im Text öffnet ihn zum Bearbeiten.
 
-Was gewollt ist, schaltest du mit der
-durchgestrichenen Glocke für alle **stumm**, hier oder im [Lagebild](lagebild); unter „Stummgeschaltet“
-holst du es zurück. Dafür brauchst du „Startorte setzen, alle Shuttles abhaken, Warnungen stummschalten“.
+Was gewollt ist, schaltest du mit der durchgestrichenen Glocke für alle **stumm**, hier oder im
+[Lagebild](lagebild); unter „Stummgeschaltet“ holst du es zurück. Dafür brauchst du „Startorte setzen, alle Shuttles abhaken, Warnungen stummschalten“.
 Ändern sich die beteiligten Daten, kommt die Warnung von selbst wieder.
 
 ## Gleichzeitig bearbeiten
