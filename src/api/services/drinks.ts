@@ -105,7 +105,7 @@ export async function addStroke(
 			.select({ id: people.id })
 			.from(people)
 			.where(and(eq(people.id, personId), eq(people.editionId, self.editionId)));
-		if (!other) error(400, 'Gehört zu einer anderen Veranstaltung.');
+		if (!other) error(400, 'Diese Person gehört zu einem anderen Jahrgang.');
 	}
 	return db.transaction(async (tx) => {
 		await requireOpen(tx, drink.eventId);

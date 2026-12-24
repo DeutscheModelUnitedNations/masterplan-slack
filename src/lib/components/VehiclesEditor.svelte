@@ -127,7 +127,7 @@
 		if (
 			!(await confirmDialog({
 				title: `„${v.name}“ löschen?`,
-				text: 'Fahrten mit diesem Fahrzeug bleiben, nur ohne Fahrzeug.',
+				text: 'Fahrten mit diesem Fahrzeug bleiben, nur ohne Fahrzeug. Das lässt sich nicht rückgängig machen.',
 				confirmLabel: 'Löschen',
 				danger: true
 			}))
@@ -214,7 +214,7 @@
 			class="font-semibold"
 		>
 			zeitgleich mit einer anderen Fahrt
-		</span>{/if}{#if t.out}<span class="font-semibold"> außerhalb des Mietzeitraums</span>{/if}
+		</span>{/if}{#if t.out}<span class="font-semibold"> Fahrzeug dann nicht verfügbar</span>{/if}
 {/snippet}
 
 {#snippet fields(
@@ -320,7 +320,8 @@
 
 	{#if editing && canEdit}
 		<p class="text-base-content/75 -mt-2 max-w-prose text-sm">
-			Verfügbar ab/bis: der Mietzeitraum. Leer heißt immer verfügbar, etwa bei eigenen Autos.
+			Verfügbar ab/bis: wann das Fahrzeug da ist, z. B. der Mietzeitraum. Leer heißt immer
+			verfügbar.
 		</p>
 		<!-- Auf dem Handy seitlich scrollen -->
 		<div class="overflow-x-auto pb-1">
@@ -418,7 +419,7 @@
 							></span>{/if}
 						{#each trips as t (t.s.id)}
 							{@const bad = t.full || t.clash || t.out}
-							{@const text = `${hhmm(t.start)}–${hhmm(t.end)} ${t.s.locationLabel ?? t.s.title}: ${riding(t.s)} von ${count(v.seats, 'Platz', 'Plätzen')}${t.full ? ', überbucht' : ''}${t.clash ? ', zur gleichen Zeit wie eine andere Fahrt' : ''}${t.out ? ', außerhalb des Mietzeitraums' : ''}`}
+							{@const text = `${hhmm(t.start)}–${hhmm(t.end)} ${t.s.locationLabel ?? t.s.title}: ${riding(t.s)} von ${count(v.seats, 'Platz', 'Plätzen')}${t.full ? ', überbucht' : ''}${t.clash ? ', zur gleichen Zeit wie eine andere Fahrt' : ''}${t.out ? ', Fahrzeug dann nicht verfügbar' : ''}`}
 							{@const cls = `absolute inset-y-1 min-w-1 ${bad ? 'bg-error' : 'bg-base-content/50'} ${t.dim ? 'opacity-30' : ''}`}
 							<span
 								class={cls}

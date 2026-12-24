@@ -1,6 +1,6 @@
 // Die Tools aus den freigegebenen Mutationen (mcpTool.ts): jedes nimmt eventId (die Veranstaltung,
 // um die es geht; hat die Mutation selbst eine eventId, ist es dieselbe), die Argumente der Mutation
-// ohne Personendaten. Wo die Änderung Leute außerhalb des Teams erreicht, braucht sie eine Freigabe
+// ohne Personendaten. Wo die Änderung Teammitglieder direkt erreicht, braucht sie eine Freigabe
 // in TMK-Bot (approval.ts).
 import {
 	getNamedType,

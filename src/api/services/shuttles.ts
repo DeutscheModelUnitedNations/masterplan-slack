@@ -45,7 +45,8 @@ export async function requirePeopleOfEvent(personIds: number[], eventId: number)
 		.select({ id: people.id })
 		.from(people)
 		.where(and(inArray(people.id, personIds), eq(people.editionId, editionId)));
-	if (rows.length !== new Set(personIds).size) error(400, 'Gehört zu einer anderen Veranstaltung.');
+	if (rows.length !== new Set(personIds).size)
+		error(400, 'Mindestens eine Person gehört zu einem anderen Jahrgang.');
 }
 
 // Ohne inzwischen gelöschte Personen: Ein offener Programmpunkt kennt sie noch.
@@ -91,7 +92,8 @@ export async function setDayStarts(
 export async function copyDayStarts(fromDayId: number, toDayId: number): Promise<void> {
 	if (fromDayId === toDayId) error(400, 'Bitte einen anderen Tag wählen.');
 	const [from, to] = await Promise.all([getDay(fromDayId), getDay(toDayId)]);
-	if (from.eventId !== to.eventId) error(400, 'Gehört zu einer anderen Veranstaltung.');
+	if (from.eventId !== to.eventId)
+		error(400, 'Die beiden Tage gehören zu verschiedenen Veranstaltungen.');
 	await db.transaction(async (tx) => {
 		await tx.delete(personDayStarts).where(eq(personDayStarts.dayId, toDayId));
 		const rows = await tx

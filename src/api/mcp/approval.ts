@@ -1,4 +1,4 @@
-// Freigaben: Was ein KI-Assistent anstößt und Leute außerhalb des Teams erreicht, führt er nicht selbst
+// Freigaben: Was ein KI-Assistent anstößt und Teammitglieder direkt erreicht, führt er nicht selbst
 // aus. Er bekommt einen Link; die Person, die ihn verbunden hat, gibt es in TMK-Bot frei (/freigabe/<id>)
 // - mit ihrer eigenen Sitzung. Ein Ja im Chat oder ein Skript, das Vorschau und Bestätigung in einem
 // Rutsch aufruft („Code Mode“), reicht dafür nicht.

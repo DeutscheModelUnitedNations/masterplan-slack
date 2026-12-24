@@ -160,7 +160,7 @@
 		if (
 			!(await confirmDialog({
 				title: `„${loc.name}“ löschen?`,
-				text: 'Programmpunkte verlieren dann ihren Ort, Unterorte werden zu eigenständigen Orten.',
+				text: 'Programmpunkte verlieren dann ihren Ort, Fahrten von hier werden zu normalen Terminen. Hier festgelegte Startorte fallen weg, Unterorte werden eigenständig. 30 Tage lang lässt sich der Ort aus dem Papierkorb zurückholen.',
 				confirmLabel: 'Löschen',
 				danger: true
 			}))

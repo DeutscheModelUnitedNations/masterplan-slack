@@ -588,7 +588,7 @@ for (const kind of [...PLANNING_KINDS, 'live_mismatch', 'late_departure', 'late_
 	).warnings.filter((x) => x.kind === 'understaffed');
 	assert.deepEqual(
 		w.map((x) => x.text),
-		['„Spülen“ (ohne Uhrzeit): 1 von 3 benötigten Personen eingeteilt.']
+		['„Spülen“ (ohne Zeit): 1 von 3 benötigten Personen eingeteilt.']
 	);
 }
 

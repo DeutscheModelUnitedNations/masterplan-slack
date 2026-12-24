@@ -89,6 +89,17 @@ const day = parse(trips);
 		'„Start“ ohne Uhrzeit-Spalte ist die Zeit'
 	);
 }
+{
+	const { columns, firstPersonCol } = guessDayMapping({
+		name: 'Tag',
+		rows: [['Uhrzeit', 'Programmpunkt', 'Start', 'Ort', 'Namen in Slack', 'Anna']]
+	});
+	assert.deepEqual(
+		[columns.shuttleDetail, firstPersonCol],
+		[4, 5],
+		'„Namen in Slack“ (früher „Fahrt-Details“) wird erkannt'
+	);
+}
 assert.equal(day.label, 'Tag 1: Anreise / Registrierung');
 assert.equal(day.hasFrom, true);
 assert.deepEqual(

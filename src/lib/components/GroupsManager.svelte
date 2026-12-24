@@ -122,7 +122,7 @@
 		if (
 			!(await confirmDialog({
 				title: `Gruppe „${group.name}“ löschen?`,
-				text: 'Die Personen und ihre Einteilungen bleiben.',
+				text: 'Die Personen und ihre Einteilungen bleiben. 30 Tage lang lässt sich die Gruppe aus dem Papierkorb zurückholen.',
 				confirmLabel: 'Löschen',
 				danger: true
 			}))

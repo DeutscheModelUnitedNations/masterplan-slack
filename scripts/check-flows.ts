@@ -1430,7 +1430,7 @@ try {
 		.getByRole('button', { name: 'Kopieren' })
 		.click();
 	const copyPanel = page.locator('[role="dialog"]').filter({ hasText: 'Kopie von' }).last();
-	await copyPanel.getByLabel('Jahrgang', { exact: true }).fill(String(DEMO_YEAR + 1));
+	await copyPanel.getByLabel('Jahr', { exact: true }).fill(String(DEMO_YEAR + 1));
 	await copyPanel.getByText('Personen mitkopieren').click();
 	await copyPanel.getByRole('button', { name: 'Kopie anlegen' }).click();
 	await copyPanel.waitFor({ state: 'detached' });
@@ -1859,7 +1859,7 @@ try {
 		const save = panel.getByRole('button', { name: /Personen zuweisen/ });
 		const label = await save.innerText();
 		await save.click();
-		await ui.getByText(/„Lesen“ an \d+ Personen vergeben/).waitFor();
+		await ui.getByText(/„Lesen“ \d+ Personen zugewiesen/).waitFor();
 		await ui.context().close();
 		const given = await ofRole();
 		const emails = given.map((a) => a.email);

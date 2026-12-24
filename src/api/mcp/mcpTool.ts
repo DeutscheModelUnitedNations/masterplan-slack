@@ -9,7 +9,7 @@ export interface McpToolOptions {
 	/** Text-Argumente, die von Dingen handeln, nie von Personen. */
 	textArguments?: string[];
 	/**
-	 * Erreicht Leute außerhalb des Teams (Teilnehmende, echte Slack-DMs): dann passiert erst etwas, wenn
+	 * Erreicht Teammitglieder direkt (echte Slack-DMs): dann passiert erst etwas, wenn
 	 * die Person es in TMK-Bot freigibt (approval.ts). Eine Funktion entscheidet nach den Argumenten (z. B. nur mode: "live").
 	 */
 	outward?: true | ((args: Record<string, unknown>) => boolean);

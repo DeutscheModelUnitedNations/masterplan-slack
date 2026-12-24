@@ -141,7 +141,7 @@
 		<div class="flex flex-wrap items-start justify-between gap-2">
 			<div class="flex flex-col">
 				<span class="text-sm opacity-70">
-					<strong>{timeLabel(item) || 'Ohne Uhrzeit'}</strong>
+					<strong>{timeLabel(item) || 'Ohne Zeit'}</strong>
 					{item.title}
 				</span>
 				<span class="text-lg font-bold">

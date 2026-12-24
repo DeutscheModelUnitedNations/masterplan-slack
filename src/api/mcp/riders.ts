@@ -108,7 +108,7 @@ const LABELS: Record<string, string> = {
 	name: 'Name',
 	address: 'Adresse',
 	seats: 'Sitzplätze',
-	label: 'Bezeichnung',
+	label: 'Tagesname',
 	date: 'Datum',
 	info: 'Hinweis',
 	chore: 'Aufgabe',

@@ -550,7 +550,7 @@
 		copy && !repeatOnDayIds.size
 			? 'Wähle mindestens einen Tag.'
 			: !itemTitle.trim()
-				? 'Es fehlt noch der Name des Programmpunkts.'
+				? 'Es fehlt noch der Titel.'
 				: itemShuttle && (itemFromLocationId == null || itemLocationId == null)
 					? 'Ein Shuttle braucht Start und Ziel.'
 					: !itemPersonIds.size

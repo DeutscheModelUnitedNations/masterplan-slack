@@ -37,7 +37,7 @@ function normalizeDate(date: unknown): string | null {
 
 function requireLabel(label: unknown): string {
 	const l = typeof label === 'string' ? label.trim() : '';
-	if (!l) error(400, 'Bezeichnung fehlt.');
+	if (!l) error(400, 'Tagesname fehlt.');
 	return l;
 }
 
@@ -240,7 +240,7 @@ function neededCount(value: unknown): number | null {
 
 function itemValues(input: ItemInput) {
 	const title = typeof input.title === 'string' ? input.title.trim() : '';
-	if (!title) error(400, 'Programmpunkt fehlt.');
+	if (!title) error(400, 'Titel fehlt.');
 	const fromLocationId = input.fromLocationId || null;
 	if (fromLocationId != null && !input.locationId)
 		error(400, 'Ein Shuttle braucht ein Ziel (Ort).');
@@ -248,7 +248,7 @@ function itemValues(input: ItemInput) {
 		error(400, 'Start und Ziel der Fahrt sind gleich.');
 	const shuttleDetail = (input.shuttleDetail ?? DEFAULT_SHUTTLE_DETAIL) as ShuttleDetail;
 	if (!SHUTTLE_DETAILS.some((d) => d.id === shuttleDetail))
-		error(400, 'Unbekannte Shuttle-Auswahl.');
+		error(400, 'Ungültige Auswahl bei „Namen in der Slack-Nachricht“.');
 	return {
 		time: parseTime(input.time),
 		endTime: parseTime(input.endTime),

@@ -16,7 +16,7 @@ export function parseEventFields(body: unknown): EventFields {
 	const kind = b.kind as EventKind;
 	if (!EVENT_KINDS.some((k) => k.id === kind)) error(400, 'Bitte eine Art wählen.');
 	const year = Number(b.year);
-	if (!(Number.isInteger(year) && year >= 2000 && year <= 2100)) error(400, 'Ungültiger Jahrgang.');
+	if (!(Number.isInteger(year) && year >= 2000 && year <= 2100)) error(400, 'Ungültiges Jahr.');
 	const name = typeof b.name === 'string' && b.name.trim() ? b.name.trim() : null;
 	return { project, year, kind, name };
 }
@@ -105,7 +105,7 @@ export async function updateEvent(id: number, fields: EventFields): Promise<void
 			if (others > 0) {
 				error(
 					409,
-					'Der Jahrgang hat noch weitere Veranstaltungen – Projekt/Jahr kann nur geändert werden, solange es die einzige ist.'
+					'Der Jahrgang hat noch weitere Veranstaltungen – Projekt und Jahr lassen sich nur ändern, solange es die einzige ist.'
 				);
 			}
 			const [taken] = await tx

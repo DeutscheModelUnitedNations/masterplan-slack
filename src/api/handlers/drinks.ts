@@ -71,7 +71,7 @@ schemaBuilder.mutationFields((t) => ({
 		resolve: async (_root, { eventId, id, priceCents, ...input }, ctx) => {
 			requirePermission(ctx.access, 'drinks.manage', eventId);
 			if (id && (await eventOfDrink(id)) !== eventId)
-				error(400, 'Gehört zu einer anderen Veranstaltung.');
+				error(400, 'Diese Sorte gehört zu einer anderen Veranstaltung.');
 			return saveDrink(eventId, id ?? null, { ...input, priceCents: priceCents ?? null });
 		}
 	}),

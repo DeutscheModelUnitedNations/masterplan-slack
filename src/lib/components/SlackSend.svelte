@@ -251,7 +251,7 @@
 			await change('setPersonSlack', { eventId, personId: entry.personId, workspace });
 			delete picks[entry.personId];
 			delete includes[entry.personId];
-			toast.success(`Gespeichertes Slack-Konto von ${entry.personName} gelöst.`);
+			toast.success(`Gespeichertes Slack-Konto von ${entry.personName} entfernt.`);
 			await build();
 		} catch (e) {
 			toast.error(errorMessage(e));
@@ -652,7 +652,7 @@
 										<p class="text-base-content/70 text-sm">
 											Gespeichert, gilt auch bei jedem weiteren Versand.
 											{#if entry.matchedBy === 'saved' && !picked}
-												<button class="link" onclick={() => releaseSlack(entry)}>Lösen</button>
+												<button class="link" onclick={() => releaseSlack(entry)}>Entfernen</button>
 											{/if}
 										</p>
 									{/if}

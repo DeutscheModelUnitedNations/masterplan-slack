@@ -139,8 +139,7 @@ export async function createAssignments(
 	if (normalized.length > 500) error(400, 'Höchstens 500 Adressen auf einmal.');
 	const eventId = await anyEventOf(editionId);
 	if (editionId != null && eventId == null) error(400, 'Unbekannter Jahrgang.');
-	if (!can(access, 'roles.manage', eventId))
-		error(403, 'Keine Berechtigung für diesen Geltungsbereich.');
+	if (!can(access, 'roles.manage', eventId)) error(403, 'Du darfst Rollen hier nicht zuweisen.');
 	requireCanGrant(access, (await getRole(roleId)).permissions, eventId);
 	const added = await db
 		.insert(roleAssignments)

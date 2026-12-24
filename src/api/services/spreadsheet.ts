@@ -512,7 +512,7 @@ export async function exportToGoogle(
 	const account = googleServiceAccount();
 	if (!account)
 		throw new Error(
-			'Für den Export nach Google Sheets fehlt das Dienstkonto (GOOGLEAUTH_EMAIL und GOOGLEAUTH_SECRET).'
+			'Für den Export nach Google Sheets fehlt der Service-Account (GOOGLEAUTH_EMAIL und GOOGLEAUTH_SECRET).'
 		);
 	const headers = {
 		authorization: `Bearer ${await googleAccessToken(account, 'https://www.googleapis.com/auth/drive')}`
@@ -611,7 +611,7 @@ export async function exportEvent(eventId: number): Promise<ArrayBuffer> {
 			'Programmpunkt',
 			'Start',
 			'Ort',
-			'Fahrt-Details',
+			'Namen in Slack',
 			'Fahrzeug',
 			'Team Info',
 			'Benötigt',

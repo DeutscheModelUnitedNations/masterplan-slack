@@ -320,7 +320,7 @@ export async function sendMessages<
 		slackId?: string | null;
 		text: string;
 		personId?: number | null;
-		// Nur für den Test: wem die Nachricht gälte und ob das Slack-Konto bestätigt ist
+		// Nur für den Test: wem die Nachricht gälte und ob das Slack-Konto sicher ist
 		personName?: string;
 		confirmed?: boolean | null;
 	}
@@ -366,7 +366,7 @@ export async function sendMessages<
 		const user = userOf(entry);
 		const to = entry.personName ?? entry.recipient;
 		const text = thread
-			? `:envelope: *An ${esc(to)}* → ${user ? `Slack: ${esc(user.label)} (${entry.confirmed ? 'bestätigt' : 'unsicher'})` : 'kein Slack-Konto, bekäme nichts'}\n\n${esc(entry.text)}`
+			? `:envelope: *An ${esc(to)}* → ${user ? `Slack: ${esc(user.label)} (${entry.confirmed ? 'sicher' : 'unsicher'})` : 'kein Slack-Konto, bekäme nichts'}\n\n${esc(entry.text)}`
 			: // Titel wie „<!channel>“ bleiben Text
 				esc(entry.text);
 		try {

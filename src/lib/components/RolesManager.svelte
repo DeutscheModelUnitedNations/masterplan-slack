@@ -188,6 +188,7 @@
 		if (
 			!(await confirmDialog({
 				title: `Rolle „${name}“ und alle ihre Zuweisungen löschen?`,
+				text: 'Das lässt sich nicht rückgängig machen.',
 				confirmLabel: 'Löschen',
 				danger: true
 			}))
@@ -211,7 +212,7 @@
 		) {
 			toast.success(
 				[
-					`„${roleName(roleId)}“ an ${result.added} ${result.added === 1 ? 'Person' : 'Personen'} vergeben`,
+					`„${roleName(roleId)}“ ${result.added} ${result.added === 1 ? 'Person' : 'Personen'} zugewiesen`,
 					result.existing && `${result.existing} hatten sie schon`
 				]
 					.filter(Boolean)

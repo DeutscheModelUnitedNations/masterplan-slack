@@ -126,7 +126,7 @@ export const scheduleDays = snakeCase.table(
 		// ISO-Datum als String - kein Date-Objekt, das sich mit der Server-Zeitzone verschiebt.
 		date: date({ mode: 'string' }),
 		sortOrder: integer().notNull().default(0),
-		// Planungsmodus: nur das Orga-Team sieht den Tag, nicht „Mein Plan“; nichts geht an Teilnehmende
+		// Planungsmodus: nur das Orga-Team sieht den Tag, nicht „Mein Plan“; nichts geht an die Eingeteilten
 		planning: boolean().notNull().default(false)
 	},
 	// Ziel des zusammengesetzten Fremdschlüssels von schedule_items
@@ -485,7 +485,7 @@ export const mcpCalls = snakeCase.table(
 	(t) => [index('mcp_calls_edition_at').on(t.editionId, t.at)]
 );
 
-// Freigaben: was ein KI-Assistent anstößt und Leute außerhalb des Teams erreicht (echte Slack-DMs, Tag
+// Freigaben: was ein KI-Assistent anstößt und Teammitglieder direkt erreicht (echte Slack-DMs, Tag
 // sichtbar machen), passiert erst, wenn die Person, die ihn verbunden hat, es in TMK-Bot freigibt -
 // mit ihrer eigenen Sitzung, nicht über den Assistenten. Die id steht im Link, daher zufällig.
 export const mcpApprovals = snakeCase.table('mcp_approvals', {

@@ -86,7 +86,7 @@
 	);
 </script>
 
-<SidePanel title={item.title} subtitle={timeLabel(item) || 'ohne Uhrzeit'} {onClose}>
+<SidePanel title={item.title} subtitle={timeLabel(item) || 'ohne Zeit'} {onClose}>
 	{#if item.info || item.chore || (item.teamInfo && !item.team)}
 		<p class="flex gap-2">
 			{#if item.info}<span class="badge badge-ghost">Hinweis</span>{/if}

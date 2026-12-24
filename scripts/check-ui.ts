@@ -258,7 +258,7 @@ try {
 	check('Mietzeitraum unter dem Namen', text.includes('ab Do 15.03. 10:00'), text);
 	check(
 		'Fahrt außerhalb rot markiert',
-		(await main.locator('li.text-error').innerText()).includes('außerhalb des Mietzeitraums')
+		(await main.locator('li.text-error').innerText()).includes('nicht verfügbar')
 	);
 	await go('ablauf', `event=${ev}&tag=${days.Miete}`);
 	await main.getByText('Früh', { exact: true }).first().click();

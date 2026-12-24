@@ -436,7 +436,7 @@ export function situation(
 	const day = days[idx];
 	const s = createSituation(days, index);
 	const path = (id: number | null) => locationPath(id, index) ?? '?';
-	const when = (i: Item) => timeLabel(i) || 'ohne Uhrzeit';
+	const when = (i: Item) => timeLabel(i) || 'ohne Zeit';
 	const shuttleName = (i: Item) => `${when(i)} ${i.locationLabel ?? i.title}`;
 	const warnings: Warning[] = [];
 	const positions = new Map<number, Position>();

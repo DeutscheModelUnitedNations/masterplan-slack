@@ -193,7 +193,8 @@ async function movePerson(
 	const source = rows.find((r) => r.id === sourceId);
 	const target = rows.find((r) => r.id === targetId);
 	if (!source || !target) error(404, 'Person nicht gefunden.');
-	if (source.editionId !== target.editionId) error(400, 'Gehört zu einem anderen Jahrgang.');
+	if (source.editionId !== target.editionId)
+		error(400, 'Die beiden Personen gehören zu verschiedenen Jahrgängen.');
 	await q.execute(sql`
 		insert into ${scheduleAssignments} (item_id, person_id, driver, responsible, added_live, missed)
 		select item_id, ${targetId}, driver, responsible, added_live, missed from ${scheduleAssignments} where person_id = ${sourceId}

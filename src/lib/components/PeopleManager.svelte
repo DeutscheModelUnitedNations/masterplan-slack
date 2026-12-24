@@ -259,7 +259,7 @@
 		toast.success(
 			slackId
 				? `Slack-Konto für ${person.name} gespeichert.`
-				: `Slack-Konto von ${person.name} gelöst.`
+				: `Slack-Konto von ${person.name} entfernt.`
 		);
 		person.slackId = slackId;
 		person.slackWorkspace = slackId ? workspace : null;
@@ -301,7 +301,7 @@
 		if (
 			!(await confirmDialog({
 				title: `„${person.name}“ löschen?`,
-				text: 'Die Person wird aus allen Einteilungen ausgetragen. 30 Tage lang lässt sie sich aus dem Papierkorb zurückholen.',
+				text: 'Einteilungen, Gruppen, Startorte und Getränkestriche der Person verschwinden mit, die Striche fehlen dann in der Abrechnung. 30 Tage lang lässt sie sich samt allem aus dem Papierkorb zurückholen.',
 				confirmLabel: 'Löschen',
 				danger: true
 			}))
@@ -503,7 +503,7 @@
 									{#if p.slackId && p.slackWorkspace === workspace}<i
 											class="ph-bold ph-check mr-1"
 											aria-hidden="true"
-										></i>bestätigt{/if}
+										></i>gespeichert{/if}
 								</td>
 								{#if counts}<td
 										class="hidden py-1 pr-3 text-right tabular-nums @2xl:table-cell {counts[p.id]
@@ -610,7 +610,7 @@
 									class="link link-hover"
 									onclick={() => setSlack(person, null)}
 								>
-									Lösen
+									Entfernen
 								</button>
 							</p>
 						{:else}

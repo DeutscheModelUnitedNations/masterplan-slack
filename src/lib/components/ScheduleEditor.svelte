@@ -537,7 +537,7 @@
 		if (parts > 1) {
 			const answer = await choiceDialog({
 				title: 'Aufgeteilte Fahrt löschen',
-				text: `Diese Fahrt ist eine von ${parts} Teilfahrten. Alle ${parts} löschen oder nur diese?`,
+				text: `Diese Fahrt ist eine von ${parts} Teilfahrten. Alle ${parts} löschen oder nur diese? Gelöschtes lässt sich 30 Tage lang aus dem Papierkorb zurückholen.`,
 				confirmLabel: `Alle ${parts} löschen`,
 				altLabel: 'Nur diese',
 				danger: true
@@ -547,6 +547,7 @@
 		} else if (
 			!(await confirmDialog({
 				title: 'Diesen Programmpunkt löschen?',
+				text: '30 Tage lang lässt er sich aus dem Papierkorb zurückholen.',
 				confirmLabel: 'Löschen',
 				danger: true
 			}))
@@ -651,7 +652,9 @@
 					<Menu label="Aktionen für diesen Tag">
 						{#snippet trigger()}Tag <i class="ph-bold ph-caret-down text-xs" aria-hidden="true"
 							></i>{/snippet}
-						<li><button onclick={() => openDay(selectedDay)}>Name und Datum ändern</button></li>
+						<li>
+							<button onclick={() => openDay(selectedDay)}>Tagesname und Datum ändern</button>
+						</li>
 						<li>
 							<button onclick={() => togglePlanning(selectedDay!)}>
 								{selectedDay.planning ? 'Planungsmodus ausschalten' : 'Planungsmodus einschalten'}
@@ -831,7 +834,7 @@
 		onClose={() => (dayForm = null)}
 	>
 		<label class="flex flex-col gap-1">
-			<span class="text-sm font-bold">Name</span>
+			<span class="text-sm font-bold">Tagesname</span>
 			<input
 				class="input w-full"
 				placeholder="z. B. Konferenz Freitag"

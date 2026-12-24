@@ -32,8 +32,8 @@
 		<i class="ph-duotone ph-mask-happy" aria-hidden="true"></i>
 		Du bist als <strong>{email}</strong> angemeldet.
 		<span class="max-sm:hidden">
-			Es gelten nur die Berechtigungen dieser Person; echter Slack-Versand, Rollen und KI-Zugang
-			sind gesperrt.
+			Es gelten nur die Berechtigungen dieser Person. Gesperrt sind echter Slack-Versand, Rollen,
+			KI-Zugang, Getränkestriche und Kalender-Abo.
 		</span>
 	</span>
 	<button class="btn btn-sm" onclick={stop} disabled={busy}>Beenden</button>

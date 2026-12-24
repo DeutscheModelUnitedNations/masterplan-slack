@@ -1234,12 +1234,12 @@ try {
 		await body('all')
 	);
 	check(
-		'Slack: „Nur die Zeile“ ohne Namen',
+		'Slack: „Keine Namen“ nennt niemanden',
 		!(await body('line'))?.includes('Fahrer*'),
 		await body('line')
 	);
 	check(
-		'Slack: unbekannte Shuttle-Auswahl wird verweigert',
+		'Slack: unbekannte Auswahl der Namen wird verweigert',
 		!!(
 			await gql(
 				admin,

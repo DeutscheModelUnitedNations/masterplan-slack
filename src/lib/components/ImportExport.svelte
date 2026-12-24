@@ -363,7 +363,7 @@
 										<input
 											class="input input-bordered input-xs w-44"
 											bind:value={config.mapping.label}
-											aria-label="Bezeichnung"
+											aria-label="Tagesname"
 										/>
 										<input
 											type="date"
@@ -545,7 +545,7 @@
 			<h3 class="mb-1 text-lg font-bold">In Google Sheet exportieren</h3>
 			{#if !googleAccount}
 				<p class="text-sm">
-					Dafür muss am Server ein Google-Dienstkonto eingerichtet sein (<code>
+					Dafür muss am Server ein Google-Service-Account eingerichtet sein (<code>
 						GOOGLEAUTH_EMAIL
 					</code>
 					und <code>GOOGLEAUTH_SECRET</code>). Bis dahin: als Excel exportieren und in Google Sheets

@@ -69,7 +69,7 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 		},
 		{
 			title: 'Warnungen',
-			text: 'Warnungen über dem Tag zeigen Doppelbelegungen, falsche Orte und Fahrzeugprobleme. „Lösen“ schlägt vor, was hilft, „Öffnen“ zeigt den Kalender nebeneinander.',
+			text: 'Warnungen über dem Tag zeigen z. B. zwei Programmpunkte zur gleichen Zeit, falsche Orte und Fahrzeugprobleme. „Lösen“ schlägt vor, was hilft, „Öffnen“ zeigt den Kalender nebeneinander.',
 			at: 'warnungen'
 		}
 	],
@@ -106,7 +106,7 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 		},
 		{
 			title: 'Anwesenheit',
-			text: 'Anwesenheit: Ohne Eintrag gilt jemand als immer da. „Anwesenheit festlegen“ ändert mehrere Personen auf einmal.',
+			text: 'Anwesenheit: Ohne Eintrag gilt jemand als immer anwesend. „Anwesenheit festlegen“ ändert mehrere Personen auf einmal.',
 			at: 'aktionen'
 		}
 	],

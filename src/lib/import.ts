@@ -35,7 +35,7 @@ export const HEAD_FIELD_LABELS: Record<HeadField, string> = {
 	title: 'Programmpunkt',
 	from: 'Start (Fahrt)',
 	location: 'Ort',
-	shuttleDetail: 'Fahrt-Details',
+	shuttleDetail: 'Namen in Slack',
 	vehicle: 'Fahrzeug',
 	teamInfo: 'Team-Info',
 	needed: 'Benötigte Personen',
@@ -136,7 +136,8 @@ const HEADER_PATTERNS: Record<HeadField, RegExp> = {
 	// „Startort“ hieß die Spalte bis 2026. „Start“ ohne Uhrzeit-Spalte davor ist die Uhrzeit (time steht zuerst).
 	from: /^(start|startort|start ort|von ort|abfahrtsort)$/,
 	location: /^(ort|location|raum|wo|venue)$/,
-	shuttleDetail: /^fahrt ?details?$/,
+	// „Fahrt-Details“ hieß die Spalte bis 2026
+	shuttleDetail: /^(namen in slack|fahrt ?details?)$/,
 	vehicle: /^(fahrzeug|vehicle)$/,
 	teamInfo: /^(team ?info|teammitglieder)$/,
 	needed: /^(benotigt|benotigte personen|mindestbesetzung)$/,

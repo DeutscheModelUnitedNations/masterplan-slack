@@ -176,7 +176,7 @@
 		if (
 			!(await confirmDialog({
 				title: `„${eventLabel(event)}“ endgültig löschen?`,
-				text: 'Weg sind dann alle Tage, Programmpunkte, Fahrzeuge und Getränkestriche, dazu Orte und Gruppen, die keine andere Veranstaltung nutzt. Ist es die letzte ihres Jahrgangs, auch dessen Personen und vergebene Rollen. Das lässt sich nicht rückgängig machen, auch nicht über den Papierkorb.',
+				text: 'Weg sind dann alle Tage, Programmpunkte, Fahrzeuge und Getränkestriche, dazu Orte und Gruppen, die in keiner anderen Veranstaltung sichtbar sind. Ist es die letzte ihres Jahrgangs, auch dessen Personen und zugewiesene Rollen. Das lässt sich nicht rückgängig machen, auch nicht über den Papierkorb.',
 				mustType: eventLabel(event),
 				confirmLabel: 'Endgültig löschen',
 				danger: true
@@ -289,7 +289,7 @@
 					</select>
 				</label>
 				<label class="flex flex-col gap-1">
-					<span class="text-sm font-bold">Jahrgang</span>
+					<span class="text-sm font-bold">Jahr</span>
 					<input class="input w-full" type="number" min="2000" max="2100" bind:value={form.year} />
 				</label>
 			</div>
@@ -334,15 +334,15 @@
 						<span class="text-sm font-bold">Personen mitkopieren</span>
 						<span class="text-base-content/70 text-sm">
 							{sameEdition
-								? 'Gleicher Jahrgang: dieselben Personen, mit Einteilungen, Gruppen und Tagesstarts.'
-								: 'Neuer Jahrgang: nur die Namen, ohne E-Mail, Anwesenheit und Slack-Konto – mit Einteilungen, Gruppen und Tagesstarts.'}
+								? 'Gleicher Jahrgang: dieselben Personen, mit Einteilungen, Gruppen und Startorten.'
+								: 'Neuer Jahrgang: nur die Namen, ohne E-Mail, Anwesenheit und Slack-Konto – mit Einteilungen, Gruppen und Startorten.'}
 						</span>
 					</span>
 				</label>
 			{/if}
 			{#if form.event}
 				<p class="text-base-content/70 text-sm">
-					Projekt und Jahrgang lassen sich nur ändern, solange die Veranstaltung die einzige ihres
+					Projekt und Jahr lassen sich nur ändern, solange die Veranstaltung die einzige ihres
 					Jahrgangs ist.
 				</p>
 			{/if}
