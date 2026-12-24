@@ -128,8 +128,8 @@ try {
 		await boss.locator('main').getByText('Spülen').first().click();
 		const panel = boss.locator('.side-panel');
 		const picked = () => panel.locator('li input:checked').count();
-		await panel.getByLabel('Wie viele Personen vorschlagen').fill('1');
-		await panel.getByRole('button', { name: 'Personen vorschlagen' }).click();
+		await panel.getByLabel('Benötigte Personen').fill('4');
+		await panel.getByRole('button', { name: 'Person vorschlagen' }).click();
 		await panel.getByText('bisher 0× dran').waitFor();
 		check('Aufgaben: Vorschlag teilt noch niemanden ein', (await picked()) === 3, await picked());
 		await panel.getByRole('button', { name: 'Einteilen', exact: true }).click();
@@ -1135,7 +1135,23 @@ try {
 		await panel.getByText('Es fehlen noch 2 Personen.').waitFor();
 		check(
 			'Mindestbesetzung: Vorschlag füllt auf, was fehlt',
-			(await panel.getByLabel('Wie viele Personen vorschlagen').inputValue()) === '2'
+			await panel.getByRole('button', { name: '2 Personen vorschlagen' }).isVisible()
+		);
+		const boxes = await panel
+			.locator('li input')
+			.evaluateAll((all) => all.map((b) => (b as HTMLInputElement).checked));
+		check(
+			'Programmpunkt: Eingeteilte stehen oben',
+			boxes[0] && boxes.lastIndexOf(true) < boxes.indexOf(false),
+			boxes
+		);
+		const more = panel.locator('summary', { hasText: 'Weitere Angaben' });
+		await more.click();
+		await panel.getByLabel('Zeit-Hinweis').fill('nach dem Essen');
+		await more.click();
+		check(
+			'Programmpunkt: zugeklappt nennt „Weitere Angaben“, was eingetragen ist',
+			(await more.innerText()).includes('„nach dem Essen“')
 		);
 		await panel.getByLabel('Benötigte Personen').fill('3');
 		await panel.getByText('Es fehlt noch eine Person.').waitFor();

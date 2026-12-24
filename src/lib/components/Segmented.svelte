@@ -6,6 +6,7 @@
 		label,
 		disabled = false,
 		compact = false,
+		full = false,
 		onchange
 	}: {
 		value: T;
@@ -14,12 +15,16 @@
 		disabled?: boolean;
 		/** auf dem Handy nur die Symbole */
 		compact?: boolean;
+		/** über die ganze Breite, alle gleich breit */
+		full?: boolean;
 		onchange?: (value: T) => void;
 	} = $props();
 </script>
 
 <div
-	class="bg-base-200 inline-flex max-w-full shrink-0 gap-0.5 overflow-x-auto p-0.5"
+	class="bg-base-200 max-w-full shrink-0 gap-0.5 p-0.5 {full
+		? 'grid auto-cols-fr grid-flow-col'
+		: 'inline-flex overflow-x-auto'}"
 	role="group"
 	aria-label={label}
 	data-tour={label === 'Ansicht' ? 'ansicht' : undefined}
@@ -27,7 +32,9 @@
 	{#each options as o (o.id)}
 		<button
 			type="button"
-			class="min-h-8 shrink-0 cursor-pointer px-3 text-sm whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45 {value ===
+			class="min-h-8 shrink-0 cursor-pointer {full
+				? 'px-1'
+				: 'px-3'} text-sm whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45 {value ===
 			o.id
 				? 'bg-base-100 ring-base-content/40 font-bold ring-1 ring-inset'
 				: 'hover:bg-base-300/60'}"

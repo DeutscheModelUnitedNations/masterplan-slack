@@ -80,6 +80,8 @@ Ein Klick auf einen Punkt öffnet ihn in der Leiste rechts.
 - **Shuttle:** Mit Start und Ziel wird der Punkt zur Fahrt, siehe [Lagebild](lagebild) und
   [Fahrzeuge](fahrzeuge).
 - **Ort:** aus den [Orten](orte); mit Kartenposition zeigt der Punkt eine Karte.
+- **Weitere Angaben:** zugeklappt; die Zeile zeigt, was eingetragen ist. Darin stehen Team-Info, Zeit-Hinweis und
+  bei neuen Punkten „Auch an anderen Tagen anlegen“.
 - **Team-Info:** Eingeschaltet sehen alle Eingeteilten, wer noch dabei ist, in Slack und in
   „Mein Plan“. Ausgeschaltet zeigt die App dort keine Namen.
 
@@ -94,7 +96,7 @@ nur diese eine Teilfahrt kopiert.
 
 ### Personen einteilen {#personen-einteilen}
 
-Haken bei den Personen setzen, oder mit einem Klick **„Alle“** oder eine [Gruppe](gruppen). Einzelne
+Wer schon eingeteilt ist, steht oben. Haken bei den Personen setzen, oder mit einem Klick **„Alle“** oder eine [Gruppe](gruppen). Einzelne
 lassen sich danach wieder abwählen.
 
 - Wer laut [Anwesenheit](personen#anwesenheit) nicht da ist, ist ausgegraut (lässt sich aber trotzdem
@@ -105,7 +107,7 @@ lassen sich danach wieder abwählen.
   schon hat. **„Nur freie“** blendet alle aus, die dann schon eingeteilt oder abwesend sind; einteilen
   kannst du sie trotzdem. Hinweise zählen nicht als belegt.
 - Ein Punkt braucht **mindestens eine** eingeteilte Person.
-- **Verantwortlich:** Bei Terminen und Hinweisen macht die Krone neben einer Person sie verantwortlich,
+- **Verantwortlich:** Bei Terminen und Hinweisen macht die Krone neben einer Person sie verantwortlich (mit der Maus erscheint sie beim Drüberfahren),
   auch mehrere. Alle Eingeteilten sehen in Slack und in „Mein Plan“, wer verantwortlich ist („👑
   Verantwortlich: Alma Ahorn, Bruno Birke“), auch ohne Team-Info. Bei Shuttles steht an dieser Stelle
   das Lenkrad für „fährt“.
@@ -123,8 +125,8 @@ und frei ist. Ohne Angabe prüft die App nichts. Bei Shuttles zählen die Plätz
 Bei der Art **„Aufgabe“** steht neben jedem Namen, wie oft die Person in dieser Veranstaltung schon für
 andere Aufgaben eingeteilt ist. Jede Aufgabe zählt gleich, sobald jemand eingeteilt ist.
 
-**„Personen vorschlagen“** nennt so viele Personen, wie du angibst (voreingestellt ist, wie viele noch fehlen): Sie sind zu der Zeit da und frei und
-waren bisher am seltensten dran. Eingeteilt sind sie erst nach **„Einteilen“** und dem Speichern.
+Trägst du unter **„Benötigte Personen“** ein, wie viele es braucht, nennt **„Personen vorschlagen“** so viele, wie
+noch fehlen: Sie sind zu der Zeit da und frei und waren bisher am seltensten dran. Eingeteilt sind sie erst nach **„Einteilen“** und dem Speichern.
 
 ![Eine Aufgabe mit Vorschlag](shot:aufgabe)
 

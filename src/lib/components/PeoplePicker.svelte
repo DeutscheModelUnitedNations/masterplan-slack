@@ -5,7 +5,7 @@
 	Knöpfe an eine Zeile.
 -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { presencesLabel, type Availability } from '#lib/presence.ts';
 	import type { Group, Person } from '#lib/types.ts';
 
@@ -40,7 +40,9 @@
 	const busy = $derived(new Map(people.map((p) => [p.id, busyOf(p)])));
 	const anyBusy = $derived([...busy.values()].some(Boolean));
 	const availability = $derived(new Map(people.map((p) => [p.id, availabilityOf(p)])));
-	// Abwesende immer ganz unten
+	// Wer beim Öffnen schon ausgewählt war, steht oben. Danach springt beim An- und Abhaken nichts.
+	const first = untrack(() => new Set(selected));
+	// Abwesende jeweils ganz unten
 	const shown = $derived(
 		people
 			.filter(
@@ -55,6 +57,7 @@
 			)
 			.sort(
 				(a, b) =>
+					Number(first.has(b.id)) - Number(first.has(a.id)) ||
 					Number(availability.get(a.id) === 'away') - Number(availability.get(b.id) === 'away')
 			)
 	);
@@ -96,7 +99,7 @@
 		{#if selected.size || onlySelected}
 			<button
 				type="button"
-				class="link text-sm"
+				class="link shrink-0 text-sm"
 				aria-pressed={onlySelected}
 				onclick={() => (onlySelected = !onlySelected)}
 			>
@@ -163,9 +166,12 @@
 	</div>
 
 	<ul class="grid grid-cols-1 gap-x-4 min-[26rem]:grid-cols-2">
-		{#each shown as p (p.id)}
+		{#each shown as p, i (p.id)}
 			{@const a = availability.get(p.id)}
-			<li class="flex min-w-0 items-center gap-1">
+			{#if i && first.has(shown[i - 1].id) && !first.has(p.id)}
+				<li class="border-base-300 col-span-full my-2 border-t" aria-hidden="true"></li>
+			{/if}
+			<li class="group/person flex min-w-0 items-center gap-1">
 				<label class="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 text-sm">
 					<input
 						type="checkbox"

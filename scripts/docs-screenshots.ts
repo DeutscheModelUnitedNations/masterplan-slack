@@ -122,7 +122,11 @@ const SHOTS: Shot[] = [
 		height: 1300,
 		steps: async (p) => {
 			await p.locator('main').getByText('Spülen').first().click();
-			await p.locator('.side-panel').getByRole('button', { name: 'Personen vorschlagen' }).click();
+			await p.locator('.side-panel').getByLabel('Benötigte Personen').fill('6');
+			await p
+				.locator('.side-panel')
+				.getByRole('button', { name: /Person(en)? vorschlagen/ })
+				.click();
 			await p.locator('.side-panel').getByRole('button', { name: 'Einteilen' }).waitFor();
 		}
 	},

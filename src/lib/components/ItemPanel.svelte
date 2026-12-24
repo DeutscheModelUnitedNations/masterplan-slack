@@ -601,11 +601,9 @@
 	const choresBy = $derived(choresByPerson(chores, item?.id ?? null));
 	const choreCount = (id: number) => choresBy.get(id)?.length ?? 0;
 	const lacking = $derived(Math.max(0, (itemNeeded ?? 0) - itemPersonIds.size));
-	// Vorgabe: so viele, wie noch fehlen; lässt sich überschreiben
-	let wanted = $derived(itemNeeded ? Math.max(1, lacking) : 2);
 	let proposed = $state<Person[] | null>(null);
 	const propose = () =>
-		(proposed = suggestPeople(people, Number(wanted) || 0, {
+		(proposed = suggestPeople(people, lacking, {
 			selected: itemPersonIds,
 			count: choreCount,
 			availability: availabilityOf,
@@ -613,7 +611,7 @@
 		}));
 	// Eine andere Zeit oder Auswahl macht den Vorschlag hinfällig
 	$effect(() => {
-		void [itemTime, itemEndTime, itemPersonIds, wanted, kind];
+		void [itemTime, itemEndTime, itemPersonIds, lacking, kind];
 		proposed = null;
 	});
 	const lastDrivers = $derived(
@@ -622,12 +620,71 @@
 	const dayLabel = $derived(day?.label ?? '');
 	const availabilityOf = (p: Person) =>
 		availability(p.presences, day?.date ?? null, itemTime || null, itemEndTime || null);
-	// Selten Gebrauchtes ist zugeklappt, außer es ist schon etwas eingetragen.
-	const moreOpen = untrack(
-		() => !!itemTimeNote || (itemShuttle && itemShuttleDetail !== DEFAULT_SHUTTLE_DETAIL)
+	// Selten Gebrauchtes ist zugeklappt; die Zeile nennt, was eingetragen ist, sonst was es dort gibt.
+	const moreDays = $derived(!item && !copy && days.length > 1);
+	const moreSet = $derived(
+		[
+			itemTeamInfo && 'Team-Info an',
+			itemTimeNote.trim() && `„${itemTimeNote.trim()}“`,
+			itemShuttle &&
+				itemShuttleDetail !== DEFAULT_SHUTTLE_DETAIL &&
+				SHUTTLE_DETAILS.find((d) => d.id === itemShuttleDetail)?.label,
+			moreDays && repeatOnDayIds.size && `auch ${chosenLabels}`
+		].filter(Boolean)
 	);
 	let mapOpen = $state(false);
+	// Krone und Lenkrad bei nicht Eingeteilten: mit der Maus erst beim Drüberfahren, sonst lenken sie nur ab
+	const QUIET =
+		'opacity-50 pointer-fine:opacity-0 group-hover/person:opacity-100 focus-visible:opacity-100';
+	const ABOUT: Record<ItemKind, string> = {
+		termin: 'Die eingeteilten Personen müssen da sein.',
+		chore: 'Spülen, Kochen und Ähnliches. Zählt mit, wer wie oft dran war.',
+		info: 'Nur zur Info, niemand muss da sein. Löst keine Warnungen aus.',
+		shuttle: 'Bringt die eingeteilten Personen von einem Ort zum anderen.'
+	};
 </script>
+
+{#snippet time(label: string, optional: boolean)}
+	<label class="flex min-w-0 flex-col gap-1">
+		<span class="text-sm font-bold">
+			{label}
+			{#if optional}<span
+					class="text-base-content/70 font-normal {itemShuttle ? 'max-[26rem]:hidden' : ''}"
+				>
+					(optional)
+				</span>{/if}
+		</span>
+		{#if optional}<input class="input w-full" type="time" bind:value={itemEndTime} />
+		{:else}<input class="input w-full" type="time" bind:value={itemTime} />{/if}
+	</label>
+{/snippet}
+
+{#snippet map()}
+	{#if selectedCoords}
+		<details class="group/map" bind:open={mapOpen}>
+			<summary
+				class="text-base-content/75 hover:text-base-content mt-1 flex w-fit cursor-pointer list-none items-baseline gap-2 text-sm [&::-webkit-details-marker]:hidden"
+			>
+				<i
+					class="ph-bold ph-caret-right w-2 text-[0.6rem] transition-transform group-open/map:rotate-90 motion-reduce:transition-none"
+					aria-hidden="true"
+				></i>
+				Karte
+			</summary>
+			{#if mapOpen}
+				<div class="mt-2">
+					<LocationMap
+						lat={selectedCoords.lat}
+						lng={selectedCoords.lng}
+						height="200px"
+						from={fromCoords}
+						line={route?.coordinates ?? null}
+					/>
+				</div>
+			{/if}
+		</details>
+	{/if}
+{/snippet}
 
 {#snippet dayBoxes(list: ScheduleDay[])}
 	<div class="mt-2 grid grid-cols-2 gap-x-4">
@@ -708,128 +765,118 @@
 			</fieldset>
 		{/if}
 
-		<Segmented
-			label="Art"
-			value={kind}
-			options={(Object.keys(KINDS) as ItemKind[]).map((id) => ({
-				id,
-				label: KINDS[id].name,
-				color: KINDS[id].color
-			}))}
-			onchange={setKind}
-		/>
-		{#if kind !== 'termin'}
-			<p class="text-base-content/70 -mt-3 text-sm">
-				{kind === 'info'
-					? 'Nur zur Info, niemand muss da sein. Löst keine Warnungen aus.'
-					: kind === 'chore'
-						? 'Spülen, Kochen und Ähnliches. Zählt mit, wer wie oft dran war.'
-						: 'Bringt die eingeteilten Personen von einem Ort zum anderen.'}
-			</p>
-		{/if}
+		<div class="flex flex-col gap-2">
+			<Segmented
+				label="Art"
+				full
+				value={kind}
+				options={(Object.keys(KINDS) as ItemKind[]).map((id) => ({
+					id,
+					label: KINDS[id].name,
+					color: KINDS[id].color
+				}))}
+				onchange={setKind}
+			/>
+			<p class="text-base-content/70 text-sm">{ABOUT[kind]}</p>
+		</div>
 
 		<label class="flex flex-col gap-1">
 			<span class="text-sm font-bold">Programmpunkt</span>
 			<input class="input w-full" bind:value={itemTitle} data-autofocus={item ? undefined : true} />
 		</label>
 
-		<div class="grid grid-cols-2 gap-3">
-			<label class="flex flex-col gap-1">
-				<span class="text-sm font-bold">{itemShuttle ? 'Abfahrt' : 'Von'}</span>
-				<input class="input w-full" type="time" bind:value={itemTime} />
-			</label>
-			<label class="flex flex-col gap-1">
-				<span class="text-sm font-bold">
-					{itemShuttle ? 'Ankunft' : 'Bis'}
-					<span class="text-base-content/70 font-normal">(optional)</span>
-				</span>
-				<input class="input w-full" type="time" bind:value={itemEndTime} />
-			</label>
-		</div>
-
 		{#if itemShuttle}
+			<!-- Die Fahrt als Strecke: links die Linie von Start zu Ziel, dazwischen die Fahrtzeit -->
+			<div class="flex flex-col gap-2">
+				<div
+					class="grid grid-cols-[0.75rem_8rem_minmax(0,1fr)] gap-x-3 max-[26rem]:grid-cols-[0.75rem_6.75rem_minmax(0,1fr)] max-[26rem]:gap-x-2"
+				>
+					<span class="flex flex-col items-center" aria-hidden="true">
+						<span class="mt-[2.375rem] size-3 shrink-0 rounded-full border-2 border-current"></span>
+						<span class="border-base-content/40 w-0 flex-1 border-l-2"></span>
+					</span>
+					{@render time('Abfahrt', false)}
+					<div class="flex min-w-0 flex-col gap-1">
+						<span class="text-sm font-bold">Start</span>
+						<LocationPicker
+							{locations}
+							bind:value={itemFromLocationId}
+							placeholder="Startort wählen"
+							label="Start"
+						/>
+					</div>
+					<span class="flex justify-center" aria-hidden="true">
+						<span class="border-base-content/40 w-0 border-l-2"></span>
+					</span>
+					<div class="col-span-2 flex min-h-5 flex-col justify-center py-2">
+						{#if fromCoords && selectedCoords}
+							<div
+								class="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 text-sm"
+								aria-live="polite"
+							>
+								{#if routeState === 'loading'}
+									<span class="loading loading-spinner loading-xs"></span><span
+										class="text-base-content/70"
+									>
+										Route wird berechnet…
+									</span>
+								{:else if route && driveMinutes != null}
+									<span>
+										Fahrtzeit ca. <strong>{driveMinutes} Min.</strong>, {(
+											route.distance / 1000
+										).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km
+									</span>
+									{#if itemTime}
+										<button
+											type="button"
+											class="btn btn-outline btn-xs"
+											onclick={takeEndTime}
+											title="Abfahrt + Fahrtzeit, auf 5 Minuten aufgerundet"
+										>
+											Als Ankunft übernehmen
+										</button>
+									{/if}
+								{:else if routeState === 'none'}
+									<span class="text-base-content/70">Keine Route gefunden.</span>
+								{/if}
+							</div>
+						{:else if itemFromLocationId != null && itemLocationId != null}
+							<p class="text-base-content/70 text-sm">
+								Für Route und Fahrtzeit brauchen Start und Ziel eine Kartenposition (unter „Orte“).
+							</p>
+						{/if}
+					</div>
+					<span class="flex flex-col items-center" aria-hidden="true">
+						<span class="border-base-content/40 h-[2.375rem] w-0 shrink-0 border-l-2"></span>
+						<span class="size-3 shrink-0 rounded-full bg-current"></span>
+					</span>
+					{@render time('Ankunft', true)}
+					<div class="flex min-w-0 flex-col gap-1">
+						<span class="text-sm font-bold">Ziel</span>
+						<LocationPicker
+							{locations}
+							bind:value={itemLocationId}
+							noneLabel={null}
+							placeholder="Ziel wählen"
+							label="Ziel"
+						/>
+					</div>
+				</div>
+				{@render map()}
+			</div>
+		{:else}
+			<div class="grid grid-cols-2 gap-3">
+				{@render time('Von', false)}
+				{@render time('Bis', true)}
+			</div>
 			<div class="flex flex-col gap-1">
-				<span class="text-sm font-bold">Start</span>
-				<LocationPicker
-					{locations}
-					bind:value={itemFromLocationId}
-					placeholder="Startort wählen"
-					label="Start"
-				/>
+				<span class="text-sm font-bold">
+					Ort <span class="text-base-content/70 font-normal">(optional)</span>
+				</span>
+				<LocationPicker {locations} bind:value={itemLocationId} noneLabel="Kein Ort" label="Ort" />
+				{@render map()}
 			</div>
 		{/if}
-		<div class="flex flex-col gap-1">
-			<span class="text-sm font-bold">
-				{itemShuttle ? 'Ziel' : 'Ort'}{#if !itemShuttle}<span
-						class="text-base-content/70 font-normal"
-					>
-						{' '}(optional)
-					</span>{/if}
-			</span>
-			<LocationPicker
-				{locations}
-				bind:value={itemLocationId}
-				noneLabel={itemShuttle ? null : 'Kein Ort'}
-				placeholder={itemShuttle ? 'Ziel wählen' : undefined}
-				label={itemShuttle ? 'Ziel' : 'Ort'}
-			/>
-			{#if itemShuttle && fromCoords && selectedCoords}
-				<div
-					class="mt-1 flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 text-sm"
-					aria-live="polite"
-				>
-					{#if routeState === 'loading'}
-						<span class="loading loading-spinner loading-xs"></span><span
-							class="text-base-content/70"
-						>
-							Route wird berechnet…
-						</span>
-					{:else if route && driveMinutes != null}
-						<span>
-							Fahrtzeit ca. <strong>{driveMinutes} Min.</strong>, {(
-								route.distance / 1000
-							).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km
-						</span>
-						{#if itemTime}
-							<button
-								type="button"
-								class="btn btn-outline btn-xs"
-								onclick={takeEndTime}
-								title="Abfahrt + Fahrtzeit, auf 5 Minuten aufgerundet"
-							>
-								Als Ankunft übernehmen
-							</button>
-						{/if}
-					{:else if routeState === 'none'}
-						<span class="text-base-content/70">Keine Route gefunden.</span>
-					{/if}
-				</div>
-			{:else if itemShuttle && itemFromLocationId != null && itemLocationId != null}
-				<p class="text-base-content/70 mt-1 text-sm">
-					Für Route und Fahrtzeit brauchen Start und Ziel eine Kartenposition (unter „Orte“).
-				</p>
-			{/if}
-			{#if selectedCoords}
-				<details bind:open={mapOpen}>
-					<summary
-						class="text-base-content/75 hover:text-base-content mt-1 w-fit cursor-pointer text-sm"
-					>
-						Karte
-					</summary>
-					{#if mapOpen}
-						<div class="mt-2">
-							<LocationMap
-								lat={selectedCoords.lat}
-								lng={selectedCoords.lng}
-								height="200px"
-								from={fromCoords}
-								line={route?.coordinates ?? null}
-							/>
-						</div>
-					{/if}
-				</details>
-			{/if}
-		</div>
 
 		{#if itemShuttle}
 			<div class="flex flex-col gap-1">
@@ -924,7 +971,7 @@
 				{/if}
 				{#if suggestion && !newVehicle}
 					{@const { v, n } = suggestion}
-					<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+					<p class="mt-1 flex items-start justify-between gap-3 text-sm">
 						<span>
 							<i class="ph-duotone ph-lightbulb mr-1" aria-hidden="true"></i>Vorschlag:
 							<strong>{v.name}</strong>, frei{n.atStart && itemFromLocationId != null
@@ -933,7 +980,7 @@
 						</span>
 						<button
 							type="button"
-							class="btn btn-outline btn-xs"
+							class="btn btn-outline btn-xs shrink-0"
 							aria-label="{v.name} übernehmen"
 							onclick={() => (itemVehicleId = v.id)}
 						>
@@ -958,7 +1005,7 @@
 				{/if}
 				{#if itemPersonIds.size > 1 && (item || repeatOnDayIds.size === (copy ? 1 : 0))}
 					{@const pending = !item || dirty}
-					<div class="flex flex-wrap items-center gap-2">
+					<div class="mt-1">
 						<button
 							type="button"
 							class="btn btn-sm {vehicle && itemPersonIds.size > vehicle.seats
@@ -979,28 +1026,33 @@
 			</div>
 		{/if}
 
-		<label class="flex cursor-pointer items-center gap-2 text-sm">
-			<input
-				type="checkbox"
-				class="checkbox checkbox-sm checkbox-primary"
-				bind:checked={itemTeamInfo}
-			/> Team-Info: Eingeteilte sehen, wer noch dabei ist
-		</label>
-
-		{#if !item && !copy && days.length > 1}
-			<details>
-				<summary class="text-base-content/75 hover:text-base-content w-fit cursor-pointer text-sm">
-					Auch an anderen Tagen anlegen{repeatOnDayIds.size ? ` (${repeatOnDayIds.size})` : ''}
-				</summary>
-				{@render dayBoxes(days.filter((d) => d.id !== dayId))}
-			</details>
-		{/if}
-
-		<details open={moreOpen}>
-			<summary class="text-base-content/75 hover:text-base-content w-fit cursor-pointer text-sm">
-				Weitere Angaben
+		<details class="group/more text-sm">
+			<summary
+				class="hover:text-base-content flex cursor-pointer list-none items-baseline gap-2 [&::-webkit-details-marker]:hidden"
+			>
+				<i
+					class="ph-bold ph-caret-right w-2 text-[0.6rem] transition-transform group-open/more:rotate-90 motion-reduce:transition-none"
+					aria-hidden="true"
+				></i>
+				<span class="shrink-0 font-bold">Weitere Angaben</span>
+				<span
+					class="min-w-0 truncate group-open/more:hidden {moreSet.length
+						? ''
+						: 'text-base-content/70'}"
+				>
+					{moreSet.length
+						? moreSet.join(', ')
+						: `Team-Info, Zeit-Hinweis${moreDays ? ', andere Tage' : ''}`}
+				</span>
 			</summary>
 			<div class="mt-3 flex flex-col gap-4">
+				<label class="flex cursor-pointer items-center gap-2">
+					<input
+						type="checkbox"
+						class="checkbox checkbox-sm checkbox-primary"
+						bind:checked={itemTeamInfo}
+					/> Team-Info: Eingeteilte sehen, wer noch dabei ist
+				</label>
 				<label class="flex flex-col gap-1">
 					<span class="text-sm font-bold">Zeit-Hinweis</span>
 					<input
@@ -1017,80 +1069,87 @@
 						</select>
 					</label>
 				{/if}
+				{#if moreDays}
+					<fieldset>
+						<legend class="font-bold">Auch an anderen Tagen anlegen</legend>
+						{@render dayBoxes(days.filter((d) => d.id !== dayId))}
+					</fieldset>
+				{/if}
 			</div>
 		</details>
 
 		<div class="border-base-300 flex flex-col gap-5 border-t pt-5">
 			{#if kind === 'termin' || kind === 'chore'}
-				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-					<label class="text-sm font-bold" for="item-needed">
-						Benötigte Personen <span class="text-base-content/70 font-normal">(optional)</span>
-					</label>
-					<input
-						id="item-needed"
-						class="input input-sm w-20"
-						type="number"
-						min="1"
-						max="999"
-						bind:value={itemNeeded}
-					/>
-					{#if lacking}<span class="text-caution text-sm" role="status">
-							{lacking === 1 ? 'Es fehlt noch eine Person.' : `Es fehlen noch ${lacking} Personen.`}
-						</span>{/if}
-				</div>
-			{/if}
-			{#if kind === 'chore'}
-				<div class="bg-base-200 flex flex-col gap-3 px-4 py-3 text-sm">
-					<div class="flex flex-wrap items-center gap-2">
+				<div class="flex flex-col gap-3 text-sm {proposed ? 'bg-base-200 px-4 py-3' : ''}">
+					<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+						<label class="font-bold" for="item-needed">
+							Benötigte Personen <span class="text-base-content/70 font-normal">(optional)</span>
+						</label>
 						<input
-							class="input input-sm w-16"
+							id="item-needed"
+							class="input input-sm w-20"
 							type="number"
 							min="1"
-							max={people.length}
-							aria-label="Wie viele Personen vorschlagen"
-							bind:value={wanted}
+							max="999"
+							bind:value={itemNeeded}
 						/>
-						<button type="button" class="btn btn-outline btn-sm" onclick={propose}>
-							Personen vorschlagen
-						</button>
+						{#if lacking}<span class="text-caution" role="status">
+								{lacking === 1
+									? 'Es fehlt noch eine Person.'
+									: `Es fehlen noch ${lacking} Personen.`}
+							</span>{/if}
 					</div>
-					<div role="status">
-						{#if !proposed}
-							<p class="text-base-content/75">
-								Wer da und frei ist und bisher am seltensten dran war.{itemTime
-									? ''
-									: ' Ohne Uhrzeit lässt sich nicht prüfen, wer frei ist.'}
-							</p>
-						{:else if !proposed.length}
-							<p>Zu dieser Zeit ist niemand sonst da und frei.</p>
-						{:else}
-							<ul class="flex flex-col gap-0.5">
-								{#each proposed as p (p.id)}<li>
-										<strong>{p.name}</strong>, bisher {choreCount(p.id)}× dran
-									</li>{/each}
-							</ul>
-							{#if proposed.length < Number(wanted)}<p class="mt-1">
-									Mehr sind zu dieser Zeit nicht da und frei.
-								</p>{/if}
-						{/if}
-					</div>
-					{#if proposed?.length}
-						<div class="flex gap-2">
-							<button
-								type="button"
-								class="btn btn-primary btn-sm"
-								onclick={() =>
-									setPeople(
-										proposed!.map((p) => p.id),
-										true
-									)}
-							>
-								Einteilen
+					{#if kind === 'chore' && !itemNeeded}
+						<p class="text-base-content/75">
+							Mit einer Zahl schlägt die App vor, wer da und frei ist und am seltensten dran war.
+						</p>
+					{:else if kind === 'chore' && lacking && !proposed}
+						<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+							<button type="button" class="btn btn-outline btn-sm" onclick={propose}>
+								{lacking === 1 ? 'Person vorschlagen' : `${lacking} Personen vorschlagen`}
 							</button>
-							<button type="button" class="btn btn-ghost btn-sm" onclick={() => (proposed = null)}>
-								Verwerfen
-							</button>
+							{#if !itemTime}<span class="text-base-content/75">
+									Ohne Uhrzeit ist unklar, wer frei ist.
+								</span>{/if}
 						</div>
+					{/if}
+					{#if proposed}
+						<div role="status">
+							{#if !proposed.length}
+								<p>Zu dieser Zeit ist niemand sonst da und frei.</p>
+							{:else}
+								<ul class="flex flex-col gap-0.5">
+									{#each proposed as p (p.id)}<li>
+											<strong>{p.name}</strong>, bisher {choreCount(p.id)}× dran
+										</li>{/each}
+								</ul>
+								{#if proposed.length < lacking}<p class="mt-1">
+										Mehr sind zu dieser Zeit nicht da und frei.
+									</p>{/if}
+							{/if}
+						</div>
+						{#if proposed.length}
+							<div class="flex gap-2">
+								<button
+									type="button"
+									class="btn btn-primary btn-sm"
+									onclick={() =>
+										setPeople(
+											proposed!.map((p) => p.id),
+											true
+										)}
+								>
+									Einteilen
+								</button>
+								<button
+									type="button"
+									class="btn btn-ghost btn-sm"
+									onclick={() => (proposed = null)}
+								>
+									Verwerfen
+								</button>
+							</div>
+						{/if}
 					{/if}
 				</div>
 			{/if}
@@ -1139,7 +1198,7 @@
 									: 'btn-picked'
 								: p.noDriving
 									? 'btn-ghost text-error'
-									: 'btn-ghost opacity-50'}"
+									: `btn-ghost ${itemPersonIds.has(p.id) ? 'opacity-50' : QUIET}`}"
 							title={p.noDriving ? 'Kann/Will nicht fahren' : 'Fährt dieses Shuttle'}
 							aria-label="{p.name} fährt{p.noDriving ? ' (kann/will nicht fahren)' : ''}"
 							aria-pressed={itemDriverIds.has(p.id)}
@@ -1155,7 +1214,7 @@
 							type="button"
 							class="btn btn-sm btn-square {itemLeadIds.has(p.id)
 								? 'btn-picked'
-								: 'btn-ghost opacity-50'}"
+								: `btn-ghost ${itemPersonIds.has(p.id) ? 'opacity-50' : QUIET}`}"
 							title="Verantwortlich"
 							aria-label="{p.name} ist verantwortlich"
 							aria-pressed={itemLeadIds.has(p.id)}
