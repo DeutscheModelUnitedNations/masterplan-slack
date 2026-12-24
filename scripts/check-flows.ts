@@ -582,7 +582,7 @@ try {
 		);
 	}
 	await page.goto(`${BASE}/ablauf?event=${demo}`);
-	await page.setViewportSize({ width: 390, height: 800 });
+	await page.setViewportSize({ width: 320, height: 800 });
 	check(
 		'Seitenkopf: auf dem Handy scrollt nichts zur Seite',
 		await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)

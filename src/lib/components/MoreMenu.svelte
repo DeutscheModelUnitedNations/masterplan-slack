@@ -1,6 +1,6 @@
 <!--
 	Was man im Seitenkopf selten braucht (als <li> im Inhalt): schlichte Knöpfe neben dem Hauptknopf, solange
-	mit dem Titel alles in eine Zeile passt, sonst (Handy, offenes Seitenpanel) hinter „Mehr“.
+	alles in eine Zeile passt, sonst (Handy, offenes Seitenpanel) hinter „Mehr“.
 	Mit `kind` am Ende der Papierkorb dieser Art: was in den letzten 30 Tagen im Jahrgang gelöscht wurde.
 -->
 <script lang="ts">
@@ -64,6 +64,8 @@
 	// Gemessen statt ab fester Breite: wie viel Platz nötig ist, hängt an der Ansicht und den Rechten.
 	// Die Knöpfe bleiben dafür auch versteckt im Dokument.
 	let fits = $state(false);
+	let menu: HTMLElement | undefined;
+	let menuWidth = 0;
 	function measure(list: HTMLElement) {
 		const bar = list.parentElement!;
 		const row = bar.parentElement!;
@@ -72,13 +74,13 @@
 			const others = [...bar.children].filter(
 				(el) => !el.matches('.wide, .narrow, .side-panel') && !el.querySelector('.side-panel')
 			) as HTMLElement[];
-			const gap = parseFloat(getComputedStyle(bar).columnGap) || 0;
-			const needed =
-				title.offsetWidth +
-				(parseFloat(getComputedStyle(row).columnGap) || 0) +
-				list.offsetWidth +
-				others.reduce((sum, el) => sum + el.offsetWidth + gap, 0);
-			fits = needed <= row.clientWidth;
+			const gap = (el: HTMLElement) => parseFloat(getComputedStyle(el).columnGap) || 0;
+			const rest = others.reduce((sum, el) => sum + el.offsetWidth + gap(bar), 0);
+			const beside = row.clientWidth - title.offsetWidth - gap(row);
+			if (menu?.offsetWidth) menuWidth = menu.offsetWidth;
+			// Stehen die Knöpfe selbst mit „Mehr“ unter dem Titel, haben sie dort die ganze Zeile
+			const room = rest + menuWidth > beside ? row.clientWidth : beside;
+			fits = rest + list.offsetWidth <= room;
 		});
 		for (const el of [row, title, bar, list]) observer.observe(el);
 		return () => observer.disconnect();
@@ -110,7 +112,7 @@
 >
 	{@render actions()}
 </ul>
-<div class="narrow" hidden={fits}>
+<div class="narrow" bind:this={menu} hidden={fits}>
 	<Menu label="Mehr">
 		{#snippet trigger()}
 			<i class="ph-bold ph-dots-three" aria-hidden="true"></i><span class="max-sm:hidden">

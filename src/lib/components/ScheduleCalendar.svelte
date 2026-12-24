@@ -297,12 +297,12 @@
 
 	const minutesAt = (e: MouseEvent) => gridStartHour * 60 + (e.offsetY / HOUR_HEIGHT) * 60;
 	// Auf freier Fläche aufziehen: neuer Punkt mit Beginn und Ende
-	let draw = $state.raw<{ fromY: number; from: number; to: number | null } | null>(null);
+	let draw = $state.raw<{ x: number; fromY: number; from: number; to: number | null } | null>(null);
 	const drawn = $derived(draw?.to == null ? null : drawSpan(draw.from, draw.to));
 	function startDraw(e: PointerEvent) {
 		swallowClick = false;
 		if (e.button !== 0 || e.pointerType === 'touch') return;
-		draw = { fromY: e.pageY, from: minutesAt(e), to: null };
+		draw = { x: e.offsetX, fromY: e.pageY, from: minutesAt(e), to: null };
 		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 	}
 	function pullDraw(e: PointerEvent) {
@@ -440,6 +440,15 @@
 						<span class="text-base-content/75 px-2 text-xs">beide frei</span>
 					</div>
 				{/each}
+				{#if drawn}
+					<!-- Beginn und Ende über die ganze Breite, hinter den Punkten -->
+					{#each [drawn.start, drawn.end] as m, n (n)}
+						<div
+							class="border-primary pointer-events-none absolute inset-x-0 border-t border-dashed"
+							style="top: {((m - gridStartHour * 60) / 60) * HOUR_HEIGHT}px"
+						></div>
+					{/each}
+				{/if}
 				{#each laidOut as ev (ev.id)}
 					{@const dragged = drag?.item.id === ev.id && drag.moved ? drag.now : null}
 					{@const top = dragged?.start ?? ev.start}
@@ -553,13 +562,26 @@
 						{/if}
 					</button>
 				{/each}
-				{#if drawn}
+				{#if draw && drawn}
+					{@const y = (m: number) => ((m - gridStartHour * 60) / 60) * HOUR_HEIGHT}
+					{@const minutes = drawn.end - drawn.start}
+					<!-- Verdeckt nur die Stelle, an der gezogen wird -->
 					<div
-						class="border-primary bg-primary/20 pointer-events-none absolute inset-x-0.5 z-[3] border-2 px-2 text-sm font-bold tabular-nums"
-						style="top: {((drawn.start - gridStartHour * 60) / 60) *
-							HOUR_HEIGHT}px; height: {((drawn.end - drawn.start) / 60) * HOUR_HEIGHT}px"
+						class="bg-primary text-primary-content pointer-events-none absolute z-[3] flex w-32 flex-col overflow-hidden px-2 py-0.5 text-sm leading-snug shadow-lg"
+						style="top: {y(drawn.start)}px; height: {Math.max(24, y(drawn.end) - y(drawn.start))}px;
+						       left: clamp(2px, {draw.x - 16}px, calc(100% - 8rem - 2px))"
 					>
-						{formatMinutes(drawn.start)}–{formatEnd(drawn.end)}
+						<span class="font-bold tabular-nums">
+							{formatMinutes(drawn.start)}–{formatEnd(drawn.end)}
+						</span>
+						<span class="text-xs">
+							{[
+								minutes >= 60 && `${Math.floor(minutes / 60)} Std.`,
+								minutes % 60 && `${minutes % 60} Min.`
+							]
+								.filter(Boolean)
+								.join(' ')}
+						</span>
 					</div>
 				{/if}
 				{#if nowInGrid}

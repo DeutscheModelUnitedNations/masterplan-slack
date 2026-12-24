@@ -30,7 +30,7 @@ Handbuch und „Abmelden“.
 
 Jede Art von Programmpunkt hat **überall dieselbe Farbe**: Termine blau, Aufgaben gelb, Shuttles grün,
 Hinweise grau. Was du selten brauchst, etwa Drucken und den [Papierkorb](papierkorb), steht oben neben
-dem Hauptknopf, ist dafür kein Platz (Handy, offenes Seitenpanel), unter **„Mehr“**.
+dem Hauptknopf, reicht der Platz nicht (Handy, offenes Seitenpanel), unter **„Mehr“**.
 
 Auf dem **Handy** bringt dich die Leiste unten mit einem Tipp zu „Mein Plan“ und den Getränken, mit Rolle
 auch zu Ablaufplan und Lagebild. Alles andere steht im Menü oben links.
