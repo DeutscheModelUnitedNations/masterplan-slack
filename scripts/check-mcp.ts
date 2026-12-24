@@ -564,11 +564,61 @@ async function changeChecks({ access, ai, dmun, dmunVbt, munbw, aiPlanner }: Ctx
 		await row(talk)
 	);
 
+	// Eben verschickte Nachrichten folgen der Fahrt auch nach dem Ausschalten noch einen Tag (shuttleBot.ts).
+	// Nur mit dem Fake-Slack: hier geht eine echte Nachricht raus.
+	const { slackStatus } = await must(admin, `{ slackStatus(workspace: "DMUN") { team } }`);
+	const announced = slackStatus.team === 'Fake-Slack' ? await announcedTrip() : null;
+	async function announcedTrip() {
+		// In fünf Minuten, also fällig; kurz vor Mitternacht ist das schon der nächste Tag
+		const [date, time] = new Date(Date.now() + 5 * 60_000)
+			.toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' })
+			.split(' ');
+		const { createPerson: ole } = await must(
+			admin,
+			`mutation($e: Int!) { createPerson(eventId: $e, name: "Ole Olive", email: "ole@example.invalid") { id } }`,
+			{ e: dmun.id }
+		);
+		// Eigene Orte: die andere Fahrt soll danach nicht mehr als angekündigt gelten
+		const [hier, dort] = [await place('Check Hier'), await place('Check Dort')];
+		const { createDay: soon } = await must(
+			admin,
+			`mutation($e: Int!, $d: String!) { createDay(eventId: $e, label: "Gleich", date: $d) { id } }`,
+			{ e: dmun.id, d: date }
+		);
+		const { createItem } = await must(
+			admin,
+			`mutation($d: [Int!]!, $p: [ItemPerson!], $f: Int, $t: Int, $h: String) { createItem(dayIds: $d, people: $p, title: "Check angekündigt", time: $h, fromLocationId: $f, locationId: $t) }`,
+			{ d: [soon.id], p: [{ id: ole.id }], f: hier, t: dort, h: time.slice(0, 5) }
+		);
+		// Jede Änderung am Status gleicht die Nachrichten sofort ab
+		await must(admin, `mutation($i: Int!) { setShuttleDelay(itemId: $i, minutes: 1) }`, {
+			i: createItem[0]
+		});
+		const sent = async () =>
+			(
+				(await (await fetch(`${process.env.SLACK_FAKE_URL}/_sent`)).json()) as { channel: string }[]
+			).some((m) => m.channel === 'UNEW003');
+		for (let i = 0; i < 50 && !(await sent()); i++) await new Promise((r) => setTimeout(r, 200));
+		check('Fahrt: „live“ schreibt die Mitfahrenden an', await sent());
+		return createItem[0] as number;
+	}
+
 	// Weggelassen heißt unverändert (das Kennzeichen sieht der Assistent nicht einmal)
 	await must(
 		admin,
 		`mutation($e: Int!) { setShuttleSlack(eventId: $e, mode: "off", leadMinutes: 10) }`,
 		{ e: dmun.id }
+	);
+	const after = (id: number) =>
+		tool(access, 'setShuttleDelay', { eventId: dmun.id, itemId: id, minutes: 20 });
+	if (announced)
+		check(
+			'Fahrt: schon angekündigt, auch nach dem Ausschalten nur mit Freigabe',
+			(await after(announced)).value?.pending === true
+		);
+	check(
+		'Fahrt: nie angekündigt, nach dem Ausschalten wieder direkt',
+		(await after(trip)).value === true
 	);
 	await tool(access, 'updateVehicle', { eventId: dmun.id, id: car, name: 'Check Bus 2', seats: 9 });
 	await tool(access, 'updateLocation', { eventId: dmun.id, id: to, name: 'Check Ziel 2' });

@@ -4,6 +4,9 @@
 import { FAKE_SLACK_USERS } from './demoData';
 
 export const TEST_CHANNEL = 'CTEST';
+// Für check-alerts.ts (MUNBW): steht in /_alerts statt /_sent und übersteht /_reset
+export const ALERT_TEST_CHANNEL = 'CALERTTEST';
+export const ALERT_CHANNEL = 'CALERTORGA';
 
 // Nur in Slack, nicht unter den Demo-Personen: für den Import aus Slack (neu, Bot, deaktiviert).
 export const SLACK_ONLY = [
@@ -28,6 +31,7 @@ export interface SentMessage {
 
 export function startFakeSlack(port = 9402) {
 	const sent: SentMessage[] = [];
+	const alerts: SentMessage[] = [];
 	const members = [...FAKE_SLACK_USERS, ...SLACK_ONLY].map(
 		(u: {
 			id: string;
@@ -47,6 +51,7 @@ export function startFakeSlack(port = 9402) {
 	);
 	const channels: Record<string, { name: string; is_private: boolean; members: string[] }> = {
 		[IMPORT_CHANNEL]: { name: 'orga-team', is_private: false, members: members.map((m) => m.id) },
+		[ALERT_CHANNEL]: { name: 'orga-meldungen', is_private: true, members: [] },
 		CPRESSE: { name: 'presse', is_private: false, members: ['UNEW001', 'UNEW002'] },
 		CVORSTAND: { name: 'vorstand', is_private: true, members: ['UNEW003'] }
 	};
@@ -57,6 +62,7 @@ export function startFakeSlack(port = 9402) {
 		async fetch(req) {
 			const { pathname } = new URL(req.url);
 			if (pathname === '/_sent') return Response.json(sent);
+			if (pathname === '/_alerts') return Response.json(alerts);
 			if (pathname === '/_reset') return ((sent.length = 0), Response.json({ ok: true }));
 			const method = pathname.replace(/^\/api\//, '');
 			const type = req.headers.get('content-type') ?? '';
@@ -74,7 +80,7 @@ export function startFakeSlack(port = 9402) {
 				case 'chat.postMessage':
 				case 'chat.update':
 				case 'chat.postEphemeral':
-					sent.push({
+					(body.channel?.startsWith('CALERT') ? alerts : sent).push({
 						method,
 						channel: body.channel,
 						text: body.text ?? '',

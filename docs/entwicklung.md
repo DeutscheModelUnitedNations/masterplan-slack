@@ -33,7 +33,7 @@ bun run lint          # Prettier + ESLint;  bun run format  formatiert
 `check:all` baut sich eine eigene Umgebung: Postgres als Compose-Projekt `tmk-check`
 (Port 5435), oidc-mock (9401), einen Fake-Slack (9402) und die gebaute App (`node build`, Port 8889) mit
 Demo-Daten. Dagegen laufen der Login (`check-login`), die Zugriffsregeln (`check-abilities`), der MCP-Server (`check-mcp`) und
-die Browser-Tests (`check-ui`, `check-flows`) und die Barrierefreiheit (`check-a11y`: jede Ansicht hell
+die Browser-Tests (`check-ui`, `check-flows`, `check-panels`) und die Barrierefreiheit (`check-a11y`: jede Ansicht hell
 und dunkel mit axe-core, WCAG 2.1 AA; ernste Verstöße lassen den Check scheitern); danach wird alles abgebaut. `.env` liest es nie – dort
 stehen echte Slack-Tokens –, der Dev-Server und seine Daten bleiben unberührt. Mit
 `bun run check:all --keep` bleibt die Umgebung zum Nachsehen stehen (Strg+C räumt auf).
@@ -41,7 +41,7 @@ stehen echte Slack-Tokens –, der Dev-Server und seine Daten bleiben unberührt
 Die Browser-Tests brauchen einen Chromium für Playwright:
 `bunx playwright-core install chromium-headless-shell` (oder einen eigenen über `CHROMIUM_PATH`).
 
-Einzeln gegen den Dev-Server gehen `check:abilities`, `check:mcp` und `check:ui`; sie legen eigene
+Einzeln gegen den Dev-Server gehen `check:abilities`, `check:mcp`, `check:ui` und `check:panels`; sie legen eigene
 Testdaten an (Jahre 2091/2092) und löschen sie danach. `check:flows` versendet echt und läuft deshalb
 nur gegen eine App, die mit dem Fake-Slack spricht (`bun scripts/fakeSlack.ts`, die App mit
 `SLACK_API_URL=http://localhost:9402/api/`).

@@ -23,6 +23,7 @@
 		"check:item-panel": "bun scripts/check-item-panel.ts",
 		"check:tally": "bun --env-file=.env.oidc scripts/check-tally.ts",
 		"check:ui": "bun --env-file=.env.oidc scripts/check-ui.ts",
+		"check:panels": "bun --env-file=.env.oidc scripts/check-panels.ts",
 		"check:a11y": "bun --env-file=.env.oidc scripts/check-a11y.ts",
 		"check:flows": "bun --env-file=.env.oidc scripts/check-flows.ts",
 		"check:impersonation": "bun --env-file=.env.oidc scripts/check-impersonation.ts",

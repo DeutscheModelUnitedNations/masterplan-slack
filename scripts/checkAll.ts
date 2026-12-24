@@ -5,7 +5,7 @@
 //    .env wird nirgends gelesen: dort stehen echte Slack-Tokens. Dein Dev-Server bleibt unberührt.
 // 3. Demo-Daten, dann die Checks gegen diese App. Am Ende wird alles wieder abgebaut.
 import { startServer } from 'oidc-mock';
-import { startFakeSlack, TEST_CHANNEL } from './fakeSlack';
+import { ALERT_TEST_CHANNEL, startFakeSlack, TEST_CHANNEL } from './fakeSlack';
 
 const quick = process.argv.includes('--quick');
 // --keep: Umgebung nach dem Lauf stehen lassen (App 8889, Fake-Slack 9402), beenden mit Strg+C.
@@ -114,7 +114,7 @@ if (!quick) {
 						...Object.fromEntries(
 							['MUNBW', 'MUNSH', 'DMUN'].flatMap((w) => [
 								[`SLACK_TOKEN_${w}`, 'xoxb-fake'],
-								[`TEST_CHANNEL_${w}`, TEST_CHANNEL],
+								[`TEST_CHANNEL_${w}`, w === 'MUNBW' ? ALERT_TEST_CHANNEL : TEST_CHANNEL],
 								[`SLACK_SIGNING_SECRET_${w}`, 'fake']
 							])
 						),
@@ -133,11 +133,12 @@ if (!quick) {
 				}
 				if (!up) failed.push('App startet nicht');
 				else if (await run('Demo-Daten', bunScript('seedDemo.ts'), env))
-					// Zwei Reihen nebeneinander: abilities und ui legen beide DMUN 2091 an, flows und a11y
+					// Reihen nebeneinander: abilities und ui legen beide DMUN 2091 an, flows und a11y
 					// arbeiten beide mit den Demo-Daten - die dürfen sich nicht überschneiden.
 					await Promise.all(
 						[
-							['abilities', 'ui'],
+							['alerts'],
+							['abilities', 'ui', 'panels'],
 							['login', 'impersonation', 'tally', 'mcp', 'flows', 'a11y']
 						].map(async (row) => {
 							for (const s of row) await run(s, bunScript(`check-${s}.ts`), env);

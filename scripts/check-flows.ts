@@ -395,6 +395,38 @@ try {
 		test.map((m) => m.username)
 	);
 
+	// Titel sind Text: Slack-Steuerzeichen erreichen niemanden
+	{
+		const { days: ds } = await must(admin, `query($e: Int!) { days(eventId: $e) { id } }`, {
+			e: demo
+		});
+		await fetch(`${SLACK}/_reset`);
+		for (const test of [true, false])
+			await must(
+				admin,
+				`mutation($e: Int!, $d: Int!, $t: Boolean, $x: [SendEntry!]!) { sendMessages(eventId: $e, dayId: $d, test: $t, entries: $x) }`,
+				{
+					e: demo,
+					d: ds[0].id,
+					t: test,
+					x: [
+						{
+							recipient: alma.name,
+							slackId: FAKE_SLACK_USERS[0].id,
+							text: 'Bier & <!channel> <@UDEMO002>'
+						}
+					]
+				}
+			);
+		const texts = (await sent()).map((m) => m.text);
+		check(
+			'Versand: „<!channel>“ im Titel bleibt Text, im Test und echt',
+			texts.filter((t) => t.includes('Bier &amp; &lt;!channel&gt; &lt;@UDEMO002&gt;')).length ===
+				2 && !texts.some((t) => t.includes('<!channel>') || t.includes('<@')),
+			texts
+		);
+	}
+
 	// Wie gedacht: alles Unsichere vor dem echten Versand ausschließen.
 	await toCheck.click();
 	for (const box of await boxes.all()) await box.uncheck();
@@ -1536,7 +1568,7 @@ try {
 				).createItem[0]
 			);
 		await page.goto(`${BASE}/ablauf?event=${demo}&tag=${day}&ansicht=kalender`);
-		await page.getByText('Check-Zwilling').first().hover();
+		await page.locator('.calendar-item', { hasText: 'Check-Zwilling' }).first().hover();
 		await page.waitForTimeout(700);
 		check('Kalender: gleich lautende Warnungen', !pageErrors.length, pageErrors);
 		for (const i of twins) await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i });
