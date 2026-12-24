@@ -1,6 +1,6 @@
 import { defineEnvVars } from '@sveltejs/kit/env';
 
-// Alle Umgebungsvariablen der App (Bedeutung: docs/betrieb.md). Gelesen beim Start, nicht beim Build.
+// Alle Umgebungsvariablen der App (Bedeutung: README.md). Gelesen beim Start, nicht beim Build.
 // Keine ist Pflicht: Was fehlt, meldet die Stelle, die sie braucht. Leer zählt wie nicht gesetzt.
 const optional = { schema: (value: string | undefined) => value || undefined };
 

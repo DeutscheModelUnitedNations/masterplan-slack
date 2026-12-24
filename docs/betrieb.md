@@ -83,20 +83,7 @@ Global Admins stehen in `ADMIN_EMAILS`; alle anderen Berechtigungen vergeben Rol
 
 ## Konfiguration (Umgebungsvariablen)
 
-| Variable                                                 | Zweck                                                                                                                                   |
-| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `SLACK_TOKEN_MUNBW` / `_MUNSH` / `_DMUN`                 | Slack-Bot-Token je Workspace                                                                                                            |
-| `SLACK_SIGNING_SECRET_MUNBW` / `_MUNSH` / `_DMUN`        | Signing Secret je Workspace, für die Knöpfe in den Nachrichten zu Fahrten                                                               |
-| `TEST_CHANNEL_MUNBW` / `_MUNSH` / `_DMUN`                | Channel-ID für Testversand je Workspace                                                                                                 |
-| `AUTH_OIDC_ISSUER` / `AUTH_OIDC_ID` / `AUTH_OIDC_SECRET` | Login-Anbieter (GUARD), siehe oben                                                                                                      |
-| `AUTH_OIDC_RESOURCE`                                     | Optional: API-Resource in GUARD                                                                                                         |
-| `AUTH_OIDC_M2M_ID` / `_SECRET` / `_RESOURCE`             | Optional: Management-API von GUARD, für „Als diese Person anmelden“; `_RESOURCE` nur, wenn ihre Kennung nicht `https://<guard>/api` ist |
-| `MCP_RESOURCE`                                           | Schaltet den MCP-Server für KI-Assistenten ein: `https://<app>/mcp`, dieselbe Adresse wie die API-Resource in GUARD (leer = aus)        |
-| `ORIGIN`                                                 | Öffentliche Adresse der App (hinter einem Proxy wichtig)                                                                                |
-| `ADMIN_EMAILS`                                           | Kommagetrennte Liste der Global Admins (haben immer alle Berechtigungen)                                                                |
-| `DATABASE_URL`                                           | PostgreSQL-Verbindung (`postgres://user:pass@host:port/db`); in `docker-compose.yaml` aus `POSTGRES_PASSWORD` gebaut                    |
-| `GOOGLEAUTH_EMAIL` / `GOOGLEAUTH_SECRET`                 | Optional: Service-Account für Import aus und Export in Google Sheets                                                                    |
-| `TZ`                                                     | Zeitzone des Containers (`Europe/Berlin`)                                                                                               |
+Alle Variablen und ihre Bedeutung stehen in der [README](../README.md#umgebungsvariablen-env).
 
 ## Slack-API-Token erstellen
 

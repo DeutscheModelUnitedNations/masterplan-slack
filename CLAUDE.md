@@ -10,8 +10,8 @@ people, days, schedule items, locations and groups; the app fuzzy-matches each
 person to a Slack user and sends messages in one batch. Access is role-based per
 edition (see Auth below); users without a role only see their own read-only schedule
 ("Mein Plan"). The whole masterplan can be imported/exported as `.xlsx` (same sheet
-layout as the old Google Sheets). Product details (matching thresholds, roles, env
-vars, Slack scopes) are in German in `docs/` (`handbuch/` the public user manual, `betrieb.md` configuration and
+layout as the old Google Sheets). Setup and all env vars are in `README.md`; product
+details (matching thresholds, roles, Slack scopes) are in German in `docs/` (`handbuch/` the public user manual, `betrieb.md` login, Slack app and
 deployment, `entwicklung.md` checks and conventions) — read them before changing auth,
 matching or the send flow.
 
