@@ -27,6 +27,12 @@ docker compose -f docker-compose.yaml -f docker-compose.prod.yaml up -d --build
 
 Setzt ein extern erreichbares `traefik`-Docker-Netzwerk voraus.
 
+## „Mein Plan“ ohne Netz
+
+Ein Service Worker (`src/service-worker`, `src/lib/offline.ts`) behält im Browser den eigenen Plan, die Seite und ihre
+Dateien. Mit Netz kommt die Seite immer vom Server, ein Deployment wirkt also sofort. Er braucht HTTPS. `/logout` löscht
+den Speicher; als andere Person angemeldet wird nichts gespeichert. Im Dev-Server ist er aus (`check-offline`).
+
 ## Nur eine Instanz
 
 Die App hält einiges nur im eigenen Speicher und läuft deshalb **als genau ein Container**:

@@ -139,7 +139,7 @@ if (!quick) {
 					// arbeiten beide mit den Demo-Daten - die dürfen sich nicht überschneiden.
 					await Promise.all(
 						[
-							['alerts'],
+							['alerts', 'offline'],
 							['abilities', 'ui', 'panels'],
 							['login', 'impersonation', 'tally', 'mcp', 'flows', 'a11y']
 						].map(async (row) => {

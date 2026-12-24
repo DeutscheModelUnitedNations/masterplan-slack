@@ -14,5 +14,7 @@
 >
 	{#await load() then { default: Map }}
 		<Map {...props} />
+	{:catch}
+		<p class="text-base-content/70 text-sm">Ohne Verbindung gibt es keine Karte.</p>
 	{/await}
 </div>

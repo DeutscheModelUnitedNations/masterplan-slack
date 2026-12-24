@@ -57,6 +57,15 @@ deinen Plan dann selbst und bleibt aktuell.
 - Es gibt einen Link je Person. **Neu erzeugen** macht den alten sofort ungültig, **Abo beenden** auch.
 - Der Link endet 30 Tage nach dem letzten Tag des Jahrgangs, oder wenn sich deine E-Mail ändert.
 
+## Ohne Netz
+
+Hast du „Mein Plan“ auf diesem Gerät schon einmal mit Verbindung geöffnet, geht er auch ohne: Oben steht dann
+**„Keine Verbindung, Stand 14:10“**. Mit Netz lädt er von selbst neu.
+
+- Ohne Netz kannst du alles lesen, aber nichts ändern: keine Shuttles abhaken, keine Striche, keine Anwesenheit.
+- Gespeichert ist nur dein eigener Plan, so wie du ihn zuletzt gesehen hast. Karten fehlen.
+- **Abmelden löscht ihn vom Gerät.** Mach das an fremden oder geteilten Geräten.
+
 ## Getränkeliste
 
 Deine Striche machst du nebenan unter [Meine Getränke](getraenkeliste).

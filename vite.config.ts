@@ -85,7 +85,9 @@ export default defineConfig(({ mode }) => ({
 			// Standalone Node-Server fuer den Docker-Build, siehe Dockerfile.
 			adapter: adapter(),
 			// Den Schutz gegen fremde Formulare übernimmt src/hooks.server.ts (mit Ausnahme für Slack).
-			csrf: { trustedOrigins: ['*'] }
+			csrf: { trustedOrigins: ['*'] },
+			// Im Dev-Server ohne: Ein gespeicherter Stand verdeckte sonst, dass er aus ist
+			...(mode !== 'production' && { serviceWorker: { register: false } })
 		})
 	]
 }));

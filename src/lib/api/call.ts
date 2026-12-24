@@ -9,6 +9,12 @@ export function errorMessage(e: unknown, fallback = 'Es ist ein Fehler aufgetret
 	return combined?.graphQLErrors?.[0]?.message ?? combined?.networkError?.message ?? fallback;
 }
 
+// Kein Netz oder der Server gerade nicht da (Deployment), im Unterschied zu einer Absage des Servers
+export function unreachable(e: unknown): boolean {
+	const { networkError, response } = (e ?? {}) as Partial<CombinedError>;
+	return !!networkError && (!response || response.status >= 502);
+}
+
 // Eine Änderung ausführen; schlägt sie fehl, die Meldung des Servers zeigen. true = geklappt.
 export async function act(work: () => Promise<unknown>): Promise<boolean> {
 	try {

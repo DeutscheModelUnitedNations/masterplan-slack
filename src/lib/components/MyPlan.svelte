@@ -2,15 +2,17 @@
 	// „Mein Plan“: der eigene Zeitplan über die Login-E-Mail, für alle mit und ohne Rolle.
 	// Mit ?person=ID der einer anderen Person, nur zum Lesen (Recht people.plan, prüft der Server).
 	import { untrack } from 'svelte';
-	import { errorMessage } from '#lib/api/call.ts';
+	import { online } from 'svelte/reactivity/window';
+	import { errorMessage, unreachable } from '#lib/api/call.ts';
 	import { ask } from '#lib/api/raw.ts';
+	import { keepPlan, readPlan } from '#lib/offline.ts';
 	import { isoDate } from '#lib/api/schedule.ts';
 	import { liveReload } from '#lib/api/live.ts';
 	import type { Presence } from '#lib/presence.ts';
 	import { isShuttle } from '#lib/shuttles.ts';
 	import { eventLabel, type Event, type ScheduleDay, type ScheduleItem } from '#lib/types.ts';
 	import { leavePanel } from '#lib/utils/panel.ts';
-	import { todayISO } from '#lib/utils/dates.ts';
+	import { todayISO, toISODate } from '#lib/utils/dates.ts';
 	import { navigate, param, paramId, useDay, useOpen } from '#lib/utils/url.svelte.ts';
 	import PlanEmpty from './PlanEmpty.svelte';
 	import DayTabs from './DayTabs.svelte';
@@ -29,10 +31,13 @@
 
 	let {
 		email,
+		offline: keepOffline = true,
 		events = $bindable([]),
 		eventId = $bindable(null)
 	}: {
 		email: string | null;
+		/** Den eigenen Plan für „ohne Netz“ auf dem Gerät behalten (nicht als andere Person angemeldet). */
+		offline?: boolean;
 		/** Alle Veranstaltungen, in deren Jahrgang die Login-E-Mail steht, neueste zuerst (für die Seitenleiste). */
 		events?: Event[];
 		/** Die gezeigte eigene Veranstaltung. */
@@ -84,17 +89,41 @@
 		if (await leavePanel()) navigate({ tag: id });
 	}
 
+	type Plan = {
+		match: Match | null;
+		events: Event[];
+		days: { day: ScheduleDay; items: ScheduleItem[] }[];
+		calendar: { since: string; until: string | null } | null;
+	};
+	// ---- Ohne Netz: der zuletzt geladene Plan, nur zum Lesen (#lib/offline) ----
+	let asOf = $state<Date | null>(null);
+	let failed = $state(false);
+	const offline = $derived(asOf != null && (failed || online.current === false));
+	const asOfLabel = $derived(
+		asOf?.toLocaleString('de-DE', {
+			...(toISODate(asOf) !== todayISO() && { weekday: 'short', day: 'numeric', month: 'numeric' }),
+			hour: '2-digit',
+			minute: '2-digit'
+		})
+	);
+	// Bei zähem Netz erst einmal der gespeicherte Stand
+	const PATIENCE = 3000;
+	async function showSaved(mine: number, wanted: string): Promise<boolean> {
+		if (!keepOffline) return false;
+		const saved = await readPlan<Plan>(email);
+		if (mine !== request || !saved || (urlEvent && urlEvent !== saved.plan.match?.eventId))
+			return false;
+		show(saved.plan, wanted);
+		asOf = saved.at;
+		failed = true;
+		return true;
+	}
+
 	// Eine überholte Antwort (Live-Update, Wechsel) wird verworfen.
 	let request = 0;
 	async function load() {
 		const wanted = wantedKey;
 		const mine = ++request;
-		type Plan = {
-			match: Match | null;
-			events: Event[];
-			days: { day: ScheduleDay; items: ScheduleItem[] }[];
-			calendar: { since: string; until: string | null } | null;
-		};
 		let data: Plan;
 		let problem = '';
 		if (other) {
@@ -104,9 +133,33 @@
 				data = { match: null, events: [], days: [], calendar: null };
 				problem = errorMessage(e);
 			}
-		} else data = await ask<Plan>('mySchedule', { eventId: urlEvent });
+		} else {
+			const known = loadedFor === wanted && !!match;
+			const slow = known ? undefined : setTimeout(() => showSaved(mine, wanted), PATIENCE);
+			try {
+				data = await ask<Plan>('mySchedule', { eventId: urlEvent });
+			} catch (e) {
+				if (mine !== request) return;
+				const gone = unreachable(e);
+				// Was schon zu sehen ist, bleibt stehen
+				if (gone && ((known && (failed = true)) || (await showSaved(mine, wanted)))) return;
+				if (mine !== request) return;
+				problem = gone
+					? 'Keine Verbindung, und dieser Plan ist auf diesem Gerät nicht gespeichert. Sobald du wieder Netz hast, lädt er von selbst.'
+					: errorMessage(e);
+				data = { match: null, events, days: [], calendar: null };
+			} finally {
+				clearTimeout(slow);
+			}
+		}
 		if (mine !== request) return;
 		refused = problem;
+		show(data, wanted);
+		failed = false;
+		asOf = data.match && !other ? new Date() : null;
+		if (asOf && keepOffline) keepPlan(email, data);
+	}
+	function show(data: Plan, wanted: string) {
 		match = data.match;
 		calendar = data.calendar;
 		events = data.events;
@@ -133,7 +186,7 @@
 
 <!-- Eine Fahrt zum Abhaken: in der Liste direkt, aus dem Kalender im Seitenpanel -->
 {#snippet myShuttle(item: ScheduleItem)}
-	<ShuttleCard {item} myPersonId={other ? null : match?.personId} onChange={load} />
+	<ShuttleCard {item} myPersonId={other || offline ? null : match?.personId} onChange={load} />
 {/snippet}
 <PageHead
 	help={other ? undefined : 'plan'}
@@ -143,7 +196,7 @@
 		: other
 			? `So sieht die Person „Mein Plan“${shownEvent ? ` in ${eventLabel(shownEvent)}` : ''}. Hier kannst du nur lesen.`
 			: `Für ${match.name}${shownEvent ? `, ${eventLabel(shownEvent)}` : ''}`}
-	live={live && !refused}
+	live={live && !refused && !offline}
 >
 	{#if days.length}
 		<Segmented
@@ -157,7 +210,7 @@
 			]}
 		/>
 	{/if}
-	{#if own}
+	{#if own && !offline}
 		<MoreMenu eventId={own.eventId}>
 			<li>
 				<button onclick={() => presence?.open()}>
@@ -172,7 +225,15 @@
 		</MoreMenu>
 	{/if}
 </PageHead>
-{#if own}
+{#if offline}
+	<p role="status" class="bg-base-200 flex items-center gap-3 px-4 py-2.5 text-sm">
+		<i class="ph-duotone ph-wifi-slash text-lg" aria-hidden="true"></i>
+		<span>
+			<strong>Keine Verbindung, Stand {asOfLabel}.</strong> Du kannst alles lesen, aber nichts ändern.
+		</span>
+	</p>
+{/if}
+{#if own && !offline}
 	<MyPresence
 		bind:this={presence}
 		personId={own.personId}
@@ -187,7 +248,7 @@
 	<span class="loading loading-spinner loading-sm" aria-label="Lädt"></span>
 {:else if !match && other && refused === DENIED}
 	<PlanDenied />
-{:else if !match && other}
+{:else if !match && refused}
 	<p class="bg-base-200 max-w-prose p-6">{refused}</p>
 {:else if !match}
 	<div class="bg-base-200 flex max-w-prose items-center gap-6 p-6">

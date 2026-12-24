@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { setImpersonating } from '#lib/api/client.ts';
 	import { fetchGroups, fetchLocations, fetchPeople } from '#lib/api/places.ts';
-	import { onMount, setContext, untrack } from 'svelte';
+	import { setContext, untrack } from 'svelte';
+	import { online } from 'svelte/reactivity/window';
+	import { forgetOthers, forgetPlan } from '#lib/offline.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { client } from '#lib/api/rumbleClient/client.ts';
@@ -41,6 +43,11 @@
 
 	let { data }: { data: PageData } = $props();
 	$effect.pre(() => void setImpersonating(data.impersonated));
+	// Als andere Person liegt kein Plan auf dem Gerät, auch nicht der eigene: Sonst käme bei schlechtem Netz der.
+	$effect(() => {
+		if (data.impersonated) forgetPlan();
+		else forgetOthers(data.email);
+	});
 
 	// Berechtigungen hängen am Login und ändern sich während der Sitzung nicht.
 	// svelte-ignore state_referenced_locally
@@ -118,19 +125,18 @@
 		if (id === selectedEventId) groups = rows;
 	}
 
+	// online: Was ohne Netz nicht geladen werden konnte, kommt mit der Verbindung
 	$effect(() => {
 		selectedEventId;
-		if (staff) {
+		if (staff && online.current !== false) {
 			loadPeople();
 			loadLocations();
 			loadGroups();
 		}
 	});
 
-	onMount(() => {
-		if (staff) {
-			loadEvents();
-		}
+	$effect(() => {
+		if (staff && !eventsLoaded && online.current !== false) loadEvents();
 	});
 
 	// ---- Navigation -------------------------------------------------------
@@ -285,8 +291,23 @@
 				</p>
 			{/if}
 
+			{#if online.current === false && view !== 'plan'}
+				<p role="status" class="bg-base-200 flex items-center gap-3 px-4 py-2.5 text-sm">
+					<i class="ph-duotone ph-wifi-slash text-lg" aria-hidden="true"></i>
+					<span>
+						<strong>Keine Verbindung.</strong> Ohne Netz gibt es nur
+						<a class="link" href="/plan">Mein Plan</a>, zum Lesen.
+					</span>
+				</p>
+			{/if}
+
 			{#if view === 'plan'}
-				<MyPlan email={data.email} bind:events={myEvents} bind:eventId={myEventId} />
+				<MyPlan
+					email={data.email}
+					offline={!data.impersonated}
+					bind:events={myEvents}
+					bind:eventId={myEventId}
+				/>
 			{:else if view === 'meine-getraenke'}
 				<MyDrinks email={data.email} bind:events={myEvents} bind:eventId={myEventId} />
 			{:else if view === 'ablauf'}

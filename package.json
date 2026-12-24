@@ -9,7 +9,7 @@
 		"build": "vite build",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
-		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p src/service-worker --noEmit",
 		"check:all": "bun --no-env-file scripts/checkAll.ts",
 		"check:quick": "bun --no-env-file scripts/checkAll.ts --quick",
 		"check:login": "bun --env-file=.env.oidc scripts/check-login.ts",
