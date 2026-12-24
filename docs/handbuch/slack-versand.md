@@ -95,7 +95,7 @@ Tagespläne kommen von **Agenda (TMK-Bot)**, dem Pinguin: „Hallo Alma, hier is
 dich an – Anreise (09.03.2089):“. Danach eine Zeile Überblick („Erster Programmpunkt 07:30 · du fährst eine
 Fahrt · 1× verantwortlich“) und ein Block je Programmpunkt:
 
-- Symbol, Uhrzeit (fett) und Titel. Das Symbol ist 🕐 beim Termin, ℹ️ beim Hinweis und bei Fahrten das des
+- Symbol, Uhrzeit (fett) und Titel. Das Symbol ist 🕐 bei Termin und Aufgabe, ℹ️ beim Hinweis und bei Fahrten das des
   [Fahrzeugs](fahrzeuge), etwa 🚌 oder 🚗, ohne Fahrzeug 🚐.
 - Darunter 📍 der Ort, 🔑 ob du fährst, 👑 wer verantwortlich ist und bei Team-Info 👥 wer noch dabei ist.
 

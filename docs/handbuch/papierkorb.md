@@ -13,7 +13,7 @@ Namen eingeben oder kopieren und einfügen.
 
 ## Verlauf
 
-Unten in jedem Seitenpanel steht, **wer wann was geändert hat**, z. B. „Uhrzeit: 09:00 → 09:30“ oder
+Unten im Seitenpanel von Programmpunkten, Personen, Orten und Gruppen steht, **wer wann was geändert hat**, z. B. „Uhrzeit: 09:00 → 09:30“ oder
 „Personen: + Alma Ahorn“. Bei Personen steht nur „E-Mail geändert“, nie die Adresse.
 
 ### Zurücksetzen

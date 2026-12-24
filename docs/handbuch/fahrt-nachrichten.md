@@ -38,7 +38,7 @@ einmal:
 
 - überfällige und verspätete Fahrten,
 - Fehlende,
-- Personen, die bis 30 Minuten vor einem Programmpunkt am falschen Ort sind.
+- Personen, die zu einem Programmpunkt am falschen Ort sind (von 30 Minuten vor bis 30 Minuten nach dem Beginn).
 
 Stummgeschaltete Warnungen meldet Ping nicht. Im Testmodus geht alles in den Test-Channel;
 **„Meldungen testen“** schickt alle offenen Meldungen des gewählten Tages.

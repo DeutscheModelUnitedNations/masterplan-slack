@@ -73,7 +73,9 @@ brauchst du „Personen bearbeiten“.
 3. Klicke auf **„Zusammenführen“** und bestätige die Rückfrage.
 
 Einteilungen, Gruppen, Startorte und Getränkestriche gehen über. E-Mail, Slack-Konto und Anwesenheit nur,
-wo sie bei der verbleibenden Person fehlen. Die andere Person wird gelöscht.
+wo sie bei der verbleibenden Person fehlen. Die andere Person wird gelöscht und
+liegt 30 Tage im [Papierkorb](papierkorb). Holst du sie zurück, bleibt das Übertragene trotzdem auch bei der
+verbliebenen Person.
 
 ## Anwesenheit {#anwesenheit}
 

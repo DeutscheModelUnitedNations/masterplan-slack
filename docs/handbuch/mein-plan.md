@@ -52,7 +52,7 @@ Oben auf der Seite erzeugst du unter **„Kalender-Abo“** einen geheimen Link 
 Outlook (bei wenig Platz unter **„Mehr“**). Der Kalender holt
 deinen Plan dann selbst und bleibt aktuell.
 
-- Er enthält nur Titel, Zeit und Ort deiner Programmpunkte, keine Namen anderer und keine Tage im Planungsmodus.
+- Er enthält nur Titel, Zeit und Ort deiner Programmpunkte, bei Fahrten auch das Fahrzeug, keine Namen anderer und keine Tage im Planungsmodus.
 - Der Link wird **nur einmal angezeigt**. Gib ihn nicht weiter: Wer ihn hat, sieht deinen Plan.
 - Es gibt einen Link je Person. **„Neuen Link erzeugen“** macht den alten sofort ungültig, **„Abo beenden“** auch.
 - Der Link endet 30 Tage nach dem letzten Tag des Jahrgangs, oder wenn sich deine E-Mail ändert.

@@ -30,13 +30,13 @@ der gewählten Veranstaltung darfst.
 
 ### Versand und Daten
 
-| Berechtigung                                     | Ansicht                 | Du darfst                                                                                                                                                                                                   |
-| ------------------------------------------------ | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Slack: an Test-Channel senden**                | Slack-Versand           | Nachrichten erstellen und an den Test-Channel schicken, Slack-Konten von Personen wählen und lösen (auch in der Person), veraltete Pläne sehen. Die erstellten Nachrichten zeigen die Pläne aller Personen. |
-| **Slack: echt versenden**                        | Slack-Versand           | dazu Direktnachrichten an die Personen selbst schicken                                                                                                                                                      |
-| **Daten importieren**                            | Veranstaltungen & Daten | einen Masterplan in die Veranstaltung importieren                                                                                                                                                           |
-| **Daten exportieren**                            | Veranstaltungen & Daten | den Masterplan als Excel-Datei oder in ein Google Sheet exportieren                                                                                                                                         |
-| **Veranstaltungen anlegen, bearbeiten, löschen** | Veranstaltungen & Daten | Veranstaltungen ändern und löschen. **Anlegen und kopieren** nur, wenn die Rolle für alle Veranstaltungen gilt.                                                                                             |
+| Berechtigung                                     | Ansicht                 | Du darfst                                                                                                                                                                                                       |
+| ------------------------------------------------ | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Slack: an Test-Channel senden**                | Slack-Versand           | Nachrichten erstellen und an den Test-Channel schicken, Slack-Konten von Personen wählen und entfernen (auch in der Person), veraltete Pläne sehen. Die erstellten Nachrichten zeigen die Pläne aller Personen. |
+| **Slack: echt versenden**                        | Slack-Versand           | dazu Direktnachrichten an die Personen selbst schicken                                                                                                                                                          |
+| **Daten importieren**                            | Veranstaltungen & Daten | einen Masterplan in die Veranstaltung importieren                                                                                                                                                               |
+| **Daten exportieren**                            | Veranstaltungen & Daten | den Masterplan als Excel-Datei oder in ein Google Sheet exportieren                                                                                                                                             |
+| **Veranstaltungen anlegen, bearbeiten, löschen** | Veranstaltungen & Daten | Veranstaltungen ändern und löschen. **Anlegen und kopieren** nur, wenn die Rolle für alle Veranstaltungen gilt.                                                                                                 |
 
 ### Verwaltung
 
@@ -105,7 +105,8 @@ Beim ersten Start legt TMK-Bot drei Rollen an, die du danach frei ändern kannst
 | **Versand** | Ablaufplan und Personen ansehen; Slack: echt versenden                               |
 | **Lesen**   | Ablaufplan, Personen, Gruppen und Orte ansehen                                       |
 
-Lagebild, Veranstaltungen, Rollen und KI-Assistent stehen in keiner Startrolle.
+Lagebild, Veranstaltungen, Rollen, Getränkeliste, KI-Assistent und „„Mein Plan“ anderer ansehen“ stehen in
+keiner Startrolle.
 
 ## Zuweisen
 

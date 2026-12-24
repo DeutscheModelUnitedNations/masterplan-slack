@@ -25,7 +25,7 @@ unter „Veranstaltungen & Daten“ löschen.
 ## Prüfen
 
 ```bash
-bun run check:all     # alles, in einer eigenen Umgebung (ca. 1 Minute)
+bun run check:all     # alles, in einer eigenen Umgebung (ca. 2 Minuten)
 bun run check:quick   # nur Typen, Lint und die Selbsttests ohne Server (ca. 15 Sekunden)
 bun run lint          # Prettier + ESLint;  bun run format  formatiert
 ```
