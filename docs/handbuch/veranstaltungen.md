@@ -11,6 +11,18 @@ Pflicht sind **Projekt**, **Art** und **Jahr**, ein Name ist optional. Projekt o
 nur ändern, solange die Veranstaltung die einzige ihres Jahrgangs ist; dann zieht der ganze Jahrgang
 samt Personen und Rollen mit um.
 
+## Löschen
+
+Unter „Bearbeiten“ löscht **„Veranstaltung löschen“** sie mit allen Tagen, Programmpunkten, Fahrzeugen und
+Getränkestrichen. Orte und Gruppen bleiben, wenn eine andere Veranstaltung sie über ihre Reichweite nutzt.
+Ist es die letzte ihres Jahrgangs, verschwinden auch dessen Personen und vergebene Rollen.
+
+![Rückfrage vor dem Löschen einer Veranstaltung](shot:veranstaltung-loeschen)
+
+Zur Sicherheit musst du den Namen der Veranstaltung eingeben oder kopieren und einfügen. **Zurückholen
+lässt sie sich nicht**, auch nicht über den [Papierkorb](papierkorb). Sichere sie vorher per
+[Export](import-export), wenn du den Plan noch brauchst.
+
 ## Kopieren
 
 **„Kopieren“** legt eine neue Veranstaltung mit dem Plan einer bestehenden an, z. B. die Konferenz des

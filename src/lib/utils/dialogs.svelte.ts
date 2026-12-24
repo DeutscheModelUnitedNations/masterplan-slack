@@ -8,6 +8,8 @@ interface Options {
 	cancelLabel?: string;
 	// Roter Knopf für alles, was sich nicht zurücknehmen lässt
 	danger?: boolean;
+	// Für Folgenschweres: Erst wenn genau das eingetippt oder eingefügt ist, geht der Knopf
+	mustType?: string;
 	// Dritter Knopf (nur choiceDialog), z. B. „Nur diese“
 	altLabel?: string;
 }

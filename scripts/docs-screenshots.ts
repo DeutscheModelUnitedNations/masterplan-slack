@@ -228,6 +228,15 @@ const SHOTS: Shot[] = [
 	},
 	{ id: 'veranstaltungen', view: 'daten', height: 1000 },
 	{
+		id: 'veranstaltung-loeschen',
+		view: 'daten',
+		steps: async (page) => {
+			await page.getByRole('button', { name: 'DMUN 2089 bearbeiten' }).click();
+			await page.getByRole('button', { name: 'Veranstaltung löschen' }).click();
+			await page.getByRole('alertdialog').waitFor();
+		}
+	},
+	{
 		// Der eigene Export als Datei, bis zur Vorschau; importiert wird nichts
 		id: 'import-vorschau',
 		view: 'daten',

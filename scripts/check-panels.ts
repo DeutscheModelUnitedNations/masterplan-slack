@@ -407,6 +407,40 @@ try {
 	);
 
 	// ---- „Strich für“: Enter ohne Tippen behält die Wahl; ohne Netz steht da, was los ist ----
+	// ---- Veranstaltung löschen: erst mit dem richtigen Namen ----
+	{
+		const gone = (
+			await must(
+				admin,
+				`mutation { createEvent(project: "dmun", year: 2097, kind: "vbt", name: "Panel Weg") { id } }`
+			)
+		).createEvent.id as number;
+		await page.goto(`${BASE}/daten?event=${e}`);
+		await page.getByRole('button', { name: 'Panel Weg bearbeiten' }).click();
+		await page.getByRole('button', { name: 'Veranstaltung löschen' }).click();
+		const dialog = page.getByRole('alertdialog');
+		const field = dialog.getByLabel('Gib zum Bestätigen');
+		const go = dialog.getByRole('button', { name: 'Endgültig löschen' });
+		const exists = async () =>
+			(await must(admin, '{ events { id } }')).events.some((x: { id: number }) => x.id === gone);
+		const locked = await go.isDisabled();
+		await field.fill('Panel We');
+		await field.press('Enter');
+		check(
+			'Veranstaltung löschen: ohne den ganzen Namen gesperrt',
+			locked && (await go.isDisabled()) && (await dialog.isVisible()) && (await exists())
+		);
+		await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+		await dialog.getByRole('button', { name: 'Kopieren' }).click();
+		await dialog.getByText('Kopiert', { exact: true }).waitFor();
+		await field.fill('');
+		await field.press('Control+V');
+		await go.click();
+		await dialog.waitFor({ state: 'detached' });
+		await page.getByRole('button', { name: 'Panel Weg bearbeiten' }).waitFor({ state: 'detached' });
+		check('Veranstaltung löschen: Name kopiert und eingefügt, dann weg', !(await exists()));
+	}
+
 	// ---- Leere Seiten: Agenda und Ping, dazu weiterhin, was zu tun ist ----
 	await add('createPerson', 'Panel Neu', ', email: "panel.neu@example.invalid"');
 	const idle = await signIn('panel.neu@example.invalid');

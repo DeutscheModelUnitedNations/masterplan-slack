@@ -175,9 +175,10 @@
 	async function remove(event: Event) {
 		if (
 			!(await confirmDialog({
-				title: `„${eventLabel(event)}“ mit allen Tagen, Orten und Gruppen löschen?`,
-				text: 'Ist sie die letzte ihres Jahrgangs, verschwinden auch dessen Personen.',
-				confirmLabel: 'Löschen',
+				title: `„${eventLabel(event)}“ endgültig löschen?`,
+				text: 'Weg sind dann alle Tage, Programmpunkte, Fahrzeuge und Getränkestriche, dazu Orte und Gruppen, die keine andere Veranstaltung nutzt. Ist es die letzte ihres Jahrgangs, auch dessen Personen und vergebene Rollen. Das lässt sich nicht rückgängig machen, auch nicht über den Papierkorb.',
+				mustType: eventLabel(event),
+				confirmLabel: 'Endgültig löschen',
 				danger: true
 			}))
 		)
@@ -351,7 +352,7 @@
 						onclick={() => remove(form!.event!)}
 						disabled={saving}
 					>
-						Löschen
+						Veranstaltung löschen
 					</button>{/if}
 				<button
 					class="btn btn-primary ml-auto"
