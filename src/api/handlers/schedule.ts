@@ -112,6 +112,8 @@ schemaBuilder.mutationFields((t) => {
 		info: t.arg.boolean(),
 		// Aufgabe (Spülen, Kochen …): zählt je Person mit; nicht zusammen mit info oder Shuttle
 		chore: t.arg.boolean(),
+		// Mindestbesetzung (1–999), nur bei Terminen und Aufgaben
+		needed: t.arg.int(),
 		// Genau diese Einteilung; weggelassen bleibt sie (bzw. neu: niemand)
 		people: t.arg({ type: [ItemPerson] })
 	};

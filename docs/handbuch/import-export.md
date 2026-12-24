@@ -27,6 +27,7 @@ anpassen.
 - **Verantwortliche** stehen bei Terminen und Hinweisen als `V` statt `1`.
 - Ein **Sternchen vor dem Titel** kennzeichnet einen Hinweis statt eines Termins, eine **Raute** (`#Spülen`)
   eine Aufgabe.
+- Optional steht in `Benötigt`, wie viele Personen ein Termin oder eine Aufgabe mindestens braucht.
 - Verschachtelte Orte mit Pfad: `Landtag › Plenarsaal`.
 - Eine Spalte `Mapping`/`Gruppe` im Tagesblatt ordnet der Zeile Gruppen (`Vorstand;Presse`) oder
   `Alle` zu.
@@ -45,7 +46,8 @@ Text („danach“, „open end“) landet im **Zeit-Hinweis**.
   mit einer Meldung ab.
 - Ein **erneuter Import ersetzt die Programmpunkte gleichnamiger Tage**. Planungsmodus, Startorte und
   der Stand für „Nur Änderungen“ bleiben; schon eingetragene Anwesenheit auch. Gingen dabei Fahrten,
-  deren Status, Fahrzeuge oder die Verbindung aufgeteilter Fahrten verloren, fragt der Dialog vorher nach.
+  deren Status, Fahrzeuge, die Verbindung aufgeteilter Fahrten oder die Zahl benötigter Personen verloren,
+  fragt der Dialog vorher nach.
 - Gibt es eine Gruppe in der Tabelle und in der App, gilt für die Zuordnung im Tagesblatt die aus der
   Tabelle. In der App kommen Mitglieder nur dazu, entfernt wird niemand.
 

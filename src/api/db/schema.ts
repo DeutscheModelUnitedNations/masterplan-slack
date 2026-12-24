@@ -192,6 +192,8 @@ export const scheduleItems = snakeCase.table(
 		info: boolean().notNull().default(false),
 		// Aufgabe (Spülen, Kochen …): ein Termin, der je Person mitgezählt wird. In Excel ein „#“ vor dem Titel.
 		chore: boolean().notNull().default(false),
+		// Mindestbesetzung bei Terminen und Aufgaben; null = egal. Bei Shuttles zählen die Plätze.
+		needed: smallint(),
 		sortOrder: integer().notNull().default(0)
 	},
 	(t) => [

@@ -208,6 +208,8 @@ export interface ScheduleItem {
 	info: boolean;
 	// Aufgabe (Spülen, Kochen …): ein Termin, der je Person gezählt wird (#lib/chores)
 	chore: boolean;
+	// Mindestbesetzung (nur Termine und Aufgaben), null = egal
+	needed: number | null;
 	sortOrder: number;
 	personIds: number[];
 	// Teilmenge von personIds: fahren das Shuttle

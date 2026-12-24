@@ -548,6 +548,7 @@ export type Mutation = {
     fromLocationId?: Int | null | undefined,
     info?: Boolean | null | undefined,
     locationId?: Int | null | undefined,
+    needed?: Int | null | undefined,
     people?: ItemPerson[] | null | undefined,
     shuttleDetail?: String | null | undefined,
     teamInfo?: Boolean | null | undefined,
@@ -800,6 +801,7 @@ export type Mutation = {
     id: Int,
     info?: Boolean | null | undefined,
     locationId?: Int | null | undefined,
+    needed?: Int | null | undefined,
     people?: ItemPerson[] | null | undefined,
     shuttleDetail?: String | null | undefined,
     teamInfo?: Boolean | null | undefined,
@@ -1059,6 +1061,9 @@ export type Query = {
   }) => JSON,
   roleAssignments: () => Roleassignments[],
   roles: () => Roles[],
+  sendChecks: (p: {
+    dayId: Int
+  }) => JSON,
   shuttlePeople: (p: {
     itemId: Int
   }) => JSON,
@@ -1279,6 +1284,7 @@ export type Scheduleitems = {
     where?: LocationsWhereInputArgument | null | undefined
   }) => Locations | null,
   locationId: Int | null,
+  needed: Int | null,
   shuttleDetail: ShuttledetailEnum,
   sortOrder: Int,
   splitId: Int | null,
@@ -1309,6 +1315,7 @@ export type ScheduleitemsOrderInputArgument = {
   id?: SortingParameter | null | undefined,
   info?: SortingParameter | null | undefined,
   locationId?: SortingParameter | null | undefined,
+  needed?: SortingParameter | null | undefined,
   shuttleDetail?: SortingParameter | null | undefined,
   sortOrder?: SortingParameter | null | undefined,
   splitId?: SortingParameter | null | undefined,
@@ -1343,6 +1350,7 @@ export type ScheduleitemsWhereInputArgument = {
   info?: BooleanWhereInputArgument | null | undefined,
   location?: LocationsWhereInputArgument | null | undefined,
   locationId?: IntWhereInputArgument | null | undefined,
+  needed?: IntWhereInputArgument | null | undefined,
   shuttleDetail?: ShuttledetailEnum | null | undefined,
   sortOrder?: IntWhereInputArgument | null | undefined,
   splitId?: IntWhereInputArgument | null | undefined,

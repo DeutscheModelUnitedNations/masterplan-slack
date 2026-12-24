@@ -54,6 +54,7 @@ const item = (id: number, o: Partial<ScheduleItem>) =>
 		teamInfo: false,
 		info: false,
 		chore: false,
+		needed: null,
 		personIds: [],
 		driverIds: [],
 		responsibleIds: [],
@@ -165,6 +166,17 @@ solve(
 	[item(1, { personIds: [5, 1] })],
 	['1 Emil austragen', '1 Stattdessen: Ben', '1 Stattdessen: Cem', '1 Stattdessen: Dana']
 );
+// Zwei fehlen: vorgeschlagen wird, wer frei ist
+const few = solve(
+	'understaffed',
+	[item(1, { personIds: [1], needed: 3 }), item(2, { personIds: [2] })],
+	['1 Dazu einteilen: Cem', '1 Dazu einteilen: Dana']
+);
+assert.deepEqual(
+	few.fixes[0].next!.people.map((p) => p.id),
+	[1, 3]
+);
+assert.deepEqual(compareFor(few.row, look([item(1, { personIds: [1] })]).ctx.items).left, ['p1']);
 // Termin im Landtag, Person noch im Hotel: im Shuttle davor mitfahren
 solve(
 	'plan_mismatch',

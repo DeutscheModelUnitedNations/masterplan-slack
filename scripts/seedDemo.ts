@@ -179,7 +179,7 @@ async function fill(admin: Session, e: number) {
 		// Wim ist dann nicht da
 		await item(
 			day,
-			`title: "Getränke auffüllen", time: "14:00", endTime: "15:00", chore: true`,
+			`title: "Getränke auffüllen", time: "14:00", endTime: "15:00", chore: true, needed: 4`,
 			some(18, 19)
 		);
 		// Bus 2 fährt zweimal zugleich; Paul sitzt in zwei Fahrten; den Mietwagen gibt es erst ab 16 Uhr
@@ -266,7 +266,7 @@ async function fill(admin: Session, e: number) {
 		// Aufgaben: am ersten Tag sind andere dran als am zweiten
 		await item(
 			day.id,
-			`title: "Spülen", time: "12:45", endTime: "13:15", chore: true`,
+			`title: "Spülen", time: "12:45", endTime: "13:15", chore: true, needed: 3`,
 			(i === 2 ? [ids[0]] : ids.slice(8 + i, 11 + i)).map((id) => ({ id }))
 		);
 		if (i === 1) {

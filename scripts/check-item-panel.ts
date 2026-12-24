@@ -133,6 +133,7 @@ const state = (o: Partial<ItemState>): ItemState =>
 		teamInfo: false,
 		info: false,
 		chore: false,
+		needed: null,
 		people: [],
 		...o
 	}) as ItemState;

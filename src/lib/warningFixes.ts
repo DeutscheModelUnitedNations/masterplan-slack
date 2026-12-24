@@ -196,6 +196,18 @@ export function fixesFor(w: WarningRow, ctx: FixContext): Fix[] {
 			return [...items.flatMap((i) => remove(i)), ...items.flatMap((i) => replace(i, 2))];
 		case 'absent':
 			return [...remove(item), ...replace(item, 3)];
+		case 'understaffed': {
+			// Ohne Uhrzeit lässt sich nicht sagen, wer frei ist
+			if (!item.time) return [];
+			const was = stateOf(item);
+			return freeFor(item, 3, false).map((p) => ({
+				lead: 'Dazu einteilen',
+				label: p.name,
+				itemId: item.id,
+				next: { ...was, people: [...was.people, { id: p.id, driver: false }] },
+				done: `${p.name} ist jetzt bei ${named(item)} eingeteilt.`
+			}));
+		}
 		case 'plan_mismatch':
 		case 'chain':
 			return [...rideAlong(item), ...remove(item)];
@@ -285,9 +297,10 @@ export function compareFor(w: WarningRow, dayItems: ScheduleItem[]) {
 	const items = itemsOf(w, dayItems);
 	const keys = (kind: string, ids: (number | null)[]) =>
 		[...new Set(ids.filter((id) => id != null))].map((id) => `${kind}${id}`);
+	const who = w.kind === 'understaffed' ? items.flatMap((i) => i.personIds) : w.personIds;
 	return {
-		left: w.personIds.length
-			? keys('p', w.personIds)
+		left: who.length
+			? keys('p', who)
 			: keys(
 					'f',
 					items.map((i) => i.vehicleId)

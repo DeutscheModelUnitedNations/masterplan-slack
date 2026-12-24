@@ -50,6 +50,7 @@ const item = (time: string | null, endTime: string | null, personIds: number[], 
 		personIds,
 		info: false,
 		chore: false,
+		needed: null,
 		fromLocationId: null,
 		locationId: null,
 		...o

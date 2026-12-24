@@ -6,6 +6,7 @@ const base = {
 	timeNote: null,
 	info: false,
 	chore: false,
+	needed: null,
 	location: null,
 	locationLabel: null,
 	fromLocationId: null,

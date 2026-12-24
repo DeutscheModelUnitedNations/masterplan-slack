@@ -111,7 +111,8 @@ const LABELS: Record<string, string> = {
 	label: 'Bezeichnung',
 	date: 'Datum',
 	info: 'Hinweis',
-	chore: 'Aufgabe'
+	chore: 'Aufgabe',
+	needed: 'Benötigte Personen'
 };
 
 /** Eine Änderung an Fahrten in Worten, mit Namen statt ids, für die Freigabe-Seite. */

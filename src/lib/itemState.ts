@@ -15,6 +15,7 @@ export interface ItemState {
 	teamInfo: boolean;
 	info: boolean;
 	chore: boolean;
+	needed: number | null;
 	people: { id: number; driver: boolean; responsible?: boolean }[];
 }
 
@@ -37,7 +38,8 @@ const LABEL = {
 	vehicleId: 'Fahrzeug',
 	teamInfo: 'Team-Info',
 	info: 'Nur Hinweis',
-	chore: 'Aufgabe'
+	chore: 'Aufgabe',
+	needed: 'Benötigte Personen'
 };
 type Field = keyof typeof LABEL;
 const FIELDS = Object.keys(LABEL) as Field[];

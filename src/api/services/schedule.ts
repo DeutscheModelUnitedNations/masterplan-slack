@@ -200,6 +200,7 @@ export async function listItems(dayIds: number[], q: Executor = db): Promise<Sch
 		teamInfo: item.teamInfo,
 		info: item.info,
 		chore: item.chore,
+		needed: item.needed,
 		sortOrder: item.sortOrder,
 		personIds: assignments.filter((a) => a.itemId === item.id).map((a) => a.personId),
 		driverIds: assignments.filter((a) => a.itemId === item.id && a.driver).map((a) => a.personId),
@@ -226,6 +227,15 @@ export interface ItemInput {
 	teamInfo?: unknown;
 	info?: unknown;
 	chore?: unknown;
+	needed?: unknown;
+}
+
+function neededCount(value: unknown): number | null {
+	if (value == null) return null;
+	const n = Number(value);
+	if (!Number.isInteger(n) || n < 1 || n > 999)
+		error(400, 'Benötigte Personen: bitte eine Zahl von 1 bis 999.');
+	return n;
 }
 
 function itemValues(input: ItemInput) {
@@ -251,7 +261,8 @@ function itemValues(input: ItemInput) {
 		teamInfo: Boolean(input.teamInfo),
 		info: fromLocationId == null && Boolean(input.info),
 		// Shuttle, Hinweis und Aufgabe schließen sich aus
-		chore: fromLocationId == null && !input.info && Boolean(input.chore)
+		chore: fromLocationId == null && !input.info && Boolean(input.chore),
+		needed: fromLocationId == null && !input.info ? neededCount(input.needed) : null
 	};
 }
 
@@ -362,7 +373,8 @@ export async function updateItem(
 				vehicleId,
 				teamInfo,
 				info,
-				chore
+				chore,
+				needed
 			} = row;
 			const current: ItemState = {
 				dayId,
@@ -377,6 +389,7 @@ export async function updateItem(
 				teamInfo,
 				info,
 				chore,
+				needed,
 				people: assigned
 			};
 			if (!sameState(opts.base, current)) {

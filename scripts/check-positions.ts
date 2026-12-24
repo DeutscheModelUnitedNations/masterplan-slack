@@ -37,6 +37,7 @@ const item = (
 	missedIds: [],
 	info: false,
 	chore: false,
+	needed: null,
 	departedAt: null,
 	arrivedAt: null,
 	...o
@@ -563,6 +564,31 @@ for (const kind of [...PLANNING_KINDS, 'live_mismatch', 'late_departure', 'late_
 		of(11),
 		['absent:1', 'absent:2', 'absent:3', 'overlap:2'],
 		'kein falscher Ort für Abwesende'
+	);
+}
+
+// Mindestbesetzung: nur bei Terminen und Aufgaben, und nur solange welche fehlen
+{
+	const w = situation(
+		[
+			{
+				...days[0],
+				items: [
+					item({ id: 60, title: 'Spülen', needed: 3, personIds: [10] }),
+					item({ id: 61, needed: 1, personIds: [10] }),
+					item({ id: 62, needed: 3, personIds: [10], info: true })
+				]
+			}
+		],
+		100,
+		people,
+		index,
+		now,
+		10
+	).warnings.filter((x) => x.kind === 'understaffed');
+	assert.deepEqual(
+		w.map((x) => x.text),
+		['„Spülen“ (ohne Uhrzeit): 1 von 3 benötigten Personen eingeteilt.']
 	);
 }
 

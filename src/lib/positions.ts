@@ -38,6 +38,7 @@ type Item = Pick<
 	departedAt: unknown;
 	arrivedAt: unknown;
 	delayMinutes?: number;
+	needed?: number | null;
 	driverIds?: number[];
 	vehicle?:
 		| ({ id: number; name: string; seats: number } & Partial<
@@ -64,6 +65,7 @@ export type WarningKind =
 	| 'overlap'
 	| 'double_booked'
 	| 'absent'
+	| 'understaffed'
 	| 'no_driving'
 	| 'overbooked'
 	| 'vehicle_double'
@@ -78,6 +80,7 @@ export const PLANNING_KINDS: WarningKind[] = [
 	'overlap',
 	'double_booked',
 	'absent',
+	'understaffed',
 	'no_driving',
 	'overbooked',
 	'vehicle_double',
@@ -171,6 +174,7 @@ const SECTIONS: { title: string; urgent: boolean; kinds: WarningKind[]; apart?: 
 	{ title: 'Fahrzeug nicht verfügbar', urgent: true, kinds: ['vehicle_unavailable'] },
 	{ title: 'Zu wenig Plätze', urgent: true, kinds: ['overbooked'] },
 	{ title: 'Am Steuer, obwohl kann/will nicht fahren', urgent: true, kinds: ['no_driving'] },
+	{ title: 'Es fehlen noch Personen', urgent: false, kinds: ['understaffed'] },
 	{ title: 'Shuttle startet woanders', urgent: false, kinds: ['chain'] },
 	{ title: 'Termin an einem anderen Ort', urgent: false, kinds: ['plan_mismatch'] },
 	{ title: 'Leerfahrt fehlt', urgent: false, kinds: ['vehicle_away'] },
@@ -553,6 +557,22 @@ export function situation(
 	}
 
 	warnings.push(...doubleBookings(day.items, people, index, when));
+
+	// Mindestbesetzung: gezählt werden alle Eingeteilten, wer davon fehlt, hat eine eigene Warnung
+	for (const i of day.items) {
+		const n = i.personIds.length;
+		if (isShuttle(i) || i.info || !i.needed || n >= i.needed) continue;
+		warnings.push({
+			key: `understaffed:${i.id}:${i.needed}:${n}`,
+			kind: 'understaffed',
+			personId: null,
+			itemId: i.id,
+			...say(
+				{ itemId: i.id, text: `„${i.title}“` },
+				` (${when(i)}): ${n} von ${i.needed} benötigten Personen eingeteilt.`
+			)
+		});
+	}
 
 	// Fahrzeuge: am Steuer, wer nicht fahren kann/will; überbucht; dasselbe Fahrzeug zweimal zur gleichen Zeit.
 	const trip = (i: Item) => ({ itemId: i.id, text: shuttleName(i) });

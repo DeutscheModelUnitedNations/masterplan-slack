@@ -170,7 +170,8 @@ export async function describeItem(
 				before.item.fromLocationId != null || after.item.fromLocationId != null ? 'Ziel' : 'Ort',
 			vehicleId: 'Fahrzeug',
 			info: 'Art',
-			teamInfo: 'Team-Info'
+			teamInfo: 'Team-Info',
+			needed: 'Benötigte Personen'
 		},
 		(key, value) =>
 			key === 'locationId' || key === 'fromLocationId'
@@ -655,7 +656,8 @@ export async function revertItem(historyId: number, by: string | null): Promise<
 				teamInfo: s.teamInfo,
 				info: s.info,
 				// Verlauf von vor der Einführung kennt das Feld nicht
-				chore: s.chore ?? false
+				chore: s.chore ?? false,
+				needed: s.needed ?? null
 			})
 			.where(eq(scheduleItems.id, entry.entityId));
 		const alive = new Set(

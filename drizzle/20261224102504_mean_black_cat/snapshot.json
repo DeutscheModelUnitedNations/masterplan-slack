@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "73cae3d2-7122-4254-923b-d51acc982402",
+  "prevIds": [
+    "65561d7c-88c2-4cc6-b1d9-29fc94617edd"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "schedule_items",
+        "needed"
+      ],
+      "writes": [
+        "s|col|public.schedule_items.needed",
+        "n|col|public.schedule_items.needed",
+        "e|col|public.schedule_items.needed"
+      ],
+      "reads": [
+        "n|tbl|public.schedule_items",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "schedule_items",
+        "name": "needed",
+        "type": "smallint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

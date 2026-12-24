@@ -112,12 +112,18 @@ lassen sich danach wieder abwählen.
 
 ![Ein Termin mit zwei Verantwortlichen](shot:verantwortlich)
 
+### Benötigte Personen {#benoetigt}
+
+Bei Terminen und Aufgaben kannst du angeben, wie viele Personen es mindestens braucht. Solange weniger
+eingeteilt sind, steht im Ablaufplan die Warnung „Es fehlen noch Personen“; **„Lösen“** schlägt vor, wer da
+und frei ist. Ohne Angabe prüft die App nichts. Bei Shuttles zählen die Plätze des Fahrzeugs.
+
 ### Aufgaben verteilen {#aufgaben}
 
 Bei der Art **„Aufgabe“** steht neben jedem Namen, wie oft die Person in dieser Veranstaltung schon für
 andere Aufgaben eingeteilt ist. Jede Aufgabe zählt gleich, sobald jemand eingeteilt ist.
 
-**„Personen vorschlagen“** nennt so viele Personen, wie du angibst: Sie sind zu der Zeit da und frei und
+**„Personen vorschlagen“** nennt so viele Personen, wie du angibst (voreingestellt ist, wie viele noch fehlen): Sie sind zu der Zeit da und frei und
 waren bisher am seltensten dran. Eingeteilt sind sie erst nach **„Einteilen“** und dem Speichern.
 
 ![Eine Aufgabe mit Vorschlag](shot:aufgabe)
@@ -133,6 +139,7 @@ Orte zur gleichen Zeit. **Bitte prüfen** kann gewollt sein oder an fehlenden An
   Paar von Terminen).
 - **Falscher Ort:** Ein Termin ist woanders, als die Shuttles die Person hinbringen.
 - **Abwesend:** Jemand ist eingeteilt, aber ganz oder teilweise nicht da.
+- **Es fehlen noch Personen:** Weniger eingeteilt als [benötigt](#benoetigt).
 - Fahrzeugprobleme, siehe [Fahrzeuge](fahrzeuge).
 
 ![Vorschläge unter „Lösen“ an einer Doppelbelegung](shot:warnung-loesen)

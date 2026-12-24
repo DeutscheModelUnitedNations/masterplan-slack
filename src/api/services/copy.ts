@@ -180,6 +180,7 @@ async function copyAll(
 					teamInfo: i.teamInfo,
 					info: i.info,
 					chore: i.chore,
+					needed: i.needed,
 					sortOrder: i.sortOrder
 				}))
 			)

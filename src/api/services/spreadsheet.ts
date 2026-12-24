@@ -383,7 +383,8 @@ export async function importIntoEvent(
 						fromLocationId: from,
 						vehicleId,
 						shuttleDetail: SHUTTLE_DETAILS.find((d) => d.id === item.shuttleDetail)?.id,
-						teamInfo: item.teamInfo
+						teamInfo: item.teamInfo,
+						needed: item.needed
 					},
 					tx,
 					i
@@ -411,7 +412,8 @@ export async function importIntoEvent(
 // Was beim Ersetzen vorhandener Tage unwiderruflich verloren ginge.
 async function importLosses(eventId: number, payload: ImportPayload): Promise<string[]> {
 	const days = await listDays(eventId);
-	const trips = (await listItems(days.map((d) => d.id))).filter(isShuttle);
+	const items = await listItems(days.map((d) => d.id));
+	const trips = items.filter(isShuttle);
 	const messages = trips.length
 		? await db
 				.select({ itemId: shuttleMessages.itemId })
@@ -438,7 +440,13 @@ async function importLosses(eventId: number, payload: ImportPayload): Promise<st
 		);
 		const driven = old.filter((t) => t.vehicleId != null).length;
 		const split = old.filter((t) => t.splitId != null).length;
+		const staffed = items.filter((i) => ids.has(i.dayId) && i.needed != null).length;
 		return [
+			...(staffed && !day.hasNeeded
+				? [
+						`${day.label}: Bei ${staffed} Programmpunkt(en) geht verloren, wie viele Personen nötig sind, weil die Spalte „Benötigt“ fehlt.`
+					]
+				: []),
 			...(driven && day.hasFrom && !day.hasVehicle
 				? [
 						`${day.label}: ${driven} Fahrt(en) verlieren ihr Fahrzeug, weil die Spalte „Fahrzeug“ fehlt.`
@@ -605,6 +613,7 @@ export async function exportEvent(eventId: number): Promise<ArrayBuffer> {
 			'Fahrt-Details',
 			'Fahrzeug',
 			'Team Info',
+			'Benötigt',
 			...(longName ? ['Tagesname'] : []),
 			...persons.map((p) => p.name)
 		]);
@@ -623,6 +632,7 @@ export async function exportEvent(eventId: number): Promise<ArrayBuffer> {
 				isShuttle(item) ? item.shuttleDetail : '',
 				(isShuttle(item) && item.vehicle?.name) || '',
 				item.teamInfo ? 1 : '',
+				item.needed ?? '',
 				...(longName ? [day.label] : []),
 				...persons.map((p) =>
 					drivers.has(p.id) ? 'F' : leads.has(p.id) ? 'V' : assigned.has(p.id) ? 1 : ''

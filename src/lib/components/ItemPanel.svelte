@@ -218,6 +218,7 @@
 	let itemTeamInfo = $state(start?.teamInfo ?? false);
 	let itemInfo = $state(start?.info ?? false);
 	let itemChore = $state(start?.chore ?? false);
+	let itemNeeded = $state<number | null>(start?.needed ?? null);
 	let itemPersonIds = $state<Set<number>>(new Set(start?.personIds ?? []));
 	// Wiederkehrende Ereignisse: beim Neuanlegen zusaetzlich auf diesen Tagen anlegen.
 	let repeatOnDayIds = $state<Set<number>>(new Set());
@@ -413,6 +414,7 @@
 		teamInfo: itemTeamInfo,
 		info: !itemShuttle && itemInfo,
 		chore: kind === 'chore',
+		needed: kind === 'termin' || kind === 'chore' ? itemNeeded || null : null,
 		people: [...itemPersonIds].map((id) => ({
 			id,
 			driver: itemShuttle && itemDriverIds.has(id),
@@ -447,6 +449,7 @@
 		itemTeamInfo = s.teamInfo;
 		itemInfo = s.info;
 		itemChore = s.chore;
+		itemNeeded = s.needed;
 		itemPersonIds = new Set(s.people.map((p) => p.id));
 		itemDriverIds = new Set(s.people.filter((p) => p.driver).map((p) => p.id));
 		itemLeadIds = new Set(s.people.filter((p) => p.responsible).map((p) => p.id));
@@ -597,7 +600,9 @@
 	});
 	const choresBy = $derived(choresByPerson(chores, item?.id ?? null));
 	const choreCount = (id: number) => choresBy.get(id)?.length ?? 0;
-	let wanted = $state(2);
+	const lacking = $derived(Math.max(0, (itemNeeded ?? 0) - itemPersonIds.size));
+	// Vorgabe: so viele, wie noch fehlen; lässt sich überschreiben
+	let wanted = $derived(itemNeeded ? Math.max(1, lacking) : 2);
 	let proposed = $state<Person[] | null>(null);
 	const propose = () =>
 		(proposed = suggestPeople(people, Number(wanted) || 0, {
@@ -1016,6 +1021,24 @@
 		</details>
 
 		<div class="border-base-300 flex flex-col gap-5 border-t pt-5">
+			{#if kind === 'termin' || kind === 'chore'}
+				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+					<label class="text-sm font-bold" for="item-needed">
+						Benötigte Personen <span class="text-base-content/70 font-normal">(optional)</span>
+					</label>
+					<input
+						id="item-needed"
+						class="input input-sm w-20"
+						type="number"
+						min="1"
+						max="999"
+						bind:value={itemNeeded}
+					/>
+					{#if lacking}<span class="text-caution text-sm" role="status">
+							{lacking === 1 ? 'Es fehlt noch eine Person.' : `Es fehlen noch ${lacking} Personen.`}
+						</span>{/if}
+				</div>
+			{/if}
 			{#if kind === 'chore'}
 				<div class="bg-base-200 flex flex-col gap-3 px-4 py-3 text-sm">
 					<div class="flex flex-wrap items-center gap-2">

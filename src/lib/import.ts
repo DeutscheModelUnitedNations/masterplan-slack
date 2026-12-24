@@ -21,6 +21,7 @@ export const HEAD_FIELDS = [
 	'shuttleDetail',
 	'vehicle',
 	'teamInfo',
+	'needed',
 	'date',
 	'dayLabel',
 	'group'
@@ -37,6 +38,7 @@ export const HEAD_FIELD_LABELS: Record<HeadField, string> = {
 	shuttleDetail: 'Fahrt-Details',
 	vehicle: 'Fahrzeug',
 	teamInfo: 'Team-Info',
+	needed: 'Benötigte Personen',
 	date: 'Datum',
 	dayLabel: 'Tagesname',
 	group: 'Gruppen-Mapping'
@@ -63,6 +65,8 @@ export interface ImportItem {
 	// Name eines Fahrzeugs der Veranstaltung, nur bei Fahrten
 	vehicle?: string | null;
 	teamInfo: boolean;
+	// Mindestbesetzung
+	needed?: number | null;
 	people: string[];
 	// Teil von people; in der Tabelle „F“ statt „1“
 	drivers: string[];
@@ -77,6 +81,8 @@ export interface ImportDay {
 	hasFrom: boolean;
 	// Ebenso „Fahrzeug“
 	hasVehicle?: boolean;
+	// Ebenso „Benötigt“
+	hasNeeded?: boolean;
 	items: ImportItem[];
 }
 
@@ -132,6 +138,7 @@ const HEADER_PATTERNS: Record<HeadField, RegExp> = {
 	shuttleDetail: /^fahrt ?details?$/,
 	vehicle: /^(fahrzeug|vehicle)$/,
 	teamInfo: /^(team ?info|teammitglieder)$/,
+	needed: /^(benotigt|benotigte personen|mindestbesetzung)$/,
 	date: /^(datum|date|tag)$/,
 	dayLabel: /^tagesname$/,
 	group: /^(mapping|mapp|groups?|gruppen?)\d*( |$)/
@@ -305,6 +312,12 @@ const isDriver = (raw: string) => /^(f|fahrer|fahrerin|fahrer[:*]in)$/i.test(raw
 // „V“ = verantwortlich; gilt nur in Zeilen ohne Startort.
 const isLead = (raw: string) => /^(v|verantwortlich)$/i.test(raw.trim());
 
+// Was keine Zahl von 1 bis 999 ist, heißt: egal wie viele.
+function headcount(raw: string): number | null {
+	const n = Number(raw);
+	return Number.isInteger(n) && n >= 1 && n <= 999 ? n : null;
+}
+
 function splitList(raw: string): string[] {
 	return raw
 		.split(/[;\n]/)
@@ -434,6 +447,7 @@ export function parseDaySheet(
 			vehicle: (from && cell(row, columns.vehicle)) || null,
 			location: emptyish(cell(row, columns.location)) ? null : cell(row, columns.location),
 			teamInfo: isAssigned(cell(row, columns.teamInfo)),
+			needed: headcount(cell(row, columns.needed)),
 			people: [...people],
 			drivers,
 			responsible
@@ -446,6 +460,7 @@ export function parseDaySheet(
 			date: mapping.date || null,
 			hasFrom: columns.from != null,
 			hasVehicle: columns.vehicle != null,
+			hasNeeded: columns.needed != null,
 			items
 		},
 		skippedRows,

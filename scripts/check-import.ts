@@ -61,6 +61,23 @@ const day = parse(trips);
 	);
 	assert.equal(day.hasVehicle, false);
 }
+{
+	const rows = [
+		['Uhrzeit', 'Programmpunkt', 'Team Info', 'Benötigt', 'Anna'],
+		['08:00', '#Spülen', '', '4', '1'],
+		['09:00', 'Rede', '1', 'viele', '1']
+	];
+	const { hasNeeded, items } = parse({ name: 'Tag 1', rows });
+	assert.deepEqual([hasNeeded, day.hasNeeded], [true, false]);
+	assert.deepEqual(
+		items.map((i) => [i.needed, i.people]),
+		[
+			[4, ['Anna']],
+			[null, ['Anna']]
+		],
+		'Benötigt: Zahl oder egal, keine Person'
+	);
+}
 assert.equal(day.label, 'Tag 1: Anreise / Registrierung');
 assert.equal(day.hasFrom, true);
 assert.deepEqual(

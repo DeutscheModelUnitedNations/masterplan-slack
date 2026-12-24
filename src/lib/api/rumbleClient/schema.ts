@@ -4314,6 +4314,14 @@ export const schema = {
                 }
               },
               {
+                "name": "needed",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              {
                 "name": "people",
                 "type": {
                   "kind": "LIST",
@@ -6546,6 +6554,14 @@ export const schema = {
                 }
               },
               {
+                "name": "needed",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              {
                 "name": "people",
                 "type": {
                   "kind": "LIST",
@@ -8632,6 +8648,30 @@ export const schema = {
             "args": []
           },
           {
+            "name": "sendChecks",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "JSON",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "dayId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
             "name": "shuttlePeople",
             "type": {
               "kind": "NON_NULL",
@@ -10307,6 +10347,15 @@ export const schema = {
             "args": []
           },
           {
+            "name": "needed",
+            "type": {
+              "kind": "SCALAR",
+              "name": "Int",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
             "name": "shuttleDetail",
             "type": {
               "kind": "NON_NULL",
@@ -10539,6 +10588,14 @@ export const schema = {
           },
           {
             "name": "locationId",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "needed",
             "type": {
               "kind": "ENUM",
               "name": "SortingParameter",
@@ -10805,6 +10862,14 @@ export const schema = {
           },
           {
             "name": "locationId",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IntWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "needed",
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "IntWhereInputArgument",
