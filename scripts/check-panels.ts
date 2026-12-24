@@ -266,7 +266,7 @@ try {
 		await second.goto(`${BASE}/ablauf?event=${e}&tag=${day1}`);
 		const box = second.locator('main [data-tour=warnungen]');
 		await box.locator('summary').first().click();
-		const row = box.locator('li:has(> span)', { hasText: 'Panel-Gleichzeitig' });
+		const row = box.locator('li', { hasText: 'Panel-Gleichzeitig' });
 		for (const name of ['Panel-Termin', 'Panel-Gleichzeitig']) {
 			await row.getByRole('link', { name: `„${name}“` }).click();
 			await copy.waitFor();
@@ -283,8 +283,11 @@ try {
 		check('Warnung: stumm und wieder da', (await box.getByText('Stummgeschaltet').count()) === 0);
 
 		// „Lösen“ trägt aus und lässt sich zurücknehmen
-		await row.getByLabel('Diese Warnung lösen').click();
-		await row.getByRole('button', { name: /^Aus „Panel-Termin“/ }).click();
+		await row.getByRole('button', { name: 'Lösen' }).click();
+		await row
+			.getByRole('group', { name: 'Panel-Termin' })
+			.getByRole('button', { name: /austragen$/ })
+			.click();
 		await row.waitFor({ state: 'detached' });
 		const done = second.locator('[data-sonner-toast]').first();
 		check(
@@ -311,6 +314,39 @@ try {
 			second.url()
 		);
 
+		// Rechts neben den Punkten bleibt Platz: dort legt ein Klick zur belegten Zeit etwas Neues an
+		await second.goto(`${BASE}/ablauf?event=${e}&tag=${day1}&ansicht=kalender`);
+		await spot.scrollIntoViewIfNeeded();
+		const right = (await spot.boundingBox())!;
+		await second.mouse.click(right.x + right.width + 20, right.y + right.height / 2);
+		await copy.getByRole('button', { name: 'Anlegen' }).waitFor();
+		const at = await copy.locator('input[type=time]').first().inputValue();
+		check('Kalender: neben einem Punkt anlegen', at >= '10:30' && at < '11:30', at);
+		await second.keyboard.press('Escape');
+		await copy.waitFor({ state: 'detached' });
+
+		// Aufziehen, auch von unten nach oben: Beginn und Ende stehen im Panel; Esc bricht ab
+		await spot.scrollIntoViewIfNeeded();
+		const beside = (await spot.boundingBox())!;
+		const draw = async (cancel: boolean) => {
+			const x = beside.x + beside.width + 20;
+			await second.mouse.move(x, beside.y + beside.height - 3);
+			await second.mouse.down();
+			await second.mouse.move(x, beside.y + beside.height / 2, { steps: 3 });
+			await second.mouse.move(x, beside.y + 3, { steps: 3 });
+			if (cancel) await second.keyboard.press('Escape');
+			await second.mouse.up();
+		};
+		await draw(true);
+		await second.waitForTimeout(300);
+		check('Kalender: Esc bricht das Aufziehen ab', (await copy.count()) === 0);
+		await draw(false);
+		await copy.getByRole('button', { name: 'Anlegen' }).waitFor();
+		const times = await copy
+			.locator('input[type=time]')
+			.evaluateAll((all) => all.map((i) => (i as HTMLInputElement).value).join('–'));
+		check('Kalender: aufgezogen mit Beginn und Ende', times === '10:30–11:30', times);
+
 		// Zu wenig Plätze: „Aufteilen“ öffnet die Fahrt gleich beim Aufteilen
 		const { createVehicle: tiny } = await must(
 			admin,
@@ -320,8 +356,8 @@ try {
 		await item(`title: "Panel-Voll", time: "15:00", vehicleId: ${tiny}, ${ride}`, [anna, ben]);
 		await second.goto(`${BASE}/ablauf?event=${e}&tag=${day1}&ansicht=liste`);
 		await box.locator('summary').first().click();
-		const full = box.locator('li:has(> span)', { hasText: 'Panel-Roller hat 1' });
-		await full.getByLabel('Diese Warnung lösen').click();
+		const full = box.locator('li', { hasText: 'Panel-Roller hat 1' });
+		await full.getByRole('button', { name: 'Lösen' }).click();
 		await full.getByRole('button', { name: 'Auf Fahrzeuge aufteilen' }).click();
 		await copy.getByRole('button', { name: 'Abbrechen' }).waitFor();
 		check(

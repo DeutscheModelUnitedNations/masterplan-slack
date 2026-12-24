@@ -31,13 +31,14 @@
 	import {
 		colorizer,
 		dragSpan,
+		drawSpan,
 		hourRange,
 		strength,
 		DEFAULT_LENGTH,
 		type DragMode,
 		type Hue
 	} from '#lib/dayGrid.ts';
-	import { formatMinutes, parseMinutes } from '#lib/utils/dates.ts';
+	import { formatEnd, formatMinutes, parseMinutes } from '#lib/utils/dates.ts';
 	import { plannedEnd } from '#lib/positions.ts';
 	import { isShuttle } from '#lib/shuttles.ts';
 	import { phaseOf, useNow } from '#lib/utils/now.svelte.ts';
@@ -65,8 +66,8 @@
 		openId?: number | null;
 		emptyMessage?: string;
 		onOpen: (item: ScheduleItem) => void;
-		// "HH:MM" der angeklickten freien Stelle
-		onCreate?: (time: string) => void;
+		// "HH:MM" der angeklickten freien Stelle, beim Aufziehen auch das Ende
+		onCreate?: (time: string, endTime?: string) => void;
 		// Neue Zeiten nach dem Ziehen; der Kasten bleibt an der neuen Stelle, bis gespeichert ist
 		onMove?: (item: ScheduleItem, time: string, endTime: string | null) => Promise<void>;
 		// für die Namen in der Karte
@@ -294,8 +295,33 @@
 	);
 	let nowLabel = $derived(now.label);
 
+	const minutesAt = (e: MouseEvent) => gridStartHour * 60 + (e.offsetY / HOUR_HEIGHT) * 60;
+	// Auf freier Fläche aufziehen: neuer Punkt mit Beginn und Ende
+	let draw = $state.raw<{ fromY: number; from: number; to: number | null } | null>(null);
+	const drawn = $derived(draw?.to == null ? null : drawSpan(draw.from, draw.to));
+	function startDraw(e: PointerEvent) {
+		swallowClick = false;
+		if (e.button !== 0 || e.pointerType === 'touch') return;
+		draw = { fromY: e.pageY, from: minutesAt(e), to: null };
+		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+	}
+	function pullDraw(e: PointerEvent) {
+		// Ein paar Pixel Zittern sind noch ein Klick
+		if (!draw || (draw.to == null && Math.abs(e.pageY - draw.fromY) < 5)) return;
+		swallowClick = true;
+		// Nur im gezeigten Raster
+		const to = Math.max(gridStartHour * 60, Math.min(gridEndHour * 60, minutesAt(e)));
+		draw = { ...draw, to };
+	}
+	function endDraw() {
+		const span = drawn;
+		draw = null;
+		// Das Zeitfeld kennt kein 24:00, Mitternacht ist dort 00:00
+		if (span) onCreate?.(formatMinutes(span.start), formatMinutes(span.end));
+	}
 	function createAt(e: MouseEvent) {
-		const minutes = gridStartHour * 60 + (e.offsetY / HOUR_HEIGHT) * 60;
+		if (swallowClick) return;
+		const minutes = minutesAt(e);
 		const snapped = Math.min(1439, Math.floor(minutes / 15) * 15);
 		onCreate?.(
 			`${String(Math.floor(snapped / 60)).padStart(2, '0')}:${String(snapped % 60).padStart(2, '0')}`
@@ -378,7 +404,12 @@
 					</span>
 				{/if}
 			</div>
-			<div class="relative flex-1 border-l border-base-300 min-w-0">
+			<!-- --room: rechts neben den Punkten bleibt Platz, um auch zu einer belegten Zeit etwas anzulegen -->
+			<div
+				class="relative flex-1 border-l border-base-300 min-w-0 {onCreate
+					? 'lg:[--room:3rem]'
+					: ''}"
+			>
 				{#each hours as h (h)}
 					<div
 						class="absolute left-0 right-0 border-t border-base-300/60"
@@ -392,8 +423,12 @@
 						tabindex="-1"
 						aria-hidden="true"
 						class="absolute inset-0 cursor-cell"
-						title="Hier einen Programmpunkt anlegen"
+						title="Klicken oder aufziehen, um einen Programmpunkt anzulegen"
 						onclick={createAt}
+						onpointerdown={startDraw}
+						onpointermove={pullDraw}
+						onpointerup={endDraw}
+						onpointercancel={() => (draw = null)}
 					></button>
 				{/if}
 				{#each free as [a, b] (a)}
@@ -432,8 +467,8 @@
 						style="--tint: {tint};
 						       top: {((top - gridStartHour * 60) / 60) * HOUR_HEIGHT}px;
 						       height: {((bottom - top) / 60) * HOUR_HEIGHT}px;
-						       left: calc({(ev.col / ev.totalCols) * 100}% + 2px);
-						       width: calc({100 / ev.totalCols}% - 4px);
+						       left: calc((100% - var(--room, 0px)) * {ev.col / ev.totalCols} + 2px);
+						       width: calc((100% - var(--room, 0px)) / {ev.totalCols} - 4px);
 						       padding-left: {6 + 4 * Math.max(1, hues.length)}px"
 						aria-describedby={card?.item.id === ev.id ? cardId : undefined}
 						onclick={(e) => {
@@ -518,6 +553,15 @@
 						{/if}
 					</button>
 				{/each}
+				{#if drawn}
+					<div
+						class="border-primary bg-primary/20 pointer-events-none absolute inset-x-0.5 z-[3] border-2 px-2 text-sm font-bold tabular-nums"
+						style="top: {((drawn.start - gridStartHour * 60) / 60) *
+							HOUR_HEIGHT}px; height: {((drawn.end - drawn.start) / 60) * HOUR_HEIGHT}px"
+					>
+						{formatMinutes(drawn.start)}–{formatEnd(drawn.end)}
+					</div>
+				{/if}
 				{#if nowInGrid}
 					<div
 						class="absolute left-0 right-0 z-[2] pointer-events-none"
@@ -536,9 +580,10 @@
 <!-- Esc bricht das Ziehen ab bzw. schließt die Karte, nicht das Seitenpanel -->
 <svelte:window
 	onkeydowncapture={(e) => {
-		if (e.key !== 'Escape' || (!card && !drag?.moved)) return;
+		if (e.key !== 'Escape' || (!card && !drag?.moved && !drawn)) return;
 		e.preventDefault();
 		hideCard();
+		draw = null;
 		if (!drag?.saving) drag = null;
 	}}
 	onscroll={() => card && hideCard()}

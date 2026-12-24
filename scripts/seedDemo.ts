@@ -30,7 +30,8 @@ export async function seedDemo(): Promise<number> {
 
 // Zeigt möglichst jede Funktion einmal: Unterorte mit Adresse und Karte, Orte und Gruppen mit
 // Reichweite, Fahrzeuge an Fahrten, eine aufgeteilte Fahrt, Hinweis, Team-Info, Anwesenheit,
-// Tagesstarts und jemand, der nicht fahren kann. Alles erfunden; Koordinaten irgendwo auf dem Land.
+// Tagesstarts und jemand, der nicht fahren kann. Am Sitzungstag steckt je Warnungsart ein Fall, zum
+// Ausprobieren von „Lösen“, „Öffnen“ und Stummschalten; Anreise und Abreise bleiben übersichtlich. Alles erfunden; Koordinaten irgendwo auf dem Land.
 async function fill(admin: Session, e: number) {
 	const ids: number[] = [];
 	for (const [i, p] of DEMO_PEOPLE.entries())
@@ -52,6 +53,20 @@ async function fill(admin: Session, e: number) {
 			p: ids.slice(12, 18),
 			e,
 			v: [{ from: `${DEMO_YEAR}-03-09 14:30`, to: `${DEMO_YEAR}-03-11 18:00` }]
+		}
+	);
+
+	// Wim Wacholder ist am Sitzungstag nachmittags kurz weg.
+	await must(
+		admin,
+		`mutation($p: [Int!]!, $e: Int!, $v: JSON!) { setPresences(personIds: $p, eventId: $e, presences: $v) }`,
+		{
+			p: [ids[19]],
+			e,
+			v: [
+				{ from: `${DEMO_YEAR}-03-09 00:00`, to: `${DEMO_YEAR}-03-10 13:00` },
+				{ from: `${DEMO_YEAR}-03-10 16:00`, to: `${DEMO_YEAR}-03-12 00:00` }
+			]
 		}
 	);
 
@@ -123,6 +138,11 @@ async function fill(admin: Session, e: number) {
 		).createVehicle as number;
 	const bus1 = await vehicle('Bus 1', 9, 'DS-MU 891');
 	const bus2 = await vehicle('Bus 2', 8, 'DS-MU 892');
+	const { createVehicle: van } = await must(
+		admin,
+		`mutation($e: Int!) { createVehicle(eventId: $e, name: "Mietwagen", seats: 4, plate: "DS-MU 893", icon: "car", availableFrom: "${DEMO_YEAR}-03-10T16:00") }`,
+		{ e }
+	);
 
 	const everyone = ids.map((id) => ({ id }));
 	const arrivals = new Set(ids.slice(12, 18));
@@ -139,6 +159,66 @@ async function fill(admin: Session, e: number) {
 				p: people
 			}
 		);
+	// Je Warnungsart mindestens ein Fall (check-flows prüft das)
+	async function conflicts(day: number) {
+		const trip = (title: string, from: number, to: number, car: number, times: string[]) =>
+			`title: "${title}", time: "${times[0]}", endTime: "${times[1]}", fromLocationId: ${from}, locationId: ${to}, vehicleId: ${car}`;
+		const some = (...n: number[]) => n.map((i) => ({ id: ids[i] }));
+		// Ella ist dann im Plenum, an einem anderen Ort; Uwe hat Zeit
+		await item(
+			day,
+			`title: "Presseinterview", time: "11:00", endTime: "11:45", locationId: ${hostel}`,
+			some(4, 12)
+		);
+		// Während des Plenums am selben Ort: gewollt und deshalb stummgeschaltet
+		await item(
+			day,
+			`title: "Absprache der Sitzungsleitung", time: "12:00", endTime: "12:30", locationId: ${plenary}`,
+			some(0, 1)
+		);
+		// Wim ist dann nicht da
+		await item(
+			day,
+			`title: "Getränke auffüllen", time: "14:00", endTime: "15:00", chore: true`,
+			some(18, 19)
+		);
+		// Bus 2 fährt zweimal zugleich; Paul sitzt in zwei Fahrten; den Mietwagen gibt es erst ab 16 Uhr
+		await item(day, trip('Fahrt zur Druckerei', hall, station, bus2, ['14:30', '15:00']), [
+			{ id: ids[9], driver: true },
+			...some(0, 10)
+		]);
+		await item(day, trip('Materialfahrt', hall, hostel, bus2, ['14:45', '15:15']), [
+			{ id: ids[11], driver: true },
+			...some(2)
+		]);
+		await item(day, trip('Einkauf', hall, hostel, van, ['14:45', '15:30']), [
+			{ id: ids[8], driver: true },
+			...some(10)
+		]);
+		// Sechs Personen auf vier Plätzen, und Hugo kann/will nicht fahren
+		await item(day, trip('Ausflug zum Bahnhof', hostel, station, van, ['17:00', '17:20']), [
+			{ id: ids[17], driver: true },
+			...some(12, 13, 14, 15, 16)
+		]);
+		const { lagebild } = await must(
+			admin,
+			`query($d: Int!) { lagebild(dayId: $d, today: "${DEMO_YEAR}-01-01", minutes: 0) }`,
+			{ d: day }
+		);
+		const wanted = lagebild.warnings.find((w: { text: string }) =>
+			w.text.includes('Absprache der Sitzungsleitung')
+		);
+		await must(
+			admin,
+			`mutation($e: Int!, $k: String!) { muteWarning(eventId: $e, key: $k, muted: true) }`,
+			{ e, k: wanted.key }
+		);
+		// Für Papierkorb und Verlauf
+		const [gone] = (
+			await item(day, `title: "Stadtführung", time: "16:00", locationId: ${station}`, some(12, 13))
+		).createItem as number[];
+		await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: gone });
+	}
 	const days = [
 		['Anreise', `${DEMO_YEAR}-03-09`],
 		['Sitzungstag', `${DEMO_YEAR}-03-10`],
@@ -189,8 +269,10 @@ async function fill(admin: Session, e: number) {
 			`title: "Spülen", time: "12:45", endTime: "13:15", chore: true`,
 			(i === 2 ? [ids[0]] : ids.slice(8 + i, 11 + i)).map((id) => ({ id }))
 		);
-		if (i === 1)
+		if (i === 1) {
 			await item(day.id, `title: "Ballkleidung einpacken", time: "18:00", info: true`, everyone);
+			await conflicts(day.id);
+		}
 		if (i === 2) {
 			// Rückfahrt für 16 Personen, auf zwei Busse aufgeteilt
 			const riders = ids.slice(0, 16);

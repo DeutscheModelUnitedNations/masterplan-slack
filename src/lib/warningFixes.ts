@@ -11,8 +11,14 @@ import { vehicleLabel, type Person, type ScheduleItem, type Vehicle } from './ty
 import { parseMinutes } from './utils/dates';
 
 export interface Fix {
-	text: string;
+	label: string;
+	// Überschrift für gleichartige Vorschläge, etwa die Namen unter „Stattdessen“
+	lead?: string;
+	// Zusatz im Knopf, z.B. die Plätze
+	note?: string;
+	// Folge, die man vor dem Klick kennen sollte
 	hint?: string;
+	icon?: string;
 	itemId: number;
 	// Neuer Stand des Punkts und was danach gemeldet wird …
 	next?: ItemState;
@@ -32,7 +38,7 @@ export interface FixContext {
 	index: LocationIndex;
 }
 
-const itemsOf = (w: WarningRow, items: ScheduleItem[]) =>
+export const itemsOf = (w: WarningRow, items: ScheduleItem[]) =>
 	[
 		...new Set([
 			...w.parts.flatMap((p) => (typeof p !== 'string' && 'itemId' in p ? [p.itemId] : [])),
@@ -83,7 +89,7 @@ export function fixesFor(w: WarningRow, ctx: FixContext): Fix[] {
 		);
 	};
 
-	const remove = (i: ScheduleItem, text?: string): Fix[] => {
+	const remove = (i: ScheduleItem): Fix[] => {
 		const was = stateOf(i);
 		const people = was.people.filter((p) => !who.includes(p.id));
 		// Ein Punkt ohne Personen lässt sich nicht speichern
@@ -91,7 +97,8 @@ export function fixesFor(w: WarningRow, ctx: FixContext): Fix[] {
 		const gone = was.people.filter((p) => who.includes(p.id));
 		return [
 			{
-				text: text ?? `${who.length > 1 ? `Alle ${who.length} aus` : 'Aus'} ${named(i)} austragen`,
+				label: `${names} austragen`,
+				icon: 'ph-user-minus',
 				hint:
 					gone.some((p) => p.driver) && !people.some((p) => p.driver)
 						? 'Danach sitzt dort niemand am Steuer.'
@@ -110,8 +117,8 @@ export function fixesFor(w: WarningRow, ctx: FixContext): Fix[] {
 		const old = who.length === 1 && was.people.find((p) => p.id === who[0]);
 		if (!old || (isShuttle(i) && !old.driver)) return [];
 		return freeFor(i, n, old.driver).map((p) => ({
-			text: `${p.name} statt ${nameOf(old.id)} bei ${named(i)}`,
-			hint: old.driver ? 'Übernimmt das Steuer.' : 'Ist dann frei.',
+			lead: old.driver ? 'Stattdessen ans Steuer' : 'Stattdessen',
+			label: p.name,
 			itemId: i.id,
 			next: { ...was, people: was.people.map((x) => (x.id === old.id ? { ...x, id: p.id } : x)) },
 			done: `${p.name} ist jetzt statt ${nameOf(old.id)} bei ${named(i)}.`
@@ -129,8 +136,10 @@ export function fixesFor(w: WarningRow, ctx: FixContext): Fix[] {
 		if (!best) return [];
 		return [
 			{
-				text: `${vehicleLabel(best.v)} für ${named(i)} nehmen`,
-				hint: `Frei, ${best.v.seats} Plätze${best.n.atStart ? ', steht schon am Start' : ''}.`,
+				lead: 'Anderes Fahrzeug',
+				label: vehicleLabel(best.v),
+				note: `${best.v.seats} Plätze${best.n.atStart ? ', steht am Start' : ''}`,
+				icon: `ph-${best.v.icon}`,
 				itemId: i.id,
 				next: { ...stateOf(i), vehicleId: best.v.id },
 				done: `${named(i)} fährt jetzt mit ${vehicleLabel(best.v)}.`
@@ -172,8 +181,8 @@ export function fixesFor(w: WarningRow, ctx: FixContext): Fix[] {
 			.map((s) => {
 				const was = stateOf(s);
 				return {
-					text: `In ${named(s)} mitfahren`,
-					hint: s.locationLabel ?? undefined,
+					label: `${names} mitfahren lassen`,
+					icon: 'ph-user-plus',
 					itemId: s.id,
 					next: { ...was, people: [...was.people, ...who.map((id) => ({ id, driver: false }))] },
 					done: `${names} ${who.length === 1 ? 'fährt' : 'fahren'} jetzt in ${named(s)} mit.`
@@ -183,15 +192,8 @@ export function fixesFor(w: WarningRow, ctx: FixContext): Fix[] {
 
 	switch (w.kind) {
 		case 'double_booked':
-			return [...items.flatMap((i) => remove(i)), ...items.flatMap((i) => replace(i, 2))];
 		case 'overlap':
-			return [
-				...items.flatMap((i) => {
-					const other = items.find((o) => o.id !== i.id);
-					return other ? remove(other, `Nur in ${named(i)} mitfahren`) : [];
-				}),
-				...items.flatMap((i) => replace(i, 2))
-			];
+			return [...items.flatMap((i) => remove(i)), ...items.flatMap((i) => replace(i, 2))];
 		case 'absent':
 			return [...remove(item), ...replace(item, 3)];
 		case 'plan_mismatch':
@@ -199,9 +201,8 @@ export function fixesFor(w: WarningRow, ctx: FixContext): Fix[] {
 			return [...rideAlong(item), ...remove(item)];
 		case 'no_driving': {
 			const was = stateOf(item);
-			const step = (text: string, hint: string, driver: number | null): Fix => ({
-				text,
-				hint,
+			const step = (rest: Omit<Fix, 'itemId'>, driver: number | null): Fix => ({
+				...rest,
 				itemId: item.id,
 				next: {
 					...was,
@@ -235,26 +236,29 @@ export function fixesFor(w: WarningRow, ctx: FixContext): Fix[] {
 			const room = !item.vehicle || item.personIds.length < item.vehicle.seats;
 			return [
 				...(item.driverIds.some((id) => !who.includes(id))
-					? [step(`${names} nur mitfahren lassen`, 'Am Steuer sitzt noch jemand.', null)]
+					? [step({ label: `${names} nur mitfahren lassen` }, null)]
 					: []),
 				...riders.map((p) =>
 					step(
-						`${p.name} ans Steuer`,
-						drove(p) ? 'Fährt mit und kennt das Fahrzeug.' : 'Fährt schon mit.',
+						{
+							lead: 'Ans Steuer',
+							label: p.name,
+							note: drove(p) ? 'kennt das Fahrzeug' : undefined
+						},
 						p.id
 					)
 				),
 				...(riders.length || !room
 					? []
 					: freeFor(item, 3, true).map((p) =>
-							step(`${p.name} ans Steuer`, 'Hat Zeit und kommt dazu.', p.id)
+							step({ lead: 'Ans Steuer', label: p.name, note: 'kommt dazu' }, p.id)
 						))
 			];
 		}
 		case 'overbooked':
 			return [
 				...otherVehicle(item),
-				{ text: 'Auf Fahrzeuge aufteilen', itemId: item.id, open: 'split' }
+				{ label: 'Auf Fahrzeuge aufteilen', icon: 'ph-git-branch', itemId: item.id, open: 'split' }
 			];
 		case 'vehicle_double':
 			return items.flatMap(otherVehicle);
@@ -263,8 +267,8 @@ export function fixesFor(w: WarningRow, ctx: FixContext): Fix[] {
 		case 'vehicle_away':
 			return [
 				{
-					text: 'Leerfahrt anlegen',
-					hint: 'Vorausgefüllt, du speicherst selbst.',
+					label: 'Leerfahrt anlegen',
+					icon: 'ph-plus',
 					itemId: item.id,
 					open: 'transfer'
 				},

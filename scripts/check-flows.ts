@@ -5,6 +5,7 @@
 import { tmpdir } from 'node:os';
 import ExcelJS from 'exceljs';
 import { chromium, type Browser, type Page } from 'playwright-core';
+import { PLANNING_KINDS, type WarningKind } from '../src/lib/positions';
 import { DEMO_PEOPLE, DEMO_YEAR, FAKE_SLACK_USERS } from './demoData';
 import { IMPORT_CHANNEL, TEST_CHANNEL, type SentMessage } from './fakeSlack';
 import {
@@ -125,7 +126,7 @@ try {
 		const counts = await boss.locator('main tbody tr td:nth-child(2)').allInnerTexts();
 		check(
 			'Aufgaben: Übersicht, seltenste zuerst',
-			counts.map(Number).reduce((a, b) => a + b, 0) === 8 &&
+			counts.map(Number).reduce((a, b) => a + b, 0) === 10 &&
 				counts.every((n, i) => !i || Number(counts[i - 1]) <= Number(n)),
 			counts
 		);
@@ -953,7 +954,7 @@ try {
 		await page.goto(`${BASE}/ablauf?event=${demo}&tag=${day}&ansicht=liste`);
 		const pill = (title: string) =>
 			page
-				.locator('main li button', { hasText: title })
+				.locator('main li button:visible', { hasText: title })
 				.first()
 				.locator('span.rounded-full')
 				.first()
@@ -1017,6 +1018,19 @@ try {
 		const box = (await bar.boundingBox())!;
 		check('Handy: Leiste steht unten am Rand', Math.abs(box.y + box.height - 600) < 1, box);
 		await eva.context().close();
+	}
+
+	// ---- Die Demodaten haben zu jeder Planungswarnung einen Fall, einer ist stummgeschaltet ----
+	{
+		const { lagebild } = await must(
+			admin,
+			`query($d: Int!) { lagebild(dayId: $d, today: "2089-01-01", minutes: 0) }`,
+			{ d: printDays[1].id }
+		);
+		const all = lagebild.warnings as { kind: WarningKind; muted: boolean }[];
+		const missing = PLANNING_KINDS.filter((k) => !all.some((w) => w.kind === k && !w.muted));
+		check('Demodaten: jede Warnungsart kommt vor', !missing.length, missing);
+		check('Demodaten: eine Warnung ist stummgeschaltet', all.filter((w) => w.muted).length === 1);
 	}
 
 	// ---- Suche über alles, Duplizieren, Warnungen nach Art ----
@@ -1472,7 +1486,7 @@ try {
 			'Import: unbekannte Fahrzeuge werden genannt',
 			await page.getByText(/Fahrzeuge gibt es hier nicht.*Bus 1/s).isVisible()
 		);
-		for (const name of ['Bus 1', 'Bus 2'])
+		for (const name of ['Bus 1', 'Bus 2', 'Mietwagen'])
 			await must(
 				admin,
 				`mutation($e: Int!, $n: String!) { createVehicle(eventId: $e, name: $n, seats: 9) }`,

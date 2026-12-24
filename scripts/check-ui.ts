@@ -220,8 +220,8 @@ try {
 		(await warnings.innerText()).includes('Leerfahrt fehlt: Van L steht laut Plan in Testhalle'),
 		await warnings.innerText()
 	);
-	const away = warnings.locator('li:has(> span)', { hasText: 'Leerfahrt fehlt: Van L' });
-	await away.getByLabel('Diese Warnung lösen').click();
+	const away = warnings.locator('li', { hasText: 'Leerfahrt fehlt: Van L' });
+	await away.getByRole('button', { name: 'Lösen' }).click();
 	await away.getByRole('button', { name: 'Leerfahrt anlegen' }).click();
 	await wait(1500);
 	check(

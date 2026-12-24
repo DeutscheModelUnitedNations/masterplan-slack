@@ -107,7 +107,7 @@ function solve(kind: WarningKind, items: ScheduleItem[], expected: string[]) {
 	assert.ok(row, `${kind}: Warnung fehlt`);
 	const fixes = fixesFor(row, before.ctx);
 	assert.deepEqual(
-		fixes.map((f) => f.text),
+		fixes.map((f) => `${f.itemId} ${f.lead ? `${f.lead}: ` : ''}${f.label}`),
 		expected,
 		kind
 	);
@@ -115,11 +115,11 @@ function solve(kind: WarningKind, items: ScheduleItem[], expected: string[]) {
 		const after = look(apply(items, f));
 		assert.ok(
 			!after.warnings.some((w) => row.keys.includes(w.key)),
-			`${kind}: „${f.text}“ löst nicht`
+			`${kind}: „${f.label}“ löst nicht`
 		);
 		const urgent = (l: typeof after) =>
 			l.sections.filter((s) => s.urgent).flatMap((s) => s.rows).length;
-		assert.ok(urgent(after) <= urgent(before), `${kind}: „${f.text}“ macht neue Probleme`);
+		assert.ok(urgent(after) <= urgent(before), `${kind}: „${f.label}“ macht neue Probleme`);
 	}
 	return { row, fixes };
 }
@@ -132,11 +132,11 @@ const booked = solve(
 		item(2, { personIds: [1], time: '10:30', locationId: 1 })
 	],
 	[
-		'Aus „P1“ (10:00) austragen',
-		'Cem statt Anna bei „P1“ (10:00)',
-		'Dana statt Anna bei „P1“ (10:00)',
-		'Cem statt Anna bei „P2“ (10:30)',
-		'Dana statt Anna bei „P2“ (10:30)'
+		'1 Anna austragen',
+		'1 Stattdessen: Cem',
+		'1 Stattdessen: Dana',
+		'2 Stattdessen: Cem',
+		'2 Stattdessen: Dana'
 	]
 );
 assert.equal(booked.fixes[0].hint, 'Danach ist dort niemand verantwortlich.');
@@ -158,21 +158,12 @@ solve(
 		item(1, { ...ride, personIds: [1, 2], driverIds: [1] }),
 		item(2, { ...ride, personIds: [1, 4], time: '10:30' })
 	],
-	[
-		'Nur in „P1“ (10:00) mitfahren',
-		'Nur in „P2“ (10:30) mitfahren',
-		'Cem statt Anna bei „P1“ (10:00)'
-	]
+	['1 Anna austragen', '2 Anna austragen', '1 Stattdessen ans Steuer: Cem']
 );
 solve(
 	'absent',
 	[item(1, { personIds: [5, 1] })],
-	[
-		'Aus „P1“ (10:00) austragen',
-		'Ben statt Emil bei „P1“ (10:00)',
-		'Cem statt Emil bei „P1“ (10:00)',
-		'Dana statt Emil bei „P1“ (10:00)'
-	]
+	['1 Emil austragen', '1 Stattdessen: Ben', '1 Stattdessen: Cem', '1 Stattdessen: Dana']
 );
 // Termin im Landtag, Person noch im Hotel: im Shuttle davor mitfahren
 solve(
@@ -181,18 +172,22 @@ solve(
 		item(1, { ...ride, personIds: [2], time: '09:00', endTime: '09:30' }),
 		item(2, { personIds: [1, 2], locationId: 2 })
 	],
-	['In „P1“ (09:00) mitfahren', 'Aus „P2“ (10:00) austragen']
+	['1 Anna mitfahren lassen', '2 Anna austragen']
 );
-solve('no_driving', [item(1, { ...ride, personIds: [4, 1], driverIds: [4] })], ['Anna ans Steuer']);
+solve(
+	'no_driving',
+	[item(1, { ...ride, personIds: [4, 1], driverIds: [4] })],
+	['1 Ans Steuer: Anna']
+);
 solve(
 	'no_driving',
 	[item(1, { ...ride, personIds: [4], driverIds: [4] })],
-	['Anna ans Steuer', 'Ben ans Steuer', 'Cem ans Steuer']
+	['1 Ans Steuer: Anna', '1 Ans Steuer: Ben', '1 Ans Steuer: Cem']
 );
 solve(
 	'overbooked',
 	[item(1, { ...ride, personIds: [1, 2, 3], driverIds: [1], vehicleId: 1 })],
-	['V2 für „P1“ (10:00) nehmen', 'Auf Fahrzeuge aufteilen']
+	['1 Anderes Fahrzeug: V2', '1 Auf Fahrzeuge aufteilen']
 );
 solve(
 	'vehicle_double',
@@ -200,12 +195,12 @@ solve(
 		item(1, { ...ride, personIds: [1], vehicleId: 1 }),
 		item(2, { ...ride, personIds: [2], vehicleId: 1, time: '10:30' })
 	],
-	['V2 für „P1“ (10:00) nehmen', 'V2 für „P2“ (10:30) nehmen']
+	['1 Anderes Fahrzeug: V2', '2 Anderes Fahrzeug: V2']
 );
 solve(
 	'vehicle_unavailable',
 	[item(1, { ...ride, personIds: [1], vehicleId: 3 })],
-	['V1 für „P1“ (10:00) nehmen']
+	['1 Anderes Fahrzeug: V1']
 );
 const away = solve(
 	'vehicle_away',
@@ -213,7 +208,7 @@ const away = solve(
 		item(1, { ...ride, personIds: [1], vehicleId: 1, time: '08:00', endTime: '08:30' }),
 		item(2, { ...ride, personIds: [2], vehicleId: 1 })
 	],
-	['Leerfahrt anlegen', 'V2 für „P2“ (10:00) nehmen']
+	['2 Leerfahrt anlegen', '2 Anderes Fahrzeug: V2']
 );
 assert.deepEqual(compareFor(away.row, look([item(2, { ...ride, vehicleId: 1 })]).ctx.items).left, [
 	'f1'

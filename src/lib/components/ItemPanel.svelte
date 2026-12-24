@@ -61,6 +61,7 @@
 	let {
 		item: opened,
 		newTime = null,
+		newEndTime = null,
 		draft = null,
 		copy = false,
 		splitNow = false,
@@ -79,8 +80,9 @@
 	}: {
 		// null = neuer Programmpunkt
 		item: ScheduleItem | null;
-		// Vorgabe für „Von“ bei einem neuen Punkt (im Kalender angeklickte Zeit)
+		// Vorgabe für „Von“ und „Bis“ bei einem neuen Punkt (im Kalender angeklickt oder aufgezogen)
 		newTime?: string | null;
+		newEndTime?: string | null;
 		// Vorgaben für einen neuen Punkt, z. B. die vorausgefüllte Leerfahrt
 		draft?: Partial<ScheduleItem> | null;
 		// `draft` ist ein bestehender Punkt, der noch einmal angelegt wird: Die Tage werden ausdrücklich gewählt
@@ -111,7 +113,7 @@
 	let item = $state.raw(untrack(() => opened));
 	const start = untrack(() => item ?? draft);
 	let itemTime = $state(start?.time ?? untrack(() => newTime) ?? '');
-	let itemEndTime = $state(start?.endTime ?? '');
+	let itemEndTime = $state(start?.endTime ?? untrack(() => newEndTime) ?? '');
 	let itemTimeNote = $state(start?.timeNote ?? '');
 	let itemTitle = $state(start?.title ?? '');
 	let itemLocationId = $state<number | null>(start?.locationId ?? null);

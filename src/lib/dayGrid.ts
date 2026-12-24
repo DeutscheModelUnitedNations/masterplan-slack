@@ -44,6 +44,13 @@ export function dragSpan({ start, end }: Span, mode: DragMode, by: number): Span
 	return { start: to, end: end == null ? null : to + length };
 }
 
+// Auf freier Fläche von `a` nach `b` (Minuten) aufgezogen, in beide Richtungen: auf 15 Minuten nach außen
+// gerastet, mindestens 15 Minuten lang, im Tag.
+export function drawSpan(a: number, b: number): { start: number; end: number } {
+	const start = clamp(down(Math.min(a, b)), 0, DAY - SNAP);
+	return { start, end: clamp(up(Math.max(a, b)), start + SNAP, DAY) };
+}
+
 // Gezeigte Stunden: um alle Punkte, `pad` Stunden Luft (zum Ziehen und Anlegen)
 export function hourRange(items: ScheduleItem[], pad = 0): [number, number] {
 	const spans = items.flatMap((i) => {

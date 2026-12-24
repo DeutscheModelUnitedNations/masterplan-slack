@@ -56,6 +56,21 @@ const SHOTS: Shot[] = [
 			await page.waitForTimeout(500);
 		}
 	},
+	{
+		id: 'warnung-loesen',
+		view: 'ablauf',
+		steps: async (page) => {
+			await main(page).getByText('Sitzungstag').first().click();
+			const box = main(page).locator('[data-tour=warnungen]');
+			await box.locator('summary').first().click();
+			await box
+				.locator('li', { hasText: 'Presseinterview' })
+				.filter({ hasText: 'an verschiedenen Orten' })
+				.getByRole('button', { name: 'Lösen' })
+				.click();
+		},
+		height: 1000
+	},
 	{ id: 'ablaufplan-kalender', view: 'ablauf', steps: tab('Kalender'), height: 1000 },
 	{
 		id: 'kalender-nebeneinander',

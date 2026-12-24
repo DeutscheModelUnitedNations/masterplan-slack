@@ -39,7 +39,9 @@ selbst wird nichts gesendet.
 
 ![Der Ablaufplan als Kalender](shot:ablaufplan-kalender)
 
-- **Anlegen:** Ein Klick auf eine freie Zeit legt dort einen Punkt an.
+- **Anlegen:** Ein Klick auf eine freie Stelle legt zu dieser Uhrzeit einen Punkt an. Ziehst du dort mit
+  gedrückter Maustaste auf, sind Beginn und Ende gleich gesetzt (**Esc** bricht ab). Auf großen
+  Bildschirmen bleibt rechts neben den Punkten immer ein Streifen dafür frei.
 - **Verschieben:** Zieh einen Punkt mit der Maus an eine andere Uhrzeit, im Raster von 15 Minuten. Die
   Länge bleibt gleich. Am oberen und unteren Rand änderst du Beginn und Ende;
   ein Punkt ohne Endzeit bekommt dabei eine. **Esc** bricht ab, nach dem
@@ -133,9 +135,12 @@ Orte zur gleichen Zeit. **Bitte prüfen** kann gewollt sein oder an fehlenden An
 - **Abwesend:** Jemand ist eingeteilt, aber ganz oder teilweise nicht da.
 - Fahrzeugprobleme, siehe [Fahrzeuge](fahrzeuge).
 
+![Vorschläge unter „Lösen“ an einer Doppelbelegung](shot:warnung-loesen)
+
 An jeder Warnung:
 
-- **Lösen** schlägt vor, was hilft: aus einem der Termine austragen, eine freie Person als Ersatz, in
+- **Lösen** klappt unter der Warnung auf, was hilft, je Termin eine Zeile; bei zwei Terminen zeigt ein
+  Zeitstrahl die Überschneidung. Vorgeschlagen wird: aus einem der Termine austragen, eine freie Person als Ersatz, in
   einem früheren Shuttle mitfahren, ein anderes Fahrzeug, die Fahrt aufteilen oder die Leerfahrt anlegen.
   Ein Klick speichert sofort, danach kannst du es kurz **rückgängig** machen; nur Aufteilen und Leerfahrt
   öffnen erst das Seitenpanel. Ersatz ist nur, wer die ganze Zeit da und frei ist und laut Plan nicht

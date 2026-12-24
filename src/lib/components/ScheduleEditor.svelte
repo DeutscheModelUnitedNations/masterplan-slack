@@ -10,6 +10,8 @@
 	import { stateOf, type ItemConflict, type ItemState } from '#lib/itemState.ts';
 	import { toast } from 'svelte-sonner';
 	import { onMount, tick, untrack } from 'svelte';
+	import { prefersReducedMotion } from 'svelte/motion';
+	import { slide } from 'svelte/transition';
 	import { fetchVehicles } from '#lib/api/places.ts';
 	import {
 		vehicleLabel,
@@ -31,6 +33,7 @@
 	import Segmented from './Segmented.svelte';
 	import SidePanel from './SidePanel.svelte';
 	import DayTabs from './DayTabs.svelte';
+	import WarningFixes from './WarningFixes.svelte';
 	import WarningList from './WarningList.svelte';
 	import {
 		PLANNING_KINDS,
@@ -38,7 +41,7 @@
 		type Warning,
 		type WarningRow
 	} from '#lib/positions.ts';
-	import { compareFor, fixesFor, type Fix } from '#lib/warningFixes.ts';
+	import { compareFor, fixesFor, itemsOf, type Fix } from '#lib/warningFixes.ts';
 	import type { Chore } from '#lib/chores.ts';
 	import { indexLocations } from '#lib/locations.ts';
 	import { parseMinutes, todayISO, toISODate } from '#lib/utils/dates.ts';
@@ -262,6 +265,8 @@
 	}
 
 	const locationIndex = $derived(indexLocations(locations));
+	// Warnung, deren Vorschläge gerade aufgeklappt sind (ihr erster Schlüssel)
+	let solving = $state<string | null>(null);
 	const fixes = (w: WarningRow) => {
 		const date = days.find((d) => d.id === selectedDayId)?.date ?? null;
 		return fixesFor(w, {
@@ -481,15 +486,16 @@
 		item: ScheduleItem | null;
 		dayId: number;
 		time: string | null;
+		endTime?: string;
 		draft?: Partial<ScheduleItem>;
 		copy?: boolean;
 		splitNow?: boolean;
 	} | null>(null);
 	let panelKey = 0;
-	async function openItem(item: ScheduleItem | null, time: string | null = null) {
+	async function openItem(item: ScheduleItem | null, time: string | null = null, endTime?: string) {
 		const dayId = item?.dayId ?? selectedDayId;
 		if (dayId == null || !(await leavePanel())) return;
-		panel = { key: ++panelKey, item, dayId, time };
+		panel = { key: ++panelKey, item, dayId, time, endTime };
 		navigate({ offen: item?.id ?? null });
 	}
 	// Der gespeicherte Stand als Vorlage; Ungespeichertes fragt leavePanel vorher ab.
@@ -694,63 +700,71 @@
 						>
 							{#snippet row(w)}
 								{@const solutions = canEdit ? fixes(w) : []}
-								<li class="flex items-start gap-3 py-1">
-									<span class="min-w-0 flex-1">
-										{#each w.parts as part, pi (pi)}
-											{@const linked =
-												typeof part !== 'string' &&
-												'itemId' in part &&
-												items.find((i) => i.id === part.itemId)}
-											{#if linked}<a
-													class="link link-hover font-semibold"
-													href="/ablauf?event={eventId}&tag={selectedDayId}&offen={linked.id}"
-													onclick={(e) => {
-														// Mit Strg/Umschalt oder der mittleren Taste öffnet der Browser den Link selbst
-														if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-														e.preventDefault();
-														openItem(linked);
-													}}
-												>
-													{(part as { text: string }).text}
-												</a>{:else}{typeof part === 'string' ? part : part.text}{/if}
-										{/each}
-									</span>
-									{#if solutions.length}
-										<Menu label="Diese Warnung lösen" class="btn btn-outline btn-xs">
-											{#snippet trigger()}Lösen <i
-													class="ph-bold ph-caret-down text-xs"
-													aria-hidden="true"
-												></i>{/snippet}
-											{#each solutions as fix, fi (fi)}
-												<li>
-													<button
-														class="flex flex-col items-start gap-0"
-														onclick={() => applyFix(fix)}
+								{@const open = solving === w.keys[0] && solutions.length > 0}
+								<li>
+									<div class="flex flex-wrap items-start gap-x-3 gap-y-1.5 py-1">
+										<span class="min-w-60 flex-1">
+											{#each w.parts as part, pi (pi)}
+												{@const linked =
+													typeof part !== 'string' &&
+													'itemId' in part &&
+													items.find((i) => i.id === part.itemId)}
+												{#if linked}<a
+														class="link link-hover font-semibold"
+														href="/ablauf?event={eventId}&tag={selectedDayId}&offen={linked.id}"
+														onclick={(e) => {
+															// Mit Strg/Umschalt oder der mittleren Taste öffnet der Browser den Link selbst
+															if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+															e.preventDefault();
+															openItem(linked);
+														}}
 													>
-														<span>{fix.text}</span>
-														{#if fix.hint}<span class="text-base-content/75 text-xs">
-																{fix.hint}
-															</span>{/if}
-													</button>
-												</li>
+														{(part as { text: string }).text}
+													</a>{:else}{typeof part === 'string' ? part : part.text}{/if}
 											{/each}
-										</Menu>
-									{/if}
-									<button
-										class="btn btn-ghost btn-xs"
-										onclick={() => compare(w)}
-										title="Im Kalender nebeneinander ansehen"
-									>
-										Öffnen
-									</button>
-									{#if canAddVehicle}<button
-											class="btn btn-ghost btn-xs btn-square"
-											onclick={() => mute(w.keys, true)}
-											title="Stummschalten"
-											aria-label="Diese Warnung stummschalten"
+										</span>
+										{#if solutions.length}<button
+												class="btn btn-outline btn-xs"
+												aria-expanded={open}
+												onclick={() => (solving = open ? null : w.keys[0])}
+											>
+												Lösen <i
+													class="ph-bold ph-caret-down text-xs transition-transform motion-reduce:transition-none {open
+														? 'rotate-180'
+														: ''}"
+													aria-hidden="true"
+												></i>
+											</button>{/if}
+										<button
+											class="btn btn-ghost btn-xs"
+											onclick={() => compare(w)}
+											title="Im Kalender nebeneinander ansehen"
 										>
-											<i class="ph-duotone ph-bell-slash" aria-hidden="true"></i>
-										</button>{/if}
+											Öffnen
+										</button>
+										{#if canAddVehicle}<button
+												class="btn btn-ghost btn-xs btn-square"
+												onclick={() => mute(w.keys, true)}
+												title="Stummschalten"
+												aria-label="Diese Warnung stummschalten"
+											>
+												<i class="ph-duotone ph-bell-slash" aria-hidden="true"></i>
+											</button>{/if}
+									</div>
+									{#if open}<div
+											transition:slide={{ duration: prefersReducedMotion.current ? 0 : 180 }}
+										>
+											<WarningFixes
+												fixes={solutions}
+												items={[
+													...new Set([
+														...itemsOf(w, items),
+														...items.filter((i) => solutions.some((f) => f.itemId === i.id))
+													])
+												]}
+												onApply={applyFix}
+											/>
+										</div>{/if}
 								</li>
 							{/snippet}
 						</WarningList>
@@ -793,7 +807,7 @@
 						openId={panel?.item?.id}
 						emptyMessage={empty}
 						onOpen={openItem}
-						onCreate={canEdit ? (time) => openItem(null, time) : undefined}
+						onCreate={canEdit ? (time, end) => openItem(null, time, end) : undefined}
 						onMove={canEdit ? moveItem : undefined}
 					/>
 				{/if}
@@ -845,6 +859,7 @@
 			<ItemPanel
 				item={panel.item}
 				newTime={panel.time}
+				newEndTime={panel.endTime}
 				draft={panel.draft}
 				copy={panel.copy}
 				splitNow={panel.splitNow}

@@ -1,6 +1,13 @@
 // Selbsttest für den Kalender (#lib/dayGrid): bun scripts/check-day-grid.ts
 import assert from 'node:assert/strict';
-import { colorizer, dragSpan, freeTogether, hourRange, strength } from '../src/lib/dayGrid';
+import {
+	colorizer,
+	dragSpan,
+	drawSpan,
+	freeTogether,
+	hourRange,
+	strength
+} from '../src/lib/dayGrid';
 import { indexLocations } from '../src/lib/locations';
 import type { Group, Location, ScheduleItem } from '../src/lib/types';
 
@@ -19,6 +26,12 @@ assert.deepEqual(dragSpan(span('22:00', null), 'move', 500), span('23:45', null)
 assert.deepEqual(dragSpan(span('23:30', '24:30'), 'move', 60), span('23:45', '24:45'));
 // Rand ziehen: mindestens 15 Minuten
 assert.deepEqual(dragSpan(span('09:00', '10:00'), 'end', 31), span('09:00', '10:30'));
+// Aufziehen: nach unten wie nach oben, mindestens eine Viertelstunde, nicht aus dem Tag hinaus
+assert.deepEqual(drawSpan(550, 625), span('09:00', '10:30'));
+assert.deepEqual(drawSpan(625, 550), span('09:00', '10:30'));
+assert.deepEqual(drawSpan(540, 540), span('09:00', '09:15'));
+assert.deepEqual(drawSpan(1430, 1600), span('23:45', '24:00'));
+assert.deepEqual(drawSpan(30, -80), span('00:00', '00:30'));
 assert.deepEqual(dragSpan(span('09:00', '10:00'), 'end', -300), span('09:00', '09:15'));
 assert.deepEqual(dragSpan(span('09:20', '10:00'), 'end', -300), span('09:20', '09:45'));
 assert.deepEqual(dragSpan(span('23:00', '23:30'), 'end', 300), span('23:00', '24:00'));
