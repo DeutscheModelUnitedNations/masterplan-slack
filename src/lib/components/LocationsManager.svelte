@@ -234,7 +234,7 @@
 							<span class="truncate {pos.missing ? 'text-caution' : 'text-base-content/70'}">
 								{pos.text}
 							</span>
-							{#if loc.scope !== 'event'}<span class="badge badge-ghost badge-sm">
+							{#if loc.scope !== 'event'}<span class="badge badge-ghost badge-sm h-auto py-0.5">
 									{scopeLabel(loc.scope)}
 								</span>{/if}
 						</button>
