@@ -63,6 +63,7 @@
 		newTime = null,
 		draft = null,
 		copy = false,
+		splitNow = false,
 		dayId,
 		days,
 		dayItems,
@@ -84,6 +85,8 @@
 		draft?: Partial<ScheduleItem> | null;
 		// `draft` ist ein bestehender Punkt, der noch einmal angelegt wird: Die Tage werden ausdrücklich gewählt
 		copy?: boolean;
+		// Gleich mit „Auf Fahrzeuge aufteilen“ beginnen
+		splitNow?: boolean;
 		dayId: number;
 		days: ScheduleDay[];
 		// Punkte desselben Tags (für „sitzt schon in einem anderen Shuttle“)
@@ -123,8 +126,12 @@
 		const eventId = days[0]?.eventId;
 		if (!itemShuttle || !eventId || vehiclesOf === eventId) return;
 		vehiclesOf = eventId;
-		fetchVehicles(eventId).then((v) => (vehicles = v));
-		ask<VehicleTrip[]>('vehicleTrips', { eventId }).then((t) => (allVehicleTrips = t));
+		Promise.all([
+			fetchVehicles(eventId).then((v) => (vehicles = v)),
+			ask<VehicleTrip[]>('vehicleTrips', { eventId }).then((t) => (allVehicleTrips = t))
+		]).then(() => {
+			if (splitNow) splitting = true;
+		});
 	});
 	let allVehicleTrips = $state<VehicleTrip[]>([]);
 	// Tage in Planung zählen nur für sich selbst

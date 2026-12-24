@@ -153,7 +153,7 @@ try {
 	};
 	const remove = async (title: string, a: boolean | number) => {
 		answer = a;
-		await main.getByText(title).first().click();
+		await main.getByText(title).filter({ visible: true }).first().click();
 		await wait(900);
 		await panel.getByRole('button', { name: 'Löschen' }).click();
 		await wait(1800);
@@ -220,7 +220,9 @@ try {
 		(await warnings.innerText()).includes('Leerfahrt fehlt: Van L steht laut Plan in Testhalle'),
 		await warnings.innerText()
 	);
-	await warnings.getByRole('button', { name: 'Leerfahrt anlegen' }).click();
+	const away = warnings.locator('li:has(> span)', { hasText: 'Leerfahrt fehlt: Van L' });
+	await away.getByLabel('Diese Warnung lösen').click();
+	await away.getByRole('button', { name: 'Leerfahrt anlegen' }).click();
 	await wait(1500);
 	check(
 		'Leerfahrt-Dialog vorausgefüllt, noch nicht angelegt',

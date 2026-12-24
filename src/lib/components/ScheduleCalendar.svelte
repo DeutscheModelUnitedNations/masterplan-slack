@@ -427,6 +427,7 @@
 						       {ev.id === openId ? 'outline-accent z-[1] outline-3' : ''}
 						       {phase === 'past' && !dragged ? 'opacity-45' : ''}
 						       {dragged ? 'z-[3] cursor-grabbing shadow-lg' : 'cursor-pointer'}"
+						data-item={ev.id}
 						data-strength={ev.item.info ? 0 : strength(ev.item.personIds.length)}
 						style="--tint: {tint};
 						       top: {((top - gridStartHour * 60) / 60) * HOUR_HEIGHT}px;

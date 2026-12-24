@@ -266,7 +266,7 @@ try {
 		await second.goto(`${BASE}/ablauf?event=${e}&tag=${day1}`);
 		const box = second.locator('main [data-tour=warnungen]');
 		await box.locator('summary').first().click();
-		const row = box.locator('li', { hasText: 'Panel-Gleichzeitig' });
+		const row = box.locator('li:has(> span)', { hasText: 'Panel-Gleichzeitig' });
 		for (const name of ['Panel-Termin', 'Panel-Gleichzeitig']) {
 			await row.getByRole('link', { name: `„${name}“` }).click();
 			await copy.waitFor();
@@ -281,6 +281,53 @@ try {
 		await box.getByRole('button', { name: 'Wieder anzeigen' }).click();
 		await row.waitFor();
 		check('Warnung: stumm und wieder da', (await box.getByText('Stummgeschaltet').count()) === 0);
+
+		// „Lösen“ trägt aus und lässt sich zurücknehmen
+		await row.getByLabel('Diese Warnung lösen').click();
+		await row.getByRole('button', { name: /^Aus „Panel-Termin“/ }).click();
+		await row.waitFor({ state: 'detached' });
+		const done = second.locator('[data-sonner-toast]').first();
+		check(
+			'Warnung lösen: ausgetragen',
+			(await done.innerText()).includes('ist aus „Panel-Termin“')
+		);
+		await done.getByRole('button', { name: 'Rückgängig' }).click();
+		await row.waitFor();
+		check('Warnung lösen: rückgängig', true);
+
+		// „Öffnen“ zeigt Person und Orte im Kalender und springt zu den Punkten
+		await row.getByRole('button', { name: 'Öffnen' }).click();
+		await second.waitForURL(/ansicht=kalender/);
+		const spot = second.locator('.calendar-item', { hasText: 'Panel-Gleichzeitig' }).first();
+		await spot.waitFor();
+		await second.waitForTimeout(300);
+		check(
+			'Warnung öffnen: Kalender, auf die Person gefiltert, Punkt im Bild',
+			/filter=p\d+/.test(second.url()) &&
+				(await spot.evaluate((el) => {
+					const { top, bottom } = el.getBoundingClientRect();
+					return top < innerHeight && bottom > 0;
+				})),
+			second.url()
+		);
+
+		// Zu wenig Plätze: „Aufteilen“ öffnet die Fahrt gleich beim Aufteilen
+		const { createVehicle: tiny } = await must(
+			admin,
+			`mutation($e: Int!) { createVehicle(eventId: $e, name: "Panel-Roller", seats: 1) }`,
+			{ e }
+		);
+		await item(`title: "Panel-Voll", time: "15:00", vehicleId: ${tiny}, ${ride}`, [anna, ben]);
+		await second.goto(`${BASE}/ablauf?event=${e}&tag=${day1}&ansicht=liste`);
+		await box.locator('summary').first().click();
+		const full = box.locator('li:has(> span)', { hasText: 'Panel-Roller hat 1' });
+		await full.getByLabel('Diese Warnung lösen').click();
+		await full.getByRole('button', { name: 'Auf Fahrzeuge aufteilen' }).click();
+		await copy.getByRole('button', { name: 'Abbrechen' }).waitFor();
+		check(
+			'Warnung lösen: Aufteilen ist offen, Fahrzeuge geladen',
+			(await copy.innerText()).includes('Panel-Bus A')
+		);
 	}
 
 	// ---- Tag wechseln: die Warnungen des vorigen verschwinden sofort ----

@@ -71,6 +71,6 @@ Titel, Uhrzeit und weitere Angaben auch für die anderen gelten. Beim Löschen: 
 - **Nicht verfügbar:** Abfahrt vor bzw. Ankunft nach dem Mietzeitraum.
 - **Kann/Will nicht fahren:** am Steuer sitzt jemand mit diesem Schalter an der Person.
 - **Leerfahrt fehlt:** Das Fahrzeug steht laut Plan nicht am Start seiner nächsten Fahrt.
-  **„Leerfahrt anlegen“** öffnet einen vorausgefüllten Programmpunkt vom Standort zum Start, Ankunft =
+  **„Leerfahrt anlegen“** (unter „Lösen“) öffnet einen vorausgefüllten Programmpunkt vom Standort zum Start, Ankunft =
   Abfahrt der nächsten Fahrt, mit passender Person am Steuer, falls jemand dort ist. Angelegt wird erst
   mit „Anlegen“.

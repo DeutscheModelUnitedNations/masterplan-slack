@@ -109,10 +109,24 @@ export interface Warning {
 // ist dann wortgleich.
 export function groupWarnings<T extends Warning>(
 	warnings: T[]
-): { kind: WarningKind; keys: string[]; itemId: number; parts: WarningPart[] }[] {
+): {
+	kind: WarningKind;
+	keys: string[];
+	itemId: number;
+	// alle Betroffenen, auch wenn der Text nur einige nennt
+	personIds: number[];
+	parts: WarningPart[];
+}[] {
 	const groups = new Map<
 		string,
-		{ kind: WarningKind; keys: string[]; itemId: number; who: WarningPart[]; rest: WarningPart[] }
+		{
+			kind: WarningKind;
+			keys: string[];
+			itemId: number;
+			personIds: number[];
+			who: WarningPart[];
+			rest: WarningPart[];
+		}
 	>();
 	for (const w of warnings) {
 		const who = w.personId != null ? w.parts[0] : null;
@@ -122,10 +136,12 @@ export function groupWarnings<T extends Warning>(
 			kind: w.kind,
 			keys: [] as string[],
 			itemId: w.itemId,
+			personIds: [] as number[],
 			who: [] as WarningPart[],
 			rest
 		};
 		g.keys.push(w.key);
+		g.personIds.push(...(w.personIds ?? (w.personId != null ? [w.personId] : [])));
 		if (who) g.who.push(...(g.who.length ? [', '] : []), who);
 		groups.set(id, g);
 	}
@@ -133,6 +149,7 @@ export function groupWarnings<T extends Warning>(
 		kind: g.kind,
 		keys: g.keys,
 		itemId: g.itemId,
+		personIds: g.personIds,
 		parts: [...g.who, ...g.rest]
 	}));
 }

@@ -3,13 +3,13 @@
 	Ohne schedule.edit öffnet ein Klick nur die Details.
 -->
 <script lang="ts">
-	import { splitBase } from '#lib/shuttles.ts';
+	import { splitBase, type VehicleTrip } from '#lib/shuttles.ts';
 	import { ask, change } from '#lib/api/raw.ts';
 	import { offerSync } from '#lib/api/splitSync.ts';
 	import { splitSiblings } from '#lib/itemPanel.ts';
 	import { stateOf, type ItemConflict, type ItemState } from '#lib/itemState.ts';
 	import { toast } from 'svelte-sonner';
-	import { onMount, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { fetchVehicles } from '#lib/api/places.ts';
 	import {
 		vehicleLabel,
@@ -32,7 +32,15 @@
 	import SidePanel from './SidePanel.svelte';
 	import DayTabs from './DayTabs.svelte';
 	import WarningList from './WarningList.svelte';
-	import { PLANNING_KINDS, warningSections, type Warning } from '#lib/positions.ts';
+	import {
+		PLANNING_KINDS,
+		warningSections,
+		type Warning,
+		type WarningRow
+	} from '#lib/positions.ts';
+	import { compareFor, fixesFor, type Fix } from '#lib/warningFixes.ts';
+	import type { Chore } from '#lib/chores.ts';
+	import { indexLocations } from '#lib/locations.ts';
 	import { parseMinutes, todayISO, toISODate } from '#lib/utils/dates.ts';
 	import { choiceDialog, confirmDialog } from '#lib/utils/dialogs.svelte.ts';
 	import { leavePanel } from '#lib/utils/panel.ts';
@@ -47,7 +55,7 @@
 	} from '#lib/utils/url.svelte.ts';
 	import { client } from '#lib/api/rumbleClient/client.ts';
 	import { act } from '#lib/api/call.ts';
-	import { fetchDays, fetchItems } from '#lib/api/schedule.ts';
+	import { fetchDays, fetchItems, isoDate } from '#lib/api/schedule.ts';
 
 	let {
 		people,
@@ -211,6 +219,9 @@
 	}
 	// Tagesbeginn je Person und Shuttles des Tages (aus dem Lagebild) für den Hinweis an jeder Person.
 	let plan = $state<{ starts: Map<number, number | null>; shuttles: ScheduleItem[] } | null>(null);
+	// Für die Vorschläge unter „Lösen“
+	let trips = $state<VehicleTrip[]>([]);
+	let chores = $state<Chore[]>([]);
 	let warningsOf: number | null = null;
 	async function loadWarnings() {
 		const dayId = selectedDayId;
@@ -225,6 +236,12 @@
 			return (allWarnings = []);
 		}
 		const now = new Date();
+		const forFixes = canEdit
+			? Promise.all([
+					ask<VehicleTrip[]>('vehicleTrips', { eventId }).catch(() => []),
+					ask<Chore[]>('chores', { eventId }).catch(() => [])
+				])
+			: null;
 		const lage = await ask<{
 			warnings: (Warning & { muted: boolean })[];
 			starts: { personId: number; locationId: number | null }[];
@@ -234,12 +251,82 @@
 			today: toISODate(now),
 			minutes: now.getHours() * 60 + now.getMinutes()
 		});
+		const extra = await forFixes;
 		if (dayId !== selectedDayId) return;
+		if (extra) [trips, chores] = extra;
 		allWarnings = lage.warnings.filter((w) => PLANNING_KINDS.includes(w.kind));
 		plan = {
 			starts: new Map(lage.starts.map((s) => [s.personId, s.locationId])),
 			shuttles: lage.shuttles
 		};
+	}
+
+	const locationIndex = $derived(indexLocations(locations));
+	const fixes = (w: WarningRow) => {
+		const date = days.find((d) => d.id === selectedDayId)?.date ?? null;
+		return fixesFor(w, {
+			items,
+			date,
+			people,
+			vehicles,
+			// Tage in Planung zählen nur für sich selbst
+			trips: trips.filter((t) => !t.planning || isoDate(t.date) === date),
+			chores,
+			plan,
+			index: locationIndex
+		});
+	};
+	async function applyFix(fix: Fix) {
+		if (fix.open === 'transfer') return addTransfer(fix.itemId);
+		const item = items.find((i) => i.id === fix.itemId);
+		if (!item || !(await leavePanel())) return;
+		if (fix.open === 'split') {
+			panel = { key: ++panelKey, item, dayId: item.dayId, time: null, splitNow: true };
+			navigate({ offen: item.id });
+			return;
+		}
+		const was = stateOf(item);
+		const next = fix.next!;
+		if (await saveState(item.id, was, next))
+			toast.success(fix.done!, {
+				duration: 10_000,
+				action: {
+					label: 'Rückgängig',
+					onClick: async () => {
+						if (!(await leavePanel())) return;
+						if (await saveState(item.id, next, was))
+							toast.success(`„${item.title}“ ist wieder wie vorher.`);
+						await loadItems();
+					}
+				}
+			});
+		await loadItems();
+	}
+	// „Öffnen“: Betroffene und Orte nebeneinander im Kalender, bei den Punkten der Warnung
+	async function compare(w: WarningRow) {
+		if (!(await leavePanel())) return;
+		const { left, right, itemIds } = compareFor(w, items);
+		query = '';
+		await navigate({
+			ansicht: 'kalender',
+			filter: left.join('.') || null,
+			rechts: right.join('.') || null,
+			offen: null
+		});
+		await tick();
+		const boxes = itemIds.flatMap((id) => [
+			...document.querySelectorAll<HTMLElement>(`.calendar-item[data-item="${id}"]`)
+		]);
+		boxes[0]?.scrollIntoView({ block: 'center' });
+		boxes[0]?.focus({ preventScroll: true });
+		for (const box of boxes)
+			box.animate(
+				[
+					{ outline: '4px solid var(--color-warning)', offset: 0.7 },
+					{ outline: '4px solid transparent' }
+				],
+				2500
+			);
 	}
 
 	// Wie im Lagebild: gilt für alle, bis sich die beteiligten Daten ändern
@@ -396,6 +483,7 @@
 		time: string | null;
 		draft?: Partial<ScheduleItem>;
 		copy?: boolean;
+		splitNow?: boolean;
 	} | null>(null);
 	let panelKey = 0;
 	async function openItem(item: ScheduleItem | null, time: string | null = null) {
@@ -605,7 +693,7 @@
 							onUnmute={canAddVehicle ? (key) => mute([key], false) : undefined}
 						>
 							{#snippet row(w)}
-								{@const item = items.find((i) => i.id === w.itemId)}
+								{@const solutions = canEdit ? fixes(w) : []}
 								<li class="flex items-start gap-3 py-1">
 									<span class="min-w-0 flex-1">
 										{#each w.parts as part, pi (pi)}
@@ -627,15 +715,34 @@
 												</a>{:else}{typeof part === 'string' ? part : part.text}{/if}
 										{/each}
 									</span>
-									{#if w.kind === 'vehicle_away'}<button
-											class="btn btn-outline btn-xs"
-											onclick={() => addTransfer(w.itemId)}
-										>
-											Leerfahrt anlegen
-										</button>{/if}
-									{#if item}<button class="btn btn-ghost btn-xs" onclick={() => openItem(item)}>
-											Öffnen
-										</button>{/if}
+									{#if solutions.length}
+										<Menu label="Diese Warnung lösen" class="btn btn-outline btn-xs">
+											{#snippet trigger()}Lösen <i
+													class="ph-bold ph-caret-down text-xs"
+													aria-hidden="true"
+												></i>{/snippet}
+											{#each solutions as fix, fi (fi)}
+												<li>
+													<button
+														class="flex flex-col items-start gap-0"
+														onclick={() => applyFix(fix)}
+													>
+														<span>{fix.text}</span>
+														{#if fix.hint}<span class="text-base-content/75 text-xs">
+																{fix.hint}
+															</span>{/if}
+													</button>
+												</li>
+											{/each}
+										</Menu>
+									{/if}
+									<button
+										class="btn btn-ghost btn-xs"
+										onclick={() => compare(w)}
+										title="Im Kalender nebeneinander ansehen"
+									>
+										Öffnen
+									</button>
 									{#if canAddVehicle}<button
 											class="btn btn-ghost btn-xs btn-square"
 											onclick={() => mute(w.keys, true)}
@@ -740,6 +847,7 @@
 				newTime={panel.time}
 				draft={panel.draft}
 				copy={panel.copy}
+				splitNow={panel.splitNow}
 				dayId={panel.dayId}
 				{days}
 				dayItems={items}
