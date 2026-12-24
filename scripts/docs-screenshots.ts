@@ -34,7 +34,7 @@ const click =
 	(page: Page) =>
 		main(page).getByRole('button', { name, exact }).first().click();
 const openFirstRow = (page: Page) =>
-	main(page).locator('li button:visible, tbody tr:visible').first().click();
+	main(page).locator('li button:visible:not(header *), tbody tr:visible').first().click();
 const MODAL = '.modal-open .modal-box';
 const openShuttle = (page: Page) =>
 	main(page).getByText('Shuttle zum Tagungszentrum').first().click();
@@ -172,7 +172,6 @@ const SHOTS: Shot[] = [
 		id: 'slack-import',
 		view: 'personen',
 		steps: async (page) => {
-			await page.locator('summary[aria-label="Mehr"]').click();
 			await click('Aus Slack')(page);
 			await page.getByRole('button', { name: /orga-team/ }).click();
 			await page.getByRole('heading', { name: /^Neu/ }).waitFor();

@@ -1,5 +1,6 @@
 <!--
-	„Mehr“ im Seitenkopf: was man selten braucht (als <li> im Inhalt), damit nur der Hauptknopf auffällt.
+	Was man im Seitenkopf selten braucht (als <li> im Inhalt): auf breiten Seiten schlichte Knöpfe neben dem
+	Hauptknopf, sonst (Handy, offenes Seitenpanel) hinter „Mehr“.
 	Mit `kind` am Ende der Papierkorb dieser Art: was in den letzten 30 Tagen im Jahrgang gelöscht wurde.
 -->
 <script lang="ts">
@@ -69,17 +70,30 @@
 		});
 </script>
 
-<Menu label="Mehr">
-	{#snippet trigger()}
-		<i class="ph-bold ph-dots-three" aria-hidden="true"></i><span class="max-sm:hidden">Mehr</span>
-	{/snippet}
+{#snippet actions()}
 	{@render children?.()}
 	{#if kind}<li>
 			<button onclick={show}>
 				<i class="ph-duotone ph-trash" aria-hidden="true"></i> Papierkorb
 			</button>
 		</li>{/if}
-</Menu>
+{/snippet}
+
+<ul
+	class="wide items-center gap-1 [&_:is(a,button)]:btn [&_:is(a,button)]:btn-ghost [&_:is(a,button)]:btn-sm"
+>
+	{@render actions()}
+</ul>
+<div class="narrow">
+	<Menu label="Mehr">
+		{#snippet trigger()}
+			<i class="ph-bold ph-dots-three" aria-hidden="true"></i><span class="max-sm:hidden">
+				Mehr
+			</span>
+		{/snippet}
+		{@render actions()}
+	</Menu>
+</div>
 
 {#if open}
 	<SidePanel title="Papierkorb" onClose={() => (open = false)}>
@@ -107,3 +121,26 @@
 		{/if}
 	</SidePanel>
 {/if}
+
+<style>
+	.wide {
+		display: none;
+	}
+	@media (min-width: 80rem) {
+		:global(body:not(:has(.side-panel))) .wide {
+			display: flex;
+		}
+		:global(body:not(:has(.side-panel))) .narrow {
+			display: none;
+		}
+	}
+	/* Hier ist auch neben dem Seitenpanel Platz */
+	@media (min-width: 110rem) {
+		.wide {
+			display: flex;
+		}
+		.narrow {
+			display: none;
+		}
+	}
+</style>

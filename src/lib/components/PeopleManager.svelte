@@ -380,7 +380,7 @@
 	<p class="bg-base-200 p-6">
 		Noch keine Personen. {canEdit
 			? canSlack
-				? 'Hol sie unter „Mehr“ mit „Aus Slack“ aus einem Channel, lege sie einzeln an oder importiere einen Masterplan unter „Veranstaltungen & Daten“.'
+				? 'Hol sie oben mit „Aus Slack“ aus einem Channel, lege sie einzeln an oder importiere einen Masterplan unter „Veranstaltungen & Daten“.'
 				: 'Lege sie einzeln an oder importiere einen Masterplan unter „Veranstaltungen & Daten“.'
 			: ''}
 	</p>

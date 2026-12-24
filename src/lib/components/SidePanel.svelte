@@ -44,8 +44,13 @@
 			if (
 				(panel.contains(document.activeElement) || document.activeElement === document.body) &&
 				opener?.isConnected
-			)
+			) {
 				opener.focus({ preventScroll: true });
+				// Neben dem Panel war der Knopf vielleicht ausgeblendet (MoreMenu): dann gleich danach
+				requestAnimationFrame(() => {
+					if (document.activeElement === document.body) opener.focus({ preventScroll: true });
+				});
+			}
 		};
 	});
 

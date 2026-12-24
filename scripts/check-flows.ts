@@ -550,9 +550,27 @@ try {
 
 	// ---- Papierkorb und Verlauf ----
 	await page.goto(`${BASE}/ablauf?event=${demo}`);
-	await page.locator('summary[aria-label="Mehr"]').click();
-	await page.getByRole('button', { name: 'Papierkorb' }).click();
+	// Breit steht er direkt da, schmal hinter „Mehr“
+	const more = page.locator('summary[aria-label="Mehr"]');
+	const binButton = page.getByRole('button', { name: 'Papierkorb' });
+	await binButton.waitFor();
+	check('Seitenkopf: breit ohne „Mehr“', !(await more.isVisible()));
 	const bin = page.locator('.side-panel');
+	await binButton.click();
+	await bin.waitFor();
+	await page.keyboard.press('Escape');
+	await bin.waitFor({ state: 'detached' });
+	await page.waitForTimeout(100);
+	check(
+		'Papierkorb: der Fokus geht an den Knopf zurück',
+		await binButton.evaluate((b) => b === document.activeElement)
+	);
+	const wideSize = page.viewportSize()!;
+	await page.setViewportSize({ width: 390, height: 800 });
+	await more.click();
+	await binButton.click();
+	await bin.waitFor();
+	await page.setViewportSize(wideSize);
 	await bin.getByText('Zusatztermin').waitFor();
 	await bin.getByRole('button', { name: 'Wiederherstellen' }).first().click();
 	await page.getByText('„Zusatztermin (Anreise)“ wiederhergestellt.').waitFor();
@@ -1700,7 +1718,6 @@ try {
 		);
 		const ui = await signIn(ADMIN);
 		await ui.goto(`${BASE}/personen?event=${imp.id}`);
-		await ui.locator('summary[aria-label="Mehr"]').click();
 		await ui.getByRole('button', { name: 'Aus Slack' }).click();
 		await ui.getByRole('button', { name: /orga-team/ }).click();
 		await ui.getByRole('heading', { name: /^Neu/ }).waitFor();
