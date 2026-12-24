@@ -731,6 +731,7 @@ try {
 
 	// ---- Namen als Links: Lagebild -> Ablaufplan, auf die Person gefiltert; „Zurück“ stellt alles wieder her ----
 	await page.goto(`${BASE}/lage?event=${demo}&tag=${printDays[0].id}&ansicht=wege`);
+	await page.getByRole('button', { name: 'Liste', exact: true }).click();
 	await page.getByRole('combobox', { name: 'Nach Person oder Gruppe filtern' }).fill('Presse');
 	await page.keyboard.press('Enter');
 	const wege = page.locator('main');
@@ -1114,7 +1115,7 @@ try {
 			both
 		);
 		await lage('wege');
-		await page.getByRole('button', { name: 'Bänder', exact: true }).click();
+		// Die Bänder stehen zuerst da
 		await page.locator('main button[aria-expanded]').first().click();
 		check(
 			'Wege: Band aufgeklappt',

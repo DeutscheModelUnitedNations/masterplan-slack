@@ -145,7 +145,7 @@
 		`${path(c.loc)}, ${c.col === 'Beginn' ? 'zu Beginn des Tages' : `nach der Abfahrt um ${c.col}`}`;
 	// Unter der Maus oder mit Tastaturfokus: Zeile und Spalte sind hervorgehoben
 	let over = $state<Cell | null>(null);
-	let bands = $state(false);
+	let bands = $state(true);
 
 	// Wege: gleicher Tagesbeginn und gleiche Fahrten (inkl. verpasst/fährt) = eine Gruppe.
 	const routes = $derived.by(() => {

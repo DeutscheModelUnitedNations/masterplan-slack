@@ -43,8 +43,9 @@ Zielansicht bleiben die Namen Text.
 - **Belegung:** Personen je Ort und Abfahrtszeit, Namen beim Antippen. Tippst du mehrere Zahlen an,
   stehen darunter nur die Personen, die in allen gewählten Zellen sind (z. B. morgens am Bahnhof und
   abends im Landtag).
-- **Wege:** der Weg jeder Person (Tagesbeginn → Ziele ihrer Shuttles), als Liste oder als **Bänder**: die
-  Orte des Tages stehen nebeneinander, jedes Band sind Personen mit demselben Weg, je dicker, desto mehr.
+- **Wege:** der Weg jeder Person (Tagesbeginn → Ziele ihrer Shuttles), zuerst als **Bänder**: die Orte
+  des Tages stehen nebeneinander, jedes Band sind Personen mit demselben Weg, je dicker, desto mehr. Mit
+  „Liste“ stehen dieselben Wege untereinander.
 - **Startorte:** wer den Tag wo beginnt, für mehrere Personen oder ganze Gruppen auf einmal änderbar
   und von einem anderen Tag kopierbar.
 - **Fahrzeuge:** siehe [Fahrzeuge](fahrzeuge).
