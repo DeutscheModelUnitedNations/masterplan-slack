@@ -19,14 +19,7 @@ import { db, schema } from '#api/db/db.ts';
 import { announceChange } from './live';
 import { listPeople } from './people';
 import { listItems } from './schedule';
-import {
-	isRejected,
-	missingConfig,
-	postAs,
-	slackClient,
-	slackIdsByEmail,
-	testChannelOf
-} from './slack';
+import { isRejected, missingConfig, postAs, slackClient, slackIdsOf, testChannelOf } from './slack';
 
 const { editions, events, scheduleDays, scheduleItems, shuttleMessages } = schema;
 
@@ -138,17 +131,18 @@ async function syncTrip(itemId: number, at = new Date(), test?: MessageKind): Pr
 				)
 			: [];
 	const nameOf = new Map(people.map((p) => [p.id, p.name]));
-	const nameByEmail = (email: string | null) =>
-		email ? (people.find((p) => p.email === email)?.name ?? null) : null;
-	const emailOf = new Map(people.map((p) => [p.id, p.email]));
+	// E-Mail, oder der Name, wenn an der Person keine steht (shuttleAccess)
+	const nameBy = (by: string | null) =>
+		by ? (people.find((p) => p.email === by || p.name === by)?.name ?? null) : null;
 	const slackIds =
 		settings.mode === 'live'
-			? await slackIdsByEmail(
-					settings.ws,
-					trip.personIds.flatMap((id) => emailOf.get(id) ?? [])
-				)
-			: new Map<string, string>();
-	const slackIdOf = (personId: number) => slackIds.get(emailOf.get(personId) ?? '') ?? null;
+			? (
+					await slackIdsOf(
+						settings.ws,
+						people.filter((p) => trip.personIds.includes(p.id))
+					)
+				).ids
+			: new Map<number, string>();
 
 	const render = (personId: number | null, kind: MessageKind) =>
 		renderTrip(trip, {
@@ -156,8 +150,8 @@ async function syncTrip(itemId: number, at = new Date(), test?: MessageKind): Pr
 			kind,
 			nameOf: (id) => nameOf.get(id),
 			clock,
-			departedBy: nameByEmail(row.departedBy),
-			arrivedBy: nameByEmail(row.arrivedBy),
+			departedBy: nameBy(row.departedBy),
+			arrivedBy: nameBy(row.arrivedBy),
 			note:
 				personId == null
 					? `Test: Im echten Betrieb bekämen diese Nachricht ${trip.personIds.length} Personen. Die Buttons ändern den echten Masterplan.`
@@ -208,7 +202,7 @@ async function syncTrip(itemId: number, at = new Date(), test?: MessageKind): Pr
 			if (has.has(keyOf(personId, kind))) continue;
 			// Wer fehlt, wird nicht erinnert.
 			if (kind !== 'trip' && personId != null && trip.missedIds.includes(personId)) continue;
-			const to = personId == null ? testChannelOf(settings.ws) : slackIdOf(personId);
+			const to = personId == null ? testChannelOf(settings.ws) : slackIds.get(personId);
 			if (to) await send(itemId, personId, kind, settings.ws, to, render(personId, kind));
 		}
 	}
@@ -437,16 +431,14 @@ export async function slackReach(
 	const travelling = new Set(shuttles.flatMap((s) => s.personIds));
 	const riders = people.filter((p) => travelling.has(p.id));
 	// Ein Slack-Ausfall darf das Lagebild nicht aufhalten.
-	const ids = await Promise.race([
-		slackIdsByEmail(
-			ws,
-			riders.flatMap((p) => p.email ?? [])
-		),
+	const found = await Promise.race([
+		slackIdsOf(ws, riders),
 		new Promise<null>((r) => setTimeout(r, 3000, null))
 	]);
-	if (!ids?.size) return { ...out, noEmails: true };
-	for (const p of riders)
-		if (!p.email || !ids.has(p.email))
-			out.unreachable.push({ personId: p.id, reason: p.email ? 'not_in_slack' : 'no_email' });
+	if (!found) return { ...out, noEmails: true };
+	const missing = riders.filter((p) => !found.ids.has(p.id));
+	if (found.noEmails && missing.length) return { ...out, noEmails: true };
+	for (const p of missing)
+		out.unreachable.push({ personId: p.id, reason: p.email ? 'not_in_slack' : 'no_email' });
 	return out;
 }

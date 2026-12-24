@@ -1,6 +1,6 @@
 // Shuttles: Startorte pro Tag, Status (losgefahren/angekommen/nicht mitgefahren), Lagebild.
 import { error } from '@sveltejs/kit';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { indexLocations, locationCoords, sameOrNested } from '#lib/locations.ts';
 import { can, type Access } from '#lib/permissions.ts';
 import {
@@ -109,37 +109,57 @@ export async function copyDayStarts(fromDayId: number, toDayId: number): Promise
 
 // ---- Status -----------------------------------------------------------------------
 // Wer was darf, entscheidet shuttleAccess: shuttles.edit alles, Eingeteilte (über die exakt
-// hinterlegte Login-E-Mail, wie „Mein Plan“) ihr eigenes Shuttle, nur keine Personen entfernen.
+// hinterlegte Login-E-Mail, wie „Mein Plan“) ihr eigenes Shuttle, nur keine Personen entfernen. Beim
+// Klick in Slack zählt auch das gespeicherte Slack-Konto, aber nur für die eigene Fahrt, nie für Rollen.
 
 export interface ShuttleAccess {
 	item: typeof scheduleItems.$inferSelect;
 	editor: boolean;
 	passenger: boolean;
+	// Wer fährt mit: E-Mail oder, ohne eine, der Name
+	passengerName: string | null;
 }
 
 export async function shuttleAccess(
 	email: string | null,
 	access: Access,
-	itemId: number
+	itemId: number,
+	slack?: { workspace: string; userId: string }
 ): Promise<ShuttleAccess> {
 	const [item] = await db.select().from(scheduleItems).where(eq(scheduleItems.id, itemId));
 	if (!item || item.fromLocationId == null) error(404, 'Shuttle nicht gefunden.');
 	// Im Planungsmodus gibt es die Fahrt nur fürs Orga-Team.
 	const { planning } = await getDay(item.dayId);
 	const mine =
-		email && !planning && (!access.onlyEvents || access.onlyEvents.includes(item.eventId))
+		(email || slack) &&
+		!planning &&
+		(!access.onlyEvents || access.onlyEvents.includes(item.eventId))
 			? await db
-					.select({ id: scheduleAssignments.id })
+					.select({ name: people.name, email: people.email })
 					.from(scheduleAssignments)
 					.innerJoin(people, eq(people.id, scheduleAssignments.personId))
 					.where(
 						and(
 							eq(scheduleAssignments.itemId, itemId),
-							eq(people.email, email.trim().toLowerCase())
+							or(
+								email ? eq(people.email, email.trim().toLowerCase()) : undefined,
+								slack
+									? and(
+											eq(people.slackId, slack.userId),
+											eq(people.slackWorkspace, slack.workspace)
+										)
+									: undefined
+							)
 						)
 					)
 			: [];
-	return { item, editor: can(access, 'shuttles.edit', item.eventId), passenger: mine.length > 0 };
+	const own = mine.find((p) => p.email === email?.trim().toLowerCase()) ?? mine[0];
+	return {
+		item,
+		editor: can(access, 'shuttles.edit', item.eventId),
+		passenger: mine.length > 0,
+		passengerName: own?.email ?? own?.name ?? null
+	};
 }
 
 // Zurücknehmen von „losgefahren“ nimmt auch „angekommen“ zurück; „angekommen“ setzt „losgefahren“ mit.

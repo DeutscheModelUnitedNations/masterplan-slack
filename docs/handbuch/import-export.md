@@ -22,7 +22,8 @@ anpassen.
   `Team Info`, optional `Datum`, `Zeit-Hinweis` und `Tagesname`. Danach **eine Spalte pro Person** mit
   `1` (oder `x`) für „nimmt teil“. Spalten wie `Summe`, `Mapping` oder `Gruppe` zählen nicht als Person.
   Spalten, die der Import nicht kennt, nennt der Dialog unter „Nicht übernommen“.
-- **Fahrten** haben zusätzlich einen `Startort` (`Ort` ist das Ziel) und optional ein `Fahrzeug` (Name wie
+- **Fahrten** haben zusätzlich einen `Start` (`Ort` ist das Ziel; in älteren Dateien heißt die Spalte
+  `Startort`, das geht weiterhin) und optional ein `Fahrzeug` (Name wie
   unter [Fahrzeuge](fahrzeuge); unbekannte nennt der Dialog am Ende); Personen am Steuer stehen als `F` statt `1`.
 - **Verantwortliche** stehen bei Terminen und Hinweisen als `V` statt `1`.
 - Ein **Sternchen vor dem Titel** kennzeichnet einen Hinweis statt eines Termins, eine **Raute** (`#Spülen`)

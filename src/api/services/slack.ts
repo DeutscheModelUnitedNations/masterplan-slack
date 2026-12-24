@@ -6,7 +6,7 @@ import {
 	type WebClientOptions
 } from '@slack/web-api';
 import * as env from '$app/env/private';
-import type { SlackStatus, SlackUser, Workspace } from '#lib/types.ts';
+import type { Person, SlackStatus, SlackUser, Workspace } from '#lib/types.ts';
 import type { SlackMember } from '#lib/slackImport.ts';
 import { esc } from '#lib/shuttleSlack.ts';
 
@@ -239,6 +239,28 @@ export async function slackIdsByEmail(
 		await load(state);
 	}
 	return state.byEmail;
+}
+
+// Person -> Slack-ID, in derselben Reihenfolge wie beim Tagesplan (slackMatch): das gespeicherte Konto,
+// sonst das zur E-Mail. Über den Namen wird hier nicht geraten.
+export async function slackIdsOf(
+	ws: Workspace,
+	people: Pick<Person, 'id' | 'email' | 'slackId' | 'slackWorkspace'>[]
+): Promise<{ ids: Map<number, string>; noEmails: boolean }> {
+	const state = stateOf(ws);
+	await ensureLoaded(state);
+	const saved = (p: (typeof people)[number]) =>
+		p.slackWorkspace === ws && state.users.some((u) => u.id === p.slackId) ? p.slackId : null;
+	const byEmail = await slackIdsByEmail(
+		ws,
+		people.flatMap((p) => (p.email && !saved(p) ? [p.email] : []))
+	);
+	const ids = new Map<number, string>();
+	for (const p of people) {
+		const id = saved(p) ?? byEmail.get(p.email ?? '');
+		if (id) ids.set(p.id, id);
+	}
+	return { ids, noEmails: !byEmail.size };
 }
 
 // Absender je Art der Nachricht: Agenda schickt Geplantes (Tagespläne), Ping was unterwegs passiert

@@ -33,7 +33,7 @@ export const HEAD_FIELD_LABELS: Record<HeadField, string> = {
 	endTime: 'Bis',
 	timeNote: 'Zeit-Hinweis',
 	title: 'Programmpunkt',
-	from: 'Startort (Fahrt)',
+	from: 'Start (Fahrt)',
 	location: 'Ort',
 	shuttleDetail: 'Fahrt-Details',
 	vehicle: 'Fahrzeug',
@@ -70,14 +70,14 @@ export interface ImportItem {
 	people: string[];
 	// Teil von people; in der Tabelle „F“ statt „1“
 	drivers: string[];
-	// Teil von people, nur ohne Startort; in der Tabelle „V“ statt „1“
+	// Teil von people, nur ohne Start; in der Tabelle „V“ statt „1“
 	responsible?: string[];
 }
 
 export interface ImportDay {
 	label: string;
 	date: string | null;
-	// Gibt es die Spalte „Startort“? Ohne sie würden Fahrten beim Ersetzen zu normalen Punkten.
+	// Gibt es die Spalte „Start“? Ohne sie würden Fahrten beim Ersetzen zu normalen Punkten.
 	hasFrom: boolean;
 	// Ebenso „Fahrzeug“
 	hasVehicle?: boolean;
@@ -133,7 +133,8 @@ const HEADER_PATTERNS: Record<HeadField, RegExp> = {
 	timeNote: /^(zeit ?hinweis|zeit ?notiz)$/,
 	title:
 		/^(programmpunkt|programm|was|titel|title|aktivitat|beschreibung|event|punkt|termin|task|aufgabe)$/,
-	from: /^(startort|start ort|von ort|abfahrtsort)$/,
+	// „Startort“ hieß die Spalte bis 2026. „Start“ ohne Uhrzeit-Spalte davor ist die Uhrzeit (time steht zuerst).
+	from: /^(start|startort|start ort|von ort|abfahrtsort)$/,
 	location: /^(ort|location|raum|wo|venue)$/,
 	shuttleDetail: /^fahrt ?details?$/,
 	vehicle: /^(fahrzeug|vehicle)$/,
@@ -307,9 +308,9 @@ export function isAssigned(raw: string): boolean {
 	return !Number.isNaN(n) && n > 0;
 }
 
-// „F“ = fährt; gilt nur in Zeilen mit Startort.
+// „F“ = fährt; gilt nur in Zeilen mit Start.
 const isDriver = (raw: string) => /^(f|fahrer|fahrerin|fahrer[:*]in)$/i.test(raw.trim());
-// „V“ = verantwortlich; gilt nur in Zeilen ohne Startort.
+// „V“ = verantwortlich; gilt nur in Zeilen ohne Start.
 const isLead = (raw: string) => /^(v|verantwortlich)$/i.test(raw.trim());
 
 // Was keine Zahl von 1 bis 999 ist, heißt: egal wie viele.

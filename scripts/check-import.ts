@@ -46,7 +46,7 @@ const trips: RawSheet = {
 };
 const day = parse(trips);
 {
-	const head = ['Uhrzeit', 'Programmpunkt', 'Startort', 'Ort', 'Fahrzeug', 'Anna'];
+	const head = ['Uhrzeit', 'Programmpunkt', 'Start', 'Ort', 'Fahrzeug', 'Anna'];
 	const rows = [
 		head,
 		['08:00', 'Ab', 'A', 'B', 'Bus 1', '1'],
@@ -76,6 +76,17 @@ const day = parse(trips);
 			[null, ['Anna']]
 		],
 		'Benötigt: Zahl oder egal, keine Person'
+	);
+}
+{
+	const { columns } = guessDayMapping({
+		name: 'Tag',
+		rows: [['Start', 'Ende', 'Programm', 'Ort']]
+	});
+	assert.deepEqual(
+		[columns.time, columns.from],
+		[0, null],
+		'„Start“ ohne Uhrzeit-Spalte ist die Zeit'
 	);
 }
 assert.equal(day.label, 'Tag 1: Anreise / Registrierung');

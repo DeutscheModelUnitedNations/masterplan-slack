@@ -16,6 +16,8 @@ export const SLACK_ONLY = [
 	{ id: 'UBOT001', real_name: 'Umfrage-Bot', email: null, is_bot: true },
 	{ id: 'UOLD001', real_name: 'Rita Robinie', email: 'rita@example.invalid', deleted: true }
 ];
+// Für check-alerts.ts: Direktnachrichten an dieses Konto landen wie die Meldungen in /_alerts
+export const ALERT_USER = { id: 'CALERTUSER', real_name: 'Zora Zwetschge', email: null };
 // Import-Channel: alle Demo-Konten und die nur-Slack-Konten
 export const IMPORT_CHANNEL = 'CTEAM';
 
@@ -32,7 +34,7 @@ export interface SentMessage {
 export function startFakeSlack(port = 9402) {
 	const sent: SentMessage[] = [];
 	const alerts: SentMessage[] = [];
-	const members = [...FAKE_SLACK_USERS, ...SLACK_ONLY].map(
+	const members = [...FAKE_SLACK_USERS, ...SLACK_ONLY, ALERT_USER].map(
 		(u: {
 			id: string;
 			real_name: string;
@@ -50,7 +52,11 @@ export function startFakeSlack(port = 9402) {
 		})
 	);
 	const channels: Record<string, { name: string; is_private: boolean; members: string[] }> = {
-		[IMPORT_CHANNEL]: { name: 'orga-team', is_private: false, members: members.map((m) => m.id) },
+		[IMPORT_CHANNEL]: {
+			name: 'orga-team',
+			is_private: false,
+			members: members.flatMap((m) => (m.id === ALERT_USER.id ? [] : [m.id]))
+		},
 		[ALERT_CHANNEL]: { name: 'orga-meldungen', is_private: true, members: [] },
 		CPRESSE: { name: 'presse', is_private: false, members: ['UNEW001', 'UNEW002'] },
 		CVORSTAND: { name: 'vorstand', is_private: true, members: ['UNEW003'] }

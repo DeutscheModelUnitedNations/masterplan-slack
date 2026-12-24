@@ -567,8 +567,8 @@
 					</p>
 				{/if}
 				<p class="text-base-content/70 text-sm">
-					Wer sich mit genau dieser Adresse anmeldet, sieht den Plan dieser Person. Auch
-					Slack-Nachrichten gehen zuerst an sie.
+					Wer sich mit genau dieser Adresse anmeldet, sieht den Plan dieser Person. Darüber findet
+					TMK-Bot auch das Slack-Konto, wenn unten keins gespeichert ist.
 				</p>
 			</div>
 

@@ -700,17 +700,16 @@
 						/>
 						{#if lage.slack.noEmails}
 							<p class="text-sm">
-								Slack liefert keine E-Mail-Adressen, deshalb geht keine Nachricht zu Fahrten raus.
-								Slack ist nicht erreichbar oder der App fehlt der Scope <code>
-									users:read.email
-								</code>.
+								Slack liefert gerade keine E-Mail-Adressen, deshalb gehen Nachrichten zu Fahrten nur
+								an Personen mit gespeichertem Slack-Konto. Bitte melde das den Global Admins
+								(Slack-Berechtigung users:read.email).
 							</p>
 						{:else if unreachable.length}
 							<details class="text-sm">
 								<summary class="cursor-pointer font-semibold">
 									Nicht per Slack erreichbar: {unreachable.length}
 								</summary>
-								{#each [['no_email', 'Keine E-Mail im Masterplan'], ['not_in_slack', 'E-Mail gehört zu keinem Slack-Konto']] as [reason, title] (reason)}
+								{#each [['no_email', 'Weder E-Mail noch gespeichertes Slack-Konto'], ['not_in_slack', 'E-Mail gehört zu keinem Slack-Konto']] as [reason, title] (reason)}
 									{@const ids = unreachable
 										.filter((u) => u.reason === reason)
 										.map((u) => u.personId)}

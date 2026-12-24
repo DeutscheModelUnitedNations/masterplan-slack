@@ -472,7 +472,9 @@
 		if (
 			!(await confirmDialog({
 				title: `„${day.label}“ mit allen Programmpunkten löschen?`,
-				confirmLabel: 'Löschen',
+				text: 'Das lässt sich nicht rückgängig machen, auch nicht über den Papierkorb.',
+				mustType: day.label,
+				confirmLabel: 'Endgültig löschen',
 				danger: true
 			}))
 		)

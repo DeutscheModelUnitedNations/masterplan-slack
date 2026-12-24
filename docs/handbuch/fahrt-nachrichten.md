@@ -41,6 +41,7 @@ am falschen Ort sind. Stummgeschaltete Warnungen nicht. Im Testmodus geht alles 
 
 ## Grenzen
 
-- Zugeordnet wird **nur über die E-Mail**. Wer so nicht gefunden wird, bekommt nichts und steht im
-  Lagebild unter **„Nicht per Slack erreichbar“**.
+- Zugeordnet wird über das **gespeicherte Slack-Konto** der Person, sonst über ihre **E-Mail**. Über den
+  Namen wird nicht gesucht. Wer so nicht gefunden wird, bekommt nichts und steht im Lagebild unter
+  **„Nicht per Slack erreichbar“**.
 - Fahrten ohne Uhrzeit, Tage ohne Datum und Tage im Planungsmodus lösen nichts aus.

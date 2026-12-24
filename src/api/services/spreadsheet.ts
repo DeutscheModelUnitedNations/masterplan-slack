@@ -365,7 +365,7 @@ export async function importIntoEvent(
 				if (from != null && (to == null || from === to))
 					error(
 						400,
-						`Nichts importiert: „${item.title}“ (${day.label}) hat einen Startort, aber ${to == null ? 'keinen Ort als Ziel' : 'Start und Ziel sind gleich'}.`
+						`Nichts importiert: „${item.title}“ (${day.label}) hat einen Start, aber ${to == null ? 'keinen Ort als Ziel' : 'Start und Ziel sind gleich'}.`
 					);
 				const vehicleId = item.vehicle ? vehicleIds.get(key(item.vehicle)) : null;
 				if (from != null && vehicleId === undefined) unknownVehicles.add(item.vehicle!.trim());
@@ -459,7 +459,7 @@ async function importLosses(eventId: number, payload: ImportPayload): Promise<st
 				: []),
 			...(old.length && !day.hasFrom
 				? [
-						`${day.label}: ${old.length} Fahrt(en) werden zu normalen Programmpunkten, weil die Spalte „Startort“ fehlt.`
+						`${day.label}: ${old.length} Fahrt(en) werden zu normalen Programmpunkten, weil die Spalte „Start“ fehlt.`
 					]
 				: []),
 			...(running.length
@@ -608,7 +608,7 @@ export async function exportEvent(eventId: number): Promise<ArrayBuffer> {
 			'Bis',
 			'Zeit-Hinweis',
 			'Programmpunkt',
-			'Startort',
+			'Start',
 			'Ort',
 			'Fahrt-Details',
 			'Fahrzeug',

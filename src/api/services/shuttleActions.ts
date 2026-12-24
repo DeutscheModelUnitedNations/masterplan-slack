@@ -1,5 +1,6 @@
 // Klicks aus Slack: prüft die Signatur und führt sie mit denselben Rechten aus, die die klickende
-// Person auch in der App hat (über ihre Slack-E-Mail).
+// Person auch in der App hat (über ihre Slack-E-Mail). Für die eigene Fahrt reicht auch das an der Person
+// gespeicherte Slack-Konto.
 import { DENIED } from '#lib/permissions.ts';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { error, isHttpError } from '@sveltejs/kit';
@@ -65,14 +66,15 @@ async function authorize(
 	ws: Workspace,
 	userId: string,
 	itemId: number
-): Promise<ShuttleAccess & { email: string }> {
+): Promise<ShuttleAccess & { by: string }> {
 	if (!Number.isInteger(itemId)) error(400, 'Shuttle nicht gefunden.');
 	const email = await emailOfSlackUser(ws, userId);
-	if (!email) error(403, 'Deine Slack-E-Mail ist nicht lesbar. Bitte bestätige im Masterplan.');
-	const a = await shuttleAccess(email, await loadAccess(email), itemId);
+	const a = await shuttleAccess(email, await loadAccess(email), itemId, { workspace: ws, userId });
 	if ((await workspaceOfEvent(a.item.eventId)) !== ws) error(404, 'Shuttle nicht gefunden.');
+	const by = a.passengerName ?? email;
+	if (!by) error(403, 'Deine Slack-E-Mail ist nicht lesbar. Bitte hake die Fahrt in TMK-Bot ab.');
 	if (!a.editor && !a.passenger) error(403, DENIED);
-	return { ...a, email };
+	return { ...a, by };
 }
 
 async function savePeople(
@@ -154,11 +156,10 @@ export async function handleInteraction(ws: Workspace, payload: Payload): Promis
 					return;
 				}
 				const a = await authorize(ws, user, itemId);
-				if (action.action_id === ACTIONS.departed) await setDeparted(itemId, true, a.email);
+				if (action.action_id === ACTIONS.departed) await setDeparted(itemId, true, a.by);
 				else if (action.action_id === ACTIONS.delay) await setDelay(itemId, minutes);
-				else if (action.action_id === ACTIONS.undoDeparted)
-					await setDeparted(itemId, false, a.email);
-				else await setArrived(itemId, action.action_id === ACTIONS.arrived, a.email);
+				else if (action.action_id === ACTIONS.undoDeparted) await setDeparted(itemId, false, a.by);
+				else await setArrived(itemId, action.action_id === ACTIONS.arrived, a.by);
 				tripChanged(itemId);
 			} catch (e) {
 				report(e);
@@ -186,8 +187,8 @@ export async function handleInteraction(ws: Workspace, payload: Payload): Promis
 				.filter(Number.isInteger);
 		try {
 			const before = JSON.parse(payload.view.private_metadata) as PeopleState;
-			const { item, email } = await authorize(ws, user, before.item);
-			await savePeople(item, before, { missed: ids('missed'), added: ids('added') }, email);
+			const { item, by } = await authorize(ws, user, before.item);
+			await savePeople(item, before, { missed: ids('missed'), added: ids('added') }, by);
 			tripChanged(item.id);
 			return null;
 		} catch (e) {
