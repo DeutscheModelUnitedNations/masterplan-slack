@@ -10,9 +10,11 @@
 	import { isShuttle } from '#lib/shuttles.ts';
 	import { eventLabel, type Event, type ScheduleDay, type ScheduleItem } from '#lib/types.ts';
 	import { leavePanel } from '#lib/utils/panel.ts';
+	import { todayISO } from '#lib/utils/dates.ts';
 	import { navigate, param, paramId, useDay, useOpen } from '#lib/utils/url.svelte.ts';
 	import DayTabs from './DayTabs.svelte';
 	import ItemDetails from './ItemDetails.svelte';
+	import MoreMenu from './MoreMenu.svelte';
 	import MyCalendar from './MyCalendar.svelte';
 	import MyPresence from './MyPresence.svelte';
 	import NowPanel from './NowPanel.svelte';
@@ -53,6 +55,16 @@
 	const layout = $derived(param('ansicht') === 'kalender' ? 'calendar' : 'list');
 	const selected = $derived(days.find((d) => d.day.id === dayId) ?? null);
 	const shownEvent = $derived(events.find((e) => e.id === match?.eventId));
+
+	const own = $derived(other ? null : match);
+	let presence = $state<MyPresence>();
+	let calendarLink = $state<MyCalendar>();
+	// Nach dem letzten eigenen Tag, ohne Tage nach dem Jahr der Veranstaltung
+	const over = $derived(
+		days.length
+			? days.every((d) => d.day.date != null && d.day.date < todayISO())
+			: (shownEvent?.year ?? 0) < new Date().getFullYear()
+	);
 
 	let openId = $state<number | null>(null);
 	// Aus den geladenen Daten, damit der Stand im Panel dem Abhaken folgt.
@@ -144,7 +156,32 @@
 			]}
 		/>
 	{/if}
+	{#if own}
+		<MoreMenu eventId={own.eventId}>
+			<li>
+				<button onclick={() => presence?.open()}>
+					<i class="ph-duotone ph-calendar-check" aria-hidden="true"></i> Anwesenheit
+				</button>
+			</li>
+			<li>
+				<button onclick={() => calendarLink?.open()}>
+					<i class="ph-duotone ph-calendar-plus" aria-hidden="true"></i> Kalender-Abo
+				</button>
+			</li>
+		</MoreMenu>
+	{/if}
 </PageHead>
+{#if own}
+	<MyPresence
+		bind:this={presence}
+		personId={own.personId}
+		eventId={own.eventId}
+		presences={own.presences}
+		ask={!over}
+		onChange={load}
+	/>
+	<MyCalendar bind:this={calendarLink} eventId={own.eventId} status={calendar} onChange={load} />
+{/if}
 {#if !loaded}
 	<span class="loading loading-spinner loading-sm" aria-label="Lädt"></span>
 {:else if !match && other && refused === DENIED}
@@ -190,16 +227,6 @@
 			{/key}
 		{/if}
 	{/if}
-	{#if !other}<section class="flex flex-col gap-2 pt-4" data-tour="anwesenheit">
-			<h2 class="section-title mb-1">Anwesenheit und Kalender</h2>
-			<MyPresence
-				personId={match.personId}
-				eventId={match.eventId}
-				presences={match.presences}
-				onChange={load}
-			/>
-			<MyCalendar eventId={match.eventId} status={calendar} onChange={load} />
-		</section>{/if}
 {/if}
 {#if open}
 	{#key open.id}<ItemDetails

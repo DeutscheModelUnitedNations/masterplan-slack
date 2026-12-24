@@ -18,7 +18,11 @@
 		onChange: () => void;
 	} = $props();
 
-	let open = $state(false);
+	let shown = $state(false);
+	/** Vom Seitenkopf aus */
+	export async function open() {
+		if (await leavePanel()) shown = true;
+	}
 	// Nur direkt nach dem Erzeugen bekannt; gespeichert ist nur der Hash.
 	let url = $state<string | null>(null);
 	const day = (d: string | Date) =>
@@ -61,23 +65,8 @@
 	}
 </script>
 
-<p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-	<span>
-		<strong>Kalender-Abo:</strong>
-		{status
-			? `eingerichtet${status.until ? `, gilt bis ${day(status.until)}` : ''}`
-			: 'nicht eingerichtet'}
-	</span>
-	<button
-		class="btn btn-outline btn-xs"
-		onclick={async () => (await leavePanel()) && (open = true)}
-	>
-		{status ? 'Verwalten' : 'Einrichten'}
-	</button>
-</p>
-
-{#if open}
-	<SidePanel title="Kalender-Abo" onClose={() => ((open = false), (url = null))}>
+{#if shown}
+	<SidePanel title="Kalender-Abo" onClose={() => ((shown = false), (url = null))}>
 		<p class="text-sm">
 			Dein Plan erscheint in Google Kalender, Apple Kalender oder Outlook und aktualisiert sich von
 			selbst. Wie oft, entscheidet die Kalender-App, bei Google kann es einige Stunden dauern.

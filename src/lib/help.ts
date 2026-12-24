@@ -26,8 +26,8 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 		},
 		{
 			title: 'Anwesenheit und Kalender',
-			text: 'Unter „Anwesenheit“ trägst du ein, wann du da bist. Das Kalender-Abo bringt den Plan in deinen Kalender.',
-			at: 'anwesenheit'
+			text: 'Oben unter „Anwesenheit“ trägst du ein, wann du da bist. „Kalender-Abo“ bringt den Plan in deinen Kalender. Bei wenig Platz stehen beide unter „Mehr“.',
+			at: 'aktionen'
 		}
 	],
 	'meine-getraenke': [
