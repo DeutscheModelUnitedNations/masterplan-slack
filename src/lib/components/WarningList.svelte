@@ -1,9 +1,22 @@
-<!-- Warnungen nach Art, wichtige zuerst (warningSections); die Zeile selbst (ein <li>) liefert die Ansicht. -->
+<!--
+	Warnungen nach Art, wichtige zuerst (warningSections); die Zeile selbst (ein <li>) liefert die Ansicht.
+	Darunter die stummgeschalteten, mit `onUnmute` wieder einzublenden.
+-->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import type { WarningRow, WarningSection } from '#lib/positions.ts';
+	import type { Warning, WarningRow, WarningSection } from '#lib/positions.ts';
 
-	let { sections, row }: { sections: WarningSection[]; row: Snippet<[WarningRow]> } = $props();
+	let {
+		sections,
+		row,
+		muted,
+		onUnmute
+	}: {
+		sections: WarningSection[];
+		row: Snippet<[WarningRow]>;
+		muted: Warning[];
+		onUnmute?: (key: string) => void;
+	} = $props();
 
 	const levels = $derived(
 		[
@@ -38,3 +51,17 @@
 		{/each}
 	</div>
 {/each}
+
+{#if muted.length}
+	<details class="text-sm">
+		<summary class="text-base-content/75 cursor-pointer">Stummgeschaltet: {muted.length}</summary>
+		{#each muted as w (w.key)}
+			<div class="flex items-start gap-3 py-1.5">
+				<span class="text-base-content/75 flex-1">{w.text}</span>
+				{#if onUnmute}<button class="btn btn-ghost btn-xs" onclick={() => onUnmute(w.key)}>
+						Wieder anzeigen
+					</button>{/if}
+			</div>
+		{/each}
+	</details>
+{/if}

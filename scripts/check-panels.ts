@@ -261,6 +261,28 @@ try {
 	const title = await copy.getByLabel('Programmpunkt', { exact: true }).last().inputValue();
 	check('Teilfahrt duplizieren: Titel ohne Nummer', title === 'Panel-Fahrt', title);
 
+	// ---- Warnungen im Ablaufplan: Termine sind Links, stummschalten und zurückholen ----
+	{
+		await second.goto(`${BASE}/ablauf?event=${e}&tag=${day1}`);
+		const box = second.locator('main [data-tour=warnungen]');
+		await box.locator('summary').first().click();
+		const row = box.locator('li', { hasText: 'Panel-Gleichzeitig' });
+		for (const name of ['Panel-Termin', 'Panel-Gleichzeitig']) {
+			await row.getByRole('link', { name: `„${name}“` }).click();
+			await copy.waitFor();
+			const got = await copy.getByLabel('Programmpunkt', { exact: true }).last().inputValue();
+			check(`Warnung: Link öffnet „${name}“`, got === name, got);
+			await second.keyboard.press('Escape');
+			await copy.waitFor({ state: 'detached' });
+		}
+		await row.getByRole('button', { name: 'Diese Warnung stummschalten' }).click();
+		await row.waitFor({ state: 'detached' });
+		await box.getByText('Stummgeschaltet: 1').click();
+		await box.getByRole('button', { name: 'Wieder anzeigen' }).click();
+		await row.waitFor();
+		check('Warnung: stumm und wieder da', (await box.getByText('Stummgeschaltet').count()) === 0);
+	}
+
 	// ---- Tag wechseln: die Warnungen des vorigen verschwinden sofort ----
 	await second.goto(`${BASE}/ablauf?event=${e}&tag=${day1}`);
 	const warned = second.locator('main').getByLabel(/^Warnung: /);

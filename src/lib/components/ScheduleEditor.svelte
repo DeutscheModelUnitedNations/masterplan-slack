@@ -173,7 +173,9 @@
 	}
 	const outdatedHere = $derived(outdated.find((o) => o.dayId === selectedDayId)?.count ?? 0);
 
-	let warnings = $state<Warning[]>([]);
+	let allWarnings = $state<(Warning & { muted: boolean })[]>([]);
+	const warnings = $derived(allWarnings.filter((w) => !w.muted));
+	const muted = $derived(allWarnings.filter((w) => w.muted));
 	const sections = $derived(warningSections(warnings));
 	const warningTitle = $derived.by(() => {
 		const count = (urgent: boolean) =>
@@ -214,13 +216,13 @@
 		const dayId = selectedDayId;
 		// Bis die neuen da sind, keine vom vorigen Tag
 		if (dayId !== warningsOf) {
-			warnings = [];
+			allWarnings = [];
 			plan = null;
 			warningsOf = dayId;
 		}
 		if (!canSeeWarnings || !dayId) {
 			plan = null;
-			return (warnings = []);
+			return (allWarnings = []);
 		}
 		const now = new Date();
 		const lage = await ask<{
@@ -233,11 +235,20 @@
 			minutes: now.getHours() * 60 + now.getMinutes()
 		});
 		if (dayId !== selectedDayId) return;
-		warnings = lage.warnings.filter((w) => !w.muted && PLANNING_KINDS.includes(w.kind));
+		allWarnings = lage.warnings.filter((w) => PLANNING_KINDS.includes(w.kind));
 		plan = {
 			starts: new Map(lage.starts.map((s) => [s.personId, s.locationId])),
 			shuttles: lage.shuttles
 		};
+	}
+
+	// Wie im Lagebild: gilt für alle, bis sich die beteiligten Daten ändern
+	async function mute(keys: string[], on: boolean) {
+		await act(async () => {
+			for (const key of keys)
+				await client.mutate.muteWarning({ __args: { eventId: eventId!, key, muted: on } });
+		});
+		loadWarnings();
 	}
 
 	onMount(loadDays);
@@ -578,19 +589,43 @@
 					</a>
 				</p>
 			{/if}
-			{#if warnings.length}
-				<details data-tour="warnungen" class="bg-warning/15 px-4 py-3 text-sm">
-					<summary class="cursor-pointer font-bold">
-						<i class="ph-fill ph-warning text-caution" aria-hidden="true"></i>
-						{warningTitle} an diesem Tag
+			{#if allWarnings.length}
+				<details
+					data-tour="warnungen"
+					class="{warnings.length ? 'bg-warning/15' : 'bg-base-200'} px-4 py-3 text-sm"
+				>
+					<summary class="cursor-pointer {warnings.length ? 'font-bold' : ''}">
+						{#if warnings.length}<i class="ph-fill ph-warning text-caution" aria-hidden="true"></i>
+							{warningTitle} an diesem Tag{:else}Warnungen an diesem Tag stummgeschaltet{/if}
 					</summary>
 					<div class="mt-3 flex flex-col gap-3">
-						<WarningList {sections}>
+						<WarningList
+							{sections}
+							{muted}
+							onUnmute={canAddVehicle ? (key) => mute([key], false) : undefined}
+						>
 							{#snippet row(w)}
 								{@const item = items.find((i) => i.id === w.itemId)}
 								<li class="flex items-start gap-3 py-1">
 									<span class="min-w-0 flex-1">
-										{w.parts.map((p) => (typeof p === 'string' ? p : p.text)).join('')}
+										{#each w.parts as part, pi (pi)}
+											{@const linked =
+												typeof part !== 'string' &&
+												'itemId' in part &&
+												items.find((i) => i.id === part.itemId)}
+											{#if linked}<a
+													class="link link-hover font-semibold"
+													href="/ablauf?event={eventId}&tag={selectedDayId}&offen={linked.id}"
+													onclick={(e) => {
+														// Mit Strg/Umschalt oder der mittleren Taste öffnet der Browser den Link selbst
+														if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+														e.preventDefault();
+														openItem(linked);
+													}}
+												>
+													{(part as { text: string }).text}
+												</a>{:else}{typeof part === 'string' ? part : part.text}{/if}
+										{/each}
 									</span>
 									{#if w.kind === 'vehicle_away'}<button
 											class="btn btn-outline btn-xs"
@@ -601,13 +636,18 @@
 									{#if item}<button class="btn btn-ghost btn-xs" onclick={() => openItem(item)}>
 											Öffnen
 										</button>{/if}
+									{#if canAddVehicle}<button
+											class="btn btn-ghost btn-xs btn-square"
+											onclick={() => mute(w.keys, true)}
+											title="Stummschalten"
+											aria-label="Diese Warnung stummschalten"
+										>
+											<i class="ph-duotone ph-bell-slash" aria-hidden="true"></i>
+										</button>{/if}
 								</li>
 							{/snippet}
 						</WarningList>
 					</div>
-					<p class="text-base-content/70 mt-1">
-						Gewollt? Im Lagebild lassen sich Warnungen stummschalten.
-					</p>
 				</details>
 			{/if}
 

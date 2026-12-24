@@ -133,8 +133,10 @@ Orte zur gleichen Zeit. **Bitte prüfen** kann gewollt sein oder an fehlenden An
 - **Abwesend:** Jemand ist eingeteilt, aber ganz oder teilweise nicht da.
 - Fahrzeugprobleme, siehe [Fahrzeuge](fahrzeuge).
 
-Gewollte Überschneidungen kannst du stummschalten. Ändern sich die beteiligten Daten, kommt die
-Warnung wieder.
+Ein Klick auf einen Termin in der Warnung öffnet ihn. Was gewollt ist, schaltest du mit der
+durchgestrichenen Glocke für alle **stumm**, hier oder im [Lagebild](lagebild); unter „Stummgeschaltet“
+holst du es zurück. Dafür brauchst du „Startorte setzen, alle Shuttles abhaken, Warnungen stummschalten“.
+Ändern sich die beteiligten Daten, kommt die Warnung von selbst wieder.
 
 ## Gleichzeitig bearbeiten
 

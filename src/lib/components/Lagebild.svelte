@@ -691,7 +691,12 @@
 			{#if warningCount || muted.length || lage.slack.noEmails || unreachable.length}
 				<Fold id="warnungen" title="Warnungen" count={warningCount}>
 					<div class="flex flex-col gap-3 pt-3">
-						<WarningList {sections} row={warningRow} />
+						<WarningList
+							{sections}
+							row={warningRow}
+							{muted}
+							onUnmute={canEdit ? (key) => mute([key], false) : undefined}
+						/>
 						{#if lage.slack.noEmails}
 							<p class="text-sm">
 								Slack liefert keine E-Mail-Adressen, deshalb geht keine Nachricht zu Fahrten raus.
@@ -713,24 +718,6 @@
 											<span class="text-base-content/75">{title}</span>{@render names(ids)}
 										</div>
 									{/if}
-								{/each}
-							</details>
-						{/if}
-						{#if muted.length}
-							<details class="text-sm">
-								<summary class="text-base-content/75 cursor-pointer">
-									Stummgeschaltet: {muted.length}
-								</summary>
-								{#each muted as w (w.key)}
-									<div class="flex items-start gap-3 py-1.5">
-										<span class="text-base-content/75 flex-1">{w.text}</span>
-										{#if canEdit}<button
-												class="btn btn-ghost btn-xs"
-												onclick={() => mute([w.key], false)}
-											>
-												Wieder anzeigen
-											</button>{/if}
-									</div>
 								{/each}
 							</details>
 						{/if}
