@@ -46,11 +46,12 @@ Text („danach“, „open end“) landet im **Zeit-Hinweis**.
 
 - Personen, Orte und Gruppen werden über den Namen zugeordnet, fehlende angelegt.
 - Orte, die eine andere Veranstaltung angelegt und geteilt hat, ändert der Import nicht.
-- E-Mails werden übernommen, nie geraten. Gehört eine Adresse schon jemand anderem, bricht der Import
+- E-Mails werden übernommen, wenn bei der Person noch keine steht, und nie geraten. Gehört eine Adresse schon jemand anderem, bricht der Import
   mit einer Meldung ab.
 - Ein **erneuter Import ersetzt die Programmpunkte gleichnamiger Tage**. Planungsmodus, Startorte und
   der Stand für „Nur Änderungen“ bleiben; schon eingetragene Anwesenheit auch. Der Dialog
-  fragt vorher nach, wenn dabei Fahrten, ihr Status oder Fahrzeug, die Verbindung aufgeteilter Fahrten
+  fragt vorher nach, wenn dabei Programmpunkte wegfallen, die nicht in der Tabelle stehen (auch
+  umbenannte), oder wenn Fahrten, ihr Status oder Fahrzeug, die Verbindung aufgeteilter Fahrten
   oder die Zahl benötigter Personen verloren gingen.
 - Gibt es eine Gruppe in der Tabelle und in der App, gilt für die Zuordnung im Tagesblatt die aus der
   Tabelle. In der App kommen Mitglieder nur dazu, entfernt wird niemand.

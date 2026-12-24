@@ -17,7 +17,7 @@ eingeloggten Personen sehen ausschließlich ihren eigenen Plan.
    Programmpunkten (Uhrzeit, Titel, Ort) und wer dafür eingeteilt ist.
 4. **Pro Person eine Nachricht bauen** – aus allen Programmpunkten, für die die
    jeweilige Person eingeteilt ist.
-5. **Slack-Konten zuordnen** – über einen Namens-Abgleich, mit Anzeige der
+5. **Slack-Konten zuordnen** – über das gespeicherte Konto, die E-Mail oder den Namen, mit Anzeige der
    Treffergüte und manueller Korrekturmöglichkeit.
 6. **Versenden** – als Slack-DM an die Personen selbst oder testweise an einen
    Test-Channel.

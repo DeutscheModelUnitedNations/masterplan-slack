@@ -38,7 +38,7 @@ Wichtig (mit Warndreieck) sind:
   sucht die App nur über den Namen.
 
 Nur zum Prüfen sind die übrigen Warnungen und **Personen mit leerem Tag**: Sie sind da, aber nirgends
-eingeteilt. Die Liste sperrt nichts. Ist noch etwas Wichtiges offen, nennt es auch die Rückfrage vor dem
+eingeteilt. Nur der Planungsmodus sperrt den echten Versand, alles andere ist ein Hinweis. Ist noch etwas Wichtiges offen, nennt es auch die Rückfrage vor dem
 echten Versand.
 
 ![Was am Sitzungstag noch offen ist](shot:slack-checkliste)
@@ -46,7 +46,7 @@ echten Versand.
 ## Nachrichten prüfen
 
 Jede Person ist eine Zeile mit Slack-Konto und Treffergüte. Aufgeklappt zeigt sie die Nachricht als
-Klartext und das Feld für das Slack-Konto. Das Häkchen schließt sie vom Versand aus. Filter zeigen,
+Klartext und das Feld für das Slack-Konto. Ohne Häkchen bekommt die Person keine Nachricht. Filter zeigen,
 was Aufmerksamkeit braucht:
 
 - **Zuordnung prüfen**: kein sicherer Slack-Treffer,
@@ -60,16 +60,18 @@ erstellen“** für denselben Tag behält deine Häkchen.
 ## Wie die Slack-Konten gefunden werden {#slack-konten}
 
 1. **Gespeichertes Konto:** Ist bei der Person ein Konto gespeichert, geht die Nachricht immer dorthin; in der Liste
-   steht „Gespeichert“. Gespeichert wird es, wenn jemand es hier oder in der [Person](personen) von Hand
-   gewählt hat, oder nach einem echten Versand an einen sicheren Treffer. **„Entfernen“** hebt das auf;
+   steht „Gespeichert“. Gespeichert wird es beim Import aus Slack, wenn jemand es hier oder in der [Person](personen) von Hand
+   gewählt hat, und nach einem echten Versand an einen sicheren Treffer. **„Entfernen“** hebt das auf;
    ändert sich die E-Mail der Person, endet es von selbst.
 2. **E-Mail:** Gibt es ein Slack-Konto mit der E-Mail der Person, geht die Nachricht dorthin. Weicht der
-   Slack-Name stark ab, warnt die App, weil dann vermutlich die falsche Adresse eingetragen ist.
+   Slack-Name stark ab, gilt der Treffer als unsicher, weil dann vermutlich die falsche Adresse eingetragen ist.
 3. **Name:** Nur ohne Treffer per E-Mail vergleicht die App die Namen. Sie erkennt vertauschte
    Reihenfolge, fehlende Zweitnamen, Umlaute und kleine Tippfehler, und zeigt die Ähnlichkeit:
    - 🟢 **Sicher** (ab 90 %)
    - 🟡 **Unsicher** (75–89 %), bitte prüfen: Es kann eine andere Person sein.
    - 🔴 **Kaum ähnlich** (unter 75 %)
+
+   Heißen mehrere Konten gleich, ist der Treffer immer unsicher.
 
 Unsichere und schlechte Treffer sind **abgewählt**: Sie gehen erst raus, wenn jemand das Konto wählt
 oder das Häkchen setzt. Das Konto korrigierst du über das durchsuchbare Feld; haben mehrere Konten

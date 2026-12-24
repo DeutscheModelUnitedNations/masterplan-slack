@@ -8,7 +8,7 @@ anzuhaken. Einzelne lassen sich danach trotzdem abwählen.
 
 - Mitglieder setzt du in der Gruppe oder in der [Person](personen).
 - Im Lagebild filtert die Gruppe alle Tabs, und Startorte lassen sich für ganze Gruppen setzen.
-- Beim [Aufteilen einer Fahrt](fahrzeuge) bleiben Gruppen zusammen.
+- Beim [Aufteilen einer Fahrt](fahrzeuge) bleiben Gruppen möglichst zusammen.
 
 ## Sichtbar in {#sichtbar-in}
 

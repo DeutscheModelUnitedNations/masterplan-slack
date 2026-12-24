@@ -32,17 +32,20 @@ ein anderer Assistent eine Client-ID, bekommst du sie von den Global Admins.
   oder Nachname zu mehreren Personen, steht dort „[Name]“. Namen, die TMK-Bot nicht kennt (etwa
   „Frau Schmidt“), bleiben stehen. Schreibt der Assistent einen solchen Text zurück, setzt TMK-Bot die
   echten Namen wieder ein.
-- **Nur in der App:** Personen anlegen oder umbenennen, Rollen, Importe und Veranstaltungen.
+- **Nur in der App:** Personen anlegen, umbenennen, löschen oder zusammenführen, Rollen, Importe,
+  Veranstaltungen, Papierkorb und Getränkeliste.
 
 ## Freigabe in TMK-Bot
 
 Was Teammitglieder direkt erreicht, kann der Assistent **nicht selbst auslösen**:
 
-- den Planungsmodus eines Tages ausschalten,
+- den Planungsmodus eines Tages ausschalten oder einen Tag ohne ihn anlegen,
 - Nachrichten zu Fahrten auf „An alle Eingeteilten“ stellen,
 - echt per Slack verschicken,
-- eine Fahrt ändern, solange ihre Nachrichten an alle Eingeteilten gehen, denn sie bekommen die Änderung
-  per Slack. Das gilt für Uhrzeit, Orte, Fahrzeug, Einteilung, Verspätung, Abfahrt und Ankunft.
+- eine Fahrt anlegen, ändern oder löschen, solange die Nachrichten zu Fahrten an alle Eingeteilten gehen,
+  denn sie bekommen die Änderung per Slack. Das gilt für Uhrzeit, Orte, Fahrzeug, Einteilung, Verspätung,
+  Abfahrt und Ankunft. Schon angekündigte Fahrten brauchen die Freigabe auch nach dem Ausschalten noch
+  24 Stunden lang.
 
 Er gibt dir einen Link auf eine Freigabe-Seite
 in TMK-Bot. Dort steht, was passiert, und beim Slack-Versand auch, an wen. Erst dein Klick

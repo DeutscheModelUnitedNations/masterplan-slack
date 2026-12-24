@@ -2,7 +2,7 @@
 
 **Shuttle** ist die Art eines Programmpunkts mit Start und Ziel, jede einzelne heißt **Fahrt**. Eingeteilt
 werden Mitfahrende und eine oder mehrere Fahrer\*innen (Lenkrad-Symbol). Der Programmpunkt zählt live mit
-und markiert, wer zur gleichen Zeit schon in einer anderen Fahrt eingeteilt ist.
+und markiert, wer zur gleichen Zeit schon bei einem anderen Programmpunkt eingeteilt ist.
 
 ![Der Lagebild-Tab „Fahrzeuge“ mit Zeitleiste je Fahrzeug](shot:fahrzeuge)
 
@@ -11,7 +11,7 @@ und markiert, wer zur gleichen Zeit schon in einer anderen Fahrt eingeteilt ist.
 **Fahrzeuge** (Symbol, Name, Sitzplätze, Kennzeichen) gelten je Veranstaltung. Im Lagebild-Tab „Fahrzeuge“
 zeigt eine Zeitleiste je Fahrzeug die Fahrten des Tages (rot: überbucht oder doppelt eingeteilt). Dort legt
 an, ändert und löscht, wer „Startorte setzen, alle Shuttles abhaken …“ hat. Im Programmpunkt einer
-Fahrt wählst du das Fahrzeug; mit derselben Berechtigung legst du dort über **„+ Neues Fahrzeug“**
+Fahrt wählst du das Fahrzeug; mit „Ablaufplan bearbeiten“ legst du dort über **„+ Neues Fahrzeug“**
 gleich eins an.
 
 Das **Symbol** (Auto, Van, Bus, Transporter, Taxi, Fahrrad, Bahn) steht überall neben dem Fahrzeug, in
@@ -53,7 +53,8 @@ Reicht ein Fahrzeug nicht, teilst du die Fahrt auf: im Programmpunkt **„Auf Fa
 - **Fahrer\*innen** schlägt die App vor: zuerst, wer in der Fahrt schon fährt, dann, wer das Fahrzeug
   zuletzt gefahren hat, sonst eine andere Person, die fahren kann. Wer „Kann/Will nicht fahren“ gesetzt
   hat, wird nie vorgeschlagen. Zum Ändern tippst du das Lenkrad rechts neben dem Namen an.
-- **Gruppen bleiben zusammen.** Verteilen: „Gleichmäßig“, „Kleine zuerst“ oder „Große zuerst“.
+- **Gruppen bleiben möglichst zusammen.** Getrennt wird, wenn die Plätze nicht reichen oder jemand ein
+  anderes Fahrzeug fährt. Verteilen: „Gleichmäßig“, „Kleine zuerst“ oder „Große zuerst“.
   Personen lassen sich umsetzen.
 - Reichen die Plätze nicht, wird trotzdem aufgeteilt, mit der Warnung „überbucht“.
 
@@ -61,7 +62,7 @@ Reicht ein Fahrzeug nicht, teilst du die Fahrt auf: im Programmpunkt **„Auf Fa
 
 So entstehen **Teilfahrten** („Titel (1/3)“ …). Die ursprüngliche Fahrt wird die erste, die übrigen sind
 Kopien. Jede Teilfahrt läuft für sich (Abfahrt, Abhaken, Slack, Verspätung). Beim Speichern einer Teilfahrt fragt die App, ob Strecke,
-Titel, Uhrzeit und weitere Angaben auch für die anderen gelten. Beim Löschen: „Alle löschen“ oder
+Titel, Uhrzeit („Von“ und „Bis“ um dieselben Minuten) und weitere Angaben auch für die anderen gelten. Beim Löschen: „Alle löschen“ oder
 „Nur diese“. Slack und „Mein Plan“ erwähnen die anderen Fahrzeuge nicht.
 
 ## Warnungen {#warnungen}

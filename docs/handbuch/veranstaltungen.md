@@ -32,12 +32,13 @@ Vorjahres als Vorlage.
   der neuen Veranstaltung schon sichtbar sind, werden weiterbenutzt statt verdoppelt.
 - **„Erster Tag“** verschiebt alle Tage und die Verfügbarkeit der Fahrzeuge um denselben Abstand (Vorschlag: 52 Wochen
   später, also derselbe Wochentag).
-- Was unterwegs geschah (losgefahren, Verspätung, nachträglich Mitfahrende), kommt nicht mit.
+- Was unterwegs geschah (losgefahren, Verspätung, nachträglich Mitfahrende), kommt nicht mit. Auch
+  Getränkesorten und die Einstellungen der Nachrichten zu Fahrten richtest du neu ein.
 
 **„Personen mitkopieren“** ist aus, solange du es nicht einschaltest:
 
 - **Gleicher Jahrgang:** Die Personen sind dieselben; Einteilungen, Gruppen und Startorte werden
-  übernommen.
+  übernommen, die Anwesenheit nicht: Ohne neue Angabe gelten alle als immer anwesend.
 - **Neuer Jahrgang:** Nur die Namen werden kopiert, ohne E-Mail, Anwesenheit und Slack-Konto, denn die
   gehören zu einem Jahr. Einteilungen, Gruppen und Startorte kommen mit.
 

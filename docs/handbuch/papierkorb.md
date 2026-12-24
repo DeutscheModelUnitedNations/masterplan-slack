@@ -22,5 +22,5 @@ Bei Programmpunkten steht unter einer Änderung **„Zurücksetzen“**. Nach ei
 Programmpunkt auf den Stand vor dieser Änderung zurück. Auch alle späteren Änderungen gehen dabei zurück,
 Einteilungen eingeschlossen. Der Programmpunkt bleibt
 dabei geöffnet.
-Der Live-Status einer Fahrt (losgefahren, angekommen) bleibt. Das Zurücksetzen steht selbst im Verlauf
+Was unterwegs gemeldet wurde, bleibt: losgefahren, angekommen, wer fehlt und wer nachträglich dazugekommen ist. Das Zurücksetzen steht selbst im Verlauf
 und lässt sich genauso zurücknehmen.

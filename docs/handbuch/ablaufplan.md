@@ -16,13 +16,14 @@ seinen Namen eingeben oder kopieren und einfügen.
 
 ### Planungsmodus {#planungsmodus}
 
-Jeden Tag kannst du in den **Planungsmodus** schalten, solange er noch nicht fertig ist. Dann:
+Ein neuer Tag startet im **Planungsmodus**. Schalte ihn aus, wenn der Tag fertig ist; einschalten kannst du
+ihn jederzeit wieder. Solange er an ist:
 
 - sieht ihn nur das Orga-Team, in „Mein Plan“ fehlt er für alle,
 - gibt es keinen echten Slack-Versand, keine Nachrichten zu Fahrten und keine Meldungen an den
   Orga-Channel. Der Test-Channel geht weiter.
 
-Ein Import, der den Tag ersetzt, behält den Modus.
+Ein Import, der den Tag ersetzt, behält den Modus. Tage, die ein Import neu anlegt, sind gleich sichtbar.
 
 ## Liste und Kalender
 
@@ -54,7 +55,7 @@ selbst wird nichts gesendet.
   Programmpunkt ohne Endzeit bekommt dabei eine. **Esc** bricht ab, nach dem
   Loslassen gibt es zehn Sekunden lang **„Rückgängig“**. Es ändert sich immer nur die Zeit.
 - **Gesperrt** sind Fahrten, die schon losgefahren sind. Bei aufgeteilten Fahrten fragt die App, ob die
-  anderen Teilfahrten mitverschoben werden. Auf Touch-Geräten änderst du die Zeit im Seitenpanel.
+  anderen Teilfahrten angepasst werden. Auf Touch-Geräten änderst du die Zeit im Seitenpanel.
 - **Mehr Angaben:** Bleibt die Maus kurz auf einem Programmpunkt (oder mit der Tabulatortaste), stehen
   Zeit, Ort, Personen, Verantwortliche und Warnungen in einer Karte.
 - **Farbe nach** Art, Ort oder Gruppe. Je mehr Personen, desto kräftiger (1–3, 4–10, ab 11). Sind mehrere
@@ -142,7 +143,7 @@ Den Überblick, wer wie oft dran war, zeigt [Personen](personen#aufgaben).
 
 ## Warnungen
 
-Über dem Tag stehen Warnungen, nach Art zusammengefasst. **Wichtig** ist, was so nicht geht, etwa zwei
+Über dem Tag stehen Warnungen, nach Art zusammengefasst. Alle, die den Ablaufplan ansehen dürfen, sehen sie. **Wichtig** ist, was so nicht geht, etwa zwei
 Orte zur gleichen Zeit. **Bitte prüfen** kann gewollt sein oder an fehlenden Angaben liegen. Zum Beispiel:
 
 - **Zur gleichen Zeit an zwei Orten:** Personen sind für zwei Programmpunkte an

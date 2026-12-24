@@ -95,7 +95,7 @@ Global Admins stehen in `ADMIN_EMAILS`; alle anderen Berechtigungen vergeben Rol
 | `ORIGIN`                                                 | Öffentliche Adresse der App (hinter einem Proxy wichtig)                                                                                |
 | `ADMIN_EMAILS`                                           | Kommagetrennte Liste der Global Admins (haben immer alle Berechtigungen)                                                                |
 | `DATABASE_URL`                                           | PostgreSQL-Verbindung (`postgres://user:pass@host:port/db`); in `docker-compose.yaml` aus `POSTGRES_PASSWORD` gebaut                    |
-| `GOOGLEAUTH_EMAIL` / `GOOGLEAUTH_SECRET`                 | Optional: Service-Account für den Sheets-Import                                                                                         |
+| `GOOGLEAUTH_EMAIL` / `GOOGLEAUTH_SECRET`                 | Optional: Service-Account für Import aus und Export in Google Sheets                                                                    |
 | `TZ`                                                     | Zeitzone des Containers (`Europe/Berlin`)                                                                                               |
 
 ## Slack-API-Token erstellen
@@ -104,7 +104,7 @@ Die App benötigt pro Workspace ein **Bot-Token** (beginnt mit `xoxb-`).
 
 1. **App anlegen** – auf <https://api.slack.com/apps> einloggen, _„Create New
    App" → „From scratch"_, Namen vergeben, Ziel-Workspace wählen.
-2. **Bot Token Scopes** hinzufügen: `chat:write`, `users:read`,
+2. **Bot Token Scopes** hinzufügen: `chat:write`, `users:read`, `users:read.email`,
    `channels:read`, `groups:read`, `im:read`, `mpim:read`, `im:write`,
    `chat:write.customize` (Absender Agenda und Ping, siehe unten).
 3. **App installieren** – _„Install to Workspace"_ → _„Allow"_.
@@ -115,17 +115,16 @@ Die App benötigt pro Workspace ein **Bot-Token** (beginnt mit `xoxb-`).
 
 Für die **Nachrichten zu Fahrten** zusätzlich, je Workspace:
 
-6. Scope `users:read.email` hinzufügen und die App neu installieren.
-7. _Interactivity & Shortcuts_ einschalten, Request URL
+6. _Interactivity & Shortcuts_ einschalten, Request URL
    `https://<app>/api/slack/munbw` (bzw. `/munsh`, `/dmun`).
-8. _Basic Information → Signing Secret_ als `SLACK_SIGNING_SECRET_MUNBW`
+7. _Basic Information → Signing Secret_ als `SLACK_SIGNING_SECRET_MUNBW`
    (bzw. `_MUNSH`, `_DMUN`) setzen.
 
 **Knöpfe lokal testen (Socket Mode):** Slack erreicht `localhost` nicht, deshalb
 baut die App die Verbindung selbst auf. Dafür eine **eigene Slack-App** anlegen, nicht
 die produktive: Socket Mode schaltet bei ihr die Request URL ab.
 
-1. App mit denselben Scopes wie oben anlegen (inkl. `users:read.email`), _Interactivity_ einschalten.
+1. App mit denselben Scopes wie oben anlegen, _Interactivity_ einschalten.
 2. _Socket Mode_ einschalten, App-Level-Token mit Scope `connections:write` erzeugen (`xapp-…`).
 3. App installieren und in einen Test-Channel einladen.
 4. In `.env.oidc.local` (nicht im Git) für den passenden Workspace `SLACK_TOKEN_…`,
