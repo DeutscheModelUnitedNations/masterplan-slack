@@ -18,6 +18,7 @@
 		type SlackUser,
 		type Workspace
 	} from '#lib/types.ts';
+	import PersonSelect from './PersonSelect.svelte';
 	import DayTabs from './DayTabs.svelte';
 	import Menu from './Menu.svelte';
 	import PageHead from './PageHead.svelte';
@@ -184,9 +185,6 @@
 	};
 	const includedOf = (entry: MessageEntry) => includes[entry.personId] ?? entry.include;
 
-	// Denselben Namen noch einmal eingeben bestätigt den Vorschlag, löst aber kein change aus: dann beim
-	// Verlassen des Felds.
-	let typedFor: number | null = null;
 	// Von Hand gewähltes Konto gleich an der Person speichern: es gilt dann auch bei jedem
 	// späteren Versand, statt neu zu raten.
 	async function pickSlack(entry: MessageEntry, label: string) {
@@ -493,9 +491,6 @@
 					</span>
 				{/if}
 			</div>
-			<datalist id="slack-users">
-				{#each users as u (u.id)}<option value={u.label}></option>{/each}
-			</datalist>
 			<ul class="border-base-300/70 border-t">
 				{#each reviewed as entry (entry.personId)}
 					{@const on = includedOf(entry)}
@@ -510,9 +505,11 @@
 								onchange={(e) => (includes[entry.personId] = e.currentTarget.checked)}
 							/>
 						</label>
-						<details class="min-w-0 flex-1 py-3 {on ? '' : 'opacity-55'}">
+						<details class="min-w-0 flex-1 py-3">
 							<summary
-								class="grid cursor-pointer list-none items-baseline gap-x-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_1rem]"
+								class="grid cursor-pointer list-none items-baseline gap-x-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_1rem] {on
+									? ''
+									: 'opacity-55'}"
 							>
 								<span class="truncate font-medium">{entry.personName}</span>
 								<span class="text-base-content/75 truncate text-sm">
@@ -556,23 +553,14 @@
 							</summary>
 							<div class="grid gap-4 pt-4 pr-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
 								<div class="flex flex-col gap-1">
-									<label class="flex flex-col gap-1">
-										<span class="text-sm font-bold">Slack-Konto</span>
-										<input
-											class="input input-sm w-full"
-											list="slack-users"
-											value={recipientOf(entry)}
-											oninput={() => (typedFor = entry.personId)}
-											onchange={(e) => {
-												typedFor = null;
-												pickSlack(entry, e.currentTarget.value);
-											}}
-											onblur={(e) => {
-												if (typedFor === entry.personId) pickSlack(entry, e.currentTarget.value);
-												typedFor = null;
-											}}
-										/>
-									</label>
+									<label class="text-sm font-bold" for="slack-{entry.personId}">Slack-Konto</label>
+									<PersonSelect
+										id="slack-{entry.personId}"
+										placeholder="Konto wählen"
+										people={users.map((u) => ({ id: u.id, name: u.label }))}
+										value={slackIdOf(entry)}
+										onpick={(id) => pickSlack(entry, users.find((u) => u.id === id)!.label)}
+									/>
 									{#if entry.matchedBy === 'saved' || (picked && slackIdOf(entry))}
 										<p class="text-base-content/70 text-sm">
 											Gespeichert, gilt auch bei jedem weiteren Versand.
@@ -581,9 +569,6 @@
 											{/if}
 										</p>
 									{/if}
-									{#if recipientOf(entry) && !slackIdOf(entry)}<p class="text-danger text-sm">
-											So heißt niemand in Slack. Wähle einen Namen aus den Vorschlägen.
-										</p>{/if}
 									{#if !picked && entry.matchedBy === 'email' && entry.matchQuality !== 'good'}
 										<p class="text-sm">
 											Der Slack-Name weicht stark ab. Stimmt die E-Mail unter „Personen“?

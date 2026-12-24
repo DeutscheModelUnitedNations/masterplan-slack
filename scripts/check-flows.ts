@@ -63,7 +63,7 @@ try {
 		plan.slice(0, 800)
 	);
 	check('Mein Plan: keine Verwaltung ohne Rolle', !(await me.getByText('Ablaufplan').count()));
-	await me.getByRole('button', { name: 'Kalender' }).click();
+	await me.getByRole('button', { name: 'Kalender', exact: true }).click();
 	await me.waitForURL(/ansicht=kalender/);
 	check('Mein Plan: Kalenderansicht', true);
 	await me.context().close();
@@ -99,7 +99,7 @@ try {
 		check(
 			'Fremder Plan: ohne Abhaken, Anwesenheit und Kalender-Abo',
 			(await page.getByRole('button', { name: 'Losgefahren' }).count()) === 0 &&
-				(await page.getByText('Kalender-Abo:').count()) === 0
+				(await page.locator('main button', { hasText: 'Kalender-Abo' }).count()) === 0
 		);
 		await page.getByRole('link', { name: 'Mein Plan', exact: true }).click();
 		await page.getByRole('heading', { name: 'Mein Plan' }).waitFor();
@@ -458,8 +458,8 @@ try {
 		const stored = page.waitForResponse((r) =>
 			(r.request().postData() ?? '').includes('setPersonSlack')
 		);
-		await kai.locator('input[list]').fill(label);
-		await kai.locator('input[list]').press('Tab');
+		await kai.getByRole('combobox', { name: 'Slack-Konto' }).fill(label);
+		await kai.getByRole('combobox').press('Enter');
 		await stored;
 		await page.waitForTimeout(100);
 	}
@@ -1038,11 +1038,51 @@ try {
 		const strip = eva.getByRole('group', { name: 'Tag' });
 		await strip.waitFor();
 		const y = async (l: ReturnType<typeof eva.locator>) => (await l.boundingBox())!.y;
+		// Anwesenheit und Kalender-Abo: im Seitenkopf, schmal hinter „Mehr“, je ein Seitenpanel
+		for (const [name, title] of [
+			['Anwesenheit', 'Meine Anwesenheit'],
+			['Kalender-Abo', 'Kalender-Abo']
+		]) {
+			const button = eva.getByRole('button', { name, exact: true });
+			if (!(await button.isVisible())) await eva.locator('summary[aria-label="Mehr"]').click();
+			await button.click();
+			const panel = eva.locator('.side-panel');
+			await panel.getByRole('heading', { name: title, exact: true }).waitFor();
+			await eva.keyboard.press('Escape');
+			await panel.waitFor({ state: 'detached' });
+		}
+		check('Mein Plan: Anwesenheit und Kalender-Abo aus dem Seitenkopf', true);
+		const ask = 'Wann bist du da?';
+		const asked = await eva.getByText(ask).isVisible();
+		await eva.getByRole('button', { name: 'Ich bin die ganze Zeit da' }).click();
+		await eva.reload();
+		await strip.waitFor();
 		check(
-			'Mein Plan: Tage vor Anwesenheit und Kalender-Abo',
-			(await y(strip)) < (await y(eva.getByRole('heading', { name: 'Anwesenheit und Kalender' })))
+			'Mein Plan: fragt nach der Anwesenheit, bis sie beantwortet ist',
+			asked && (await eva.getByText(ask).count()) === 0
 		);
-		await eva.evaluate(() => scrollTo(0, 300));
+		const wim = await signIn(DEMO_PEOPLE[19].email);
+		await wim.goto(`${BASE}/plan`);
+		await wim.getByText('Für Wim Wacholder').waitFor();
+		check(
+			'Mein Plan: keine Frage, wenn schon etwas eingetragen ist',
+			(await wim.getByText(ask).count()) === 0
+		);
+		await wim.context().close();
+		// Ganz unten auf der Seite geht die Liste nach oben auf, statt hinter der Leiste zu enden
+		await eva.getByRole('button', { name: 'Anreise' }).click();
+		await eva.locator('summary', { hasText: 'Mitfahrende' }).first().click();
+		const add = eva.getByRole('combobox', { name: 'Person hinzufügen' }).first();
+		await add.click();
+		const suggestions = (await eva.getByRole('listbox').boundingBox())!;
+		const quick = await y(eva.getByRole('navigation', { name: 'Schnellzugriff' }));
+		check(
+			'Handy: Auswahlliste ganz sichtbar',
+			suggestions.y >= 0 && suggestions.y + suggestions.height <= quick,
+			{ suggestions, quick }
+		);
+		await add.press('Escape');
+		await eva.evaluate(() => scrollTo(0, 450));
 		await eva.waitForTimeout(200);
 		check('Tage bleiben beim Scrollen oben', Math.abs(await y(strip)) < 1, await y(strip));
 		const bar = eva.getByRole('navigation', { name: 'Schnellzugriff' });
@@ -1234,6 +1274,27 @@ try {
 	const personPanel = page.locator('[role="dialog"]');
 	await personPanel.getByText('Kalle Kiefer').waitFor();
 	check('Personen: gespeichertes Slack-Konto im Panel', true);
+	{
+		const field = personPanel.getByRole('combobox', { name: 'Slack-Konto wählen' });
+		await field.click();
+		const list = personPanel.getByRole('listbox');
+		const [f, l, p] = await Promise.all(
+			[field, list, personPanel].map(async (x) => (await x.boundingBox())!)
+		);
+		check(
+			'Personen: Slack-Konten gehen unter dem Feld auf, im Panel',
+			l.x >= p.x && l.x + l.width <= p.x + p.width && l.y >= f.y + f.height,
+			{ f, l, p }
+		);
+		await field.press('Enter');
+		await field.press('Escape');
+		await list.waitFor({ state: 'detached' });
+		check(
+			'Personen: Enter ohne Eingabe wählt nichts, Esc schließt nur die Liste',
+			(await personPanel.getByText('Kalle Kiefer').isVisible()) &&
+				(await page.getByText('gespeichert.').count()) === 0
+		);
+	}
 	const groupsOf = async () =>
 		(
 			await must(

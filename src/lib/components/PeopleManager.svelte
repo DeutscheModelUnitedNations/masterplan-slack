@@ -18,6 +18,7 @@
 	import SortTh from './SortTh.svelte';
 	import { sortRows, type Sort } from '#lib/sort.ts';
 	import PeoplePicker from './PeoplePicker.svelte';
+	import PersonSelect from './PersonSelect.svelte';
 	import PresenceEditor from './PresenceEditor.svelte';
 	import PresenceOverview from './PresenceOverview.svelte';
 	import { fetchDays } from '#lib/api/schedule.ts';
@@ -617,21 +618,13 @@
 							</p>
 						{/if}
 						{#if slackUsers?.length}
-							<label class="flex flex-col gap-1">
-								<span class="sr-only">Slack-Konto wählen</span>
-								<input
-									class="input input-sm w-full"
-									list="people-slack-users"
-									placeholder={saved ? 'Anderes Konto wählen' : 'Konto wählen'}
-									onchange={(e) => {
-										const u = slackUsers?.find((x) => x.label === e.currentTarget.value);
-										if (u) setSlack(person, u.id);
-									}}
-								/>
-							</label>
-							<datalist id="people-slack-users">
-								{#each slackUsers as u (u.id)}<option value={u.label}></option>{/each}
-							</datalist>
+							<PersonSelect
+								id="person-slack"
+								label="Slack-Konto wählen"
+								placeholder={saved ? 'Anderes Konto wählen' : 'Konto wählen'}
+								people={slackUsers.map((u) => ({ id: u.id, name: u.label }))}
+								onpick={(id) => setSlack(person, id)}
+							/>
 						{/if}
 					</div>
 				{/if}

@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import { KINDS } from '#lib/dayGrid.ts';
+	import PersonSelect from './PersonSelect.svelte';
 	import FilterLink from './FilterLink.svelte';
 	import VehicleIcon from './VehicleIcon.svelte';
 	import { ask } from '#lib/api/raw.ts';
@@ -45,7 +46,6 @@
 		{ id: number; name: string; busy: string | null; absent: boolean; noDriving: boolean }[] | null
 	>(null);
 	let open = $state(false);
-	let addName = $state('');
 	const nameOf = $derived(new Map((roster ?? []).map((p) => [p.id, p.name])));
 	const noDriving = $derived(new Set((roster ?? []).filter((p) => p.noDriving).map((p) => p.id)));
 	const absent = $derived(new Set((roster ?? []).filter((p) => p.absent).map((p) => p.id)));
@@ -104,10 +104,8 @@
 			await loadRoster();
 		});
 
-	function add() {
-		const person = candidates.find((p) => p.name.toLowerCase() === addName.trim().toLowerCase());
-		if (!person) return void toast.error('Diese Person gibt es im Jahrgang nicht.');
-		addName = '';
+	function add(id: number) {
+		const person = candidates.find((p) => p.id === id)!;
 		if (person.absent)
 			toast.warning(`${person.name} ist laut Anwesenheit während dieser Fahrt nicht da.`);
 		passengerSet(person.id, true);
@@ -298,27 +296,18 @@
 						</li>
 					{/each}
 				</ul>
-				<div class="mt-3 flex gap-2">
-					<input
-						class="input input-bordered input-sm min-w-0 flex-1"
-						list="shuttle-people-{item.id}"
+				<div class="mt-3">
+					<PersonSelect
+						id="shuttle-person-{item.id}"
+						label="Person hinzufügen"
 						placeholder="Person hinzufügen…"
-						bind:value={addName}
-						onkeydown={(e) => e.key === 'Enter' && add()}
+						people={candidates.map((p) => ({
+							id: p.id,
+							name: p.name,
+							hint: p.absent ? 'abwesend' : p.busy ? `schon im Shuttle ${p.busy}` : undefined
+						}))}
+						onpick={add}
 					/>
-					<datalist id="shuttle-people-{item.id}">
-						{#each candidates as p (p.id)}<option value={p.name}>
-								{p.absent ? 'abwesend' : p.busy ? `⚠ schon im Shuttle ${p.busy}` : ''}
-							</option>{/each}
-					</datalist>
-					<button
-						class="btn btn-outline btn-sm"
-						onclick={add}
-						disabled={!addName.trim()}
-						aria-label="Hinzufügen"
-					>
-						<i class="ph-bold ph-plus"></i>
-					</button>
 				</div>
 			{/if}
 		</details>

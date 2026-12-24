@@ -170,7 +170,9 @@
 					data-tour="fuer"
 				>
 					<label class="font-bold" for="strich-fuer">Strich für</label>
-					<PersonSelect id="strich-fuer" people={data.people} bind:value={forId} nobody="mich" />
+					<div class="min-w-0 flex-1 sm:max-w-xs">
+						<PersonSelect id="strich-fuer" people={data.people} bind:value={forId} nobody="mich" />
+					</div>
 				</div>
 			{:else}
 				<p class="bg-base-200 px-4 py-3">
