@@ -60,7 +60,7 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 		},
 		{
 			title: 'Planungsmodus',
-			text: 'Ein Tag im Planungsmodus ist nur für das Orga-Team sichtbar und geht nicht per Slack raus. Schalte ihn aus, wenn der Tag fertig ist.',
+			text: 'Ein Tag im Planungsmodus ist nur für das Orga-Team sichtbar und geht per Slack nur an den Test-Channel. Schalte ihn aus, wenn der Tag fertig ist.',
 			at: 'tage'
 		},
 		{
@@ -102,7 +102,7 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 		},
 		{
 			title: 'E-Mail',
-			text: 'Nur wer eine E-Mail hat, sieht nach dem Login den eigenen Plan und wird in Slack sicher gefunden. „Ohne E-Mail“ zeigt, wem sie fehlt.'
+			text: 'Nur wer eine E-Mail hat, sieht nach dem Login den eigenen Plan. Auch in Slack wird man darüber sicher gefunden, solange kein Slack-Konto gespeichert ist. „Ohne E-Mail“ zeigt, wem sie fehlt.'
 		},
 		{
 			title: 'Anwesenheit',

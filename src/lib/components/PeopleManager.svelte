@@ -330,7 +330,7 @@
 		if (
 			!(await confirmDialog({
 				title: `„${source.name}“ in „${target.name}“ zusammenführen?`,
-				text: `Einteilungen, Gruppen, Startorte und Getränkestriche gehen auf „${target.name}“ über, E-Mail, Slack-Konto und Anwesenheit nur, wo sie dort fehlen. „${source.name}“ wird gelöscht.`,
+				text: `Einteilungen, Gruppen, Startorte und Getränkestriche gehen auf „${target.name}“ über, E-Mail, Slack-Konto und Anwesenheit nur, wo sie dort fehlen. „${source.name}“ wird gelöscht und lässt sich 30 Tage lang aus dem Papierkorb zurückholen. Was übergegangen ist, bleibt dann trotzdem bei „${target.name}“.`,
 				confirmLabel: 'Zusammenführen',
 				danger: true
 			}))

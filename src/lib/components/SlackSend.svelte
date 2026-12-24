@@ -487,7 +487,7 @@
 			{#if !checks.length}
 				<p class="flex items-center gap-2 text-sm">
 					<i class="ph-fill ph-check-circle text-success text-lg" aria-hidden="true"></i>
-					Der Tag ist bereit: keine Warnungen, alle erreichbar und eingeteilt.
+					Der Tag ist bereit: keine Warnungen, alle eingeteilt und mit E-Mail oder Slack-Konto.
 				</p>
 			{:else}
 				<!-- Mit fertigen Nachrichten eingeklappt, dann geht es um die Zuordnung -->

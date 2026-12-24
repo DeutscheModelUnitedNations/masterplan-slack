@@ -72,8 +72,8 @@
 			selbst. Wie oft, entscheidet die Kalender-App, bei Google kann es einige Stunden dauern.
 		</p>
 		<p class="bg-warning/15 px-3 py-2 text-sm" role="note">
-			Wer den Link hat, sieht deinen Plan: Titel, Zeit und Ort, keine Namen anderer. Gib ihn nicht
-			weiter. Falls doch, erzeuge einen neuen.
+			Wer den Link hat, sieht deinen Plan: Titel, Zeit, Ort und bei Fahrten das Fahrzeug, keine
+			Namen anderer. Gib ihn nicht weiter. Falls doch, erzeuge einen neuen.
 		</p>
 
 		{#if url}

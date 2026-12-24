@@ -81,7 +81,7 @@
 		{ status: 'existing', title: 'Schon da' },
 		{ status: 'skipped', title: 'Übersprungen' }
 	];
-	// Bei „schon da“ zuerst, wer sich ändert (Slack-Konto wird verknüpft).
+	// Bei „schon da“ zuerst, wer sich ändert (Slack-Konto wird gespeichert).
 	const of = (status: ImportStatus) =>
 		(rows ?? [])
 			.filter((r) => r.status === status)
@@ -134,7 +134,9 @@
 			toast.success(
 				[
 					`${plural(r.created, 'Person', 'Personen')} aus #${channel.name} importiert`,
-					r.linked ? `${r.linked} mit Slack verknüpft` : '',
+					r.linked
+						? `bei ${plural(r.linked, 'Person', 'Personen')} das Slack-Konto gespeichert`
+						: '',
 					r.grouped && group ? `${r.grouped} in „${group}“` : ''
 				]
 					.filter(Boolean)

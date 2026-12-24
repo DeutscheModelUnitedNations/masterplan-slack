@@ -42,11 +42,11 @@ assert.deepEqual(
 assert.deepEqual(
 	[by('U2').status, by('U2').personId, by('U2').linkSlack],
 	['existing', 1, true],
-	'gleiche E-Mail: schon da, Slack wird verknüpft'
+	'gleiche E-Mail: schon da, Slack-Konto wird gespeichert'
 );
 assert.deepEqual(
 	[by('U9').status, by('U9').linkSlack, by('U9').note],
-	['existing', false, 'Schon verknüpft']
+	['existing', false, 'Slack-Konto schon gespeichert']
 );
 assert.deepEqual([by('U4').status, by('U4').email], ['new', null]);
 assert.equal(by('U5').note, 'Bot');

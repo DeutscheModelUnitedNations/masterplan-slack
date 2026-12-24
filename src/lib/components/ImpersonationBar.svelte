@@ -33,7 +33,8 @@
 		Du bist als <strong>{email}</strong> angemeldet.
 		<span class="max-sm:hidden">
 			Es gelten nur die Berechtigungen dieser Person. Gesperrt sind echter Slack-Versand, Rollen,
-			KI-Zugang, Getränkestriche und Kalender-Abo.
+			KI-Zugang, Freigaben, Getränkestriche und Kalender-Abo, ebenso das Abhaken von Fahrten,
+			solange es echte Slack-Nachrichten auslöst.
 		</span>
 	</span>
 	<button class="btn btn-sm" onclick={stop} disabled={busy}>Beenden</button>

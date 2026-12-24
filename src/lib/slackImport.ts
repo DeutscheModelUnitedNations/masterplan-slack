@@ -124,10 +124,10 @@ export function planImport(
 				note: uncertain
 					? `Unsicher, bitte prüfen: in Slack „${m.name.trim()}“${m.email ? `, ${m.email.trim().toLowerCase()}` : ''}`
 					: linkSlack
-						? 'Slack-Konto wird verknüpft'
+						? 'Slack-Konto wird gespeichert'
 						: match.by === 'slack'
-							? 'Schon verknüpft'
-							: 'Schon mit einem anderen Slack-Konto verknüpft',
+							? 'Slack-Konto schon gespeichert'
+							: 'Schon ein anderes Slack-Konto gespeichert',
 				personId: found.id,
 				linkSlack,
 				uncertain

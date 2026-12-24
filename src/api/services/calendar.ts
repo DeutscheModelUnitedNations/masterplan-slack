@@ -4,7 +4,7 @@
 //   - ein Link je Person; neu erzeugen macht den alten sofort ungültig,
 //   - ungültig, sobald die Person gelöscht wird oder ihre E-Mail sich ändert,
 //   - ungültig 30 Tage nach dem letzten Tag des Jahrgangs,
-//   - liefert nur Titel, Zeit und Ort des eigenen Plans (ohne Planungstage), keine anderen Namen.
+//   - liefert nur Titel, Zeit, Ort und Fahrzeug des eigenen Plans (ohne Planungstage), keine anderen Namen.
 import { createHash, randomBytes } from 'node:crypto';
 import { error } from '@sveltejs/kit';
 import { and, eq, max } from 'drizzle-orm';

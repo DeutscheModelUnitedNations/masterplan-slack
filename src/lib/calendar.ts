@@ -1,4 +1,4 @@
-// Kalender-Abo (iCalendar, RFC 5545) für „Mein Plan“. Bewusst sparsam: nur Titel, Zeit und Ort, keine
+// Kalender-Abo (iCalendar, RFC 5545) für „Mein Plan“. Bewusst sparsam: nur Titel, Zeit, Ort und Fahrzeug, keine
 // Namen anderer Personen. Reine Funktion, geprüft in scripts/check-calendar.ts.
 import { isShuttle } from './shuttles';
 import { vehicleLabel, type ScheduleItem } from './types';

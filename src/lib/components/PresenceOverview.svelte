@@ -43,8 +43,8 @@
 	</p>
 {:else}
 	<p class="text-base-content/75 max-w-prose text-sm">
-		Jeder Balken ist ein Tag von 0 bis 24 Uhr. Hell heißt: nichts eingetragen, gilt als immer
-		anwesend. Oben die Zahl der Anwesenden pro Stunde.
+		Jeder Balken ist ein Tag von 0 bis 24 Uhr. Ein blasser Balken heißt: nichts eingetragen, gilt
+		als immer anwesend. Oben die Zahl der Anwesenden pro Stunde.
 	</p>
 	<!-- relative: sonst hängen die sr-only-Texte (absolut) am Seitenrand und verbreitern die Seite -->
 	<div class="relative overflow-x-auto pb-2">
