@@ -9,6 +9,7 @@
 	import { errorMessage } from '#lib/api/call.ts';
 	import type { Snippet } from 'svelte';
 	import { leavePanel } from '#lib/utils/panel.ts';
+	import MascotNote from './MascotNote.svelte';
 	import Menu from './Menu.svelte';
 	import SidePanel from './SidePanel.svelte';
 
@@ -129,7 +130,9 @@
 		{#if !entries}
 			<span class="loading loading-spinner loading-sm" aria-label="Lädt"></span>
 		{:else if !entries.length}
-			<p>Nichts gelöscht in den letzten 30 Tagen.</p>
+			<MascotNote who="agenda" quip="So ordentlich ist es sonst nur am Südpol.">
+				Nichts gelöscht in den letzten 30 Tagen.
+			</MascotNote>
 		{:else}
 			<ul>
 				{#each entries as entry (entry.id)}

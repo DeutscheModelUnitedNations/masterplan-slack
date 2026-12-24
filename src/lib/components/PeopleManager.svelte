@@ -10,6 +10,7 @@
 	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
 	import { leavePanel } from '#lib/utils/panel.ts';
 	import { navigate, param, useOpen } from '#lib/utils/url.svelte.ts';
+	import MascotNote from './MascotNote.svelte';
 	import History from './History.svelte';
 	import MoreMenu from './MoreMenu.svelte';
 	import ChoreOverview from './ChoreOverview.svelte';
@@ -378,13 +379,13 @@
 {#if !eventId}
 	<p class="text-base-content/70 text-sm">Wähle zuerst links eine Veranstaltung.</p>
 {:else if !people.length}
-	<p class="bg-base-200 p-6">
+	<MascotNote who="ping" quip="Ich habe laut gegurrt. Niemand hat geantwortet.">
 		Noch keine Personen. {canEdit
 			? canSlack
 				? 'Hol sie oben mit „Aus Slack“ aus einem Channel, lege sie einzeln an oder importiere einen Masterplan unter „Veranstaltungen & Daten“.'
 				: 'Lege sie einzeln an oder importiere einen Masterplan unter „Veranstaltungen & Daten“.'
 			: ''}
-	</p>
+	</MascotNote>
 {:else}
 	<div class="flex flex-col gap-4">
 		<div class="flex flex-wrap items-center gap-3">

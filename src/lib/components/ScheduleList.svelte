@@ -19,7 +19,7 @@
 		groups = [],
 		warned = new Map(),
 		openId = null,
-		emptyMessage,
+		emptyMessage = 'Noch keine Programmpunkte.',
 		onOpen,
 		shuttle
 	}: {
@@ -32,7 +32,7 @@
 		warned?: Map<number, string[]>;
 		// gerade im Seitenpanel geöffnet
 		openId?: number | null;
-		emptyMessage: string;
+		emptyMessage?: string;
 		onOpen: (item: ScheduleItem) => void;
 		shuttle?: Snippet<[ScheduleItem]>;
 	} = $props();

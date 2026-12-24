@@ -7,6 +7,7 @@
 	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
 	import { leavePanel } from '#lib/utils/panel.ts';
 	import { navigate, useOpen } from '#lib/utils/url.svelte.ts';
+	import MascotNote from './MascotNote.svelte';
 	import LocationMap from './LocationMap.svelte';
 	import LocationPicker from './LocationPicker.svelte';
 	import History from './History.svelte';
@@ -193,11 +194,11 @@
 {#if !eventId}
 	<p class="text-base-content/70 text-sm">Wähle zuerst links eine Veranstaltung.</p>
 {:else if !locations.length}
-	<p class="bg-base-200 p-6">
+	<MascotNote who="ping" quip="Irgendwo muss ich doch landen können!">
 		Noch keine Orte. {canEdit
 			? 'Lege z.B. zuerst das Tagungsgebäude an und danach seine Räume als Unterorte.'
 			: ''}
-	</p>
+	</MascotNote>
 {:else}
 	<div class="flex flex-col gap-4">
 		<label class="input input-sm w-72 max-w-full">

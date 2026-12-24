@@ -18,6 +18,7 @@
 		type SlackUser,
 		type Workspace
 	} from '#lib/types.ts';
+	import MascotNote from './MascotNote.svelte';
 	import PersonSelect from './PersonSelect.svelte';
 	import DayTabs from './DayTabs.svelte';
 	import Menu from './Menu.svelte';
@@ -462,11 +463,13 @@
 			</p>
 		</div>
 	{:else if messages && !messages.length}
-		<p class="bg-base-200 p-6">
-			{changesOnly
-				? 'Seit dem letzten Versand hat sich an diesem Tag nichts geändert.'
-				: 'Für diesen Tag gibt es keine Nachrichten.'}
-		</p>
+		{#if changesOnly}
+			<MascotNote who="ping" quip="Nichts zuzustellen. Dann lüfte ich so lange die Flügel.">
+				Seit dem letzten Versand hat sich an diesem Tag nichts geändert.
+			</MascotNote>
+		{:else}
+			<p class="bg-base-200 p-6">Für diesen Tag gibt es keine Nachrichten.</p>
+		{/if}
 	{:else if messages}
 		<section class="flex flex-col gap-3" aria-label="Nachrichten prüfen">
 			<div class="flex flex-wrap items-center gap-3">

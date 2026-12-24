@@ -12,6 +12,7 @@
 	import { leavePanel } from '#lib/utils/panel.ts';
 	import { todayISO } from '#lib/utils/dates.ts';
 	import { navigate, param, paramId, useDay, useOpen } from '#lib/utils/url.svelte.ts';
+	import PlanEmpty from './PlanEmpty.svelte';
 	import DayTabs from './DayTabs.svelte';
 	import ItemDetails from './ItemDetails.svelte';
 	import MoreMenu from './MoreMenu.svelte';
@@ -198,9 +199,8 @@
 	</div>
 {:else}
 	{#if days.length === 0}
-		<p class="bg-base-200 p-6">
-			{other ? 'Für diese Person' : 'Für dich'} ist noch nichts eingetragen.
-		</p>
+		{#if other}<p class="bg-base-200 p-6">Für diese Person ist noch nichts eingetragen.</p>
+		{:else}<PlanEmpty />{/if}
 	{:else}
 		<div data-tour="jetzt"><NowPanel {days} /></div>
 		<DayTabs days={days.map((d) => d.day)} bind:selectedId={() => dayId, selectDay} />

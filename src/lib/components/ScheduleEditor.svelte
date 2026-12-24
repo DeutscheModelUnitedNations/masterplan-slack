@@ -22,6 +22,7 @@
 		type ScheduleItem,
 		type Vehicle
 	} from '#lib/types.ts';
+	import MascotNote from './MascotNote.svelte';
 	import ItemPanel from './ItemPanel.svelte';
 	import ItemDetails from './ItemDetails.svelte';
 	import Menu from './Menu.svelte';
@@ -780,10 +781,14 @@
 					? `Nichts gefunden für „${query.trim()}“.`
 					: picked.length
 						? 'An diesem Tag passt kein Programmpunkt zum Filter.'
-						: canEdit
+						: undefined}
+				{#if !items.length && !split && !empty}
+					<MascotNote who="agenda" quip="Mein Klemmbrett ist leer. So leicht war es noch nie.">
+						{canEdit
 							? 'Noch keine Programmpunkte. Lege oben rechts den ersten an.'
 							: 'Noch keine Programmpunkte für diesen Tag.'}
-				{#if layout === 'list'}
+					</MascotNote>
+				{:else if layout === 'list'}
 					<ScheduleList
 						items={shownItems}
 						date={selectedDay.date}

@@ -3,6 +3,7 @@
 	import { choresByPerson, type Chore } from '#lib/chores.ts';
 	import { sortRows, type Sort } from '#lib/sort.ts';
 	import type { Person } from '#lib/types.ts';
+	import MascotNote from './MascotNote.svelte';
 	import SortTh from './SortTh.svelte';
 
 	let { people, chores, eventId }: { people: Person[]; chores: Chore[]; eventId: number } =
@@ -15,10 +16,10 @@
 </script>
 
 {#if !chores.length}
-	<p class="bg-base-200 max-w-prose p-6">
+	<MascotNote who="agenda" quip="Und wer spült? Ich kann nicht, ich halte das Klemmbrett.">
 		Noch keine Aufgaben. Wähle bei einem Programmpunkt im Ablaufplan die Art „Aufgabe“, zum Beispiel
 		für Spülen oder Kochen.
-	</p>
+	</MascotNote>
 {:else}
 	<table class="w-full max-w-4xl text-left text-sm">
 		<thead>

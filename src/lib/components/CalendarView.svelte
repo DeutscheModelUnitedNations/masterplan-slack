@@ -37,7 +37,7 @@
 		vehicles: Vehicle[];
 		warned: Map<number, string[]>;
 		openId?: number | null;
-		emptyMessage: string;
+		emptyMessage?: string;
 		onOpen: (item: ScheduleItem) => void;
 		onCreate?: (time: string, endTime?: string) => void;
 		onMove?: (item: ScheduleItem, time: string, endTime: string | null) => Promise<void>;

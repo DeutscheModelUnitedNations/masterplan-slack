@@ -35,6 +35,7 @@
 		useDay,
 		useOpen
 	} from '#lib/utils/url.svelte.ts';
+	import MascotNote from './MascotNote.svelte';
 	import DayTabs from './DayTabs.svelte';
 	import WarningList from './WarningList.svelte';
 	import DayStarts from './DayStarts.svelte';
@@ -747,9 +748,9 @@
 								: `Alle ${listed.length} Fahrten im Fahrplan`}
 						</button>
 					{:else}
-						<p class="text-base-content/70 text-sm">
+						<MascotNote who="ping" quip="Dann fliege ich heute eben selbst.">
 							Keine Fahrten an diesem Tag. Shuttles werden im Ablaufplan angelegt.
-						</p>
+						</MascotNote>
 					{/if}
 				</div>
 			</Fold>

@@ -6,6 +6,7 @@
 	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
 	import { leavePanel } from '#lib/utils/panel.ts';
 	import { navigate, useOpen } from '#lib/utils/url.svelte.ts';
+	import MascotNote from './MascotNote.svelte';
 	import History from './History.svelte';
 	import MoreMenu from './MoreMenu.svelte';
 	import PageHead from './PageHead.svelte';
@@ -149,11 +150,11 @@
 {#if !eventId}
 	<p class="text-base-content/70 text-sm">Wähle zuerst links eine Veranstaltung.</p>
 {:else if !groups.length}
-	<p class="bg-base-200 p-6">
+	<MascotNote who="agenda" quip="Zwei Personen und ein Klemmbrett sind schon fast ein Gremium.">
 		Noch keine Gruppen. {canEdit
 			? 'Lege eine an, z.B. für die Generalversammlung, und füge die Personen hinzu.'
 			: ''}
-	</p>
+	</MascotNote>
 {:else}
 	<ul class="border-base-300/70 border-t">
 		{#each groups as group (group.id)}

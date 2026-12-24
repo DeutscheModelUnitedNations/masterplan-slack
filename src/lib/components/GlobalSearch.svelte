@@ -260,7 +260,9 @@
 				{:else if !query.trim()}
 					Finde Personen, Gruppen, Orte, Fahrzeuge und Programmpunkte an allen Tagen.
 				{:else if !flat.length}
-					{phase === 'loading' ? 'Lädt …' : `Nichts gefunden für „${query.trim()}“.`}
+					{phase === 'loading'
+						? 'Lädt …'
+						: `Nichts gefunden für „${query.trim()}“. Agenda hat zweimal nachgeblättert.`}
 				{/if}
 			</p>
 		</div>

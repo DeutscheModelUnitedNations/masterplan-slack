@@ -407,6 +407,25 @@ try {
 	);
 
 	// ---- „Strich für“: Enter ohne Tippen behält die Wahl; ohne Netz steht da, was los ist ----
+	// ---- Leere Seiten: Agenda und Ping, dazu weiterhin, was zu tun ist ----
+	await add('createPerson', 'Panel Neu', ', email: "panel.neu@example.invalid"');
+	const idle = await signIn('panel.neu@example.invalid');
+	await idle.goto(`${BASE}/plan?event=${e}`);
+	await idle.getByRole('heading', { name: 'Für dich ist noch nichts eingetragen' }).waitFor();
+	await idle.getByRole('button', { name: 'Klemmbrett schütteln' }).click();
+	check(
+		'Mein Plan: noch nicht eingeteilt',
+		await idle.getByText('Herausgefallen: ein Bleistift').isVisible()
+	);
+	await idle.context().close();
+	const free = await day('Leerer Tag', '2097-03-20');
+	for (const view of ['', '&ansicht=kalender']) {
+		await page.goto(`${BASE}/ablauf?event=${e}&tag=${free}${view}`);
+		await page.getByText('Noch keine Programmpunkte. Lege oben rechts den ersten an.').waitFor();
+	}
+	await page.goto(`${BASE}/lage?event=${e}&tag=${free}`);
+	await page.getByText('Keine Fahrten an diesem Tag.').first().waitFor();
+	check('Ablaufplan und Lagebild: leerer Tag mit Hinweis', true);
 	const me = await signIn('panel.anna@example.invalid');
 	await me.goto(`${BASE}/meine-getraenke?event=${e}`);
 	await me.getByRole('heading', { name: 'Der Kühlschrank ist noch leer' }).waitFor();
