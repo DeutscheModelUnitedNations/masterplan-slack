@@ -9,6 +9,7 @@
 	import { billOf, euro, priceLabel, type Drink, type MyDrinks } from '#lib/drinks.ts';
 	import { eventLabel, type Event } from '#lib/types.ts';
 	import { paramId } from '#lib/utils/url.svelte.ts';
+	import DrinksEmpty from './DrinksEmpty.svelte';
 	import PageHead from './PageHead.svelte';
 	import PersonSelect from './PersonSelect.svelte';
 	import TallyMarks from './TallyMarks.svelte';
@@ -155,10 +156,7 @@
 		Die Getränkeliste ließ sich nicht laden. Lade die Seite neu.
 	</p>
 {:else if !data.drinks.length && !data.forOthers.length}
-	<p class="bg-base-200 max-w-prose p-6">
-		Hier gibt es noch keine Getränke. Sobald das Orga-Team Sorten einträgt, machst du hier deine
-		Striche.
-	</p>
+	<DrinksEmpty />
 {:else}
 	<div class="flex max-w-3xl flex-col gap-8">
 		<div>

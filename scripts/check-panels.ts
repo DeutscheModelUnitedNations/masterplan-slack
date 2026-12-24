@@ -407,6 +407,13 @@ try {
 	);
 
 	// ---- „Strich für“: Enter ohne Tippen behält die Wahl; ohne Netz steht da, was los ist ----
+	const me = await signIn('panel.anna@example.invalid');
+	await me.goto(`${BASE}/meine-getraenke?event=${e}`);
+	await me.getByRole('heading', { name: 'Der Kühlschrank ist noch leer' }).waitFor();
+	const said = async () => (await me.locator('blockquote').allInnerTexts()).join();
+	const first = await said();
+	await me.getByRole('button', { name: 'Kühlschrank öffnen' }).click();
+	check('Meine Getränke: ohne Sorten der leere Kühlschrank', (await said()) !== first);
 	await must(
 		admin,
 		`mutation($e: Int!) { saveDrink(eventId: $e, name: "Panel-Saft", free: false, available: true) }`,
@@ -414,7 +421,6 @@ try {
 			e
 		}
 	);
-	const me = await signIn('panel.anna@example.invalid');
 	await me.goto(`${BASE}/meine-getraenke?event=${e}`);
 	const who = me.getByRole('combobox', { name: 'Strich für' });
 	await who.click();
