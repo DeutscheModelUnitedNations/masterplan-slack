@@ -7,6 +7,7 @@
 import { error } from '@sveltejs/kit';
 import { and, eq, inArray } from 'drizzle-orm';
 import { indexLocations, locationPath } from '#lib/locations.ts';
+import { shiftDate } from '#lib/utils/dates.ts';
 import { db, schema, type Executor } from '#api/db/db.ts';
 import { createEventIn, type EventFields } from './events';
 import { viewerOf } from './ownership';
@@ -15,14 +16,6 @@ import { listGroups, listLocations } from './places';
 const { events, groupMembers, groups, locations, people, personDayStarts, scheduleAssignments } =
 	schema;
 const { scheduleDays, scheduleItems, vehicles } = schema;
-
-// „2026-03-09“ bzw. „2026-03-09T10:00“ um days Tage verschieben; Uhrzeit bleibt.
-export function shiftDate(value: string | null, days: number): string | null {
-	if (!value) return value;
-	const d = new Date(`${value.slice(0, 10)}T00:00:00Z`);
-	d.setUTCDate(d.getUTCDate() + days);
-	return d.toISOString().slice(0, 10) + value.slice(10);
-}
 
 function idMap<T extends { id: number }>(rows: T[], fresh: { id: number }[]) {
 	return new Map(rows.map((r, i) => [r.id, fresh[i].id]));

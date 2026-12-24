@@ -6,7 +6,7 @@
 	import { splitBase, type VehicleTrip } from '#lib/shuttles.ts';
 	import { ask, change } from '#lib/api/raw.ts';
 	import { offerSync } from '#lib/api/splitSync.ts';
-	import { splitSiblings } from '#lib/itemPanel.ts';
+	import { splitChanges, splitSiblings } from '#lib/itemPanel.ts';
 	import { stateOf, type ItemConflict, type ItemState } from '#lib/itemState.ts';
 	import { toast } from 'svelte-sonner';
 	import { onMount, tick, untrack } from 'svelte';
@@ -45,7 +45,7 @@
 	import { compareFor, fixesFor, itemsOf, type Fix } from '#lib/warningFixes.ts';
 	import type { Chore } from '#lib/chores.ts';
 	import { indexLocations } from '#lib/locations.ts';
-	import { parseMinutes, todayISO, toISODate } from '#lib/utils/dates.ts';
+	import { todayISO, toISODate } from '#lib/utils/dates.ts';
 	import { choiceDialog, confirmDialog } from '#lib/utils/dialogs.svelte.ts';
 	import { leavePanel } from '#lib/utils/panel.ts';
 	import { filterOptions, matchesItem, selectionOf } from '#lib/filter.ts';
@@ -69,8 +69,7 @@
 		refreshKey = 0,
 		live = false,
 		canEdit,
-		canSeeWarnings = false,
-		canAddVehicle = false,
+		canMute = false,
 		canSend = false
 	}: {
 		people: Person[];
@@ -82,10 +81,8 @@
 		// Live-Verbindung steht
 		live?: boolean;
 		canEdit: boolean;
-		// shuttles.read: Planungswarnungen aus dem Lagebild (Shuttles passen nicht zum Plan)
-		canSeeWarnings?: boolean;
-		// shuttles.edit: im Programmpunkt ein neues Fahrzeug anlegen
-		canAddVehicle?: boolean;
+		// shuttles.edit: Warnungen stummschalten
+		canMute?: boolean;
 		// slack.send_live: Hinweis auf Personen, deren gesendeter Plan veraltet ist
 		canSend?: boolean;
 	} = $props();
@@ -148,7 +145,7 @@
 		if (await saveState(item.id, was, now)) {
 			const synced = await offerSync(item.id, siblings.length, was, now);
 			toast.success(
-				`„${item.title}“ ist jetzt ${endTime ? `${time}–${endTime}` : `um ${time}`}${synced ? ', die anderen Teilfahrten sind mitverschoben' : ''}.`,
+				`„${item.title}“ ist jetzt ${endTime ? `${time}–${endTime}` : `um ${time}`}${synced ? ', die anderen Teilfahrten sind angepasst' : ''}.`,
 				{
 					duration: 10_000,
 					action: {
@@ -157,10 +154,10 @@
 							if (!(await leavePanel())) return;
 							if (await saveState(item.id, now, was)) {
 								if (synced) {
-									const shift = parseMinutes(was.time)! - parseMinutes(now.time)!;
+									const { shift, endShift } = splitChanges(now, was);
 									await act(() =>
 										client.mutate.syncSplit({
-											__args: { itemId: item.id, fields: ['time'], shift }
+											__args: { itemId: item.id, fields: ['time'], shift, endShift }
 										})
 									);
 								}
@@ -235,7 +232,7 @@
 			plan = null;
 			warningsOf = dayId;
 		}
-		if (!canSeeWarnings || !dayId) {
+		if (!dayId) {
 			plan = null;
 			return (allWarnings = []);
 		}
@@ -711,7 +708,7 @@
 						<WarningList
 							{sections}
 							{muted}
-							onUnmute={canAddVehicle ? (key) => mute([key], false) : undefined}
+							onUnmute={canMute ? (key) => mute([key], false) : undefined}
 						>
 							{#snippet row(w)}
 								{@const solutions = canEdit ? fixes(w) : []}
@@ -748,7 +745,7 @@
 										>
 											Öffnen
 										</button>
-										{#if canAddVehicle}<button
+										{#if canMute}<button
 												class="btn btn-ghost btn-xs btn-square"
 												onclick={() => mute(w.keys, true)}
 												title="Stummschalten"
@@ -882,7 +879,6 @@
 				{people}
 				{groups}
 				{locations}
-				{canAddVehicle}
 				onClose={closeItem}
 				onSaved={loadItems}
 				onDelete={removeItem}

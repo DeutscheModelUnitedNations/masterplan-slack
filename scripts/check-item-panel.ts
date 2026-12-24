@@ -148,6 +148,27 @@ assert.deepEqual(
 	[],
 	'Fahrzeug wird nicht übernommen'
 );
+// „Von“ und „Bis“ je für sich
+{
+	const times = (a: [string, string | null], b: [string, string | null]) => {
+		const s = splitChanges(
+			state({ time: a[0], endTime: a[1] }),
+			state({ time: b[0], endTime: b[1] })
+		);
+		return [s.shift, s.endShift, s.labels.join()];
+	};
+	assert.deepEqual(times(['08:00', '09:00'], ['08:15', '09:15']), [15, 15, 'Uhrzeit (+15 Min.)']);
+	assert.deepEqual(times(['08:00', '09:00'], ['08:00', '09:30']), [0, 30, '„Bis“ (+30 Min.)']);
+	assert.deepEqual(times(['08:00', '09:00'], ['07:45', '09:00']), [-15, 0, '„Von“ (−15 Min.)']);
+	assert.deepEqual(times(['23:00', '23:50'], ['23:00', '00:10']), [0, 20, '„Bis“ (+20 Min.)']);
+	assert.deepEqual(times(['01:00', '02:00'], ['15:00', '16:00']), [
+		840,
+		840,
+		'Uhrzeit (+840 Min.)'
+	]);
+	assert.deepEqual(times(['08:00', null], ['08:10', null]), [10, 10, 'Uhrzeit (+10 Min.)']);
+	assert.deepEqual(times(['08:00', null], ['08:00', '09:00']), [0, 0, '']);
+}
 
 // Belegt: gleiche Zeit zählt, Hinweise und der Punkt selbst nicht, zwei Fahrten schon
 {

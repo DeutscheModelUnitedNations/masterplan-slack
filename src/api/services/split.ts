@@ -89,11 +89,13 @@ export async function splitTrip(
 	});
 }
 
-// Änderungen einer Teilfahrt für die anderen übernehmen. shift: Minuten, um die sich deren Zeiten verschieben.
+// Änderungen einer Teilfahrt für die anderen übernehmen. shift/endShift: Minuten, um die sich deren
+// Abfahrt und Ankunft verschieben.
 export async function syncSplit(
 	itemId: number,
 	fields: SplitField[],
 	shift: number,
+	endShift: number,
 	by: string | null
 ): Promise<void> {
 	await db.transaction(async (tx) => {
@@ -111,15 +113,24 @@ export async function syncSplit(
 				)
 			);
 		// Verschieben bleibt am selben Tag: über Mitternacht wird abgelehnt statt still umgebrochen
-		const move = (t: string | null) => {
+		const move = (t: string | null, by: number) => {
 			const m = parseMinutes(t);
 			if (m == null) return null;
-			if (m + shift < 0 || m + shift >= 1440)
+			if (m + by < 0 || m + by >= 1440)
 				error(
 					400,
 					'Die Verschiebung ginge bei einer Teilfahrt über Mitternacht. Bitte dort von Hand ändern.'
 				);
-			return formatMinutes(m + shift);
+			return formatMinutes(m + by);
+		};
+		// „Bis“ vor „Von“ hieße Ankunft am nächsten Tag: das darf durchs Verschieben nicht umkippen
+		const overnight = (from: string | null, to: string | null) =>
+			from != null && to != null && parseMinutes(to)! < parseMinutes(from)!;
+		const moved = (o: typeof row) => {
+			const times = { time: move(o.time, shift), endTime: move(o.endTime, endShift) };
+			if (overnight(times.time, times.endTime) !== overnight(o.time, o.endTime))
+				error(400, 'Bei einer Teilfahrt läge „Bis“ danach vor „Von“. Bitte dort von Hand ändern.');
+			return times;
 		};
 		const before = await Promise.all(others.map((o) => itemSnapshot(o.id, tx)));
 		for (const o of others) {
@@ -132,9 +143,8 @@ export async function syncSplit(
 					}),
 					...(fields.includes('title') && { title: splitBase(row.title) }),
 					...(fields.includes('time') &&
-						shift && {
-							time: move(o.time),
-							endTime: move(o.endTime),
+						(shift || endShift) && {
+							...moved(o),
 							// Die gemeldete Verspätung galt der alten Uhrzeit
 							delayMinutes: 0
 						}),

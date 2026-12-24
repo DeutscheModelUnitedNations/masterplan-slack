@@ -30,7 +30,7 @@ try {
 	);
 	const { createDay: day } = await must(
 		admin,
-		`mutation($e: Int!, $d: String!) { createDay(eventId: $e, label: "Heute", date: $d) { id } }`,
+		`mutation($e: Int!, $d: String!) { createDay(eventId: $e, label: "Heute", date: $d, planning: false) { id } }`,
 		{ e, d: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }) }
 	);
 	const { createItem: ids } = await must(

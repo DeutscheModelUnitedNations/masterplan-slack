@@ -335,7 +335,7 @@
 						<span class="text-sm font-bold">Personen mitkopieren</span>
 						<span class="text-base-content/70 text-sm">
 							{sameEdition
-								? 'Gleicher Jahrgang: dieselben Personen, mit Einteilungen, Gruppen und Startorten.'
+								? 'Gleicher Jahrgang: dieselben Personen, mit Einteilungen, Gruppen und Startorten, aber ohne Anwesenheit.'
 								: 'Neuer Jahrgang: nur die Namen, ohne E-Mail, Anwesenheit und Slack-Konto – mit Einteilungen, Gruppen und Startorten.'}
 						</span>
 					</span>

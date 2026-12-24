@@ -529,7 +529,8 @@ export type Mutation = {
   createDay: (p: {
     date?: String | null | undefined,
     eventId: Int,
-    label: String
+    label: String,
+    planning?: Boolean | null | undefined
   }) => Scheduledays,
   createEvent: (p: {
     kind: String,
@@ -776,6 +777,7 @@ export type Mutation = {
     parts: SplitPartInput[]
   }) => Int[],
   syncSplit: (p: {
+    endShift?: Int | null | undefined,
     fields: String[],
     itemId: Int,
     shift: Int

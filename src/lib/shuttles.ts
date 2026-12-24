@@ -2,7 +2,7 @@
 import { locationPath, type LocationIndex } from './locations';
 import type { ScheduleItem } from './types';
 import { count } from './utils/count';
-import { parseMinutes } from './utils/dates';
+import { parseMinutes, shiftDate } from './utils/dates';
 
 type Timed = Pick<ScheduleItem, 'time' | 'endTime'>;
 
@@ -230,7 +230,9 @@ export function outsideRental(
 ): 'from' | 'until' | null {
 	if (!date || !time) return null;
 	const start = `${date}T${time}`;
-	const end = `${date}T${endTime && endTime >= time ? endTime : time}`;
+	// Ankunft vor der Abfahrt heißt: am nächsten Tag
+	const endDate = endTime && endTime < time ? shiftDate(date, 1) : date;
+	const end = `${endDate}T${endTime ?? time}`;
 	if (v.availableFrom && start < v.availableFrom) return 'from';
 	if (v.availableUntil && end > v.availableUntil) return 'until';
 	return null;

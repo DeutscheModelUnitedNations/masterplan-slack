@@ -320,8 +320,7 @@
 						refreshKey={scheduleRefreshKey}
 						{live}
 						canEdit={allowed('schedule.edit')}
-						canSeeWarnings={allowed('shuttles.read')}
-						canAddVehicle={allowed('shuttles.edit')}
+						canMute={allowed('shuttles.edit')}
 						canSend={allowed('slack.send_live')}
 					/>
 				{/key}

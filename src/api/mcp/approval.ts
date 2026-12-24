@@ -36,6 +36,9 @@ async function summarize(
 		case 'setDayPlanning':
 			await requireOn(access, 'schedule.edit', 'day', Number(args.id));
 			return `Tag „${await dayLabel(args.id)}“ für alle Eingeteilten sichtbar machen (Planungsmodus aus)`;
+		case 'createDay':
+			requirePermission(access, 'schedule.edit', eventId);
+			return `Tag „${args.label}“ anlegen, gleich für alle Eingeteilten sichtbar (ohne Planungsmodus)`;
 		case 'setShuttleSlack':
 			requirePermission(access, 'shuttles.edit', eventId);
 			requirePermission(access, 'slack.send_live', eventId);

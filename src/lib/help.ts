@@ -60,7 +60,7 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 		},
 		{
 			title: 'Planungsmodus',
-			text: 'Ein Tag im Planungsmodus ist nur für das Orga-Team sichtbar und geht per Slack nur an den Test-Channel. Schalte ihn aus, wenn der Tag fertig ist.',
+			text: 'Ein neuer Tag startet im Planungsmodus: Nur das Orga-Team sieht ihn, und per Slack geht er nur an den Test-Channel. Schalte ihn aus, wenn der Tag fertig ist.',
 			at: 'tage'
 		},
 		{
@@ -167,7 +167,7 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 		},
 		{
 			title: 'Noch einmal importieren',
-			text: 'Ein erneuter Import ersetzt die Programmpunkte gleichnamiger Tage. Geht dabei etwas verloren, fragt der Dialog nach.',
+			text: 'Ein erneuter Import ersetzt die Programmpunkte gleichnamiger Tage. Fallen dabei Programmpunkte weg oder gehen Angaben zu Fahrten verloren, fragt der Dialog vorher nach.',
 			at: 'masterplan'
 		},
 		{

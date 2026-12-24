@@ -57,7 +57,7 @@ try {
 		(
 			await must(
 				admin,
-				`mutation($e: Int!, $l: String!, $d: String!) { createDay(eventId: $e, label: $l, date: $d) { id } }`,
+				`mutation($e: Int!, $l: String!, $d: String!) { createDay(eventId: $e, label: $l, date: $d, planning: false) { id } }`,
 				{ e, l: label, d: date }
 			)
 		).createDay.id as number;

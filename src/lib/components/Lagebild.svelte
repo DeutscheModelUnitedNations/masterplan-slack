@@ -774,7 +774,6 @@
 			{people}
 			{groups}
 			{locations}
-			canAddVehicle={canEdit}
 			onClose={() => {
 				editing = null;
 				transfer = null;

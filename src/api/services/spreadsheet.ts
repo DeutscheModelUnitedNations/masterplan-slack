@@ -170,6 +170,9 @@ function key(name: string): string {
 	return name.trim().toLowerCase();
 }
 
+// „*Titel“ kennzeichnet einen Hinweis, „#Titel“ eine Aufgabe; Fahrten sind immer Termine
+const plainTitle = (title: string) => title.replace(/^(\*+|#)\s*(?=\S)/, '');
+
 // Alles in einer Transaktion: Personen, Orte und Gruppen per Name wiederverwenden, fehlende anlegen;
 // gleichnamige Tage auf Wunsch vorher ersetzen.
 export async function importIntoEvent(
@@ -376,8 +379,7 @@ export async function importIntoEvent(
 						time: parseTimeOrNull(item.time),
 						endTime: parseTimeOrNull(item.endTime),
 						timeNote: item.timeNote,
-						// „*Titel“ kennzeichnet einen Hinweis, „#Titel“ eine Aufgabe; Fahrten sind immer Termine
-						title: from == null ? item.title.replace(/^(\*+|#)\s*(?=\S)/, '') : item.title,
+						title: from == null ? plainTitle(item.title) : item.title,
 						info: from == null && item.title.startsWith('*'),
 						chore: from == null && item.title.startsWith('#'),
 						locationId: to,
@@ -442,7 +444,22 @@ async function importLosses(eventId: number, payload: ImportPayload): Promise<st
 		const driven = old.filter((t) => t.vehicleId != null).length;
 		const split = old.filter((t) => t.splitId != null).length;
 		const staffed = items.filter((i) => ids.has(i.dayId) && i.needed != null).length;
+		// Über den Titel: Umbenanntes zählt als fehlend, Doppeltes so oft, wie es vorkommt.
+		const left = payload.days
+			.filter((d) => key(d.label) === key(day.label))
+			.flatMap((d) => d.items.map((i) => key(i.from ? i.title : plainTitle(i.title))));
+		const missing = items.filter((i) => {
+			if (!ids.has(i.dayId)) return false;
+			const at = left.indexOf(key(i.title));
+			if (at >= 0) left.splice(at, 1);
+			return at < 0;
+		}).length;
 		return [
+			...(missing
+				? [
+						`${day.label}: ${count(missing, 'Programmpunkt steht nicht in der Tabelle und fällt', 'Programmpunkte stehen nicht in der Tabelle und fallen')} weg.`
+					]
+				: []),
 			...(staffed && !day.hasNeeded
 				? [
 						`${day.label}: Bei ${count(staffed, 'Programmpunkt', 'Programmpunkten')} geht verloren, wie viele Personen nötig sind, weil die Spalte „Benötigt“ fehlt.`

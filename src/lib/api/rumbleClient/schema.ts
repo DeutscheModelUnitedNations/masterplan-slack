@@ -4147,6 +4147,14 @@ export const schema = {
                     "ofType": null
                   }
                 }
+              },
+              {
+                "name": "planning",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
+                }
               }
             ]
           },
@@ -6326,6 +6334,14 @@ export const schema = {
               }
             },
             "args": [
+              {
+                "name": "endShift",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
               {
                 "name": "fields",
                 "type": {

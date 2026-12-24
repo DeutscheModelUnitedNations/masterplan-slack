@@ -133,16 +133,23 @@ schemaBuilder.mutationFields((t) => {
 	};
 	return {
 		createDay: t.drizzleField({
-			extensions: mcpTool({ textArguments: ['label', 'date'] }),
+			// Neue Tage beginnen im Planungsmodus. Einen sichtbaren gibt ein KI-Assistent nur mit Freigabe frei.
+			extensions: mcpTool({
+				textArguments: ['label', 'date'],
+				outward: (a) => a.planning === false,
+				description:
+					'Creates a day. It starts in planning mode (hidden from the team) unless planning is false.'
+			}),
 			type: DayRef,
 			args: {
 				eventId: t.arg.int({ required: true }),
 				label: t.arg.string({ required: true }),
-				date: t.arg.string()
+				date: t.arg.string(),
+				planning: t.arg.boolean()
 			},
-			resolve: async (query, _root, { eventId, label, date }, ctx) => {
+			resolve: async (query, _root, { eventId, label, date, planning }, ctx) => {
 				requirePermission(ctx.access, 'schedule.edit', eventId);
-				const { id } = await createDay(eventId, label, date);
+				const { id } = await createDay(eventId, label, date, db, planning ?? true);
 				return db.query.scheduleDays
 					.findFirst(
 						query(
@@ -288,16 +295,19 @@ schemaBuilder.mutationFields((t) => {
 			args: {
 				itemId: t.arg.int({ required: true }),
 				fields: t.arg.stringList({ required: true }),
-				shift: t.arg.int({ required: true })
+				shift: t.arg.int({ required: true }),
+				// „Bis“ für sich; weggelassen wie shift
+				endShift: t.arg.int()
 			},
-			resolve: async (_root, { itemId, fields, shift }, ctx) => {
+			resolve: async (_root, { itemId, fields, shift, endShift }, ctx) => {
 				await requireOn(ctx.access, 'schedule.edit', 'item', itemId);
 				if (
 					!fields.every((f) => ['route', 'title', 'time', 'more'].includes(f)) ||
-					Math.abs(shift) > 1440
+					Math.abs(shift) > 1440 ||
+					Math.abs(endShift ?? 0) > 1440
 				)
 					throw new Error('Ungültige Übernahme.');
-				await syncSplit(itemId, fields as SplitField[], shift, ctx.by);
+				await syncSplit(itemId, fields as SplitField[], shift, endShift ?? shift, ctx.by);
 				return true;
 			}
 		}),

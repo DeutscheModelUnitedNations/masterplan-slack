@@ -6,6 +6,7 @@
 	import { client } from '#lib/api/rumbleClient/client.ts';
 	import { fetchDays } from '#lib/api/schedule.ts';
 	import { errorMessage } from '#lib/api/call.ts';
+	import { matchQuality } from '#lib/matching.ts';
 	import type { SendCheck } from '#lib/sendChecks.ts';
 	import { formatDayShort } from '#lib/utils/dates.ts';
 	import { navigate, useDay } from '#lib/utils/url.svelte.ts';
@@ -619,13 +620,14 @@
 										</span>
 									{:else if entry.matchQuality === 'weak'}
 										<span class="text-caution font-bold">
-											Unsicher, {Math.round(entry.matchScore * 100)} % ähnlich
+											Unsicher, {entry.matchedBy === 'name' &&
+											matchQuality(entry.matchScore) === 'good'
+												? 'mehrere Konten heißen so'
+												: `${Math.round(entry.matchScore * 100)} % ähnlich`}
 										</span>
 									{:else}
 										<span class="text-danger font-bold">
-											{entry.matchedBy === 'email'
-												? 'Name passt nicht zur E-Mail'
-												: `Kaum ähnlich, ${Math.round(entry.matchScore * 100)} %`}
+											Kaum ähnlich, {Math.round(entry.matchScore * 100)} %
 										</span>
 									{/if}
 									{#if isEmpty(entry)}<span class="text-caution">Leerer Tag</span>{/if}

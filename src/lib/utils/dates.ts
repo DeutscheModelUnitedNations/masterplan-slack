@@ -46,3 +46,11 @@ export function parseMinutes(t: string | null | undefined): number | null {
 	if (h > 23 || mm > 59) return null;
 	return h * 60 + mm;
 }
+
+// „2026-03-09“ bzw. „2026-03-09T10:00“ um days Tage verschieben; Uhrzeit bleibt.
+export function shiftDate(value: string | null, days: number): string | null {
+	if (!value) return value;
+	const d = new Date(`${value.slice(0, 10)}T00:00:00Z`);
+	d.setUTCDate(d.getUTCDate() + days);
+	return d.toISOString().slice(0, 10) + value.slice(10);
+}

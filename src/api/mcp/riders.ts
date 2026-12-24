@@ -98,6 +98,7 @@ const LABELS: Record<string, string> = {
 	timeNote: 'Zeit-Hinweis',
 	minutes: 'Minuten',
 	shift: 'Verschiebung in Minuten',
+	endShift: 'Verschiebung von „Bis“ in Minuten',
 	fields: 'Felder',
 	departed: 'losgefahren',
 	arrived: 'angekommen',

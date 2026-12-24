@@ -63,7 +63,7 @@ try {
 	const addDay = (e: number, date: string) =>
 		must(
 			admin,
-			`mutation($e: Int!, $d: String!) { createDay(eventId: $e, label: "Check", date: $d) { id } }`,
+			`mutation($e: Int!, $d: String!) { createDay(eventId: $e, label: "Check", date: $d, planning: false) { id } }`,
 			{ e, d: date }
 		);
 	await addDay(eventId, '2094-03-10');

@@ -75,7 +75,6 @@
 		people,
 		groups,
 		locations,
-		canAddVehicle = false,
 		onClose,
 		onSaved,
 		onDelete,
@@ -101,8 +100,6 @@
 		people: Person[];
 		groups: Group[];
 		locations: Location[];
-		// shuttles.edit: „+ Neues Fahrzeug“ anbieten (der Server verlangt es fürs Anlegen)
-		canAddVehicle?: boolean;
 		onClose: () => void;
 		onSaved: () => void;
 		// ohne = kein Löschen anbieten
@@ -902,7 +899,7 @@
 					{#each vehicles as v (v.id)}{@const hint = vehicleHint(v.id)}<option value={v.id}>
 							{vehicleLabel(v)}, {seatsLabel(v.seats)}{hint ? ` (${hint})` : ''}
 						</option>{/each}
-					{#if canAddVehicle}<option value={-1}>+ Neues Fahrzeug …</option>{/if}
+					<option value={-1}>+ Neues Fahrzeug …</option>
 				</select>
 				{#if newVehicle}
 					<div

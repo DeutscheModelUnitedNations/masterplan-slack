@@ -265,9 +265,17 @@ async function changeChecks({ access, ai, dmun, dmunVbt, munbw, aiPlanner }: Ctx
 		created.text
 	);
 	const dayId = created.value?.id as number;
+	check(
+		'Ändern: neuer Tag startet im Planungsmodus, sichtbar nur mit Freigabe',
+		(
+			await must(admin, `query($e: Int!) { days(eventId: $e) { id planning } }`, { e: dmun.id })
+		).days.find((d: { id: number }) => d.id === dayId)?.planning === true &&
+			(await tool(access, 'createDay', { eventId: dmun.id, label: 'Sichtbar', planning: false }))
+				.value?.pending === true
+	);
 	const { createDay: foreignDay } = await must(
 		admin,
-		`mutation($e: Int!) { createDay(eventId: $e, label: "Check fremder Tag") { id } }`,
+		`mutation($e: Int!) { createDay(eventId: $e, label: "Check fremder Tag", planning: false) { id } }`,
 		{ e: munbw.id }
 	);
 	check(
@@ -402,7 +410,7 @@ async function changeChecks({ access, ai, dmun, dmunVbt, munbw, aiPlanner }: Ctx
 	);
 	const { createDay: munbwDay } = await must(
 		admin,
-		`mutation($e: Int!) { createDay(eventId: $e, label: "Check Shuttle-Tag") { id } }`,
+		`mutation($e: Int!) { createDay(eventId: $e, label: "Check Shuttle-Tag", planning: false) { id } }`,
 		{ e: munbw.id }
 	);
 	const [shuttle] = (
@@ -582,7 +590,7 @@ async function changeChecks({ access, ai, dmun, dmunVbt, munbw, aiPlanner }: Ctx
 		const [hier, dort] = [await place('Check Hier'), await place('Check Dort')];
 		const { createDay: soon } = await must(
 			admin,
-			`mutation($e: Int!, $d: String!) { createDay(eventId: $e, label: "Gleich", date: $d) { id } }`,
+			`mutation($e: Int!, $d: String!) { createDay(eventId: $e, label: "Gleich", date: $d, planning: false) { id } }`,
 			{ e: dmun.id, d: date }
 		);
 		const { createItem } = await must(
@@ -678,7 +686,7 @@ async function readChecks({ access, ai, dmun, dmunVbt, munbw }: Ctx) {
 	);
 	const { createDay: nameDay } = await must(
 		admin,
-		`mutation($e: Int!) { createDay(eventId: $e, label: "Check Namens-Tag") { id } }`,
+		`mutation($e: Int!) { createDay(eventId: $e, label: "Check Namens-Tag", planning: false) { id } }`,
 		{ e: dmun.id }
 	);
 	await must(
@@ -733,9 +741,13 @@ async function readChecks({ access, ai, dmun, dmunVbt, munbw }: Ctx) {
 	check(
 		'Lesen: keine Mutation über graphql_query',
 		(
-			await q(dmun.id, `mutation($e: Int!) { createDay(eventId: $e, label: "x") { id } }`, {
-				e: dmun.id
-			})
+			await q(
+				dmun.id,
+				`mutation($e: Int!) { createDay(eventId: $e, label: "x", planning: false) { id } }`,
+				{
+					e: dmun.id
+				}
+			)
 		).isError
 	);
 	const byName = await q(

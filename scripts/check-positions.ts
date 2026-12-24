@@ -479,7 +479,17 @@ for (const kind of [...PLANNING_KINDS, 'live_mismatch', 'late_departure', 'late_
 			'00:30'
 		),
 		null,
-		'über Mitternacht zählt nur die Abfahrt'
+		'über Mitternacht, noch vor „Verfügbar bis“'
+	);
+	assert.equal(
+		outsideRental(
+			{ availableFrom: null, availableUntil: '2091-01-02T00:00' },
+			'2091-01-01',
+			'23:30',
+			'00:30'
+		),
+		'until',
+		'eine Ankunft nach Mitternacht zählt zum nächsten Tag'
 	);
 	assert.equal(
 		outsideRental(

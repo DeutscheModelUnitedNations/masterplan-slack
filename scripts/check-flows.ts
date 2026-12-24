@@ -1570,7 +1570,7 @@ try {
 	// Angekündigte Fahrt gelöscht, einzeln und mit ihrem Tag: die Nachricht sagt es
 	const { createDay: goneDay } = await must(
 		admin,
-		`mutation($e: Int!) { createDay(eventId: $e, label: "Entfällt", date: "2089-03-20") { id } }`,
+		`mutation($e: Int!) { createDay(eventId: $e, label: "Entfällt", date: "2089-03-20", planning: false) { id } }`,
 		{ e: demo }
 	);
 	const { locations: ends } = await must(
@@ -1700,6 +1700,11 @@ try {
 		check(
 			'Import: fehlende Spalte „Fahrzeug“ fragt nach',
 			JSON.stringify(loss).includes('verlieren ihr Fahrzeug') && (await driven(target.id)) === got,
+			loss
+		);
+		check(
+			'Import: Programmpunkte, die in der Tabelle fehlen, fragen nach',
+			JSON.stringify(loss).includes('Programmpunkte stehen nicht in der Tabelle und fallen weg.'),
 			loss
 		);
 	} finally {

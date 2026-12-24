@@ -1,12 +1,13 @@
 // Shuttles: Startorte pro Tag, Status, Lagebild.
 import { error } from '@sveltejs/kit';
 import { can, DENIED } from '#lib/permissions.ts';
+import { PLANNING_KINDS } from '#lib/positions.ts';
 import { eq } from 'drizzle-orm';
 import { db, schema } from '#api/db/db.ts';
 import { schemaBuilder, type ApiContext } from '#api/rumble.ts';
 import { mcpTool } from '#api/mcp/mcpTool.ts';
 import { requireOn, requirePermission, requireSameEvent } from '#api/services/guard.ts';
-import { setAssignment, touchItem } from '#api/services/schedule.ts';
+import { getDay, setAssignment, touchItem } from '#api/services/schedule.ts';
 import {
 	addPassengerLive,
 	copyDayStarts,
@@ -88,7 +89,8 @@ schemaBuilder.queryFields((t) => ({
 		}
 	}),
 	// Positionen, Warnungen (mit `muted`) und Shuttles eines Tages. today/minutes: Browser-Lokalzeit.
-	// JSON: Lagebild (services/shuttles.ts).
+	// JSON: Lagebild (services/shuttles.ts). Mit nur „Ablaufplan ansehen“ kommt, was der Ablaufplan zeigt:
+	// Planungswarnungen, Tagesbeginn laut Plan und Fahrten, nicht wer gerade wo ist.
 	lagebild: t.field({
 		type: 'JSON',
 		args: {
@@ -97,8 +99,16 @@ schemaBuilder.queryFields((t) => ({
 			minutes: t.arg.int({ required: true })
 		},
 		resolve: async (_root, { dayId, today, minutes }, ctx) => {
-			await requireOn(ctx.access, 'shuttles.read', 'day', dayId);
-			return lagebild(dayId, parseNow(today, minutes));
+			const { eventId } = await getDay(dayId);
+			const everything = can(ctx.access, 'shuttles.read', eventId);
+			if (!everything) requirePermission(ctx.access, 'schedule.read', eventId);
+			const lage = await lagebild(dayId, parseNow(today, minutes));
+			if (everything) return lage;
+			return {
+				starts: lage.starts,
+				warnings: lage.warnings.filter((w) => PLANNING_KINDS.includes(w.kind)),
+				shuttles: lage.shuttles
+			};
 		}
 	}),
 	// Für „Person hinzufügen“: alle Namen des Jahrgangs (nur Namen) und wer zur gleichen Zeit schon

@@ -227,7 +227,7 @@ async function fill(admin: Session, e: number) {
 	for (const [i, [label, date]] of days.entries()) {
 		const { createDay: day } = await must(
 			admin,
-			`mutation($e: Int!, $l: String!, $d: String) { createDay(eventId: $e, label: $l, date: $d) { id } }`,
+			`mutation($e: Int!, $l: String!, $d: String) { createDay(eventId: $e, label: $l, date: $d, planning: false) { id } }`,
 			{ e, l: label, d: date }
 		);
 		await item(

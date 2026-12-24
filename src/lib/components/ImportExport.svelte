@@ -403,7 +403,7 @@
 										</span>
 									{:else if config.role === 'people'}
 										<span class="text-xs text-base-content/60">
-											{count(parsePeopleSheet(sheet).length, 'Person', 'Personen')} (Name, E-Mail)
+											{count(parsePeopleSheet(sheet).length, 'Person', 'Personen')} (Name, E-Mail, Anwesenheit)
 										</span>
 									{/if}
 								</div>
