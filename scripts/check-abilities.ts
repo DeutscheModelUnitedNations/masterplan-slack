@@ -1046,6 +1046,10 @@ try {
 		gql(who, `query($e: Int!) { chores(eventId: $e) }`, { e: dmun.id });
 	check('Aufgaben: mit Leserolle', !(await choresOf(r)).errors);
 	check('Aufgaben: ohne Rolle verweigert', !!(await choresOf(nobody)).errors);
+	const checksOf = (who: typeof r) =>
+		gql(who, `query($d: Int!) { sendChecks(dayId: $d) }`, { d: day.id });
+	check('Checkliste: ohne Rolle verweigert', !!(await checksOf(nobody)).errors);
+	check('Checkliste: ohne Slack-Recht verweigert', !!(await checksOf(r)).errors);
 	// Route (OSRM): nur mit schedule.read; ungültige Koordinaten gehen gar nicht erst raus.
 	check(
 		'Route: ohne Rolle wird verweigert',

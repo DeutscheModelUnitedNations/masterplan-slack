@@ -209,6 +209,16 @@ const SHOTS: Shot[] = [
 	},
 	{ id: 'slack-versand', view: 'versand' },
 	{
+		id: 'slack-checkliste',
+		view: 'versand',
+		steps: async (page) => {
+			await main(page).getByText('Sitzungstag').first().click();
+			await main(page)
+				.getByText(/wichtige Warnungen/)
+				.waitFor();
+		}
+	},
+	{
 		id: 'slack-nachrichten',
 		view: 'versand',
 		steps: click('Nachrichten erstellen'),

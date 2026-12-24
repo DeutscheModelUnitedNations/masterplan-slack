@@ -6,6 +6,7 @@
 	import { client } from '#lib/api/rumbleClient/client.ts';
 	import { fetchDays } from '#lib/api/schedule.ts';
 	import { errorMessage } from '#lib/api/call.ts';
+	import type { SendCheck } from '#lib/sendChecks.ts';
 	import { formatDayShort } from '#lib/utils/dates.ts';
 	import { navigate, useDay } from '#lib/utils/url.svelte.ts';
 	import {
@@ -28,8 +29,15 @@
 	let {
 		eventId,
 		project,
-		canSendLive
-	}: { eventId: number; project: Project; canSendLive: boolean } = $props();
+		canSendLive,
+		canOpen
+	}: {
+		eventId: number;
+		project: Project;
+		canSendLive: boolean;
+		// Links der Checkliste nur, wohin man auch darf
+		canOpen: Record<SendCheck['view'], boolean>;
+	} = $props();
 
 	// ---- Verbindung -----------------------------------------------------------
 	// Der Workspace folgt dem Projekt der Veranstaltung; von Hand gewählt gilt er nur, bis die
@@ -86,6 +94,28 @@
 	});
 	const sendChosen = useDay(() => days);
 	const selectedDayId = $derived(sendChosen.id);
+	// ---- Checkliste: was an diesem Tag noch offen ist -------------------------
+	let checks = $state.raw<SendCheck[] | null>(null);
+	async function loadChecks() {
+		const dayId = selectedDayId;
+		if (!dayId) return;
+		const rows = await ask<SendCheck[]>('sendChecks', { dayId }).catch(() => null);
+		if (dayId === selectedDayId) checks = rows;
+	}
+	$effect(() => {
+		selectedDayId;
+		untrack(() => {
+			checks = null;
+			loadChecks();
+		});
+	});
+	const NAMES = 6;
+	const shorten = (list: string[]) =>
+		list.length > NAMES
+			? `${list.slice(0, NAMES - 1).join(', ')} und ${list.length - NAMES + 1} weitere`
+			: list.join(', ');
+	const urgentChecks = $derived((checks ?? []).filter((c) => c.urgent));
+
 	// ---- Schritt 3: Nachrichten erstellen & pruefen --------------------------
 	let messages = $state<MessageEntry[] | null>(null);
 	let picks = $state<Record<number, string>>({});
@@ -98,6 +128,7 @@
 	async function build() {
 		if (!selectedDayId) return;
 		building = true;
+		loadChecks();
 		const dayId = selectedDayId;
 		const ws = workspace;
 		try {
@@ -451,6 +482,59 @@
 		</div>
 	</section>
 
+	{#if checks}
+		<section aria-label="Vor dem Versand" data-tour="checkliste">
+			{#if !checks.length}
+				<p class="flex items-center gap-2 text-sm">
+					<i class="ph-fill ph-check-circle text-success text-lg" aria-hidden="true"></i>
+					Der Tag ist bereit: keine Warnungen, alle erreichbar und eingeteilt.
+				</p>
+			{:else}
+				<!-- Mit fertigen Nachrichten eingeklappt, dann geht es um die Zuordnung -->
+				<details class="group/checks" open={!messages}>
+					<summary
+						class="flex min-h-9 w-fit cursor-pointer list-none items-center gap-2 font-bold [&::-webkit-details-marker]:hidden"
+					>
+						<i
+							class="ph-bold ph-caret-right w-3 text-[0.6rem] transition-transform group-open/checks:rotate-90 motion-reduce:transition-none"
+							aria-hidden="true"
+						></i>
+						Vor dem Versand prüfen
+						<span class="text-base-content/70 font-normal tabular-nums">{checks.length}</span>
+					</summary>
+					<ul class="border-base-300/70 mt-1 border-t">
+						{#each checks as c (c.id)}
+							<li
+								class="border-base-300/70 grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-x-3 border-b py-2.5 text-sm"
+							>
+								<i
+									role="img"
+									class="mt-0.5 text-lg leading-none {c.urgent
+										? 'ph-fill ph-warning text-caution'
+										: 'ph-duotone ph-info opacity-70'}"
+									aria-label={c.urgent ? 'Wichtig' : 'Bitte prüfen'}
+								></i>
+								<span class="min-w-0">
+									<span class={c.urgent ? 'font-bold' : 'font-medium'}>{c.title}</span>
+									{#if c.details.length}<span class="text-base-content/75 block break-words">
+											{shorten(c.details)}
+										</span>{/if}
+								</span>
+								{#if canOpen[c.view]}<a
+										class="btn btn-ghost btn-xs"
+										aria-label="{c.title}: ansehen"
+										href="/{c.view}?event={eventId}&tag={selectedDayId}"
+									>
+										Ansehen
+									</a>{/if}
+							</li>
+						{/each}
+					</ul>
+				</details>
+			{/if}
+		</section>
+	{/if}
+
 	{#if !messages && !building}
 		<!-- Noch keine Liste: zeigt, wer verschickt (Agenda, Ping bringt nur die Fahrt-Nachrichten). -->
 		<div class="flex max-w-prose items-center gap-6">
@@ -670,6 +754,13 @@
 					Einige Nachrichten könnten an die falsche Person gehen. Prüfe sie vorher unter „Zuordnung
 					prüfen“.
 				</div>
+			{/if}
+			{#if urgentChecks.length}
+				<p class="mt-3 text-sm">
+					<i class="ph-fill ph-warning text-caution" aria-hidden="true"></i>
+					<strong>Am Tag noch offen:</strong>
+					{urgentChecks.map((c) => c.title).join(', ')}.
+				</p>
 			{/if}
 			<div class="modal-action">
 				<button class="btn" onclick={() => (showConfirmModal = false)}>Abbrechen</button>

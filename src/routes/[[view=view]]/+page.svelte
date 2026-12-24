@@ -349,7 +349,12 @@
 				/>
 			{:else if view === 'versand' && selectedEventId}
 				{#key selectedEventId}
-					<SlackSend eventId={selectedEventId} {project} canSendLive={allowed('slack.send_live')} />
+					<SlackSend
+						eventId={selectedEventId}
+						{project}
+						canSendLive={allowed('slack.send_live')}
+						canOpen={{ ablauf: allowed('schedule.read'), personen: allowed('people.read') }}
+					/>
 				{/key}
 			{:else if view === 'daten'}
 				<PageHead

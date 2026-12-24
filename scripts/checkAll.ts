@@ -57,6 +57,7 @@ const serverless = [
 		'item-state',
 		'item-panel',
 		'warning-fixes',
+		'send-checks',
 		'chores',
 		'drinks',
 		'filter',

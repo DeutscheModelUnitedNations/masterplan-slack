@@ -135,6 +135,11 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 	],
 	versand: [
 		{
+			title: 'Vor dem Versand prüfen',
+			text: 'Die Liste zeigt, was an dem Tag noch offen ist: Warnungen, Fahrten ohne Fahrer*in, Personen ohne E-Mail oder mit leerem Tag.',
+			at: 'checkliste'
+		},
+		{
 			title: 'Erst testen',
 			text: 'Schick zuerst an den Test-Channel. Erst „Direktnachrichten“ schreibt die Personen an, nach einer Rückfrage.',
 			at: 'erstellen'

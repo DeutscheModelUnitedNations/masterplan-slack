@@ -1115,6 +1115,56 @@ try {
 		check('Demodaten: eine Warnung ist stummgeschaltet', all.filter((w) => w.muted).length === 1);
 	}
 
+	// ---- Mindestbesetzung und Checkliste vor dem Versand ----
+	{
+		const chore = async () =>
+			(
+				await must(
+					admin,
+					`query($d: Int!) { items(dayId: $d) { id title needed assignments { personId } } }`,
+					{ d: printDays[1].id }
+				)
+			).items.find((i: { title: string }) => i.title === 'Getränke auffüllen') as {
+				id: number;
+				needed: number | null;
+				assignments: unknown[];
+			};
+		const panel = page.locator('.side-panel');
+		await page.goto(`${BASE}/ablauf?event=${demo}&tag=${printDays[1].id}`);
+		await page.locator('main').getByText('Getränke auffüllen').last().click();
+		await panel.getByText('Es fehlen noch 2 Personen.').waitFor();
+		check(
+			'Mindestbesetzung: Vorschlag füllt auf, was fehlt',
+			(await panel.getByLabel('Wie viele Personen vorschlagen').inputValue()) === '2'
+		);
+		await panel.getByLabel('Benötigte Personen').fill('3');
+		await panel.getByText('Es fehlt noch eine Person.').waitFor();
+		await panel.getByRole('button', { name: 'Speichern' }).click();
+		await panel.waitFor({ state: 'detached' });
+		const saved = await chore();
+		check('Mindestbesetzung: gespeichert', saved.needed === 3, saved);
+		for (const needed of [0, 1000]) {
+			const res = await gql(
+				admin,
+				`mutation($i: Int!, $d: Int!, $n: Int) { updateItem(id: $i, dayId: $d, title: "Getränke auffüllen", needed: $n) }`,
+				{ i: saved.id, d: printDays[1].id, n: needed }
+			);
+			check(`Mindestbesetzung: ${needed} wird abgelehnt`, !!res.errors, res);
+		}
+		await page.goto(`${BASE}/versand?event=${demo}&tag=${printDays[1].id}`);
+		const list = page.getByRole('region', { name: 'Vor dem Versand' });
+		await list.getByText('Vor dem Versand prüfen').waitFor();
+		check(
+			'Checkliste: nennt Warnungen und was fehlt',
+			(await list.getByText(/wichtige Warnungen/).isVisible()) &&
+				(await list.getByText(/Es fehlen noch Personen \(1\)/).isVisible()),
+			await list.innerText()
+		);
+		await list.getByRole('link', { name: /wichtige Warnungen: ansehen/ }).click();
+		await page.waitForURL(new RegExp(`/ablauf\\?.*tag=${printDays[1].id}`));
+		check('Checkliste: „Ansehen“ öffnet den Tag im Ablaufplan', true);
+	}
+
 	// ---- Suche über alles, Duplizieren, Warnungen nach Art ----
 	{
 		const search = page.getByRole('dialog', { name: 'Suche' });

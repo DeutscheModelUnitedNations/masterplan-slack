@@ -19,7 +19,7 @@ import {
 	outdatedPlans,
 	rememberSentPlan
 } from '#api/services/schedule.ts';
-import { requirePeopleOfEvent } from '#api/services/shuttles.ts';
+import { openSendChecks, requirePeopleOfEvent } from '#api/services/shuttles.ts';
 import {
 	getStatus,
 	getUsers,
@@ -111,6 +111,15 @@ schemaBuilder.queryFields((t) => ({
 		resolve: (_root, { eventId }, ctx) => {
 			requirePermission(ctx.access, 'slack.send_test', eventId);
 			return outdatedPlans(eventId);
+		}
+	}),
+	// Checkliste vor dem Versand: SendCheck[] (#lib/sendChecks). Nennt nicht mehr als die Nachrichten selbst.
+	sendChecks: t.field({
+		type: 'JSON',
+		args: { dayId: t.arg.int({ required: true }) },
+		resolve: async (_root, { dayId }, ctx) => {
+			await requireOn(ctx.access, 'slack.send_test', 'day', dayId);
+			return openSendChecks(dayId);
 		}
 	}),
 	// Channels zum Import: [{ id, name, private, members }]

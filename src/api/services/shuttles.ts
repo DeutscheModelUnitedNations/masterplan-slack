@@ -4,6 +4,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { indexLocations, locationCoords, sameOrNested } from '#lib/locations.ts';
 import { can, type Access } from '#lib/permissions.ts';
 import {
+	PLANNING_KINDS,
 	createSituation,
 	missingTransfer,
 	situation,
@@ -14,6 +15,7 @@ import {
 	type Warning
 } from '#lib/positions.ts';
 import { availability } from '#lib/presence.ts';
+import { sendChecks } from '#lib/sendChecks.ts';
 import { isShuttle, overlaps, type VehicleTrip } from '#lib/shuttles.ts';
 import { parseMinutes, formatMinutes } from '#lib/utils/dates.ts';
 import { drivingRoute } from './routing';
@@ -272,6 +274,18 @@ export async function loadSituation(dayId: number, now: Now) {
 		dayStarts,
 		warnings: warnings.map((w) => ({ ...w, muted: muted.has(w.key) }))
 	};
+}
+
+// Was vor dem Slack-Versand eines Tages noch offen ist (#lib/sendChecks); nur Planung, nichts Aktuelles.
+export async function openSendChecks(dayId: number) {
+	const day = await getDay(dayId);
+	const { dayItems, persons, warnings } = await loadSituation(dayId, { date: '', minutes: 0 });
+	return sendChecks(
+		day,
+		dayItems,
+		persons,
+		warnings.filter((w) => !w.muted && PLANNING_KINDS.includes(w.kind))
+	);
 }
 
 // Alle Tage der Veranstaltung als Eingabe fürs Lagebild (positions.ts)

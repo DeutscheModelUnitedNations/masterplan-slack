@@ -8,9 +8,10 @@ Dafür brauchst du „Slack: an Test-Channel senden“; an die Personen selbst n
 ## Ablauf
 
 1. **Tag wählen** und ggf. **„Nur Änderungen“**.
-2. **„Nachrichten erstellen“**: Die App ordnet jeder Person ein Slack-Konto zu und baut die Nachricht.
-3. **Prüfen**: vor allem „Zuordnung prüfen“.
-4. **Ziel wählen** (unten neben dem Senden-Knopf) und senden.
+2. **[Checkliste](#checkliste)** ansehen und beheben, was noch offen ist.
+3. **„Nachrichten erstellen“**: Die App ordnet jeder Person ein Slack-Konto zu und baut die Nachricht.
+4. **Prüfen**: vor allem „Zuordnung prüfen“.
+5. **Ziel wählen** (unten neben dem Senden-Knopf) und senden.
 
 > **Erst testen:** Voreingestellt ist der **Test-Channel**. Erst „Direktnachrichten“ schreibt die
 > Personen an, und davor fragt die App mit einer Übersicht nach (Anzahl sicherer, unsicherer,
@@ -24,6 +25,23 @@ Dafür brauchst du „Slack: an Test-Channel senden“; an die Personen selbst n
 ![Die Rückfrage vor dem echten Versand](shot:slack-bestaetigung)
 
 ![Erstellte Nachrichten mit Treffergüte und Filtern](shot:slack-nachrichten)
+
+## Vor dem Versand prüfen {#checkliste}
+
+Unter dem gewählten Tag steht, was dort noch offen ist. **„Ansehen“** führt dorthin, wo du es behebst.
+Wichtig (mit Warndreieck) sind:
+
+- **Planungsmodus** oder ein Tag ohne Programmpunkte,
+- **wichtige Warnungen** aus dem [Ablaufplan](ablaufplan#warnungen); stummgeschaltete zählen nicht,
+- **Fahrten ohne Fahrer\*in**,
+- **Personen ohne E-Mail**, die eingeteilt sind und noch kein gespeichertes Slack-Konto haben: Ihr Konto
+  sucht die App nur über den Namen.
+
+Nur zum Prüfen sind die übrigen Warnungen und **Personen mit leerem Tag**: Sie sind da, aber nirgends
+eingeteilt. Die Liste sperrt nichts. Ist noch etwas Wichtiges offen, nennt es auch die Rückfrage vor dem
+echten Versand.
+
+![Was am Sitzungstag noch offen ist](shot:slack-checkliste)
 
 ## Nachrichten prüfen
 
