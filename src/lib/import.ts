@@ -41,7 +41,7 @@ export const HEAD_FIELD_LABELS: Record<HeadField, string> = {
 	needed: 'Benötigte Personen',
 	date: 'Datum',
 	dayLabel: 'Tagesname',
-	group: 'Gruppen-Mapping'
+	group: 'Gruppen'
 };
 
 export interface DaySheetMapping {
@@ -77,7 +77,7 @@ export interface ImportItem {
 export interface ImportDay {
 	label: string;
 	date: string | null;
-	// Gibt es die Spalte „Start“? Ohne sie würden Fahrten beim Ersetzen zu normalen Punkten.
+	// Gibt es die Spalte „Start“? Ohne sie würden Fahrten beim Ersetzen zu normalen Programmpunkten.
 	hasFrom: boolean;
 	// Ebenso „Fahrzeug“
 	hasVehicle?: boolean;

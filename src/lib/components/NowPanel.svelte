@@ -56,7 +56,8 @@
 		<div class="flex min-w-64 flex-1 flex-col items-start gap-3">
 			{#if info.current}
 				<span class="text-sm opacity-80">
-					Jetzt, noch {info.left} Minuten
+					Jetzt, noch {info.left}
+					{info.left === 1 ? 'Minute' : 'Minuten'}
 				</span>
 				<span class="text-2xl leading-tight font-light sm:text-3xl">{info.current.item.title}</span>
 				{#if info.current.item.location}
@@ -78,7 +79,7 @@
 		</div>
 		{#if info.current && info.next}
 			<div class="flex flex-col gap-1">
-				<span class="text-sm opacity-80">Danach</span>
+				<span class="text-sm opacity-80">Als Nächstes</span>
 				<span class="font-bold">{info.next.item.time} {info.next.item.title}</span>
 				{#if info.next.item.location}<span class="text-sm opacity-75">
 						{info.next.item.locationLabel ?? info.next.item.location.name}

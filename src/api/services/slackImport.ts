@@ -20,7 +20,7 @@ async function slack<T>(call: () => Promise<T>): Promise<T> {
 			code === 'not_in_channel' || code === 'channel_not_found'
 				? 'Der Bot ist nicht in diesem Channel. Lade ihn ein (/invite) und versuche es noch einmal.'
 				: code === 'missing_scope'
-					? 'Der Slack-App fehlt eine Berechtigung (channels:read bzw. groups:read).'
+					? 'TMK-Bot darf die Channels in Slack nicht lesen. Bitte melde das den Global Admins (Slack-Berechtigung channels:read oder groups:read).'
 					: `Slack antwortet mit „${code}“.`
 		);
 	}

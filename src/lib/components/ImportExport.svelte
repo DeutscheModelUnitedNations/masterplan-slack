@@ -2,6 +2,7 @@
 	import { impersonationHeader } from '#lib/api/client.ts';
 	import { change } from '#lib/api/raw.ts';
 	import { timeLabel, type Group, type Person } from '#lib/types.ts';
+	import { count } from '#lib/utils/count.ts';
 	import { errorMessage } from '#lib/api/call.ts';
 	import {
 		HEAD_FIELDS,
@@ -43,7 +44,7 @@
 
 	const ROLE_LABELS: Record<SheetRole, string> = {
 		day: 'Tag',
-		groups: 'Gruppen (Mapping)',
+		groups: 'Gruppen',
 		locations: 'Orte',
 		people: 'Personen',
 		ignore: 'Ignorieren'
@@ -265,9 +266,20 @@
 					<div>
 						<div class="font-semibold">Import abgeschlossen</div>
 						<div class="text-sm">
-							{summary.days} Tag(e) mit {summary.items} Programmpunkten angelegt{#if summary.replacedDays > 0},
-								{summary.replacedDays} alte(r) Tag(e) ersetzt{/if}. Neu: {summary.newPeople} Personen,
-							{summary.newLocations} Orte, {summary.newGroups} Gruppen.
+							{count(summary.days, 'Tag', 'Tage')} mit {count(
+								summary.items,
+								'Programmpunkt',
+								'Programmpunkten'
+							)} angelegt{#if summary.replacedDays > 0},
+								{count(summary.replacedDays, 'alter Tag', 'alte Tage')} ersetzt{/if}. Neu: {count(
+								summary.newPeople,
+								'Person',
+								'Personen'
+							)}, {count(summary.newLocations, 'Ort', 'Orte')}, {count(
+								summary.newGroups,
+								'Gruppe',
+								'Gruppen'
+							)}.
 							{#if summary.ambiguousLocations.length}
 								<br />Diese Orte gibt es mehrfach, bitte die Zuordnung prüfen: {summary.ambiguousLocations.join(
 									', '
@@ -361,9 +373,13 @@
 										/>
 										{#if parsed}
 											<span class="text-xs text-base-content/60">
-												{parsed.day.items.length} Punkte, {personColumns(sheet, config.mapping)
-													.length} Personen
-												{#if parsed.skippedRows > 0}· {parsed.skippedRows} Zeile(n) ohne Titel übersprungen{/if}
+												{count(parsed.day.items.length, 'Programmpunkt', 'Programmpunkte')}, {count(
+													personColumns(sheet, config.mapping).length,
+													'Person',
+													'Personen'
+												)}
+												{#if parsed.skippedRows > 0}· {count(parsed.skippedRows, 'Zeile', 'Zeilen')} ohne
+													Titel übersprungen{/if}
 											</span>
 											{#if parsed.unknownColumns.length}<span class="text-caution text-xs">
 													Nicht übernommen: {parsed.unknownColumns.map((c) => `„${c}“`).join(', ')}
@@ -378,15 +394,16 @@
 										</button>
 									{:else if config.role === 'groups'}
 										<span class="text-xs text-base-content/60">
-											{parseGroupsSheet(sheet).length} Gruppen (Spalte A: Name, B: Personen mit ; getrennt)
+											{count(parseGroupsSheet(sheet).length, 'Gruppe', 'Gruppen')} (Spalte A: Name, B:
+											Personen mit ; getrennt)
 										</span>
 									{:else if config.role === 'locations'}
 										<span class="text-xs text-base-content/60">
-											{parseLocationsSheet(sheet).length} Orte (Name, Lat, Lng, Übergeordnet)
+											{count(parseLocationsSheet(sheet).length, 'Ort', 'Orte')} (Name, Lat, Lng, Übergeordnet)
 										</span>
 									{:else if config.role === 'people'}
 										<span class="text-xs text-base-content/60">
-											{parsePeopleSheet(sheet).length} Personen (Name, E-Mail)
+											{count(parsePeopleSheet(sheet).length, 'Person', 'Personen')} (Name, E-Mail)
 										</span>
 									{/if}
 								</div>
@@ -395,7 +412,7 @@
 									{@const header = sheet.rows[config.mapping.headerRow] ?? []}
 									<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
 										<fieldset class="fieldset py-0">
-											<legend class="fieldset-legend text-xs">Kopfzeile (Zeile)</legend>
+											<legend class="fieldset-legend text-xs">Zeile mit den Überschriften</legend>
 											<input
 												type="number"
 												min="1"
@@ -490,7 +507,11 @@
 
 					<div class="modal-action items-center">
 						<span class="text-sm text-base-content/60 mr-auto">
-							{payload.days.length} Tag(e), {totalItems} Programmpunkte, {newPeopleCount} neue Person(en)
+							{count(payload.days.length, 'Tag', 'Tage')}, {count(
+								totalItems,
+								'Programmpunkt',
+								'Programmpunkte'
+							)}, {count(newPeopleCount, 'neue Person', 'neue Personen')}
 						</span>
 						<button class="btn" onclick={() => (showModal = false)}>Abbrechen</button>
 						<button

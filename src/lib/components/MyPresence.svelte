@@ -68,8 +68,8 @@
 		onClose={() => (rows = null)}
 	>
 		<p class="text-sm">
-			Wann bist du da? Das Orga-Team sieht das beim Planen sofort. An Punkten, für die du schon
-			eingeteilt bist, ändert sich nichts.
+			Wann bist du da? Das Orga-Team sieht das beim Planen sofort. An Programmpunkten, für die du
+			schon eingeteilt bist, ändert sich nichts.
 		</p>
 		<PresenceEditor bind:rows />
 		{#snippet footer()}

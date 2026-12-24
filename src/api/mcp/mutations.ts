@@ -94,7 +94,7 @@ export function mutationTools(schema: GraphQLSchema): {
 				options.description ?? field.description ?? field.name,
 				hidden.length ? `Not available to assistants: ${hidden.join(', ')}.` : '',
 				options.outward
-					? 'This can reach people outside the team: then nothing happens until the user approves it in TMK-Bot (the answer has the link).'
+					? 'This can reach team members directly: then nothing happens until the user approves it in TMK-Bot (the answer has the link).'
 					: '',
 				options.riders
 					? "While an event's shuttle messages are live, a change that touches a shuttle reaches its riders: then nothing happens until the user approves it in TMK-Bot (the answer has the link)."

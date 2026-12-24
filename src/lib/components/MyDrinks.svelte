@@ -115,7 +115,7 @@
 		const other = target;
 		if (!other) return;
 		if (await run(() => change('addDrinkStroke', { drinkId: d.id, personId: other.id })))
-			toast.success(`Strich für ${other.name}: ${d.name}`);
+			toast.success(`Strich für ${other.name}: ${d.name}.`);
 	}
 	const undo = (id: number) => run(() => change('removeDrinkStroke', { id }));
 </script>
@@ -180,7 +180,9 @@
 							<TallyMarks count={counts[d.id] ?? 0} />
 							{#if counts[d.id]}
 								<span class="text-lg font-bold tabular-nums">
-									{counts[d.id]}{' '}<span class="sr-only">Striche</span>
+									{counts[d.id]}{' '}<span class="sr-only">
+										{counts[d.id] === 1 ? 'Strich' : 'Striche'}
+									</span>
 								</span>
 							{:else}
 								<span class="text-base-content/75 text-sm">Noch kein Strich</span>

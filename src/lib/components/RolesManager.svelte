@@ -300,7 +300,8 @@
 		</ul>
 		{#if !assignments.length}
 			<p class="text-base-content/70 py-4 text-sm">
-				Noch niemandem ist eine Rolle zugewiesen. Ohne Rolle sieht man nur den eigenen Plan.
+				Noch niemandem ist eine Rolle zugewiesen. Ohne Rolle sieht man nur „Mein Plan“ und „Meine
+				Getränke“.
 			</p>
 		{/if}
 	</section>
@@ -422,7 +423,7 @@
 					<span class="text-sm font-bold">Name</span>
 					<input
 						class="input w-full"
-						placeholder="z.B. Logistik"
+						placeholder="z. B. Logistik"
 						bind:value={form.name}
 						disabled={!editRoles}
 						data-autofocus={form.id == null ? true : undefined}

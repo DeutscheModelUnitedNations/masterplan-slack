@@ -336,8 +336,8 @@ assert.deepEqual(
 	[
 		[true, 'Eingeteilt, aber nicht da', 1],
 		[true, 'Zur gleichen Zeit an zwei Orten', 1],
-		[false, 'Shuttle startet woanders', 1],
-		[false, 'Zwei Termine zur gleichen Zeit', 1]
+		[false, 'Fahrt startet woanders', 1],
+		[false, 'Zwei Programmpunkte zur gleichen Zeit', 1]
 	]
 );
 // Keine Art fällt durch

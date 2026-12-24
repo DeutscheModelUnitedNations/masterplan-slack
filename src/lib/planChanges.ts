@@ -16,7 +16,7 @@ export interface PlanRow {
 const TEXT = ['time', 'title', 'location', 'drivers', 'responsible'] as const;
 const LABEL = {
 	time: 'Uhrzeit',
-	title: 'Programmpunkt',
+	title: 'Titel',
 	location: 'Ort',
 	drivers: 'Fahrer*innen',
 	responsible: 'Verantwortlich'

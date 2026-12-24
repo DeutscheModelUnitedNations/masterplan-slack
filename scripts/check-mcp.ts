@@ -290,13 +290,13 @@ async function changeChecks({ access, ai, dmun, dmunVbt, munbw, aiPlanner }: Ctx
 			await must(admin, `query($e: Int!) { days(eventId: $e) { id planning } }`, { e: dmun.id })
 		).days.find((d: { id: number }) => d.id === dayId)?.planning;
 	check('Vorschau: Planungsmodus einschalten geht direkt', (await planning()) === true);
-	// ---- Freigabe: was Teilnehmende erreicht, passiert erst nach dem Klick in TMK-Bot ----
+	// ---- Freigabe: was Teammitglieder erreicht, passiert erst nach dem Klick in TMK-Bot ----
 	const makeVisible = () =>
 		tool(access, 'setDayPlanning', { eventId: dmun.id, id: dayId, planning: false });
 	const asked = await makeVisible();
 	const approvalId: string = asked.value?.approvalId;
 	check(
-		'Freigabe: ausschalten erreicht Teilnehmende, nur Link, nichts geändert',
+		'Freigabe: ausschalten erreicht Teammitglieder, nur Link, nichts geändert',
 		asked.value?.pending === true &&
 			String(asked.value?.approvalUrl).endsWith(`/freigabe/${approvalId}`) &&
 			(await planning()) === true,
@@ -351,7 +351,7 @@ async function changeChecks({ access, ai, dmun, dmunVbt, munbw, aiPlanner }: Ctx
 	const shown = await request(ai, approvalPage(approvalId));
 	check(
 		'Freigabe: Seite zeigt, was passiert',
-		shown.status === 200 && (await shown.text()).includes('für Teilnehmende sichtbar machen')
+		shown.status === 200 && (await shown.text()).includes('für alle Eingeteilten sichtbar machen')
 	);
 	check(
 		'Freigabe: nicht in fremde Rahmen einbettbar',
@@ -434,7 +434,7 @@ async function changeChecks({ access, ai, dmun, dmunVbt, munbw, aiPlanner }: Ctx
 	});
 	check('Shuttle: und nicht lesen', peek.isError, peek.text);
 
-	// ---- Fahrt-Nachrichten auf „live“: jede Änderung an einer Fahrt schreibt Leute an ----
+	// ---- Nachrichten zu Fahrten auf „live“: jede Änderung an einer Fahrt schreibt Leute an ----
 	const place = async (name: string) =>
 		(
 			await must(

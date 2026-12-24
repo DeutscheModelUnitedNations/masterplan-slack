@@ -67,10 +67,10 @@ async function authorize(
 	userId: string,
 	itemId: number
 ): Promise<ShuttleAccess & { by: string }> {
-	if (!Number.isInteger(itemId)) error(400, 'Shuttle nicht gefunden.');
+	if (!Number.isInteger(itemId)) error(400, 'Fahrt nicht gefunden.');
 	const email = await emailOfSlackUser(ws, userId);
 	const a = await shuttleAccess(email, await loadAccess(email), itemId, { workspace: ws, userId });
-	if ((await workspaceOfEvent(a.item.eventId)) !== ws) error(404, 'Shuttle nicht gefunden.');
+	if ((await workspaceOfEvent(a.item.eventId)) !== ws) error(404, 'Fahrt nicht gefunden.');
 	const by = a.passengerName ?? email;
 	if (!by) error(403, 'Deine Slack-E-Mail ist nicht lesbar. Bitte hake die Fahrt in TMK-Bot ab.');
 	if (!a.editor && !a.passenger) error(403, DENIED);
@@ -118,7 +118,7 @@ async function savePeople(
 const messageOf = (e: unknown) =>
 	isHttpError(e)
 		? e.body.message
-		: 'Das hat nicht geklappt. Bitte versuche es noch einmal oder nutze den Masterplan.';
+		: 'Das hat nicht geklappt. Bitte versuche es noch einmal oder nutze TMK-Bot.';
 const report = (e: unknown) => {
 	if (!isHttpError(e)) console.error('[shuttle-slack] Klick:', e instanceof Error ? e.message : e);
 };

@@ -104,7 +104,7 @@
 	const VIEWS = {
 		now: 'Jetzt',
 		fahrplan: 'Fahrplan',
-		belegung: 'Belegung',
+		belegung: 'Personen je Ort',
 		wege: 'Wege',
 		startorte: 'Startorte',
 		fahrzeuge: 'Fahrzeuge'
@@ -372,8 +372,8 @@
 			next === 'live' &&
 			lage?.slack.mode !== 'live' &&
 			!(await confirmDialog({
-				title: 'Slack-Nachrichten für alle einschalten?',
-				text: 'Ab jetzt bekommen alle Mitfahrenden vor jeder Fahrt automatisch eine Slack-Nachricht.',
+				title: 'Nachrichten zu Fahrten für alle einschalten?',
+				text: 'Ab jetzt bekommen alle Eingeteilten vor jeder Fahrt automatisch eine Slack-Nachricht.',
 				confirmLabel: 'Einschalten'
 			}))
 		)
@@ -385,7 +385,7 @@
 		await load();
 		slackReset++;
 	}
-	// Hochzählen setzt die Felder auf den gespeicherten Stand zurück (z.B. nach einer Ablehnung), ohne dass
+	// Hochzählen setzt die Felder auf den gespeicherten Stand zurück (z. B. nach einer Ablehnung), ohne dass
 	// ein Live-Update eine laufende Eingabe löscht.
 	let slackReset = $state(0);
 	async function setAlertChannel(channel: string) {
@@ -486,7 +486,7 @@
 <PageHead
 	help="lage"
 	title="Lagebild"
-	text="Wer gerade wo ist, berechnet aus Startorten und Shuttles."
+	text="Wer gerade wo ist, berechnet aus Startorten und Fahrten."
 >
 	{#if loadedAt}
 		<span
@@ -640,7 +640,7 @@
 					<article
 						class="border-base-300 grid gap-x-8 gap-y-1 border-b py-3 sm:grid-cols-[17rem_minmax(0,1fr)]"
 					>
-						{@render place(sh?.locationLabel ?? 'Shuttle', 'ph-van', 'text-caution', ids.length)}
+						{@render place(sh?.locationLabel ?? 'Fahrt', 'ph-van', 'text-caution', ids.length)}
 						<div class="flex min-w-0 flex-col gap-1 pl-8 sm:pl-0">
 							<span class="text-caution text-sm">
 								Unterwegs{#if scrub != null}{#if sh?.endTime}{` bis ${sh.endTime}`}{/if}{:else if sh?.departedAt}{` seit ${clock(sh.departedAt)}`}{/if}
@@ -748,7 +748,7 @@
 						</button>
 					{:else}
 						<MascotNote who="ping" quip="Dann fliege ich heute eben selbst.">
-							Keine Fahrten an diesem Tag. Shuttles werden im Ablaufplan angelegt.
+							Keine Fahrten an diesem Tag. Fahrten legst du im Ablaufplan mit der Art „Shuttle“ an.
 						</MascotNote>
 					{/if}
 				</div>
@@ -816,19 +816,19 @@
 		</label>
 
 		<fieldset class="border-base-300 flex flex-col gap-3 border-t pt-5">
-			<legend class="sr-only">Slack-Nachrichten zu Fahrten</legend>
+			<legend class="sr-only">Nachrichten zu Fahrten</legend>
 			<div class="flex items-center gap-3">
 				<img src="/maskottchen/ping-kopf.png" alt="" class="size-12 shrink-0" />
 				<div class="flex flex-col gap-1">
-					<span class="font-bold" aria-hidden="true">Slack-Nachrichten zu Fahrten</span>
+					<span class="font-bold" aria-hidden="true">Nachrichten zu Fahrten</span>
 					<p class="text-base-content/70 text-sm">
-						Vor jeder Abfahrt bekommen die Eingeteilten von Ping (TMK-Bot) eine Nachricht, in der
-						sie Abfahrt und Ankunft bestätigen.
+						Vor jeder Abfahrt bekommen die Eingeteilten von Ping (TMK-Bot) eine Slack-Nachricht, in
+						der sie Abfahrt und Ankunft abhaken.
 					</p>
 				</div>
 			</div>
 			{#key slackReset}
-				{#each [['off', 'Aus', ''], ['test', 'Nur an den Test-Channel', 'Zum Ausprobieren. Die Knöpfe in den Nachrichten ändern trotzdem den echten Masterplan.'], ['live', 'An alle Mitfahrenden', 'Automatisch per Direktnachricht.']] as [id, label, hint] (id)}
+				{#each [['off', 'Aus', ''], ['test', 'Nur an den Test-Channel', 'Zum Ausprobieren. Die Knöpfe in den Nachrichten ändern trotzdem den echten Masterplan.'], ['live', 'An alle Eingeteilten', 'Automatisch per Direktnachricht.']] as [id, label, hint] (id)}
 					<label
 						class="flex cursor-pointer items-start gap-3 {!canSendLive &&
 						(id !== 'off' || slack.mode === 'off')
@@ -852,7 +852,7 @@
 				{/each}
 			{/key}
 			{#if !canSendLive}<p class="text-base-content/70 text-sm">
-					Zum Einschalten brauchst du zusätzlich das Recht „echt versenden“.
+					Zum Einschalten brauchst du zusätzlich die Berechtigung „Slack: echt versenden“.
 				</p>{/if}
 		</fieldset>
 
@@ -884,7 +884,7 @@
 					{#key slackReset}
 						<input
 							class="input w-full"
-							placeholder="Channel-ID, z.B. C0123…"
+							placeholder="Channel-ID, z. B. C0123…"
 							value={slack.alertChannel ?? ''}
 							onchange={(e) => setAlertChannel((e.target as HTMLInputElement).value)}
 						/>

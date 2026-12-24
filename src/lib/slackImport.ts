@@ -137,7 +137,7 @@ export function planImport(
 			return { ...base, status: 'skipped', note: 'Name doppelt im Channel' };
 		if (named(m)) return { ...base, status: 'skipped', note: 'Name gehört schon zu einer Person' };
 		newNames.add(key(m.name));
-		// Zwei Konten, eine Adresse (z.B. privat und Verein): die zweite Person bleibt ohne E-Mail.
+		// Zwei Konten, eine Adresse (z. B. privat und Verein): die zweite Person bleibt ohne E-Mail.
 		const free = email && !newEmails.has(email) && !byEmail.has(email) ? email : null;
 		if (free) newEmails.add(free);
 		return {

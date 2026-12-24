@@ -157,7 +157,7 @@ export function matchQuality(score: number | null | undefined): MatchQuality {
 }
 
 // dmun.de-Adressen folgen dem Schema v.nachname@dmun.de (erster Buchstabe des
-// Vornamens + Nachname). "v.berger" fuer "Anna Berger" ergibt z.B. "a.berger".
+// Vornamens + Nachname). "v.berger" fuer "Anna Berger" ergibt z. B. "a.berger".
 // Nur noch ein Vorschlag im People Manager: das Login-Matching raet nicht mehr,
 // sondern akzeptiert ausschliesslich explizit hinterlegte E-Mails (siehe
 // findPeopleForEmail in lib/server/schedule.ts).

@@ -176,7 +176,7 @@ schemaBuilder.mutationFields((t) => {
 			extensions: mcpTool({
 				outward: (a) => a.planning === false,
 				description:
-					'Planning mode on hides a day from participants ("Mein Plan") and from sending; switching it off makes the day visible to participants.'
+					'Planning mode on hides a day from the team ("Mein Plan") and from sending; switching it off makes the day visible to all assigned team members.'
 			}),
 			type: 'Boolean',
 			args: { id: t.arg.int({ required: true }), planning: t.arg.boolean({ required: true }) },

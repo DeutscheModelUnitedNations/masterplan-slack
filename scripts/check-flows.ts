@@ -1,5 +1,5 @@
 // Browser-Tests der Hauptabläufe mit den Demo-Daten (bun run db:seed:demo) und dem Fake-Slack:
-// „Mein Plan“ als Teilnehmende*r, Slack-Versand (Test und echt), Import einer exportierten Datei,
+// „Mein Plan“ als Teammitglied, Slack-Versand (Test und echt), Import einer exportierten Datei,
 // KI-Zugang verbinden und trennen. Läuft in bun run check:all; allein braucht es eine App mit
 // SLACK_API_URL auf einen Fake-Slack (SLACK_FAKE_URL) und MCP_RESOURCE.
 import { tmpdir } from 'node:os';
@@ -111,7 +111,7 @@ try {
 		const alma = people.find((p: { name: string }) => p.name === 'Alma Ahorn').id;
 		const guest = await signIn(DEMO_PEOPLE[1].email);
 		await guest.goto(`${BASE}/plan?event=${demo}&person=${alma}`);
-		await guest.getByText('Dir fehlt das Recht').waitFor();
+		await guest.getByText('Dir fehlt die Berechtigung').waitFor();
 		const said = async () => (await guest.locator('blockquote').allInnerTexts()).join();
 		const first = await said();
 		await guest.getByRole('button', { name: 'Anklopfen' }).click();
@@ -740,7 +740,7 @@ try {
 			'Druck-Bus',
 			'DM-UN 89',
 			'Druckfahrt',
-			`Am Steuer: ${DEMO_PEOPLE[0].name}`,
+			`Fahrer*in: ${DEMO_PEOPLE[0].name}`,
 			`Mit: ${bruno.name}`
 		].every((t) => vanSheet.includes(t)),
 		vanSheet
@@ -752,9 +752,9 @@ try {
 	);
 	const almaSheet = await printed(`art=person&id=${almaId}`);
 	check(
-		'Druck: persönlicher Plan nur dieser Person, mit Rolle am Steuer',
+		'Druck: persönlicher Plan nur dieser Person, mit „Fahrer*in“',
 		almaSheet.includes(DEMO_PEOPLE[0].name) &&
-			almaSheet.includes('Am Steuer') &&
+			almaSheet.includes('Fahrer*in') &&
 			!almaSheet.includes(bruno.name) &&
 			(await page.locator('article').count()) === 1,
 		almaSheet
@@ -772,7 +772,7 @@ try {
 		await page.goto(`${BASE}/ablauf?event=${demo}&tag=${printDays[0].id}&ansicht=liste`);
 		const main = page.locator('main');
 		await main.getByText('Pressearbeit').first().waitFor();
-		const search = page.getByRole('combobox', { name: 'Punkt, Ort, Person, Fahrzeug' });
+		const search = page.getByRole('combobox', { name: 'Programmpunkt, Ort, Person, Fahrzeug' });
 		await search.fill('bus 1');
 		await main.getByText('Pressearbeit').first().waitFor({ state: 'detached' });
 		check(
@@ -1290,8 +1290,8 @@ try {
 		await cells.nth(2).click();
 		const both = await page.locator('main section[aria-live]').innerText();
 		check(
-			'Belegung: Schnittmenge oder „Keine Überschneidung“',
-			/in allen gewählten Zellen|Keine Überschneidung/.test(both),
+			'Personen je Ort: Schnittmenge oder „Keine Überschneidung“',
+			/in allen gewählten Feldern|Keine Überschneidung/.test(both),
 			both
 		);
 		await lage('wege');
@@ -1517,7 +1517,7 @@ try {
 	for (const id of [same.id, nextYear, ...twice].filter(Boolean))
 		await must(admin, `mutation($i: Int!) { deleteEvent(id: $i) }`, { i: id });
 
-	// ---- Fahrt-Nachricht: kommt von Ping (Testmodus, von Hand ausgelöst) ----
+	// ---- Nachricht zur Fahrt: kommt von Ping (Testmodus, von Hand ausgelöst) ----
 	const { days } = await must(admin, `query($e: Int!) { days(eventId: $e) { id } }`, { e: demo });
 	const trips = (
 		await Promise.all(
@@ -1636,12 +1636,12 @@ try {
 	};
 	try {
 		await readFile();
-		const summary = page.getByText(/\d+ Tag\(e\), \d+ Programmpunkte/);
+		const summary = page.getByText(/\d+ Tage, \d+ Programmpunkte/);
 		await summary.waitFor();
 		check(
 			'Import: Vorschau erkennt Tage, Punkte und Personen',
 			(await summary.innerText()).startsWith(
-				`3 Tag(e), ${original.items} Programmpunkte, ${DEMO_PEOPLE.length} neue Person`
+				`3 Tage, ${original.items} Programmpunkte, ${DEMO_PEOPLE.length} neue Personen`
 			),
 			await summary.innerText()
 		);

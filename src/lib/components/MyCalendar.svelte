@@ -33,7 +33,7 @@
 			status &&
 			!(await confirmDialog({
 				title: 'Neuen Link erzeugen?',
-				text: 'Der bisherige Link funktioniert dann nicht mehr. Kalender, die ihn abonniert haben, bleiben leer stehen.',
+				text: 'Der bisherige Link funktioniert dann nicht mehr. Kalender mit dem alten Link zeigen dann nichts mehr an.',
 				confirmLabel: 'Neuen Link erzeugen',
 				danger: true
 			}))
@@ -61,7 +61,7 @@
 	}
 	async function copy() {
 		await navigator.clipboard.writeText(url!);
-		toast.success('Link kopiert');
+		toast.success('Link kopiert.');
 	}
 </script>
 
@@ -103,7 +103,7 @@
 		{:else if status}
 			<p class="text-sm">
 				Eingerichtet am {day(status.since)}{status.until ? `, gilt bis ${day(status.until)}` : ''}.
-				Den Link selbst zeigen wir aus Sicherheitsgründen nicht noch einmal.
+				Der Link wird aus Sicherheitsgründen nicht noch einmal angezeigt.
 			</p>
 		{/if}
 		{#if status}

@@ -20,7 +20,8 @@
 		type Location,
 		type Person,
 		type ScheduleDay,
-		type ScheduleItem
+		type ScheduleItem,
+		seatsLabel
 	} from '#lib/types.ts';
 
 	type Kind = 'ort' | 'person' | 'fahrzeug';
@@ -129,7 +130,7 @@
 				.map((p) =>
 					sheet(p.id, p.name, '', (i, d) => {
 						if (d.planning || !i.personIds.includes(p.id)) return null;
-						const role = i.driverIds.includes(p.id) ? 'Am Steuer · ' : '';
+						const role = i.driverIds.includes(p.id) ? 'Fahrer*in · ' : '';
 						return role + (i.locationLabel ?? '');
 					})
 				)
@@ -142,13 +143,15 @@
 			.filter((v) => !onlyId || v.id === onlyId)
 			.sort((a, b) => a.name.localeCompare(b.name, 'de'))
 			.map((v) =>
-				sheet(v.id, v.name, [v.plate, `${v.seats} Plätze`].filter(Boolean).join(' · '), (i) => {
+				sheet(v.id, v.name, [v.plate, seatsLabel(v.seats)].filter(Boolean).join(' · '), (i) => {
 					if (i.vehicleId !== v.id) return null;
 					const drivers = names(i.driverIds);
 					const riders = names(i.personIds.filter((id) => !i.driverIds.includes(id)));
 					return [
 						i.locationLabel,
-						drivers.length ? `Am Steuer: ${drivers.join(', ')}` : 'Niemand am Steuer',
+						drivers.length
+							? `Fahrer*${drivers.length === 1 ? 'in' : 'innen'}: ${drivers.join(', ')}`
+							: 'Noch ohne Fahrer*in',
 						riders.length ? `Mit: ${riders.join(', ')}` : ''
 					]
 						.filter(Boolean)
@@ -254,7 +257,7 @@
 	{:else if !sheets.length}
 		<p class="p-6">
 			{kind === 'fahrzeug'
-				? 'Noch keinem Shuttle ist ein Fahrzeug zugeteilt.'
+				? 'Noch keiner Fahrt ist ein Fahrzeug zugeteilt.'
 				: kind === 'ort'
 					? 'Noch kein Programmpunkt hat einen Ort.'
 					: 'Noch niemand ist eingeteilt.'}

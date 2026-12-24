@@ -16,7 +16,8 @@
 		type Person,
 		type ScheduleDay,
 		type ScheduleItem,
-		type Vehicle
+		type Vehicle,
+		seatsLabel
 	} from '#lib/types.ts';
 	import LocationMap from './LocationMap.svelte';
 	import LocationPicker from './LocationPicker.svelte';
@@ -29,9 +30,11 @@
 	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
 	import { navigate } from '#lib/utils/url.svelte.ts';
 	import { availability } from '#lib/presence.ts';
+	import { count } from '#lib/utils/count.ts';
 	import { parseMinutes, formatMinutes } from '#lib/utils/dates.ts';
 	import { indexLocations, locationCoords, locationPath } from '#lib/locations.ts';
 	import {
+		driversLabel,
 		DEFAULT_SHUTTLE_DETAIL,
 		SHUTTLE_DETAILS,
 		momentLabel,
@@ -729,7 +732,8 @@
 			<div role="alert" class="bg-warning/15 flex flex-col gap-2 px-4 py-3 text-sm">
 				<p class="font-semibold">
 					<i class="ph-fill ph-warning text-caution" aria-hidden="true"></i>
-					Noch nicht gespeichert: {conflict.by ?? 'Jemand anderes'} hat diesen Punkt inzwischen geändert{conflict.at
+					Noch nicht gespeichert: {conflict.by ?? 'Jemand anderes'} hat diesen Programmpunkt inzwischen
+					geändert{conflict.at
 						? ` (${new Date(conflict.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr)`
 						: ''}.
 				</p>
@@ -801,7 +805,7 @@
 						<LocationPicker
 							{locations}
 							bind:value={itemFromLocationId}
-							placeholder="Startort wählen"
+							placeholder="Start wählen"
 							label="Start"
 						/>
 					</div>
@@ -896,7 +900,7 @@
 				>
 					<option value={null}>Kein Fahrzeug</option>
 					{#each vehicles as v (v.id)}{@const hint = vehicleHint(v.id)}<option value={v.id}>
-							{vehicleLabel(v)}, {v.seats} Plätze{hint ? ` (${hint})` : ''}
+							{vehicleLabel(v)}, {seatsLabel(v.seats)}{hint ? ` (${hint})` : ''}
 						</option>{/each}
 					{#if canAddVehicle}<option value={-1}>+ Neues Fahrzeug …</option>{/if}
 				</select>
@@ -907,7 +911,7 @@
 						<!-- svelte-ignore a11y_autofocus -->
 						<input
 							class="input input-sm w-full"
-							placeholder="Name, z.B. Bus 1"
+							placeholder="Name, z. B. Bus 1"
 							aria-label="Name des neuen Fahrzeugs"
 							bind:value={newVehicle.name}
 							autofocus
@@ -966,7 +970,7 @@
 				{#if vehicle && itemPersonIds.size > vehicle.seats}
 					<span class="text-caution text-sm" role="status">
 						<i class="ph-fill ph-warning" aria-hidden="true"></i> Überbucht: {itemPersonIds.size}
-						Personen, {vehicle.seats} Plätze.
+						Personen, {seatsLabel(vehicle.seats)}.
 					</span>
 				{/if}
 				{#if suggestion && !newVehicle}
@@ -976,7 +980,7 @@
 							<i class="ph-duotone ph-lightbulb mr-1" aria-hidden="true"></i>Vorschlag:
 							<strong>{v.name}</strong>, frei{n.atStart && itemFromLocationId != null
 								? `, steht in ${placeName(itemFromLocationId)}`
-								: ''}, {v.seats} Plätze
+								: ''}, {seatsLabel(v.seats)}
 						</span>
 						<button
 							type="button"
@@ -1057,7 +1061,7 @@
 					<span class="text-sm font-bold">Zeit-Hinweis</span>
 					<input
 						class="input w-full"
-						placeholder="z.B. danach, open end"
+						placeholder="z. B. danach, open end"
 						bind:value={itemTimeNote}
 					/>
 				</label>
@@ -1162,7 +1166,7 @@
 				{availabilityOf}
 				{busyOf}
 				summary={itemShuttle
-					? `${driverCount} am Steuer, ${itemPersonIds.size - driverCount} Mitfahrende${vehicle ? `, ${itemPersonIds.size} von ${vehicle.seats} Plätzen` : ''}`
+					? `${driversLabel(driverCount)}, ${itemPersonIds.size - driverCount} Mitfahrende${vehicle ? `, ${itemPersonIds.size} von ${count(vehicle.seats, 'Platz', 'Plätzen')}` : ''}`
 					: leadCount
 						? `${leadCount} verantwortlich, ${itemPersonIds.size} eingeteilt`
 						: undefined}
@@ -1185,8 +1189,8 @@
 						<i
 							role="img"
 							class="ph-duotone ph-map-pin text-caution text-sm"
-							title="Ist laut Lagebild dann in {locationPath(away, locationIndex)}"
-							aria-label="Ist laut Lagebild dann in {locationPath(away, locationIndex)}"
+							title="Ist laut Plan dann in {locationPath(away, locationIndex)}"
+							aria-label="Ist laut Plan dann in {locationPath(away, locationIndex)}"
 						></i>
 					{/if}
 					{#if itemShuttle}
@@ -1199,7 +1203,7 @@
 								: p.noDriving
 									? 'btn-ghost text-error'
 									: `btn-ghost ${itemPersonIds.has(p.id) ? 'opacity-50' : QUIET}`}"
-							title={p.noDriving ? 'Kann/Will nicht fahren' : 'Fährt dieses Shuttle'}
+							title={p.noDriving ? 'Kann/Will nicht fahren' : 'Fährt bei dieser Fahrt'}
 							aria-label="{p.name} fährt{p.noDriving ? ' (kann/will nicht fahren)' : ''}"
 							aria-pressed={itemDriverIds.has(p.id)}
 							onclick={() => toggleDriver(p.id)}

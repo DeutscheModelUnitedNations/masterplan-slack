@@ -1,4 +1,5 @@
 import type { Presence } from './presence';
+import { count } from './utils/count';
 
 export type Workspace = 'DMUN' | 'MUN-SH' | 'MUNBW';
 
@@ -59,7 +60,7 @@ export const EVENT_KINDS: { id: EventKind; label: string; long: string }[] = [
 	{ id: 'epl', label: 'EPL-WE', long: 'EPL-Wochenende' }
 ];
 
-// Eine Veranstaltung (z.B. MUN-SH 2027 VBT) gehört zu genau einem Jahrgang (Projekt + Jahr).
+// Eine Veranstaltung (z. B. MUN-SH 2027 VBT) gehört zu genau einem Jahrgang (Projekt + Jahr).
 // VBT, Konferenz und EPL eines Jahrgangs teilen sich Personen und Rollen-Zuweisungen.
 export interface Event {
 	id: number;
@@ -138,6 +139,7 @@ const VEHICLE_EMOJI: Record<VehicleIcon, string> = {
 };
 export const vehicleEmoji = (v?: { icon?: VehicleIcon } | null) => VEHICLE_EMOJI[v?.icon ?? 'van'];
 
+export const seatsLabel = (n: number) => count(n, 'Platz', 'Plätze');
 export const vehicleLabel = (v: Pick<Vehicle, 'name' | 'plate'>) =>
 	v.plate ? `${v.name} (${v.plate})` : v.name;
 
@@ -153,7 +155,7 @@ export interface ScheduleDay {
 }
 
 // Reichweite von Gruppen und Orten: nur diese Veranstaltung, alle des Jahrgangs
-// (z.B. VBT und Konferenz) oder - nur Orte - alle Jahrgänge des Projekts.
+// (z. B. VBT und Konferenz) oder - nur Orte - alle Jahrgänge des Projekts.
 export type Scope = 'event' | 'year' | 'project';
 export const SCOPES: { id: Scope; label: string }[] = [
 	{ id: 'event', label: 'Nur diese Veranstaltung' },
@@ -180,7 +182,7 @@ export interface ScheduleItem {
 	// "HH:MM" oder null (ohne Uhrzeit)
 	time: string | null;
 	endTime: string | null;
-	// Freitext statt/neben der Uhrzeit, z.B. "danach", "open end"
+	// Freitext statt/neben der Uhrzeit, z. B. "danach", "open end"
 	timeNote: string | null;
 	title: string;
 	locationId: number | null;

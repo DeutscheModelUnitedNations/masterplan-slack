@@ -301,7 +301,7 @@
 		if (
 			!(await confirmDialog({
 				title: `„${person.name}“ löschen?`,
-				text: 'Alle Einteilungen im Ablaufplan gehen dabei verloren.',
+				text: 'Die Person wird aus allen Einteilungen ausgetragen. 30 Tage lang lässt sie sich aus dem Papierkorb zurückholen.',
 				confirmLabel: 'Löschen',
 				danger: true
 			}))
@@ -312,9 +312,9 @@
 		reload();
 	}
 
-	// ---- Zusammenführen (doppelt angelegte Person, z.B. Tippfehler im Import) ----
+	// ---- Zusammenführen (doppelt angelegte Person, z. B. Tippfehler im Import) ----
 	let mergeIntoId = $state<number | null>(null);
-	// Ähnlichste Namen zuerst - der Doppelgänger steht so meist ganz oben.
+	// Ähnlichste Namen zuerst - die doppelte Person steht so meist ganz oben.
 	const mergeCandidates = $derived.by(() => {
 		const source = form?.person;
 		if (!source) return [];
@@ -330,7 +330,7 @@
 		if (
 			!(await confirmDialog({
 				title: `„${source.name}“ in „${target.name}“ zusammenführen?`,
-				text: `Einteilungen und Gruppen gehen auf „${target.name}“ über, „${source.name}“ wird gelöscht.`,
+				text: `Einteilungen, Gruppen, Startorte und Getränkestriche gehen auf „${target.name}“ über, E-Mail, Slack-Konto und Anwesenheit nur, wo sie dort fehlen. „${source.name}“ wird gelöscht.`,
 				confirmLabel: 'Zusammenführen',
 				danger: true
 			}))
@@ -580,7 +580,7 @@
 				/>
 				<span class="flex flex-col">
 					<span>Kann/Will nicht fahren</span><span class="text-base-content/70">
-						Am Steuer eines Shuttles gibt es dann eine Warnung.
+						Fährt die Person trotzdem, gibt es eine Warnung.
 					</span>
 				</span>
 			</label>

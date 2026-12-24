@@ -195,7 +195,7 @@ schemaBuilder.mutationFields((t) => ({
 			if (live && (await getDay(dayId)).planning)
 				error(
 					400,
-					'Der Tag ist im Planungsmodus. Erst im Ablaufplan sichtbar schalten, dann versenden.'
+					'Der Tag ist im Planungsmodus. Schalte ihn erst im Ablaufplan aus, dann versende.'
 				);
 			const nameOf = new Map((await listPeople(eventId)).map((p) => [p.id, p.name]));
 			const results = await sendMessages(

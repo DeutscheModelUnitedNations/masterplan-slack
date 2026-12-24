@@ -14,7 +14,7 @@
 	import { act } from '#lib/api/call.ts';
 	import { routeUrls } from '#lib/locations.ts';
 	import { canTest, type MessageKind } from '#lib/shuttleSlack.ts';
-	import { DELAYS, delayText } from '#lib/shuttles.ts';
+	import { DELAYS, delayText, driversLabel } from '#lib/shuttles.ts';
 	import { timeLabel, vehicleLabel, type ScheduleItem } from '#lib/types.ts';
 
 	let {
@@ -30,7 +30,7 @@
 		myPersonId?: number | null;
 		editor?: boolean;
 		onChange: () => void;
-		// ohne Kopfzeile (Zeit, Route, Status) - wenn die schon drumherum steht, z.B. im Fahrplan
+		// ohne Kopfzeile (Zeit, Route, Status) - wenn die schon drumherum steht, z. B. im Fahrplan
 		compact?: boolean;
 		// Slack steht auf „nur Test-Channel“: Nachrichten von Hand auslösen
 		slackTest?: boolean;
@@ -77,7 +77,7 @@
 			client.mutate.setShuttleMissed({ __args: { itemId: item.id, personId, missed: on } })
 		);
 	const TESTS: { kind: MessageKind; label: string; hint: string }[] = [
-		{ kind: 'trip', label: 'Fahrt-Nachricht', hint: '' },
+		{ kind: 'trip', label: 'Nachricht zur Fahrt', hint: '' },
 		{
 			kind: 'late_departure',
 			label: 'Erinnerung Abfahrt',
@@ -130,9 +130,12 @@
 >
 	{#if compact}
 		<span class="text-sm opacity-70">
-			{item.title}{item.vehicle ? ` (${vehicleLabel(item.vehicle)})` : ''}: {drivers} am Steuer, {item
-				.personIds.length - drivers} Mitfahrende{#if item.missedIds.length}, {item.missedIds.length} nicht
-				mitgefahren{/if}{#if item.addedIds.length}, {item.addedIds.length} nachträglich dazu{/if}
+			{item.title}{item.vehicle ? ` (${vehicleLabel(item.vehicle)})` : ''}: {driversLabel(drivers)}, {item
+				.personIds.length - drivers} Mitfahrende{#if item.missedIds.length}, {item.missedIds
+					.length === 1
+					? '1 fehlt'
+					: `${item.missedIds.length} fehlen`}{/if}{#if item.addedIds.length}, {item.addedIds
+					.length} nachträglich dazu{/if}
 		</span>
 	{:else}
 		<div class="flex flex-wrap items-start justify-between gap-2">
@@ -153,8 +156,10 @@
 						</FilterLink>
 					</span>{/if}
 				<span class="text-sm opacity-70">
-					{drivers} am Steuer, {item.personIds.length - drivers} Mitfahrende{#if item.missedIds.length},
-						{item.missedIds.length} nicht mitgefahren{/if}{#if item.addedIds.length}, {item.addedIds
+					{driversLabel(drivers)}, {item.personIds.length - drivers} Mitfahrende{#if item.missedIds.length},
+						{item.missedIds.length === 1
+							? '1 fehlt'
+							: `${item.missedIds.length} fehlen`}{/if}{#if item.addedIds.length}, {item.addedIds
 							.length} nachträglich dazu{/if}
 				</span>
 			</div>
@@ -245,7 +250,7 @@
 		</div>
 
 		<details class="bg-base-100 p-3" bind:open>
-			<summary class="cursor-pointer text-sm font-semibold">Mitfahrende</summary>
+			<summary class="cursor-pointer text-sm font-semibold">Mitfahrende ändern</summary>
 			{#if !roster}
 				<span class="loading loading-spinner loading-xs"></span>
 			{:else}
@@ -261,8 +266,10 @@
 								{#if item.driverIds.includes(id)}{@const no = noDriving.has(id)}<i
 										role="img"
 										class="ph-fill ph-steering-wheel mr-1 {no ? 'text-error' : ''}"
-										title={no ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'}
-										aria-label={no ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'}
+										title={no ? 'Fährt, obwohl die Person nicht fahren kann oder will' : 'Fährt'}
+										aria-label={no
+											? 'Fährt, obwohl die Person nicht fahren kann oder will'
+											: 'Fährt'}
 									></i>{/if}<FilterLink kind="p" {id}>{nameOf.get(id) ?? `#${id}`}</FilterLink>
 								{#if absent.has(id)}<span
 										class="text-caution ml-1"
@@ -282,13 +289,13 @@
 								onclick={() => missed(id, !isMissed)}
 								aria-pressed={isMissed}
 							>
-								{isMissed ? 'nicht mitgefahren' : 'nicht mitgefahren?'}
+								{isMissed ? 'fehlt' : 'fehlt?'}
 							</button>
 							{#if editor}
 								<button
 									class="btn btn-ghost btn-xs text-danger"
 									onclick={() => passengerSet(id, false)}
-									aria-label="Aus dem Shuttle entfernen"
+									aria-label="Aus der Fahrt entfernen"
 								>
 									<i class="ph-bold ph-x"></i>
 								</button>
@@ -304,7 +311,7 @@
 						people={candidates.map((p) => ({
 							id: p.id,
 							name: p.name,
-							hint: p.absent ? 'abwesend' : p.busy ? `schon im Shuttle ${p.busy}` : undefined
+							hint: p.absent ? 'abwesend' : p.busy ? `schon in der Fahrt ${p.busy}` : undefined
 						}))}
 						onpick={add}
 					/>

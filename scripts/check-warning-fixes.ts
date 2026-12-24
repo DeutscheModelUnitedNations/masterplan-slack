@@ -159,7 +159,7 @@ solve(
 		item(1, { ...ride, personIds: [1, 2], driverIds: [1] }),
 		item(2, { ...ride, personIds: [1, 4], time: '10:30' })
 	],
-	['1 Anna austragen', '2 Anna austragen', '1 Stattdessen ans Steuer: Cem']
+	['1 Anna austragen', '2 Anna austragen', '1 Stattdessen als Fahrer*in: Cem']
 );
 solve(
 	'absent',
@@ -189,12 +189,12 @@ solve(
 solve(
 	'no_driving',
 	[item(1, { ...ride, personIds: [4, 1], driverIds: [4] })],
-	['1 Ans Steuer: Anna']
+	['1 Als Fahrer*in: Anna']
 );
 solve(
 	'no_driving',
 	[item(1, { ...ride, personIds: [4], driverIds: [4] })],
-	['1 Ans Steuer: Anna', '1 Ans Steuer: Ben', '1 Ans Steuer: Cem']
+	['1 Als Fahrer*in: Anna', '1 Als Fahrer*in: Ben', '1 Als Fahrer*in: Cem']
 );
 solve(
 	'overbooked',

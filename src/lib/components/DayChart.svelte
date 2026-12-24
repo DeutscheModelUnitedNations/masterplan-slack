@@ -131,7 +131,7 @@
 	onMount(() => {
 		if (now == null && value == null && trips.length) value = min;
 	});
-	const live = $derived(now == null ? 'Bestätigt' : 'Live');
+	const live = $derived(now == null ? 'Abgehakt' : 'Live');
 </script>
 
 {#if !trips.length}
@@ -147,7 +147,7 @@
 					{value != null
 						? 'laut Plan, '
 						: now == null
-							? 'nur Fahrten, die als losgefahren oder angekommen markiert sind, '
+							? 'nur Fahrten, die als losgefahren oder angekommen abgehakt sind, '
 							: ''}{summary}
 				</span>
 			</p>
@@ -171,7 +171,7 @@
 					<i class="ph-fill ph-skip-forward" aria-hidden="true"></i>
 				</button>
 				{#if value != null}<button class="btn btn-outline btn-sm" onclick={() => (value = null)}>
-						{now == null ? 'Nur bestätigte Fahrten zählen' : 'Zurück zu live'}
+						{now == null ? 'Nur abgehakte Fahrten zählen' : 'Zurück zu live'}
 					</button>
 				{:else if now == null}<button class="btn btn-outline btn-sm" onclick={() => (value = min)}>
 						Zurück zum Plan

@@ -196,7 +196,7 @@
 {:else if !locations.length}
 	<MascotNote who="ping" quip="Irgendwo muss ich doch landen können!">
 		Noch keine Orte. {canEdit
-			? 'Lege z.B. zuerst das Tagungsgebäude an und danach seine Räume als Unterorte.'
+			? 'Lege z. B. zuerst das Tagungsgebäude an und danach seine Räume als Unterorte.'
 			: ''}
 	</MascotNote>
 {:else}
@@ -257,7 +257,7 @@
 					<span class="text-sm font-bold">Name</span>
 					<input
 						class="input w-full"
-						placeholder="z.B. Plenarsaal"
+						placeholder="z. B. Plenarsaal"
 						bind:value={form.name}
 						data-autofocus={form.loc ? undefined : true}
 					/>
@@ -280,7 +280,7 @@
 							<input
 								class="input w-full flex-1"
 								type="search"
-								placeholder="Adresse suchen, z.B. Rathausplatz 1, Stuttgart"
+								placeholder="Adresse suchen, z. B. Rathausplatz 1, Stuttgart"
 								aria-label="Adresse suchen"
 								bind:value={addressQuery}
 								onkeydown={(e) => e.key === 'Enter' && searchAddress()}

@@ -17,7 +17,7 @@ import {
 	vehicleBefore,
 	type VehicleTrip
 } from './shuttles';
-import { timeLabel, type ScheduleItem, type Vehicle } from './types';
+import { seatsLabel, timeLabel, type ScheduleItem, type Vehicle } from './types';
 import { parseMinutes } from './utils/dates';
 
 type Item = Pick<
@@ -169,17 +169,21 @@ const SECTIONS: { title: string; urgent: boolean; kinds: WarningKind[]; apart?: 
 		kinds: ['double_booked'],
 		apart: true
 	},
-	{ title: 'Zur gleichen Zeit in zwei Shuttles', urgent: true, kinds: ['overlap'] },
+	{ title: 'Zur gleichen Zeit in zwei Fahrten', urgent: true, kinds: ['overlap'] },
 	{ title: 'Fahrzeug doppelt eingeteilt', urgent: true, kinds: ['vehicle_double'] },
 	{ title: 'Fahrzeug nicht verfügbar', urgent: true, kinds: ['vehicle_unavailable'] },
 	{ title: 'Zu wenig Plätze', urgent: true, kinds: ['overbooked'] },
-	{ title: 'Am Steuer, obwohl kann/will nicht fahren', urgent: true, kinds: ['no_driving'] },
+	{
+		title: 'Fährt, obwohl die Person nicht fahren kann oder will',
+		urgent: true,
+		kinds: ['no_driving']
+	},
 	{ title: 'Es fehlen noch Personen', urgent: false, kinds: ['understaffed'] },
-	{ title: 'Shuttle startet woanders', urgent: false, kinds: ['chain'] },
-	{ title: 'Termin an einem anderen Ort', urgent: false, kinds: ['plan_mismatch'] },
+	{ title: 'Fahrt startet woanders', urgent: false, kinds: ['chain'] },
+	{ title: 'Programmpunkt an einem anderen Ort', urgent: false, kinds: ['plan_mismatch'] },
 	{ title: 'Leerfahrt fehlt', urgent: false, kinds: ['vehicle_away'] },
 	{
-		title: 'Zwei Termine zur gleichen Zeit',
+		title: 'Zwei Programmpunkte zur gleichen Zeit',
 		urgent: false,
 		kinds: ['double_booked'],
 		apart: false
@@ -463,7 +467,7 @@ export function situation(
 				...say(
 					who,
 					a === 'away' ? ': abwesend bei ' : ': nur teilweise anwesend bei ',
-					it(i, isShuttle(i) ? `Shuttle ${shuttleName(i)}` : `„${i.title}“`),
+					it(i, isShuttle(i) ? `Fahrt ${shuttleName(i)}` : `„${i.title}“`),
 					isShuttle(i) ? '.' : ` (${when(i)}).`
 				)
 			});
@@ -482,7 +486,7 @@ export function situation(
 						who,
 						': ',
 						it(ev, `„${ev.title}“`),
-						` (${when(ev)}) ist in ${path(ev.locationId)}, laut Lagebild dann aber in ${path(pos)}.`
+						` (${when(ev)}) ist in ${path(ev.locationId)}, laut Plan ist die Person dann aber in ${path(pos)}.`
 					)
 				});
 		}
@@ -498,9 +502,9 @@ export function situation(
 					itemId: sh.id,
 					...say(
 						who,
-						': Shuttle ',
+						': Fahrt ',
 						it(sh, shuttleName(sh)),
-						` startet in ${path(sh.fromLocationId)}, laut Lagebild dann aber in ${path(pos)}.`
+						` startet in ${path(sh.fromLocationId)}, laut Plan ist die Person dann aber in ${path(pos)}.`
 					)
 				});
 			pos = sh.locationId;
@@ -517,7 +521,7 @@ export function situation(
 						itemId: shuttles[b].id,
 						...say(
 							who,
-							': zur gleichen Zeit in zwei Shuttles, ',
+							': zur gleichen Zeit in zwei Fahrten, ',
 							it(shuttles[a], shuttleName(shuttles[a])),
 							' und ',
 							it(shuttles[b], shuttleName(shuttles[b])),
@@ -525,7 +529,7 @@ export function situation(
 						)
 					});
 
-		// Live: weicht die echte Position vom Plan ab (z.B. Shuttle verpasst) und passt nicht zum
+		// Live: weicht die echte Position vom Plan ab (z. B. Shuttle verpasst) und passt nicht zum
 		// laufenden oder nächsten Termin?
 		const live = positions.get(p)!;
 		if (
@@ -589,7 +593,7 @@ export function situation(
 					itemId: sh.id,
 					...say(
 						{ personId: id, text: name },
-						': kann/will nicht fahren, sitzt aber am Steuer von Shuttle ',
+						' kann oder will nicht fahren, ist aber als Fahrer*in eingeteilt: Fahrt ',
 						trip(sh),
 						'.'
 					)
@@ -615,7 +619,7 @@ export function situation(
 				personId: null,
 				itemId: sh.id,
 				...say(
-					`${v.name} ist ${edge} verfügbar, Shuttle `,
+					`${v.name} ist ${edge} verfügbar, Fahrt `,
 					trip(sh),
 					` liegt ${out === 'from' ? 'davor' : 'danach'}.`
 				)
@@ -627,7 +631,11 @@ export function situation(
 				kind: 'overbooked',
 				personId: null,
 				itemId: sh.id,
-				...say('Shuttle ', trip(sh), `: ${riding} Personen, aber ${v.name} hat ${v.seats} Plätze.`)
+				...say(
+					'Fahrt ',
+					trip(sh),
+					`: ${riding} Personen, aber ${v.name} hat ${seatsLabel(v.seats)}.`
+				)
 			});
 		for (const o of trips.slice(n + 1))
 			if (o.vehicle?.id === v.id && overlaps(sh, o))
@@ -658,7 +666,7 @@ export function situation(
 			itemId: sh.id,
 			locationId: m.at!,
 			...say(
-				`Leerfahrt fehlt: ${m.vehicle.name} steht laut Plan in ${path(m.at)} (nach „${m.last.title}“${m.last.date === day.date ? '' : ` am ${m.last.date.slice(8)}.${m.last.date.slice(5, 7)}.`}), Shuttle `,
+				`Leerfahrt fehlt: ${m.vehicle.name} steht laut Plan in ${path(m.at)} (nach „${m.last.title}“${m.last.date === day.date ? '' : ` am ${m.last.date.slice(8)}.${m.last.date.slice(5, 7)}.`}), Fahrt `,
 				trip(sh),
 				` startet in ${path(sh.fromLocationId)}.`
 			)
@@ -684,7 +692,7 @@ export function situation(
 					personId: null,
 					itemId: sh.id,
 					...say(
-						'Shuttle ',
+						'Fahrt ',
 						{ itemId: sh.id, text: shuttleName(sh) },
 						`${vehicle} ist noch nicht losgefahren.`
 					)
@@ -696,7 +704,7 @@ export function situation(
 					personId: null,
 					itemId: sh.id,
 					...say(
-						'Shuttle ',
+						'Fahrt ',
 						{ itemId: sh.id, text: shuttleName(sh) },
 						`${vehicle} ist noch nicht angekommen.`
 					)

@@ -57,7 +57,7 @@ try {
 			check(
 				`${view} (${theme}): keine ernsten Verstöße`,
 				bad.length === 0,
-				bad.map((v) => `${v.id}: ${v.nodes.length}× z.B. ${v.nodes[0].target.join(' ')}`)
+				bad.map((v) => `${v.id}: ${v.nodes.length}× z. B. ${v.nodes[0].target.join(' ')}`)
 			);
 			if (theme !== 'light') continue;
 			await page.setViewportSize({ width: 390, height: 800 });

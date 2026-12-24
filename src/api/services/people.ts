@@ -263,7 +263,7 @@ export async function setPersonSlack(
 		.where(eq(people.id, personId));
 }
 
-// Doppelt angelegte Person (z.B. Tippfehler im Import) in eine andere desselben Jahrgangs
+// Doppelt angelegte Person (z. B. Tippfehler im Import) in eine andere desselben Jahrgangs
 // überführen - alles in einer Transaktion.
 export async function mergePerson(
 	sourceId: number,

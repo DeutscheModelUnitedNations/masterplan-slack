@@ -17,7 +17,7 @@ type Shot = {
 	view: View;
 	/** Wer schaut: Global Admin oder eine Demo-Person ohne Rolle */
 	as?: 'admin' | 'person';
-	/** weitere URL-Parameter, z.B. tag=… */
+	/** weitere URL-Parameter, z. B. tag=… */
 	query?: string;
 	/** Klicks nach dem Laden */
 	steps?: (page: Page) => Promise<unknown>;
@@ -167,11 +167,11 @@ const SHOTS: Shot[] = [
 		id: 'lagebild-belegung',
 		view: 'lage',
 		steps: async (page) => {
-			await tab('Belegung')(page);
+			await tab('Personen je Ort')(page);
 			const cells = main(page).locator('td button');
 			await cells.first().click();
 			await cells.nth(3).click();
-			await main(page).getByText('in allen gewählten Zellen').waitFor();
+			await main(page).getByText('in allen gewählten Feldern').waitFor();
 		}
 	},
 	{

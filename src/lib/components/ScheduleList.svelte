@@ -7,7 +7,7 @@
 	import type { Snippet } from 'svelte';
 	import { KINDS, kindOf } from '#lib/dayGrid.ts';
 	import { availability } from '#lib/presence.ts';
-	import { isShuttle } from '#lib/shuttles.ts';
+	import { driversLabel, isShuttle } from '#lib/shuttles.ts';
 	import { vehicleLabel, type Group, type Person, type ScheduleItem } from '#lib/types.ts';
 	import { parseMinutes } from '#lib/utils/dates.ts';
 	import { phaseOf, useNow } from '#lib/utils/now.svelte.ts';
@@ -218,10 +218,10 @@
 									role="img"
 									class="ph-fill {item.driverIds.length ? 'ph-steering-wheel' : 'ph-crown'} mr-1"
 									title={item.driverIds.length
-										? `${item.driverIds.length} am Steuer`
+										? driversLabel(item.driverIds.length)
 										: `${item.responsibleIds.length} verantwortlich`}
 									aria-label={item.driverIds.length
-										? `${item.driverIds.length} am Steuer`
+										? driversLabel(item.driverIds.length)
 										: `${item.responsibleIds.length} verantwortlich`}
 								></i><strong class="text-base-content">
 									{@render names(c.drivers)}

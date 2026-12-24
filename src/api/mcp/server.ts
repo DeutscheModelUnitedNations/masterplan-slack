@@ -32,7 +32,7 @@ Start with whoami: it lists the events you can work in and the person's permissi
 
 Personal data is limited: people's names read as made-up animal + plant names with the same initials ("Anna Maria Müller" → "Amsel Mangold"). They are invented, not real names, and the same for one person everywhere in an edition (people list, team and driver lists, warnings, Slack matches), so you can count, compare and group by them. Names inside titles and notes are replaced the same way ("[Name]" where a single first or last name fits several people); when you write such a text back, TMK-Bot puts the real names in again, and a field you send exactly as you read it stays as it is. Licence plates read "[redacted]". Refer to people by pseudonym when talking to the user: TMK-Bot's people search finds a person by it. Emails, Slack ids and who changed something read "[redacted]". Tools never take names or emails, and you cannot filter by them. Do not ask the user to paste personal data into the conversation. Creating, renaming and merging people, roles, imports and deleting events are done in the app.
 
-Changes that reach people outside the team (live Slack messages, changing a shuttle while its messages are live, making a planned day visible to participants) never happen through you: the tool answers with an approvalUrl, and the user approves or rejects it in TMK-Bot themselves. Give them the link; approval_status tells you how it ended.
+Changes that reach team members directly (live Slack messages, changing a shuttle while its messages are live, making a planned day visible to the team) never happen through you: the tool answers with an approvalUrl, and the user approves or rejects it in TMK-Bot themselves. Give them the link; approval_status tells you how it ended.
 
 Answer the user in their language (usually German).`;
 
@@ -277,7 +277,7 @@ export function createMcpServer(call: ToolCall) {
 		'approval_status',
 		{
 			description:
-				'How an approval from a change that reaches people outside the team ended: pending, approved (with the result), rejected or expired.',
+				'How an approval from a change that reaches team members directly ended: pending, approved (with the result), rejected or expired.',
 			inputSchema: z.object({ eventId: eventIdSchema, approvalId: z.string().uuid() }),
 			annotations: READ_ONLY
 		},

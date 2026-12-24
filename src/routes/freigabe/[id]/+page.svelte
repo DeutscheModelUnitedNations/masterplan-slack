@@ -31,7 +31,7 @@
 		<h1 class="text-2xl leading-tight font-bold">{data.summary}</h1>
 		{#if data.status === 'pending'}
 			<p>
-				Das erreicht Leute außerhalb des Teams. Der KI-Assistent kann es nicht selbst auslösen – es
+				Das erreicht die Teammitglieder direkt. Der KI-Assistent kann es nicht selbst auslösen – es
 				passiert erst, wenn du es hier freigibst.
 			</p>
 		{/if}

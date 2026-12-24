@@ -1,6 +1,7 @@
 // Shuttles = Programmpunkte mit Startort (fromLocationId). Geteilt von Server und Client.
 import { locationPath, type LocationIndex } from './locations';
 import type { ScheduleItem } from './types';
+import { count } from './utils/count';
 import { parseMinutes } from './utils/dates';
 
 type Timed = Pick<ScheduleItem, 'time' | 'endTime'>;
@@ -57,7 +58,9 @@ export const SHUTTLE_DETAILS: { id: ShuttleDetail; label: string }[] = [
 ];
 export const DEFAULT_SHUTTLE_DETAIL: ShuttleDetail = 'all';
 
-// Zusatz für Person `personId` zu einem Shuttle, z.B. "Fahrer*in: Anna; Mitfahrende: Ben, Cem".
+export const driversLabel = (n: number) => count(n, 'Fahrer*in', 'Fahrer*innen');
+
+// Zusatz für Person `personId` zu einem Shuttle, z. B. "Fahrer*in: Anna; Mitfahrende: Ben, Cem".
 // Stern statt Doppelpunkt, weil Slack „:in:“ als Emoji lesen könnte.
 export function shuttleDetailText(
 	item: Pick<ScheduleItem, 'personIds' | 'driverIds'>,

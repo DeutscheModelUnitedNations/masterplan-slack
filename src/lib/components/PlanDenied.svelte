@@ -18,7 +18,7 @@
 		],
 		['Bestechung mit Fisch? … Nein. Auch nicht mit Fisch.', 'Das hat jetzt aber lange gedauert.'],
 		[
-			'Frag das Orga-Team nach dem Recht. Dann mache ich dir persönlich auf.',
+			'Frag das Orga-Team nach der Berechtigung. Dann mache ich dir persönlich auf.',
 			'Soll ich die Nachricht überbringen? Ach nein, ich bin ja im Dienst.'
 		]
 	];
@@ -26,7 +26,7 @@
 
 <MascotScene
 	title="Dieser Plan bleibt für dich zu"
-	text="Dir fehlt das Recht „Personen: „Mein Plan“ anderer ansehen“. Das Orga-Team kann es dir geben."
+	text="Dir fehlt die Berechtigung „Personen: „Mein Plan“ anderer ansehen“. Das Orga-Team kann sie dir geben."
 	lines={LINES}
 	action="Anklopfen"
 	icon="ph-hand-fist"

@@ -57,7 +57,7 @@ export async function alertTick(): Promise<void> {
 		if (open.length === 0) continue;
 		// Im Test Gezeigtes meldet „live“ noch einmal
 		const keyOf = (a: Alert) => (settings.mode === 'test' ? `test:${a.key}` : a.key);
-		// Erst eintragen, dann senden (wie bei den Fahrt-Nachrichten).
+		// Erst eintragen, dann senden (wie bei den Nachrichten zu Fahrten).
 		const rows = await db
 			.insert(shuttleAlerts)
 			.values(open.map((a) => ({ eventId: day.eventId, key: keyOf(a) })))
@@ -91,7 +91,10 @@ export async function alertTick(): Promise<void> {
 export async function sendAlertTest(dayId: number): Promise<number> {
 	const settings = await settingsOf((await getDay(dayId)).eventId);
 	if (settings.mode !== 'test')
-		error(400, 'Testnachrichten gehen nur, wenn „Slack zu Fahrten“ auf „nur Test-Channel“ steht.');
+		error(
+			400,
+			'Testnachrichten gehen nur, wenn „Nachrichten zu Fahrten“ auf „Nur an den Test-Channel“ steht.'
+		);
 	const open = await openAlerts(dayId, true);
 	if (open.length)
 		await post(settings, testChannelOf(settings.ws), open, true).catch((e) =>

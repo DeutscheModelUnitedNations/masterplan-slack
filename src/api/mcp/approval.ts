@@ -35,11 +35,11 @@ async function summarize(
 		}
 		case 'setDayPlanning':
 			await requireOn(access, 'schedule.edit', 'day', Number(args.id));
-			return `Tag „${await dayLabel(args.id)}“ für Teilnehmende sichtbar machen (Planungsmodus aus)`;
+			return `Tag „${await dayLabel(args.id)}“ für alle Eingeteilten sichtbar machen (Planungsmodus aus)`;
 		case 'setShuttleSlack':
 			requirePermission(access, 'shuttles.edit', eventId);
 			requirePermission(access, 'slack.send_live', eventId);
-			return `Automatische Shuttle-Nachrichten als echte Direktnachrichten einschalten (${args.leadMinutes} Minuten vor Abfahrt)`;
+			return `Nachrichten zu Fahrten an alle Eingeteilten einschalten (${args.leadMinutes} Minuten vor Abfahrt)`;
 		default:
 			return describeChange(tool, args);
 	}
@@ -72,7 +72,7 @@ export async function requestApproval(
 		// Die Seite zeigt der Person echte Namen, der Assistent bekommt Pseudonyme.
 		summary: event.locals.mcpAlias?.text(summary),
 		expiresAt: row.expiresAt.toISOString(),
-		message: `Nothing has happened yet. This reaches people outside the team, so the user approves it in TMK-Bot themselves: give them the approvalUrl. You cannot approve it. The link is valid for ${VALID_HOURS} hours; approval_status tells you how it ended.`
+		message: `Nothing has happened yet. This reaches team members directly, so the user approves it in TMK-Bot themselves: give them the approvalUrl. You cannot approve it. The link is valid for ${VALID_HOURS} hours; approval_status tells you how it ended.`
 	};
 }
 

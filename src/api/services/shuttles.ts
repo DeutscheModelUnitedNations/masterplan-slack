@@ -127,7 +127,7 @@ export async function shuttleAccess(
 	slack?: { workspace: string; userId: string }
 ): Promise<ShuttleAccess> {
 	const [item] = await db.select().from(scheduleItems).where(eq(scheduleItems.id, itemId));
-	if (!item || item.fromLocationId == null) error(404, 'Shuttle nicht gefunden.');
+	if (!item || item.fromLocationId == null) error(404, 'Fahrt nicht gefunden.');
 	// Im Planungsmodus gibt es die Fahrt nur fürs Orga-Team.
 	const { planning } = await getDay(item.dayId);
 	const mine =
@@ -216,7 +216,7 @@ export async function setMissed(itemId: number, personId: number, missed: boolea
 		.set({ missed })
 		.where(and(eq(scheduleAssignments.itemId, itemId), eq(scheduleAssignments.personId, personId)))
 		.returning({ id: scheduleAssignments.id });
-	if (rows.length === 0) error(404, 'Die Person ist nicht in diesem Shuttle.');
+	if (rows.length === 0) error(404, 'Die Person ist nicht in dieser Fahrt.');
 }
 
 export async function listShuttles(dayId: number): Promise<ScheduleItem[]> {

@@ -6,7 +6,7 @@ import { abilityBuilder, type ApiContext } from './rumble';
 
 type Ctx = Pick<ApiContext, 'reach'>;
 
-// Mehrere Berechtigungen, von denen eine reicht (z.B. der Ablaufplan braucht die Personenliste).
+// Mehrere Berechtigungen, von denen eine reicht (z. B. der Ablaufplan braucht die Personenliste).
 function anyOf(ctx: Ctx, perms: Permission[]): Reach {
 	const reaches = perms.map((p) => ctx.reach(p));
 	if (reaches.includes('all')) return 'all';

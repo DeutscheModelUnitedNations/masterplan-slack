@@ -112,7 +112,7 @@
 				await client.mutate.setGroupScope({ __args: { id: groupId, scope } });
 		});
 		// Beim Anlegen kann die Gruppe trotz Fehler schon da sein; offen lassen hieße doppelt anlegen. Gibt es
-		// sie nicht (z.B. Name vergeben), bleibt alles stehen, auch die Häkchen.
+		// sie nicht (z. B. Name vergeben), bleibt alles stehen, auch die Häkchen.
 		if ((ok || (!group && groupId)) && form === mine) close();
 		saving = false;
 		reload();
@@ -152,7 +152,7 @@
 {:else if !groups.length}
 	<MascotNote who="agenda" quip="Zwei Personen und ein Klemmbrett sind schon fast ein Gremium.">
 		Noch keine Gruppen. {canEdit
-			? 'Lege eine an, z.B. für die Generalversammlung, und füge die Personen hinzu.'
+			? 'Lege eine an, z. B. für die Generalversammlung, und füge die Personen hinzu.'
 			: ''}
 	</MascotNote>
 {:else}
@@ -172,7 +172,9 @@
 							class="bg-accent absolute inset-y-1 left-0.5 w-1.5 rounded-full"
 						></span>{/if}
 					<span class="text-right font-bold tabular-nums">
-						{group.personIds.length}<span class="sr-only"> Personen</span>
+						{group.personIds.length}<span class="sr-only">
+							{group.personIds.length === 1 ? ' Person' : ' Personen'}
+						</span>
 					</span>
 					<span class="truncate font-medium">{group.name}</span>
 					<span class="text-base-content/70 col-start-2 truncate sm:col-start-3">
@@ -196,7 +198,7 @@
 				<span class="text-sm font-bold">Name</span>
 				<input
 					class="input w-full"
-					placeholder="z.B. GV"
+					placeholder="z. B. Chairs"
 					bind:value={form.name}
 					disabled={!canEdit}
 					data-autofocus={form.group ? undefined : true}

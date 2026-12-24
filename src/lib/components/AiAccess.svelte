@@ -101,7 +101,7 @@
 <PageHead
 	help="ki-zugang"
 	title="KI-Zugang"
-	text="Ein KI-Assistent wie Claude arbeitet mit deinen Rechten im Masterplan – E-Mail-Adressen und volle Nachnamen bekommt er nie zu sehen."
+	text="Ein KI-Assistent wie Claude arbeitet mit deinen Berechtigungen im Masterplan. Statt der Namen sieht er erfundene, z. B. „Amsel Mangold“. E-Mail-Adressen sieht er nie."
 />
 
 <div class="flex flex-col gap-10">

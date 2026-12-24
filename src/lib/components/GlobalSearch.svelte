@@ -20,7 +20,8 @@
 		type Person,
 		type ScheduleDay,
 		type ScheduleItem,
-		type Vehicle
+		type Vehicle,
+		seatsLabel
 	} from '#lib/types.ts';
 	import { param } from '#lib/utils/url.svelte.ts';
 
@@ -110,7 +111,7 @@
 				kind: 'vehicle' as const,
 				id: v.id,
 				name: vehicleLabel(v),
-				note: `${v.seats} Plätze`,
+				note: seatsLabel(v.seats),
 				href: allowed('shuttles.read')
 					? link('lage', { ansicht: 'fahrplan', filter: `f${v.id}` })
 					: link('ablauf', { filter: `f${v.id}` })

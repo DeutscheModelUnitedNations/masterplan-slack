@@ -254,8 +254,8 @@
 	<div class="bg-base-200 flex max-w-prose items-center gap-6 p-6">
 		<img src="/maskottchen/agenda.webp" alt="" class="h-32 w-auto shrink-0" />
 		<p>
-			Für <strong>{email}</strong> gibt es keinen Zeitplan. Bitte das Orga-Team, genau diese Adresse bei
-			dir einzutragen.
+			Für <strong>{email}</strong> gibt es keinen Plan. Bitte das Orga-Team, genau diese Adresse bei dir
+			einzutragen.
 		</p>
 	</div>
 {:else}

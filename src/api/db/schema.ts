@@ -45,7 +45,7 @@ const id = () => integer().primaryKey().generatedAlwaysAsIdentity();
 const lowercase = (name: string, column: { name: string } & object) =>
 	check(name, sql`${column} = lower(${column})`);
 
-// Jahrgang = Projekt + Jahr (z.B. MUNBW 2027). VBT, Konferenz und EPL eines Jahrgangs teilen sich
+// Jahrgang = Projekt + Jahr (z. B. MUNBW 2027). VBT, Konferenz und EPL eines Jahrgangs teilen sich
 // Personen und Rollen-Zuweisungen. Entsteht mit seiner ersten Veranstaltung und verschwindet mit der
 // letzten (siehe services/events.ts).
 export const editions = snakeCase.table(
@@ -233,7 +233,7 @@ export const scheduleAssignments = snakeCase.table(
 	]
 );
 
-// Wo eine Person einen Tag beginnt (z.B. ihr Hotel). Ohne Eintrag gilt, wo sie am Vortag aufgehört
+// Wo eine Person einen Tag beginnt (z. B. ihr Hotel). Ohne Eintrag gilt, wo sie am Vortag aufgehört
 // hat (siehe #lib/positions).
 export const personDayStarts = snakeCase.table(
 	'person_day_starts',

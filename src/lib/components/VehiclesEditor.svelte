@@ -14,12 +14,14 @@
 	import FilterLink from './FilterLink.svelte';
 	import { momentLabel, outsideRental, overlaps, type VehicleTrip } from '#lib/shuttles.ts';
 	import { isoDate } from '#lib/api/schedule.ts';
+	import { count } from '#lib/utils/count.ts';
 	import { parseMinutes, formatMinutes } from '#lib/utils/dates.ts';
 	import {
 		VEHICLE_ICONS,
 		type ScheduleItem,
 		type Vehicle,
-		type VehicleIcon as Icon
+		type VehicleIcon as Icon,
+		seatsLabel
 	} from '#lib/types.ts';
 	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
 
@@ -118,7 +120,7 @@
 				availableUntil: availableUntil || null
 			});
 		});
-		// Nicht angelegt (z.B. Name fehlt): die Eingaben bleiben stehen.
+		// Nicht angelegt (z. B. Name fehlt): die Eingaben bleiben stehen.
 		if (id) draft = { ...EMPTY, seats: draft.seats, icon: draft.icon };
 	}
 	async function remove(v: Vehicle) {
@@ -244,7 +246,7 @@
 	</label>
 	<input
 		class="input input-sm w-full"
-		placeholder="Name, z.B. Bus 1"
+		placeholder="Name, z. B. Bus 1"
 		aria-label="Name{label}"
 		bind:value={v.name}
 		{onchange}
@@ -291,7 +293,7 @@
 		<p class="text-base-content/75 max-w-prose flex-1 text-sm">
 			{#if !list.length}Noch keine Fahrzeuge. Mit Fahrzeugen siehst du hier, wann welches unterwegs
 				ist und ob die Plätze reichen.
-			{:else}Alle Eingeteilten zählen als Plätze, auch wer fährt. {without
+			{:else}Alle Eingeteilten brauchen einen Platz, auch wer fährt. {without
 					? `${without} ${without === 1 ? 'Fahrt' : 'Fahrten'} an diesem Tag ohne Fahrzeug.`
 					: ''}{/if}
 		</p>
@@ -391,7 +393,7 @@
 						</FilterLink>
 					</span>
 					<span class="text-base-content/70 truncate text-sm">
-						{v.seats} Plätze{v.plate ? `, ${v.plate}` : ''}
+						{seatsLabel(v.seats)}{v.plate ? `, ${v.plate}` : ''}
 					</span>
 					{#if rental(v)}<span class="text-base-content/70 truncate text-sm">{rental(v)}</span>{/if}
 				</div>
@@ -416,7 +418,7 @@
 							></span>{/if}
 						{#each trips as t (t.s.id)}
 							{@const bad = t.full || t.clash || t.out}
-							{@const text = `${hhmm(t.start)}–${hhmm(t.end)} ${t.s.locationLabel ?? t.s.title}: ${riding(t.s)} von ${v.seats} Plätzen${t.full ? ', überbucht' : ''}${t.clash ? ', zur gleichen Zeit wie eine andere Fahrt' : ''}${t.out ? ', außerhalb des Mietzeitraums' : ''}`}
+							{@const text = `${hhmm(t.start)}–${hhmm(t.end)} ${t.s.locationLabel ?? t.s.title}: ${riding(t.s)} von ${count(v.seats, 'Platz', 'Plätzen')}${t.full ? ', überbucht' : ''}${t.clash ? ', zur gleichen Zeit wie eine andere Fahrt' : ''}${t.out ? ', außerhalb des Mietzeitraums' : ''}`}
 							{@const cls = `absolute inset-y-1 min-w-1 ${bad ? 'bg-error' : 'bg-base-content/50'} ${t.dim ? 'opacity-30' : ''}`}
 							<span
 								class={cls}

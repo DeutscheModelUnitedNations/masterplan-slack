@@ -1,5 +1,5 @@
 <!--
-	Suche, die Personen, Gruppen usw. vorschlägt (mit `hint`, z.B. wo jemand gerade ist) und beliebig viele
+	Suche, die Personen, Gruppen usw. vorschlägt (mit `hint`, z. B. wo jemand gerade ist) und beliebig viele
 	sammelt. Gewählt werden Schlüssel wie „p12“ (siehe #lib/filter).
 	Mit `bind:query` und eigenem `placeholder` ist das Feld zugleich Textsuche, etwa nach Orten.
 	Tastatur: ↑↓, Enter, Esc; Rücktaste im leeren Feld nimmt die letzte wieder heraus.

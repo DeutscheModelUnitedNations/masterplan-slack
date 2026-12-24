@@ -102,7 +102,7 @@ const app: Handle = async ({ event, resolve }) => {
 	const access = await loadAccess(event.locals.email);
 	event.locals.access = target ? impersonatedAccess(access) : access;
 	const response = await resolve(event);
-	// Keine Seite in fremden Rahmen: sonst ließe sich z.B. „Freigeben“ auf /freigabe unterschieben.
+	// Keine Seite in fremden Rahmen: sonst ließe sich z. B. „Freigeben“ auf /freigabe unterschieben.
 	response.headers.set('x-frame-options', 'DENY');
 	response.headers.set('content-security-policy', "frame-ancestors 'none'");
 	// Sonst kämen Browser beim Beenden über ihre offene Leitung immer wieder und hielten den Server auf.

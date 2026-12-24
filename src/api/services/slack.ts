@@ -385,6 +385,7 @@ export async function sendMessages<
 
 // Abschlussmeldung nach dem Versand - Fehlerhinweis oder tageszeitabhängiger Glückwunsch, in
 // lokaler Zeit (Europe/Berlin), wie im Original.
+const messages = (n: number) => `${n} ${n === 1 ? 'Nachricht' : 'Nachrichten'}`;
 export function summarizeSend(results: SendResult[]): string {
 	const sent = results.filter((r) => r.ok).length;
 	const errors = results.filter((r) => !r.ok).map((r) => r.recipient);
@@ -397,13 +398,13 @@ export function summarizeSend(results: SendResult[]): string {
 	}).format(new Date());
 
 	if (errors.length > 0) {
-		return `Es gab gerade ${time} einen Fehler beim Versenden von ${errors.length} Nachricht(en) (${errors.join(', ')}). Die übrigen ${sent} wurden versendet.`;
+		return `Es gab gerade ${time} einen Fehler beim Versenden von ${messages(errors.length)} (${errors.join(', ')}). ${sent === 1 ? 'Die übrige wurde' : `Die übrigen ${sent} wurden`} versendet.`;
 	}
 	if (time > '23:00:00' || time < '06:00:00') {
-		return `Herzlichen Glückwunsch, es wurden nun (${time}) ${sent} Nachrichten verschickt. Jetzt darfst du beruhigt ins Bett gehen :)`;
+		return `Herzlichen Glückwunsch, es ${sent === 1 ? 'wurde' : 'wurden'} nun (${time}) ${messages(sent)} verschickt. Jetzt darfst du beruhigt ins Bett gehen :)`;
 	}
 	if (time > '20:00:00') {
-		return `Herzlichen Glückwunsch, es wurden nun (${time}) ${sent} Nachrichten verschickt. Jetzt hast du dir ein Bier verdient.`;
+		return `Herzlichen Glückwunsch, es ${sent === 1 ? 'wurde' : 'wurden'} nun (${time}) ${messages(sent)} verschickt. Jetzt hast du dir ein Bier verdient.`;
 	}
-	return `Herzlichen Glückwunsch, es wurden nun (${time}) ${sent} Nachrichten verschickt.`;
+	return `Herzlichen Glückwunsch, es ${sent === 1 ? 'wurde' : 'wurden'} nun (${time}) ${messages(sent)} verschickt.`;
 }

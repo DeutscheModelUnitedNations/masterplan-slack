@@ -77,7 +77,7 @@
 		locations: Location[];
 		groups: Group[];
 		eventId: number | null;
-		// Hochzaehlen, um Tage/Punkte neu zu laden (z.B. nach einem Import).
+		// Hochzaehlen, um Tage/Punkte neu zu laden (z. B. nach einem Import).
 		refreshKey?: number;
 		// Live-Verbindung steht
 		live?: boolean;
@@ -413,7 +413,7 @@
 		return (key: string) => {
 			if (key[0] !== 'p') return;
 			const n = map.get(Number(key.slice(1))) ?? 0;
-			return n === 1 ? '1 Punkt' : `${n || 'keine'} Punkte`;
+			return n === 1 ? '1 Programmpunkt' : `${n || 'keine'} Programmpunkte`;
 		};
 	});
 	const warned = $derived.by(() => {
@@ -622,7 +622,7 @@
 				<h2 class="text-xl font-bold">{selectedDay.label}</h2>
 				<span class="text-base-content/70 text-sm">
 					{filtered && !split ? `${shownItems.length} von ${items.length}` : items.length}
-					{items.length === 1 ? 'Punkt' : 'Punkte'}
+					{items.length === 1 ? 'Programmpunkt' : 'Programmpunkte'}
 				</span>
 				<!-- Auf dem Handy beginnt hier eine neue Zeile, sonst rückt die Suche nach rechts. -->
 				<span class="basis-full sm:flex-1 sm:basis-0"></span>
@@ -644,7 +644,7 @@
 						bind:picked={() => picked, setFilter}
 						bind:query
 						hint={countOf}
-						placeholder="Punkt, Ort, Person, Fahrzeug"
+						placeholder="Programmpunkt, Ort, Person, Fahrzeug"
 					/>
 				{/if}
 				{#if canEdit}
@@ -654,7 +654,7 @@
 						<li><button onclick={() => openDay(selectedDay)}>Name und Datum ändern</button></li>
 						<li>
 							<button onclick={() => togglePlanning(selectedDay!)}>
-								{selectedDay.planning ? 'Für alle sichtbar machen' : 'Planungsmodus einschalten'}
+								{selectedDay.planning ? 'Planungsmodus ausschalten' : 'Planungsmodus einschalten'}
 							</button>
 						</li>
 						<li>
@@ -671,13 +671,13 @@
 					<i class="ph-duotone ph-eye-slash" aria-hidden="true"></i>
 					<span class="min-w-60 flex-1">
 						<strong>Planungsmodus:</strong> Nur das Orga-Team sieht diesen Tag. In „Mein Plan“ fehlt er,
-						und die eingeteilten Personen bekommen keine Slack-Nachrichten.
+						und die Eingeteilten bekommen keine Slack-Nachrichten.
 					</span>
 					{#if canEdit}<button
 							class="btn btn-outline btn-sm"
 							onclick={() => togglePlanning(selectedDay!)}
 						>
-							Für alle sichtbar machen
+							Planungsmodus ausschalten
 						</button>{/if}
 				</div>
 			{/if}
@@ -834,7 +834,7 @@
 			<span class="text-sm font-bold">Name</span>
 			<input
 				class="input w-full"
-				placeholder="z.B. Konferenz Freitag"
+				placeholder="z. B. Konferenz Freitag"
 				bind:value={dayForm.label}
 				data-autofocus
 				onkeydown={(e) => e.key === 'Enter' && saveDay()}
@@ -846,7 +846,8 @@
 			</span>
 			<input type="date" class="input w-full" bind:value={dayForm.date} />
 			<span class="text-base-content/70 text-sm">
-				Mit Datum wird der Tag am Konferenztag als „Heute“ geöffnet und zeigt, was gerade läuft.
+				Ohne Datum gibt es kein „Heute“, keine Prüfung der Anwesenheit und keine Nachrichten zu
+				Fahrten.
 			</span>
 		</label>
 		{#snippet footer()}

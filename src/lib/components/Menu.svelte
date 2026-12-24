@@ -19,7 +19,7 @@
 	let root: HTMLDetailsElement;
 	let list: HTMLUListElement;
 
-	// Fest im Fenster statt im umgebenden Kasten: sonst schneidet z.B. der scrollende Inhalt des
+	// Fest im Fenster statt im umgebenden Kasten: sonst schneidet z. B. der scrollende Inhalt des
 	// Seitenpanels das Menü ab. Bleibt im Fenster und klappt nach oben, wenn unten kein Platz ist.
 	function place() {
 		if (!root.open) return;

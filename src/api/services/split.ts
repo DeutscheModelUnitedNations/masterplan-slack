@@ -24,7 +24,7 @@ export async function splitTrip(
 			.from(scheduleItems)
 			.where(eq(scheduleItems.id, itemId))
 			.for('update');
-		if (!row?.fromLocationId) error(400, 'Nur Shuttle-Fahrten lassen sich aufteilen.');
+		if (!row?.fromLocationId) error(400, 'Nur Fahrten lassen sich aufteilen.');
 		const assigned = await tx
 			.select()
 			.from(scheduleAssignments)

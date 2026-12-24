@@ -147,7 +147,7 @@ export function parseTime(value: unknown): string | null {
 	const s = typeof value === 'string' ? value.trim() : '';
 	if (!s) return null;
 	const m = /^(\d{1,2})[:.](\d{2})(?::\d{2})?$/.exec(s);
-	if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) error(400, `Ungültige Uhrzeit: ${s}`);
+	if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) error(400, `Ungültige Uhrzeit: ${s}.`);
 	return `${m[1].padStart(2, '0')}:${m[2]}`;
 }
 
@@ -245,7 +245,7 @@ function itemValues(input: ItemInput) {
 	if (fromLocationId != null && !input.locationId)
 		error(400, 'Ein Shuttle braucht ein Ziel (Ort).');
 	if (fromLocationId != null && fromLocationId === input.locationId)
-		error(400, 'Start und Ziel des Shuttles sind gleich.');
+		error(400, 'Start und Ziel der Fahrt sind gleich.');
 	const shuttleDetail = (input.shuttleDetail ?? DEFAULT_SHUTTLE_DETAIL) as ShuttleDetail;
 	if (!SHUTTLE_DETAILS.some((d) => d.id === shuttleDetail))
 		error(400, 'Unbekannte Shuttle-Auswahl.');
@@ -539,8 +539,8 @@ function formatMessageBody(items: ScheduleItem[], people: Person[], personId: nu
 	const driving = items.filter((i) => isShuttle(i) && i.driverIds.includes(personId)).length;
 	const leading = items.filter((i) => i.responsibleIds.includes(personId)).length;
 	const summary = [
-		first && `Erster Termin ${first.time}`,
-		driving && `${driving} ${driving === 1 ? 'Fahrt' : 'Fahrten'} am Steuer`,
+		first && `Erster Programmpunkt ${first.time}`,
+		driving && `du fährst ${driving === 1 ? 'eine Fahrt' : `${driving} Fahrten`}`,
 		leading && `${leading}× verantwortlich`
 	]
 		.filter(Boolean)

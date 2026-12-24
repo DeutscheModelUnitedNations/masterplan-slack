@@ -1157,7 +1157,7 @@ try {
 	);
 	check(
 		'Testnachricht: nur im Testmodus',
-		!!(await sendTest(admin)).errors?.[0].message.includes('nur Test-Channel')
+		!!(await sendTest(admin)).errors?.[0].message.includes('Nur an den Test-Channel')
 	);
 	check(
 		'Orga-Channel: ohne Slack-Recht verweigert',
@@ -1218,7 +1218,7 @@ try {
 	const ordered = (await body('all')) ?? '';
 	check(
 		'Slack: Plan nach Uhrzeit, auch bei später angelegten Punkten',
-		ordered.startsWith('Erster Termin 00:10') &&
+		ordered.startsWith('Erster Programmpunkt 00:10') &&
 			ordered.indexOf('Check-Früh') < ordered.indexOf('Check-Shuttle'),
 		ordered
 	);

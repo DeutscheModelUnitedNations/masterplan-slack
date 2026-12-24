@@ -154,7 +154,7 @@ async function syncTrip(itemId: number, at = new Date(), test?: MessageKind): Pr
 			arrivedBy: nameBy(row.arrivedBy),
 			note:
 				personId == null
-					? `Test: Im echten Betrieb bekämen diese Nachricht ${trip.personIds.length} Personen. Die Buttons ändern den echten Masterplan.`
+					? `Test: Im echten Betrieb ${trip.personIds.length === 1 ? 'bekäme diese Nachricht 1 Person' : `bekämen diese Nachricht ${trip.personIds.length} Personen`}. Die Knöpfe ändern den echten Masterplan.`
 					: undefined
 		});
 
@@ -165,7 +165,7 @@ async function syncTrip(itemId: number, at = new Date(), test?: MessageKind): Pr
 		if (settings.mode !== 'test')
 			error(
 				400,
-				'Testnachrichten gehen nur, wenn „Slack zu Fahrten“ auf „nur Test-Channel“ steht.'
+				'Testnachrichten gehen nur, wenn „Nachrichten zu Fahrten“ auf „Nur an den Test-Channel“ steht.'
 			);
 		if (!canTest(trip, test)) error(400, 'Diese Erinnerung passt nicht zum Stand der Fahrt.');
 		const old = sent.find((m) => m.personId == null && m.kind === test);

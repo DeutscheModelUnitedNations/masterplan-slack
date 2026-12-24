@@ -1,5 +1,5 @@
 // Datums-Helfer fuer die Tages-Tabs und die Jetzt-Markierung. Bewusst in
-// Browser-Lokalzeit - Nutzer:innen und Konferenz sitzen in derselben Zeitzone.
+// Browser-Lokalzeit - Nutzende und Konferenz sitzen in derselben Zeitzone.
 
 export function toISODate(d: Date): string {
 	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

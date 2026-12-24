@@ -19,7 +19,7 @@ claims“ eine beliebige E-Mail eintragen; `admin@dev.test` ist Global Admin, di
 
 Die **Demo-Daten** (`scripts/demoData.ts`) sind erfunden: 20 Personen mit Bäumen als Nachnamen und
 E-Mails auf `@example.invalid`, drei Orte, drei Gruppen, zwei Busse und drei Tage mit Shuttles. Als
-Teilnehmende*r ansehen: mit z.B. `alma.ahorn@example.invalid` anmelden. Wegräumen: die Veranstaltung
+Teilnehmende*r ansehen: mit z. B. `alma.ahorn@example.invalid` anmelden. Wegräumen: die Veranstaltung
 unter „Veranstaltungen & Daten“ löschen.
 
 ## Prüfen
@@ -60,7 +60,7 @@ bindet `![Beschreibung](shot:<id>)` ein. Neu aufnehmen, nach UI-Änderungen:
 
 ```sh
 bun run check:all --keep      # Terminal 1: Prüf-Umgebung mit Demo-Daten und Fake-Slack
-bun run docs:screenshots      # Terminal 2: alle Bilder, hell und dunkel (oder z.B. … lagebild)
+bun run docs:screenshots      # Terminal 2: alle Bilder, hell und dunkel (oder z. B. … lagebild)
 ```
 
 Nie gegen den Dev-Server: Der liest `.env` mit echten Slack-Tokens, echte Namen kämen ins Bild.
@@ -81,7 +81,7 @@ SvelteKit mit einer GraphQL-API unter `/api/graphql` (rumble = Drizzle + Pothos,
 (`/api/export`), `/healthz` und die MCP-/OAuth-Routen sind normale HTTP-Routen.
 
 `src/routes/[[view=view]]/+page.svelte` wählt nur die Ansicht; die Ansichten selbst liegen in
-`src/lib/components/` (z.B. `MyPlan.svelte`, `SlackSend.svelte`, `Lagebild.svelte`).
+`src/lib/components/` (z. B. `MyPlan.svelte`, `SlackSend.svelte`, `Lagebild.svelte`).
 
 ## KI-Assistenten (MCP)
 

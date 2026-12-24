@@ -203,7 +203,7 @@
 		totalCols: number;
 	}
 
-	// Ueberlappende Ereignisse (z.B. parallele Programmpunkte an verschiedenen Orten)
+	// Ueberlappende Ereignisse (z. B. parallele Programmpunkte an verschiedenen Orten)
 	// nebeneinander in Spalten anordnen - klassischer Cluster+Greedy-Spalten-Ansatz
 	// wie bei Tages-Kalenderansichten ueblich.
 	function layoutDay(events: Omit<LayoutEvent, 'col' | 'totalCols'>[]): LayoutEvent[] {
@@ -644,10 +644,11 @@
 				<i
 					class="ph-fill {i.driverIds.length ? 'ph-steering-wheel' : 'ph-crown'} mr-1"
 					aria-hidden="true"
-				></i>{i.driverIds.length ? 'Am Steuer' : 'Verantwortlich'}: {(lead.length
-					? lead
-					: i.responsible!
-				).join(', ')}
+				></i>{i.driverIds.length
+					? i.driverIds.length === 1
+						? 'Fahrer*in'
+						: 'Fahrer*innen'
+					: 'Verantwortlich'}: {(lead.length ? lead : i.responsible!).join(', ')}
 			</p>{/if}
 		{#if i.personIds.length}<p>
 				<i class="ph-duotone ph-users mr-1" aria-hidden="true"></i>{i.personIds.length}

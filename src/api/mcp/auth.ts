@@ -41,7 +41,7 @@ async function verified(token: string): Promise<JWTPayload | null> {
 }
 
 // Bis der Assistent beim Verbinden seinen Namen nennt: der Host aus seiner Client-ID (GUARD erlaubt
-// Metadaten-Adressen als ID, z.B. https://claude.ai/…).
+// Metadaten-Adressen als ID, z. B. https://claude.ai/…).
 const nameFromId = (clientId: string) => URL.parse(clientId)?.hostname || 'KI-Assistent';
 
 // Den Namen nennt ein Assistent nur bei `initialize`.

@@ -1,7 +1,7 @@
 <!--
 	Der Tag im Lagebild, drei Ansichten:
 	  Fahrplan  – alle Fahrten nach Abfahrt, mit Status und „Jetzt“-Linie; aufgeklappt zum Abhaken,
-	  Belegung  – wie viele Personen laut Plan wann wo sind (Orte × Abfahrtszeiten, Unterorte mitgezählt),
+	  Personen je Ort – wie viele Personen laut Plan wann wo sind (Orte × Abfahrtszeiten, Unterorte mitgezählt),
 	  Wege      – Personen mit gleichem Weg zusammengefasst.
 -->
 <script lang="ts">
@@ -181,11 +181,7 @@
 {#snippet who(s: ScheduleItem, ids: number[])}
 	{#each ids as id, i (id)}{@const missed = s.missedIds.includes(id)}{#if i}{', '}{/if}<span
 			class={missed ? 'line-through opacity-60' : ''}
-			title={missed
-				? 'nicht mitgefahren'
-				: s.addedIds.includes(id)
-					? 'nachträglich hinzugefügt'
-					: undefined}
+			title={missed ? 'fehlt' : s.addedIds.includes(id) ? 'nachträglich hinzugefügt' : undefined}
 		>
 			{#if s.addedIds.includes(id)}<i
 					role="img"
@@ -193,7 +189,7 @@
 					aria-label="nachträglich hinzugefügt"
 				></i>{/if}<FilterLink kind="p" {id}>
 				{nameOf.get(id) ?? `#${id}`}
-			</FilterLink>{#if missed}<span class="sr-only"> (nicht mitgefahren) </span>{/if}
+			</FilterLink>{#if missed}<span class="sr-only"> (fehlt) </span>{/if}
 		</span>{/each}
 {/snippet}
 
@@ -214,7 +210,7 @@
 			<span
 				class="flex items-baseline gap-x-2 {l.missed ? 'line-through opacity-60' : ''}"
 				title={l.missed
-					? 'nicht mitgefahren'
+					? 'fehlt'
 					: l.s.arrivedAt
 						? 'angekommen'
 						: l.s.departedAt
@@ -241,7 +237,7 @@
 					<FilterLink kind="o" id={l.s.locationId}>
 						{path(l.s.locationId)}
 					</FilterLink>{#if l.missed}<span class="sr-only">
-							(nicht mitgefahren)
+							(fehlt)
 						</span>{:else if l.s.arrivedAt}<i
 							role="img"
 							class="ph-bold ph-check ml-1 text-xs"
@@ -255,7 +251,7 @@
 
 {#if trips.length === 0}
 	<p class="text-base-content/70 text-sm">
-		Keine Fahrten gefunden. Shuttles werden im Ablaufplan angelegt.
+		Keine Fahrten gefunden. Fahrten legst du im Ablaufplan mit der Art „Shuttle“ an.
 	</p>
 {:else if view === 'fahrplan'}
 	{#snippet nowLine()}
@@ -312,7 +308,7 @@
 									onclick={() => (openTrip = open ? null : s.id)}
 								>
 									<span class="flex min-w-0 flex-1 flex-wrap gap-x-3">
-										<span class="font-semibold">{s.title || 'Shuttle'}</span>
+										<span class="font-semibold">{s.title || 'Fahrt'}</span>
 										{#if s.arrivedAt}<span class="text-success-content/80 dark:text-success">
 												angekommen {clock(s.arrivedAt)}
 											</span>
@@ -384,7 +380,7 @@
 			{idsIn(over).length === 1 ? 'Person' : 'Personen'}: {cellLabel(over)}{/if}
 	</p>
 	<div class="overflow-x-auto">
-		<table class="table-sm table" aria-label="Belegung im Tagesverlauf">
+		<table class="table-sm table" aria-label="Personen je Ort im Tagesverlauf">
 			<thead>
 				<tr>
 					<th class="bg-base-100 sticky left-0">Ort</th>
@@ -470,11 +466,11 @@
 			</div>
 			<p class="text-sm">
 				{#if !chosenIds.length}{cells.length > 1
-						? 'Keine Überschneidung: niemand ist in allen gewählten Zellen.'
+						? 'Keine Überschneidung: niemand ist in allen gewählten Feldern.'
 						: 'Niemand.'}
 				{:else}{chosenIds.length}
 					{chosenIds.length === 1 ? 'Person' : 'Personen'}{cells.length > 1
-						? ' in allen gewählten Zellen'
+						? ' in allen gewählten Feldern'
 						: ''}{/if}
 			</p>
 			<ul class="gap-x-4 text-sm leading-6 [column-width:11rem]">

@@ -3,7 +3,7 @@ import type { Page } from 'playwright-core';
 
 export const BASE = process.env.BASE_URL ?? process.argv[2] ?? 'http://localhost:8888';
 export const ADMIN = (process.env.ADMIN_EMAILS ?? '').split(',')[0]?.trim();
-if (!ADMIN) throw new Error('ADMIN_EMAILS fehlt (z.B. --env-file=.env.oidc)');
+if (!ADMIN) throw new Error('ADMIN_EMAILS fehlt (z. B. --env-file=.env.oidc)');
 
 // at: wo der Login endete
 export type Session = { cookies: Map<string, string>; at?: string };

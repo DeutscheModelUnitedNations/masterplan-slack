@@ -48,7 +48,7 @@ assert.deepEqual(
 		['Eine wichtige Warnung', true, ['Zu wenig Plätze (1)']],
 		['Eine Fahrt ohne Fahrer*in', true, ['10:00 T1']],
 		['Eine Person ohne E-Mail', true, ['P2']],
-		['2 Warnungen zum Prüfen', false, ['Shuttle startet woanders (2)']],
+		['2 Warnungen zum Prüfen', false, ['Fahrt startet woanders (2)']],
 		['Eine Person mit leerem Tag', false, ['P4']]
 	]
 );

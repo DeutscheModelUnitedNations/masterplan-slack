@@ -1,7 +1,7 @@
 <!--
 	Veranstaltungen anlegen und pflegen, nach Jahrgang gruppiert. Jede Veranstaltung hat Projekt (Farben, Logo, Slack-Workspace),
 	Jahrgang und Art (Konferenz, VBT, EPL-WE) – daraus baut die Seitenleiste ihre Auswahl. Ein eigener
-	Name ist optional, sonst gilt z.B. „MUN-SH 2027 VBT“. Projekt/Jahr lassen sich nur ändern, solange
+	Name ist optional, sonst gilt z. B. „MUN-SH 2027 VBT“. Projekt/Jahr lassen sich nur ändern, solange
 	die Veranstaltung die einzige ihres Jahrgangs ist (prüft der Server).
 -->
 <script lang="ts">
@@ -310,8 +310,8 @@
 			</label>
 			{#if form.copyFrom}
 				<p class="text-base-content/70 text-sm">
-					Kopiert werden Tage, Programmpunkte, Fahrzeuge, Orte und Gruppen. Orte und Gruppen, die
-					die neue Veranstaltung über ihre Reichweite schon sieht, werden weiterbenutzt.
+					Kopiert werden Tage, Programmpunkte, Fahrzeuge, Orte und Gruppen. Orte und Gruppen, die in
+					der neuen Veranstaltung schon sichtbar sind, werden weiterbenutzt.
 				</p>
 				{#if form.firstDay}
 					<label class="flex flex-col gap-1">

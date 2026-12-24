@@ -47,7 +47,7 @@ export function liveReload(
 		es.addEventListener('next', reload);
 		es.addEventListener('error', () => {
 			onState(false);
-			// Nach einer Fehlerantwort (z.B. 502 während eines Deployments) gibt der Browser auf.
+			// Nach einer Fehlerantwort (z. B. 502 während eines Deployments) gibt der Browser auf.
 			if (es.readyState === EventSource.CLOSED)
 				retry = setTimeout(connect, 5000 + Math.random() * 5000);
 		});

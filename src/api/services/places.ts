@@ -14,7 +14,7 @@ const { editions, events, groupMembers, groups, locations } = schema;
 function parseScope(kind: 'location' | 'group', scope: unknown): Scope {
 	if (scope === 'event' || scope === 'year' || (scope === 'project' && kind === 'location'))
 		return scope;
-	error(400, 'Ungültige Reichweite.');
+	error(400, 'Ungültige Auswahl bei „Sichtbar in“.');
 }
 
 const SCOPE_LABEL: Record<Scope, string> = {
@@ -209,7 +209,7 @@ export async function setLocationScope(
 		await record(db, {
 			kind: 'location',
 			entityId: id,
-			text: `Reichweite: ${SCOPE_LABEL[self.scope]} → ${SCOPE_LABEL[next]}`,
+			text: `Sichtbar in: ${SCOPE_LABEL[self.scope]} → ${SCOPE_LABEL[next]}`,
 			by,
 			eventId: self.eventId
 		});
@@ -302,7 +302,7 @@ export async function setGroupScope(
 		await record(db, {
 			kind: 'group',
 			entityId: id,
-			text: `Reichweite: ${SCOPE_LABEL[before.scope]} → ${SCOPE_LABEL[next]}`,
+			text: `Sichtbar in: ${SCOPE_LABEL[before.scope]} → ${SCOPE_LABEL[next]}`,
 			by,
 			eventId: before.eventId
 		});

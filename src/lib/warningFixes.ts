@@ -7,14 +7,14 @@ import { sameOrNested, type LocationIndex } from './locations';
 import { plannedEnd, plannedFrom, type WarningRow } from './positions';
 import { availability } from './presence';
 import { isShuttle, type VehicleTrip } from './shuttles';
-import { vehicleLabel, type Person, type ScheduleItem, type Vehicle } from './types';
+import { seatsLabel, vehicleLabel, type Person, type ScheduleItem, type Vehicle } from './types';
 import { parseMinutes } from './utils/dates';
 
 export interface Fix {
 	label: string;
 	// Überschrift für gleichartige Vorschläge, etwa die Namen unter „Stattdessen“
 	lead?: string;
-	// Zusatz im Knopf, z.B. die Plätze
+	// Zusatz im Knopf, z. B. die Plätze
 	note?: string;
 	// Folge, die man vor dem Klick kennen sollte
 	hint?: string;
@@ -101,7 +101,7 @@ export function fixesFor(w: WarningRow, ctx: FixContext): Fix[] {
 				icon: 'ph-user-minus',
 				hint:
 					gone.some((p) => p.driver) && !people.some((p) => p.driver)
-						? 'Danach sitzt dort niemand am Steuer.'
+						? 'Danach ist dort niemand als Fahrer*in eingeteilt.'
 						: gone.some((p) => p.responsible) && !people.some((p) => p.responsible)
 							? 'Danach ist dort niemand verantwortlich.'
 							: undefined,
@@ -117,7 +117,7 @@ export function fixesFor(w: WarningRow, ctx: FixContext): Fix[] {
 		const old = who.length === 1 && was.people.find((p) => p.id === who[0]);
 		if (!old || (isShuttle(i) && !old.driver)) return [];
 		return freeFor(i, n, old.driver).map((p) => ({
-			lead: old.driver ? 'Stattdessen ans Steuer' : 'Stattdessen',
+			lead: old.driver ? 'Stattdessen als Fahrer*in' : 'Stattdessen',
 			label: p.name,
 			itemId: i.id,
 			next: { ...was, people: was.people.map((x) => (x.id === old.id ? { ...x, id: p.id } : x)) },
@@ -138,7 +138,7 @@ export function fixesFor(w: WarningRow, ctx: FixContext): Fix[] {
 			{
 				lead: 'Anderes Fahrzeug',
 				label: vehicleLabel(best.v),
-				note: `${best.v.seats} Plätze${best.n.atStart ? ', steht am Start' : ''}`,
+				note: `${seatsLabel(best.v.seats)}${best.n.atStart ? ', steht am Start' : ''}`,
 				icon: `ph-${best.v.icon}`,
 				itemId: i.id,
 				next: { ...stateOf(i), vehicleId: best.v.id },
@@ -253,7 +253,7 @@ export function fixesFor(w: WarningRow, ctx: FixContext): Fix[] {
 				...riders.map((p) =>
 					step(
 						{
-							lead: 'Ans Steuer',
+							lead: 'Als Fahrer*in',
 							label: p.name,
 							note: drove(p) ? 'kennt das Fahrzeug' : undefined
 						},
@@ -263,7 +263,7 @@ export function fixesFor(w: WarningRow, ctx: FixContext): Fix[] {
 				...(riders.length || !room
 					? []
 					: freeFor(item, 3, true).map((p) =>
-							step({ lead: 'Ans Steuer', label: p.name, note: 'kommt dazu' }, p.id)
+							step({ lead: 'Als Fahrer*in', label: p.name, note: 'kommt dazu' }, p.id)
 						))
 			];
 		}

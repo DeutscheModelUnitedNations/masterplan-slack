@@ -7,6 +7,7 @@ import type { ImportPayload, ImportResult, ImportSummary, RawSheet } from '#lib/
 import { ancestry, indexLocations, locationPath } from '#lib/locations.ts';
 import { presencesFromText, presencesToText } from '#lib/presence.ts';
 import { SHUTTLE_DETAILS, isShuttle } from '#lib/shuttles.ts';
+import { count } from '#lib/utils/count.ts';
 import { db, schema } from '#api/db/db.ts';
 import { getEvent } from './events';
 import { listPeople, setPresences } from './people';
@@ -282,7 +283,7 @@ export async function importIntoEvent(
 			if (!presences)
 				error(
 					400,
-					`Nichts importiert: Die Anwesenheit von „${p.name}“ ist nicht lesbar („${p.presence}“). Erwartet wird z.B. „2026-03-13 14:00 bis 2026-03-15“.`
+					`Nichts importiert: Die Anwesenheit von „${p.name}“ ist nicht lesbar („${p.presence}“). Erwartet wird z. B. „2026-03-13 14:00 bis 2026-03-15“.`
 				);
 			await setPresences([id], eventId, presences, tx);
 		}
@@ -444,27 +445,27 @@ async function importLosses(eventId: number, payload: ImportPayload): Promise<st
 		return [
 			...(staffed && !day.hasNeeded
 				? [
-						`${day.label}: Bei ${staffed} Programmpunkt(en) geht verloren, wie viele Personen nötig sind, weil die Spalte „Benötigt“ fehlt.`
+						`${day.label}: Bei ${count(staffed, 'Programmpunkt', 'Programmpunkten')} geht verloren, wie viele Personen nötig sind, weil die Spalte „Benötigt“ fehlt.`
 					]
 				: []),
 			...(driven && day.hasFrom && !day.hasVehicle
 				? [
-						`${day.label}: ${driven} Fahrt(en) verlieren ihr Fahrzeug, weil die Spalte „Fahrzeug“ fehlt.`
+						`${day.label}: ${count(driven, 'Fahrt verliert', 'Fahrten verlieren')} ihr Fahrzeug, weil die Spalte „Fahrzeug“ fehlt.`
 					]
 				: []),
 			...(split && day.hasFrom
 				? [
-						`${day.label}: ${split} aufgeteilte Fahrt(en) sind danach nicht mehr miteinander verbunden.`
+						`${day.label}: ${split === 1 ? '1 aufgeteilte Fahrt ist' : `${split} aufgeteilte Fahrten sind`} danach nicht mehr mit den anderen Teilfahrten verbunden.`
 					]
 				: []),
 			...(old.length && !day.hasFrom
 				? [
-						`${day.label}: ${old.length} Fahrt(en) werden zu normalen Programmpunkten, weil die Spalte „Start“ fehlt.`
+						`${day.label}: ${old.length === 1 ? '1 Fahrt wird zu einem normalen Programmpunkt' : `${old.length} Fahrten werden zu normalen Programmpunkten`}, weil die Spalte „Start“ fehlt.`
 					]
 				: []),
 			...(running.length
 				? [
-						`${day.label}: Bei ${running.length} Fahrt(en) gehen Status (losgefahren, angekommen, Verspätung, wer gefehlt hat) und verschickte Slack-Nachrichten verloren.`
+						`${day.label}: Bei ${count(running.length, 'Fahrt', 'Fahrten')} gehen Status (losgefahren, angekommen, Verspätung, wer gefehlt hat) und verschickte Slack-Nachrichten verloren.`
 					]
 				: [])
 		];

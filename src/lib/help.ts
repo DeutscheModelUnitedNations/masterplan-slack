@@ -12,7 +12,7 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 	plan: [
 		{
 			title: 'Dein Plan',
-			text: 'Hier steht alles, wofür du eingeteilt bist. Andere Veranstaltungen deines Jahrgangs wählst du links.',
+			text: 'Hier steht alles, wofür du eingeteilt bist. Deine anderen Veranstaltungen, auch aus früheren Jahren, wählst du in der Seitenleiste (am Handy im Menü).',
 			at: 'veranstaltung'
 		},
 		{
@@ -21,8 +21,8 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 			at: 'jetzt'
 		},
 		{
-			title: 'Shuttles abhaken',
-			text: 'Bei Shuttles hakst du „losgefahren“ und „angekommen“ selbst ab und meldest Verspätungen.'
+			title: 'Fahrten abhaken',
+			text: 'Bei Fahrten hakst du „losgefahren“ und „angekommen“ selbst ab und meldest Verspätungen.'
 		},
 		{
 			title: 'Anwesenheit und Kalender',
@@ -50,12 +50,12 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 	ablauf: [
 		{
 			title: 'Liste oder Kalender',
-			text: 'Im Kalender verschiebst du Punkte mit der Maus und vergleichst zwei Personen, Gruppen oder Orte nebeneinander.',
+			text: 'Im Kalender verschiebst du Programmpunkte mit der Maus und vergleichst zwei Personen, Gruppen oder Orte nebeneinander.',
 			at: 'ansicht'
 		},
 		{
 			title: 'Programmpunkte',
-			text: 'Ein Programmpunkt ist ein Termin (man muss da sein), eine Aufgabe (wie ein Termin, zählt mit, wer wie oft dran war) oder ein Hinweis (nur zur Info). Mit Startort wird er zum Shuttle.',
+			text: 'Ein Programmpunkt ist ein Termin (man muss da sein), eine Aufgabe (wie ein Termin, zählt mit, wer wie oft dran war), ein Hinweis (nur zur Info) oder ein Shuttle (eine Fahrt mit Start und Ziel).',
 			at: 'aktionen'
 		},
 		{
@@ -76,11 +76,11 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 	lage: [
 		{
 			title: 'Wo ist jemand?',
-			text: 'Wo jemand ist, bestimmen die Shuttles, nicht die Termine: Der Tag beginnt am Startort, danach zählt, was abgehakt ist.'
+			text: 'Wo jemand ist, bestimmen die Fahrten, nicht die übrigen Programmpunkte: Der Tag beginnt am Startort, danach zählt, was abgehakt ist.'
 		},
 		{
 			title: 'Ansichten',
-			text: '„Jetzt“ zeigt den Bildfahrplan, wer wo ist, die nächsten Fahrten und Warnungen. Ziehen im Fahrplan zeigt eine andere Uhrzeit.',
+			text: '„Jetzt“ zeigt den Bildfahrplan, wer wo ist, die nächsten Fahrten und Warnungen. Im Bildfahrplan ist jede Fahrt eine Linie: von links nach rechts die Uhrzeit, von oben nach unten die Orte. Ziehst du im Bildfahrplan, siehst du eine andere Uhrzeit.',
 			at: 'ansicht'
 		},
 		{
@@ -117,8 +117,8 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 			at: 'aktionen'
 		},
 		{
-			title: 'Reichweite',
-			text: 'Die Reichweite bestimmt, ob die Gruppe nur hier oder im ganzen Jahrgang gilt.'
+			title: 'Sichtbar in',
+			text: '„Sichtbar in“ bestimmt, ob die Gruppe nur hier oder im ganzen Jahrgang gilt.'
 		}
 	],
 	orte: [
@@ -127,10 +127,10 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 			text: 'Orte lassen sich verschachteln (Landtag › Plenarsaal). Ohne eigene Position gilt die des übergeordneten Orts.',
 			at: 'aktionen'
 		},
-		{ title: 'Karte', text: 'Mit Kartenposition gibt es Karte, Route und Fahrtzeit für Shuttles.' },
+		{ title: 'Karte', text: 'Mit Kartenposition gibt es Karte, Route und Fahrtzeit für Fahrten.' },
 		{
-			title: 'Reichweite',
-			text: 'Die Reichweite bestimmt, ob ein Ort nur hier, im Jahrgang oder im ganzen Projekt gilt.'
+			title: 'Sichtbar in',
+			text: '„Sichtbar in“ bestimmt, ob ein Ort nur hier, im Jahrgang oder im ganzen Projekt gilt.'
 		}
 	],
 	versand: [
@@ -203,21 +203,21 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 			text: 'Du kannst nur vergeben und entziehen, was du im jeweiligen Bereich selbst hast.',
 			at: 'rollen'
 		},
-		{ title: 'Ohne Rolle', text: 'Wer keine Rolle hat, sieht nur „Mein Plan“.' }
+		{ title: 'Ohne Rolle', text: 'Ohne Rolle sieht man nur „Mein Plan“ und „Meine Getränke“.' }
 	],
 	'ki-zugang': [
 		{
-			title: 'Deine Rechte',
-			text: 'Der Assistent arbeitet mit deinen Rechten, nur im Jahrgang der jeweiligen Veranstaltung.',
+			title: 'Deine Berechtigungen',
+			text: 'Der Assistent arbeitet mit deinen Berechtigungen, nur im Jahrgang der jeweiligen Veranstaltung.',
 			at: 'verbinden'
 		},
 		{
 			title: 'Namen und E-Mails',
-			text: 'Namen sieht er gekürzt, E-Mails nie. Personen, Rollen und Importe bleiben in der App.'
+			text: 'Statt der Namen sieht er erfundene, z. B. „Amsel Mangold“. E-Mail-Adressen sieht er nie. Personen anlegen oder umbenennen, Rollen und Importe bleiben in der App.'
 		},
 		{
 			title: 'Du stimmst zu',
-			text: 'Was Teilnehmende erreicht, zeigt er dir erst als Vorschau und führt es nach deiner Zustimmung aus.'
+			text: 'Was Teammitglieder direkt erreicht, löst er nicht selbst aus. Er gibt dir einen Link, und erst dein Klick auf „Freigeben“ führt es aus.'
 		},
 		{
 			title: 'Trennen und Protokoll',

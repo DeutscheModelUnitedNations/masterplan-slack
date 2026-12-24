@@ -1,5 +1,5 @@
 <!--
-	Startorte eines Tages: wer den Tag wo beginnt (z.B. im Hotel), nach Ort zusammengefasst. Geändert wird
+	Startorte eines Tages: wer den Tag wo beginnt (z. B. im Hotel), nach Ort zusammengefasst. Geändert wird
 	im Seitenpanel für beliebig viele Personen auf einmal, oder alles von einem anderen Tag übernommen.
 	Ohne eigenen Startort gilt, wo die Person am Vortag aufgehört hat.
 -->

@@ -181,7 +181,7 @@ assert.deepEqual(
 	[
 		'An deinem Ort',
 		'An einem anderen Ort',
-		'Zur gleichen Zeit schon in einem anderen Shuttle',
+		'Zur gleichen Zeit schon in einer anderen Fahrt',
 		'Abwesend'
 	]
 );

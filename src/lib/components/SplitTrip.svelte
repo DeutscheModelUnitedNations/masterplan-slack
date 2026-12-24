@@ -10,7 +10,15 @@
 	import { act } from '#lib/api/call.ts';
 	import { planSplit, splitBase, type SplitMode, type SplitPart } from '#lib/shuttles.ts';
 	import Segmented from './Segmented.svelte';
-	import type { Group, Person, ScheduleItem, Vehicle } from '#lib/types.ts';
+	import {
+		seatsLabel,
+		type Group,
+		type Person,
+		type ScheduleItem,
+		type Vehicle
+	} from '#lib/types.ts';
+	import { count } from '#lib/utils/count.ts';
+
 	import Menu from './Menu.svelte';
 
 	let {
@@ -104,9 +112,9 @@
 		<div class="flex flex-col">
 			<h3 class="text-lg font-bold">Auf Fahrzeuge aufteilen</h3>
 			<p class="text-base-content/75 text-sm">
-				„{splitBase(item.title)}“ mit {riders.length} Personen. Je Fahrzeug entsteht eine Teilfahrt „{splitBase(
-					item.title
-				)} (1/{Math.max(2, chosen.length)})“ …, die einzeln fährt.
+				„{splitBase(item.title)}“ mit {count(riders.length, 'Person', 'Personen')}. Je Fahrzeug
+				entsteht eine Teilfahrt „{splitBase(item.title)} (1/{Math.max(2, chosen.length)})“ …, die
+				einzeln fährt.
 			</p>
 		</div>
 	</div>
@@ -124,7 +132,7 @@
 				/>
 				<span class="flex-1">
 					<VehicleIcon vehicle={v} class="mr-1" />{v.name}
-					<span class="text-base-content/70">{v.seats} Plätze</span>
+					<span class="text-base-content/70">{seatsLabel(v.seats)}</span>
 				</span>
 				{#if h}<span class="text-caution text-xs">{h}</span>{/if}
 			</label>
@@ -135,7 +143,7 @@
 		class="text-sm {seats && seats < riders.length ? 'text-caution' : 'text-base-content/75'}"
 		role="status"
 	>
-		{riders.length} Personen, {seats} Plätze{seats && seats < riders.length
+		{count(riders.length, 'Person', 'Personen')}, {seatsLabel(seats)}{seats && seats < riders.length
 			? `: ${riders.length - seats} zu wenig, die Fahrzeuge werden überbucht`
 			: ''}.
 		{#if chosen.length < 2}Wähle mindestens zwei Fahrzeuge.{/if}

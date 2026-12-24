@@ -115,7 +115,7 @@ function has(list: Permission[] | undefined, perm: Permission): boolean {
 	return list.includes(perm) || (!!implied && list.includes(implied));
 }
 
-// Ohne eventId zählt nur, was für alle Veranstaltungen gilt (z.B. Veranstaltung anlegen).
+// Ohne eventId zählt nur, was für alle Veranstaltungen gilt (z. B. Veranstaltung anlegen).
 export function can(access: Access, perm: Permission, eventId?: number | null): boolean {
 	if (access.globalAdmin || has(access.global, perm)) return true;
 	return eventId != null && has(access.byEvent[eventId], perm);

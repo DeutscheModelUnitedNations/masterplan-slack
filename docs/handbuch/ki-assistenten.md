@@ -23,7 +23,7 @@ ein anderer Assistent eine Client-ID, bekommst du sie von den Global Admins.
 - **Nur im Jahrgang:** Jeder Aufruf nennt eine Veranstaltung und läuft nur mit Rechten für deren
   Jahrgang, auch für Global Admins.
 - **Personendaten:** Statt Namen sieht der Assistent erfundene Namen aus Tier und Pflanze mit den
-  gleichen Anfangsbuchstaben („Anna Maria Müller“ → z.B. „Amsel Mangold“), E-Mails und Slack-Konten
+  gleichen Anfangsbuchstaben („Anna Maria Müller“ → z. B. „Amsel Mangold“), E-Mails und Slack-Konten
   gar nicht. Der KI-Name ist für eine Person überall im Jahrgang gleich; treffen zwei Personen auf
   denselben, bekommt die später angelegte einen anderen mit denselben Anfangsbuchstaben. Wen der Assistent meint,
   findest du unter **„Personen“**: Die Suche kennt den KI-Namen, und er steht auch bei der Person,

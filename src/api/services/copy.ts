@@ -1,4 +1,4 @@
-// Veranstaltung kopieren, z.B. die Konferenz des Vorjahres als Vorlage: Tage (Datum verschoben),
+// Veranstaltung kopieren, z. B. die Konferenz des Vorjahres als Vorlage: Tage (Datum verschoben),
 // Programmpunkte, Fahrzeuge, Orte und Gruppen. Was die neue Veranstaltung über die Reichweite schon
 // sieht (gleicher Jahrgang/Projekt), wird weiterbenutzt statt verdoppelt.
 // withPeople: im selben Jahrgang bleiben Einteilungen, Tagesstarts und Mitglieder erhalten (die

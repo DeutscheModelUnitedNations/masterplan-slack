@@ -33,7 +33,7 @@
 	--color-accent: #dc770a;
 	--color-accent-content: #1b1837;
 }
-/* Auch für dunkle Teilbereiche (z.B. die Seitenleiste mit data-theme="dark" im hellen Modus). */
+/* Auch für dunkle Teilbereiche (z. B. die Seitenleiste mit data-theme="dark" im hellen Modus). */
 [data-theme='dark'][data-project='dmun'],
 [data-project='dmun'] [data-theme='dark'] {
 	--color-accent: #8aa9a8;
