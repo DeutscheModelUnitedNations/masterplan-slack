@@ -567,7 +567,26 @@ try {
 		await binButton.evaluate((b) => b === document.activeElement)
 	);
 	const wideSize = page.viewportSize()!;
+	// Es zählt der Platz, nicht die Fensterbreite: dieselbe Breite reicht für Gruppen, für Personen nicht
+	await page.setViewportSize({ width: 1024, height: 800 });
+	for (const [view, direct] of [
+		['gruppen', true],
+		['personen', false]
+	] as const) {
+		await page.goto(`${BASE}/${view}?event=${demo}`);
+		await (direct ? binButton : more).waitFor();
+		await page.waitForTimeout(200);
+		check(
+			`Seitenkopf: ${view} bei 1024 px ${direct ? 'ohne' : 'mit'} „Mehr“`,
+			(await binButton.isVisible()) === direct && (await more.isVisible()) !== direct
+		);
+	}
+	await page.goto(`${BASE}/ablauf?event=${demo}`);
 	await page.setViewportSize({ width: 390, height: 800 });
+	check(
+		'Seitenkopf: auf dem Handy scrollt nichts zur Seite',
+		await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+	);
 	await more.click();
 	await binButton.click();
 	await bin.waitFor();

@@ -24,7 +24,7 @@ Gespeichert wird in Kleinbuchstaben.
 
 ## Aus Slack importieren {#slack-import}
 
-**„Aus Slack“** (oben, auf schmalen Bildschirmen unter „Mehr“) holt alle Mitglieder eines Channels als Personen in den Jahrgang. Dafür brauchst du
+**„Aus Slack“** (oben, bei wenig Platz unter „Mehr“) holt alle Mitglieder eines Channels als Personen in den Jahrgang. Dafür brauchst du
 „Personen bearbeiten“ und „Slack: an Test-Channel senden“; der Workspace folgt dem Projekt der
 Veranstaltung. Private Channels erscheinen nur, wenn der Bot darin ist.
 

@@ -1,6 +1,6 @@
 <!--
-	Was man im Seitenkopf selten braucht (als <li> im Inhalt): auf breiten Seiten schlichte Knöpfe neben dem
-	Hauptknopf, sonst (Handy, offenes Seitenpanel) hinter „Mehr“.
+	Was man im Seitenkopf selten braucht (als <li> im Inhalt): schlichte Knöpfe neben dem Hauptknopf, solange
+	mit dem Titel alles in eine Zeile passt, sonst (Handy, offenes Seitenpanel) hinter „Mehr“.
 	Mit `kind` am Ende der Papierkorb dieser Art: was in den letzten 30 Tagen im Jahrgang gelöscht wurde.
 -->
 <script lang="ts">
@@ -61,6 +61,29 @@
 		}
 	}
 
+	// Gemessen statt ab fester Breite: wie viel Platz nötig ist, hängt an der Ansicht und den Rechten.
+	// Die Knöpfe bleiben dafür auch versteckt im Dokument.
+	let fits = $state(false);
+	function measure(list: HTMLElement) {
+		const bar = list.parentElement!;
+		const row = bar.parentElement!;
+		const title = row.firstElementChild as HTMLElement;
+		const observer = new ResizeObserver(() => {
+			const others = [...bar.children].filter(
+				(el) => !el.matches('.wide, .narrow, .side-panel') && !el.querySelector('.side-panel')
+			) as HTMLElement[];
+			const gap = parseFloat(getComputedStyle(bar).columnGap) || 0;
+			const needed =
+				title.offsetWidth +
+				(parseFloat(getComputedStyle(row).columnGap) || 0) +
+				list.offsetWidth +
+				others.reduce((sum, el) => sum + el.offsetWidth + gap, 0);
+			fits = needed <= row.clientWidth;
+		});
+		for (const el of [row, title, bar, list]) observer.observe(el);
+		return () => observer.disconnect();
+	}
+
 	const when = (at: string | Date) =>
 		new Date(at).toLocaleString('de-DE', {
 			day: '2-digit',
@@ -80,11 +103,14 @@
 {/snippet}
 
 <ul
-	class="wide items-center gap-1 [&_:is(a,button)]:btn [&_:is(a,button)]:btn-ghost [&_:is(a,button)]:btn-sm"
+	{@attach measure}
+	class="wide flex w-max items-center {fits
+		? ''
+		: 'invisible fixed top-0 left-0'} gap-1 [&_:is(a,button)]:btn [&_:is(a,button)]:btn-ghost [&_:is(a,button)]:btn-sm"
 >
 	{@render actions()}
 </ul>
-<div class="narrow">
+<div class="narrow" hidden={fits}>
 	<Menu label="Mehr">
 		{#snippet trigger()}
 			<i class="ph-bold ph-dots-three" aria-hidden="true"></i><span class="max-sm:hidden">
@@ -121,26 +147,3 @@
 		{/if}
 	</SidePanel>
 {/if}
-
-<style>
-	.wide {
-		display: none;
-	}
-	@media (min-width: 80rem) {
-		:global(body:not(:has(.side-panel))) .wide {
-			display: flex;
-		}
-		:global(body:not(:has(.side-panel))) .narrow {
-			display: none;
-		}
-	}
-	/* Hier ist auch neben dem Seitenpanel Platz */
-	@media (min-width: 110rem) {
-		.wide {
-			display: flex;
-		}
-		.narrow {
-			display: none;
-		}
-	}
-</style>

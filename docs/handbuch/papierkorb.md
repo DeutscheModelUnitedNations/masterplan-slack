@@ -3,7 +3,7 @@
 ## Papierkorb
 
 Gelöschte **Programmpunkte, Personen, Orte und Gruppen** bleiben 30 Tage im Papierkorb (oben in
-Ablaufplan, Personen, Orte und Gruppen, auf schmalen Bildschirmen unter **„Mehr“**). **„Wiederherstellen“** holt sie zurück, samt Einteilungen,
+Ablaufplan, Personen, Orte und Gruppen, bei wenig Platz unter **„Mehr“**). **„Wiederherstellen“** holt sie zurück, samt Einteilungen,
 Gruppen-Mitgliedschaften, Startorten und Unterorten, soweit es die verknüpften Dinge noch gibt.
 
 Den Papierkorb sieht, wer die jeweilige Art bearbeiten darf. Personen gelten für den ganzen Jahrgang.
