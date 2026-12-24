@@ -1,6 +1,6 @@
 <!--
 	Eine Person oder ein Slack-Konto wählen, durch Tippen oder aus der Liste direkt unter dem Feld (eine
-	<datalist> öffnet der Browser, wo er will). null = `nobody` (z.B. „mich“), sofern gesetzt. Für Handys: große
+	<datalist> öffnet der Browser, wo er will). null = noch keine Wahl. Für Handys: große
 	Zeilen, 16 px Schrift (sonst zoomt iOS beim Antippen), nach der Wahl geht die Tastatur zu.
 	Tastatur: ↑↓, Enter, Esc. Ohne Wahl bleibt es beim Vorigen.
 -->
@@ -11,7 +11,6 @@
 		id,
 		people,
 		value = $bindable(null),
-		nobody,
 		placeholder = 'Name tippen',
 		label,
 		onpick
@@ -19,7 +18,6 @@
 		id: string;
 		people: { id: T; name: string; hint?: string }[];
 		value?: T | null;
-		nobody?: string;
 		placeholder?: string;
 		/** Wenn kein <label for> auf das Feld zeigt */
 		label?: string;
@@ -33,22 +31,18 @@
 	let active = $state(0);
 	let input: HTMLInputElement;
 
-	const options = $derived<{ id: T | null; name: string; hint?: string }[]>([
-		...(nobody ? [{ id: null, name: nobody }] : []),
-		...people
-	]);
-	const shown = $derived(options.filter((o) => fold(o.name).includes(fold(query.trim()))));
-	const chosen = $derived(options.find((o) => o.id === value)?.name ?? nobody ?? '');
+	const shown = $derived(people.filter((o) => fold(o.name).includes(fold(query.trim()))));
+	const chosen = $derived(people.find((o) => o.id === value)?.name ?? '');
 
 	function start() {
 		if (open) return;
 		open = true;
 		query = '';
 		// Enter ohne Tippen bleibt so bei der bisherigen Wahl; ohne Wahl (-1) tut es nichts
-		active = options.findIndex((o) => o.id === value);
+		active = people.findIndex((o) => o.id === value);
 	}
-	function pick(id: T | null) {
-		if (onpick && id != null) onpick(id);
+	function pick(id: T) {
+		if (onpick) onpick(id);
 		else value = id;
 		input.blur();
 	}

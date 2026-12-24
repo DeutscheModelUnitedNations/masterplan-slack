@@ -37,14 +37,14 @@ export const HELP: Partial<Record<View, Tip[]>> = {
 			at: 'sorten'
 		},
 		{
-			title: 'Für andere',
-			text: 'Unter „Strich für“ tippst du den Namen von jemand anderem. Nach einem Strich steht die Auswahl wieder auf „mich“.',
-			at: 'fuer'
-		},
-		{
 			title: 'Summe',
 			text: 'Unten steht, was zusammenkommt. Ist die Liste geschlossen, ändert sich kein Strich mehr. Bezahlt wird außerhalb der App.',
 			at: 'summe'
+		},
+		{
+			title: 'Für andere',
+			text: 'Unter „Strich für jemand anderes“ wählst du die Person und tippst auf die Sorte. Das zählt bei ihr, deine Liste oben ändert sich nicht.',
+			at: 'fuer'
 		}
 	],
 	ablauf: [

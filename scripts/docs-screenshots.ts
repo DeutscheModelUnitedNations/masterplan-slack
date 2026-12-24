@@ -199,7 +199,13 @@ const SHOTS: Shot[] = [
 	{
 		id: 'getraenke-striche',
 		view: 'meine-getraenke',
-		as: 'person'
+		as: 'person',
+		steps: async (page) => {
+			const who = page.getByRole('combobox', { name: 'Strich für' });
+			await who.fill('Lena');
+			await who.press('Enter');
+			await page.getByRole('button', { name: 'Strich machen für Lena Lärche: Cola' }).waitFor();
+		}
 	},
 	{ id: 'slack-versand', view: 'versand' },
 	{

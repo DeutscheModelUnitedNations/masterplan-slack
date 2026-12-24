@@ -178,7 +178,10 @@ try {
 			/3,40/.test(await section.innerText()) && (await section.innerText()).includes('Bruno Birke'),
 			await section.innerText()
 		);
-		// Strich für jemand anderen: Name getippt und angetippt, danach wieder für sich selbst
+		// Strich für jemand anderen: Name getippt und angetippt
+		const ownWater = await section
+			.locator('[data-tour=sorten] li', { hasText: 'Wasser' })
+			.innerText();
 		const who = eva.getByRole('combobox', { name: 'Strich für' });
 		await who.click();
 		await who.fill('LARCH');
@@ -197,7 +200,11 @@ try {
 		const forLena = section.locator('li', { hasText: 'Lena Lärche' });
 		await forLena.waitFor();
 		await eva.waitForTimeout(200);
-		check('Getränke: danach wieder für mich', (await who.inputValue()) === 'mich');
+		check(
+			'Getränke: Strich für andere ändert die eigene Liste nicht',
+			(await section.locator('[data-tour=sorten] li', { hasText: 'Wasser' }).innerText()) ===
+				ownWater
+		);
 		await forLena.getByRole('button', { name: 'Zurücknehmen' }).click();
 		await forLena.waitFor({ state: 'detached' });
 	}

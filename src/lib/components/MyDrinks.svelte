@@ -1,4 +1,5 @@
-<!-- „Meine Getränke“: ein Tipp = ein Strich, für sich oder für jemand anderes. -->
+<!-- „Meine Getränke“: ein Tipp = ein Strich. Oben immer die eigene Liste; für andere ein eigener Bereich darunter,
+     damit nie eigene Striche neben Knöpfen für jemand anderes stehen. -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -92,6 +93,7 @@
 	);
 	const bill = $derived(billOf(data?.drinks ?? [], counts));
 	const fromOthers = $derived(data?.mine.filter((s) => s.by) ?? []);
+	const available = $derived(data?.drinks.filter((d) => d.available) ?? []);
 	const target = $derived(data?.people.find((p) => p.id === forId));
 	const drinkName = (id: number) => data?.drinks.find((d) => d.id === id)?.name ?? 'Getränk';
 	const at = (v: string | Date) =>
@@ -107,13 +109,12 @@
 		busy = false;
 		return ok;
 	}
-	async function add(d: Drink) {
+	const add = (d: Drink) => run(() => change('addDrinkStroke', { drinkId: d.id }));
+	async function addFor(d: Drink) {
 		const other = target;
-		if (!(await run(() => change('addDrinkStroke', { drinkId: d.id, personId: other?.id }))))
-			return;
-		// Danach wieder für sich selbst, damit der nächste Strich nicht aus Versehen bei anderen landet
-		forId = null;
-		if (other) toast.success(`Strich für ${other.name}: ${d.name}`);
+		if (!other) return;
+		if (await run(() => change('addDrinkStroke', { drinkId: d.id, personId: other.id })))
+			toast.success(`Strich für ${other.name}: ${d.name}`);
 	}
 	const undo = (id: number) => run(() => change('removeDrinkStroke', { id }));
 </script>
@@ -161,20 +162,7 @@
 {:else}
 	<div class="flex max-w-3xl flex-col gap-8">
 		<div>
-			{#if open}
-				<!-- Gefärbt, solange der nächste Strich bei jemand anderem landet -->
-				<div
-					class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 {target
-						? 'bg-accent text-accent-content'
-						: 'bg-base-200'}"
-					data-tour="fuer"
-				>
-					<label class="font-bold" for="strich-fuer">Strich für</label>
-					<div class="min-w-0 flex-1 sm:max-w-xs">
-						<PersonSelect id="strich-fuer" people={data.people} bind:value={forId} nobody="mich" />
-					</div>
-				</div>
-			{:else}
+			{#if !open}
 				<p class="bg-base-200 px-4 py-3">
 					Die Liste ist geschlossen, Striche ändern sich nicht mehr.
 				</p>
@@ -213,7 +201,7 @@
 								</button>
 								{#if d.available}<button
 										class="btn btn-primary btn-lg"
-										aria-label="Strich machen{target ? ` für ${target.name}` : ''}: {d.name}"
+										aria-label="Strich machen: {d.name}"
 										disabled={busy}
 										onclick={() => add(d)}
 									>
@@ -239,6 +227,34 @@
 				'Von anderen für dich eingetragen',
 				fromOthers.map((s) => ({ id: s.id, text: `${drinkName(s.drinkId)}, ${s.by}, ${at(s.at)}` }))
 			)}
+		{/if}
+		{#if open && data.people.length && available.length}
+			<section class="flex flex-col gap-3" data-tour="fuer">
+				<h2 class="section-title">
+					<label for="strich-fuer">Strich für jemand anderes</label>
+				</h2>
+				<div class="sm:max-w-xs">
+					<PersonSelect id="strich-fuer" people={data.people} bind:value={forId} />
+				</div>
+				{#if target}
+					<div class="flex flex-wrap gap-2">
+						{#each available as d (d.id)}
+							<button
+								class="btn btn-outline btn-lg"
+								aria-label="Strich machen für {target.name}: {d.name}"
+								disabled={busy}
+								onclick={() => addFor(d)}
+							>
+								<i class="ph-bold ph-plus" aria-hidden="true"></i>
+								{d.name}
+							</button>
+						{/each}
+					</div>
+					<p class="text-base-content/75 text-sm">
+						Zählt bei <strong>{target.name}</strong>, nicht bei dir.
+					</p>
+				{/if}
+			</section>
 		{/if}
 		{#if data.forOthers.length}
 			{@render strokeList(
