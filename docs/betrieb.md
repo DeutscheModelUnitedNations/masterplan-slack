@@ -78,7 +78,7 @@ Machine-to-Machine-App mit Zugriff auf die Management-API, deren ID und Secret i
 (Token Exchange) dürfen. Fehlen die Zugangsdaten, erscheint der Knopf nicht. Beginn und Ende stehen im
 Log des Containers. Es klappt nur für Personen, die sich schon einmal in TMK-Bot angemeldet haben.
 
-Global Admins stehen in `ADMIN_EMAILS`; alle anderen Rechte vergeben Rollen in der App (siehe
+Global Admins stehen in `ADMIN_EMAILS`; alle anderen Berechtigungen vergeben Rollen in der App (siehe
 [Handbuch: Rollen](handbuch/rollen.md)).
 
 ## Konfiguration (Umgebungsvariablen)
@@ -86,7 +86,7 @@ Global Admins stehen in `ADMIN_EMAILS`; alle anderen Rechte vergeben Rollen in d
 | Variable                                                 | Zweck                                                                                                                                   |
 | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `SLACK_TOKEN_MUNBW` / `_MUNSH` / `_DMUN`                 | Slack-Bot-Token je Workspace                                                                                                            |
-| `SLACK_SIGNING_SECRET_MUNBW` / `_MUNSH` / `_DMUN`        | Signing Secret je Workspace, für die Buttons in den Nachrichten zu Fahrten                                                              |
+| `SLACK_SIGNING_SECRET_MUNBW` / `_MUNSH` / `_DMUN`        | Signing Secret je Workspace, für die Knöpfe in den Nachrichten zu Fahrten                                                               |
 | `TEST_CHANNEL_MUNBW` / `_MUNSH` / `_DMUN`                | Channel-ID für Testversand je Workspace                                                                                                 |
 | `AUTH_OIDC_ISSUER` / `AUTH_OIDC_ID` / `AUTH_OIDC_SECRET` | Login-Anbieter (GUARD), siehe oben                                                                                                      |
 | `AUTH_OIDC_RESOURCE`                                     | Optional: API-Resource in GUARD                                                                                                         |
@@ -121,7 +121,7 @@ Für die **Nachrichten zu Fahrten** zusätzlich, je Workspace:
 8. _Basic Information → Signing Secret_ als `SLACK_SIGNING_SECRET_MUNBW`
    (bzw. `_MUNSH`, `_DMUN`) setzen.
 
-**Buttons lokal testen (Socket Mode):** Slack erreicht `localhost` nicht, deshalb
+**Knöpfe lokal testen (Socket Mode):** Slack erreicht `localhost` nicht, deshalb
 baut die App die Verbindung selbst auf. Dafür eine **eigene Slack-App** anlegen, nicht
 die produktive: Socket Mode schaltet bei ihr die Request URL ab.
 
@@ -155,7 +155,7 @@ Google Sheets, die für diese Adresse freigegeben sind. Für den Export muss im 
 des Service-Accounts die _Google Drive API_ eingeschaltet sein. Der Service-Account gilt für alle
 Projekte: Wer `data.import` bzw. `data.export` für irgendeine Veranstaltung hat, kann jedes Sheet lesen
 bzw. überschreiben, das für diese Adresse freigegeben ist, auch eines anderen Projekts oder Jahrgangs.
-Dafür muss man allerdings den Link (die nicht erratbare ID) des Sheets kennen. Beide Rechte deshalb nur
+Dafür muss man allerdings den Link (die nicht erratbare ID) des Sheets kennen. Beide Berechtigungen deshalb nur
 an vertrauenswürdige Leute vergeben, Sheets nur so lange wie nötig freigeben und Links nicht
 herumreichen.
 

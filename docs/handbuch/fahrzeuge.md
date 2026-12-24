@@ -9,7 +9,7 @@ und markiert, wer zur gleichen Zeit schon in einer anderen Fahrt eingeteilt ist.
 ## Fahrzeuge anlegen
 
 **Fahrzeuge** (Symbol, Name, Sitzplätze, Kennzeichen) gelten je Veranstaltung. Im Lagebild-Tab „Fahrzeuge“
-zeigt eine Zeitleiste je Fahrzeug die Fahrten des Tages (rot: überbucht oder doppelt belegt). Dort legt
+zeigt eine Zeitleiste je Fahrzeug die Fahrten des Tages (rot: überbucht oder doppelt eingeteilt). Dort legt
 an, ändert und löscht, wer „Startorte setzen, alle Shuttles abhaken …“ hat. Im Programmpunkt einer
 Fahrt wählst du das Fahrzeug; mit derselben Berechtigung legst du dort über **„+ Neues Fahrzeug“**
 gleich eins an.
@@ -33,10 +33,10 @@ hervorgehoben, Fahrzeuge ohne Treffer ausgeblendet.
 **„Fahrzeugpläne drucken“** macht ein Blatt je Tag mit allen Fahrzeugen untereinander, auf Wunsch
 stattdessen ein Blatt je Fahrzeug.
 
-### Mietzeitraum
+### Verfügbarkeit
 
 Unter „Fahrzeuge bearbeiten“ setzt du **„Verfügbar ab“** und **„Verfügbar bis“** (Datum und Uhrzeit,
-leer = immer verfügbar). Die Zeitleiste schraffiert die Zeit außerhalb; Fahrten dort sind rot.
+leer = immer verfügbar), z. B. für den Mietzeitraum. Die Zeitleiste schraffiert die Zeit außerhalb; Fahrten dort sind rot.
 
 ## Fahrzeug wählen
 
@@ -66,9 +66,9 @@ Titel, Uhrzeit und weitere Angaben auch für die anderen gelten. Beim Löschen: 
 
 ## Warnungen {#warnungen}
 
-- **Überbucht:** mehr Eingeteilte als Plätze (Fahrer\*innen zählen mit, wer fehlt nicht).
-- **Doppelt belegt:** zwei Fahrten zur gleichen Zeit.
-- **Nicht verfügbar:** Abfahrt vor bzw. Ankunft nach dem Mietzeitraum.
+- **Zu wenig Plätze:** mehr Eingeteilte als Plätze (Fahrer\*innen zählen mit, wer fehlt nicht).
+- **Fahrzeug doppelt eingeteilt:** zwei Fahrten zur gleichen Zeit.
+- **Fahrzeug nicht verfügbar:** Abfahrt vor „Verfügbar ab“ oder Ankunft nach „Verfügbar bis“.
 - **Fährt, obwohl die Person nicht fahren kann oder will:** Als Fahrer\*in ist jemand eingeteilt, bei dem
   „Kann/Will nicht fahren“ gesetzt ist.
 - **Leerfahrt fehlt:** Das Fahrzeug steht laut Plan nicht am Start seiner nächsten Fahrt.

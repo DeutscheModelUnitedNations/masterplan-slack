@@ -1,22 +1,22 @@
-# TMK-Bot – Personalisierte Zeitpläne über Slack
+# TMK-Bot – Persönliche Pläne über Slack
 
 Eine SvelteKit-Anwendung für DMUN e.V., die aus einem zentral gepflegten
-**Zeitplan** für jede Person einen **individuellen Ausschnitt** erzeugt und
+**Masterplan** für jede Person einen **individuellen Ausschnitt** erzeugt und
 ihn per Slack-Direktnachricht verschickt. Admins pflegen Personen, Tage und
 Programmpunkte direkt in der App (Daten liegen in PostgreSQL), prüfen die
 Slack-Treffer und versenden alles in einem Durchgang. Alle anderen
-eingeloggten Personen sehen ausschließlich ihren eigenen Zeitplan.
+eingeloggten Personen sehen ausschließlich ihren eigenen Plan.
 
 ## Was die App macht
 
 1. **Personen anlegen** – Name, optional eine E-Mail zur eindeutigen
    Zuordnung.
-2. **Locations & Gruppen pflegen** – Orte mit Koordinaten (Karte auf
-   OpenStreetMap-Basis) und Personen-Gruppen zum Bulk-Zuordnen.
-3. **Tage & Programmpunkte pflegen** – pro Tag eine Liste von Punkten
-   (Uhrzeit, Programmpunkt, Location) und wer daran teilnimmt.
-4. **Pro Person eine Nachricht bauen** – aus allen Programmpunkten, denen die
-   jeweilige Person zugeordnet ist.
+2. **Orte & Gruppen pflegen** – Orte mit Koordinaten (Karte auf
+   OpenStreetMap-Basis) und Gruppen, um viele Personen auf einmal einzuteilen.
+3. **Tage & Programmpunkte pflegen** – pro Tag eine Liste von
+   Programmpunkten (Uhrzeit, Titel, Ort) und wer dafür eingeteilt ist.
+4. **Pro Person eine Nachricht bauen** – aus allen Programmpunkten, für die die
+   jeweilige Person eingeteilt ist.
 5. **Slack-Konten zuordnen** – über einen Namens-Abgleich, mit Anzeige der
    Treffergüte und manueller Korrekturmöglichkeit.
 6. **Versenden** – als Slack-DM an die Personen selbst oder testweise an einen

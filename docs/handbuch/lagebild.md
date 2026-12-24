@@ -63,11 +63,11 @@ Fahrplan. „Zurück“ im Browser stellt die vorige Ansicht samt Filter wieder 
 Die Warnungen sind nach Art zusammengefasst, **Wichtige** zuerst, darunter **„Bitte prüfen“**. Gleiche
 Ursache bei mehreren Personen ergibt eine Zeile.
 
-- Programmpunkt woanders, als die Fahrten die Person hinbringen (geplant, und live z. B. nach einer
-  verpassten Fahrt). Ein Ort, der den anderen enthält, zählt als gleich.
-- Fahrt startet woanders, als die Person laut Plan gerade ist.
-- Person ist zur gleichen Zeit in zwei Fahrten eingeteilt.
-- Fahrt zu lange nach der Abfahrtszeit nicht losgefahren oder nach der Ankunftszeit nicht angekommen.
+- **Programmpunkt an einem anderen Ort:** woanders, als die Fahrten die Person hinbringen. Passiert das live, z. B. nach
+  einer verpassten Fahrt, heißt es **Jetzt am falschen Ort**. Ein Ort, der den anderen enthält, zählt als gleich.
+- **Fahrt startet woanders**, als die Person laut Plan gerade ist.
+- **Zur gleichen Zeit in zwei Fahrten:** Eine Person ist in beiden eingeteilt.
+- **Fahrten nicht abgehakt:** zu lange nach der Abfahrtszeit nicht losgefahren oder nach der Ankunftszeit nicht angekommen.
   Wie viele Minuten zu lange sind, steht unter „Verspätet nach“ (je Veranstaltung, Standard 10).
 - Fahrzeugwarnungen, siehe [Fahrzeuge](fahrzeuge#warnungen).
 

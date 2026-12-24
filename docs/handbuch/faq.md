@@ -12,7 +12,7 @@ Er ist vermutlich noch im [Planungsmodus](ablaufplan#planungsmodus). Den sieht n
 ### Jemand hat keine Slack-Nachricht bekommen.
 
 Unter [Slack-Versand](slack-versand) „Zuordnung prüfen“ ansehen: Unsichere und schlechte Treffer sind
-abgewählt, bis jemand das Konto bestätigt. Für [Nachrichten zu Fahrten](fahrt-nachrichten) zählen nur
+abgewählt, bis jemand das Konto wählt. Für [Nachrichten zu Fahrten](fahrt-nachrichten) zählen nur
 das gespeicherte Slack-Konto und die E-Mail. Wer so nicht gefunden wird, steht im Lagebild unter „Nicht
 per Slack erreichbar“.
 

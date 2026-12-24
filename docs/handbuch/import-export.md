@@ -25,6 +25,9 @@ anpassen.
 - **Fahrten** haben zusätzlich einen `Start` (`Ort` ist das Ziel; in älteren Dateien heißt die Spalte
   `Startort`, das geht weiterhin) und optional ein `Fahrzeug`
   (Name wie unter [Fahrzeuge](fahrzeuge); unbekannte nennt der Dialog am Ende). Fahrer\*innen stehen als `F` statt `1`.
+- Optional legt `Namen in Slack` je Fahrt fest, welche Namen die Slack-Nachricht nennt: `line` (keine),
+  `driver` (nur Fahrer\*innen), `roles` (je nach Rolle) oder `all` (alle). In älteren Dateien heißt die Spalte
+  `Fahrt-Details`, das geht weiterhin.
 - **Verantwortliche** stehen bei Terminen, Aufgaben und Hinweisen als `V` statt `1`.
 - Ein **Sternchen vor dem Titel** kennzeichnet einen Hinweis statt eines Termins, eine **Raute** (`#Spülen`)
   eine Aufgabe.
@@ -56,7 +59,7 @@ Text („danach“, „open end“) landet im **Zeit-Hinweis**.
 
 Der Export schreibt eine `.xlsx` in genau diesem Format; sie taugt also als Vorlage für die nächste
 Veranstaltung (Export → Import → Export ergibt dieselbe Datei). Mit Service-Account geht der Export auch
-**direkt in ein Google Sheet**, das für dessen Adresse mit Bearbeitungsrecht freigegeben ist. Nach
+**direkt in ein Google Sheet**, das für dessen Adresse mit Bearbeitungszugriff freigegeben ist. Nach
 einer Rückfrage wird der **ganze Inhalt ersetzt**.
 
 > **Vorsicht mit Sheet-Links:** Der Service-Account ist für alle Projekte derselbe. Wer importieren

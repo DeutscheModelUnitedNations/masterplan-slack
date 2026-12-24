@@ -15,7 +15,7 @@ samt Personen und Rollen mit um.
 
 Unter „Bearbeiten“ löscht **„Veranstaltung löschen“** sie mit allen Tagen, Programmpunkten, Fahrzeugen und
 Getränkestrichen. Orte und Gruppen bleiben, wenn sie auch in einer anderen Veranstaltung sichtbar sind.
-Ist es die letzte ihres Jahrgangs, verschwinden auch dessen Personen und vergebene Rollen.
+Ist es die letzte ihres Jahrgangs, verschwinden auch dessen Personen und zugewiesene Rollen.
 
 ![Rückfrage vor dem Löschen einer Veranstaltung](shot:veranstaltung-loeschen)
 

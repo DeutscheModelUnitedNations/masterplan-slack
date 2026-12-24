@@ -40,7 +40,7 @@ Mehr dazu unter [Nachrichten zu Fahrten](fahrt-nachrichten).
 ## Anwesenheit
 
 Oben auf der Seite trägst du unter **„Anwesenheit“** ein, wann du da bist (bei wenig Platz unter
-**„Mehr“**). Möglich sind beliebig viele Zeiträume, von Datum/Uhrzeit bis Datum/Uhrzeit. Ohne Uhrzeit zählt der ganze Tag, ohne Eintrag giltst du als immer da. Die
+**„Mehr“**). Möglich sind beliebig viele Zeiträume, von Datum/Uhrzeit bis Datum/Uhrzeit. Ohne Uhrzeit zählt der ganze Tag, ohne Eintrag giltst du als immer anwesend. Die
 Anwesenheit gilt je Veranstaltung; du bearbeitest die gerade gewählte.
 
 Solange nichts eingetragen ist, fragt „Mein Plan“ danach. „Ich bin die ganze Zeit da“ blendet die Frage in

@@ -145,13 +145,14 @@ Den Überblick, wer wie oft dran war, zeigt [Personen](personen#aufgaben).
 Über dem Tag stehen Warnungen, nach Art zusammengefasst. **Wichtig** ist, was so nicht geht, etwa zwei
 Orte zur gleichen Zeit. **Bitte prüfen** kann gewollt sein oder an fehlenden Angaben liegen. Zum Beispiel:
 
-- **Doppelbelegung:** Personen sind zur gleichen Zeit für zwei Programmpunkte eingeteilt (eine Meldung pro Paar).
-- **Falscher Ort:** Ein Programmpunkt ist woanders, als die Fahrten die Person hinbringen.
-- **Abwesend:** Jemand ist eingeteilt, aber ganz oder teilweise nicht da.
+- **Zur gleichen Zeit an zwei Orten:** Personen sind für zwei Programmpunkte an
+  verschiedenen Orten eingeteilt, oder einer davon ist eine Fahrt (eine Meldung pro Paar). Am selben Ort heißt die Warnung **Zwei Programmpunkte zur gleichen Zeit**.
+- **Programmpunkt an einem anderen Ort:** Ein Programmpunkt ist woanders, als die Fahrten die Person hinbringen.
+- **Eingeteilt, aber nicht da:** Jemand ist eingeteilt, aber ganz oder teilweise nicht da.
 - **Es fehlen noch Personen:** Weniger eingeteilt als [benötigt](#benoetigt).
 - Fahrzeugprobleme, siehe [Fahrzeuge](fahrzeuge).
 
-![Vorschläge unter „Lösen“ an einer Doppelbelegung](shot:warnung-loesen)
+![Vorschläge unter „Lösen“ an einer Warnung](shot:warnung-loesen)
 
 An jeder Warnung:
 

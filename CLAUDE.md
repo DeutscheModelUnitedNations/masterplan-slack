@@ -105,7 +105,7 @@ follows the event's project per request (manual override is passed as a paramete
 Sending defaults to the test channel; live send needs `slack.send_live`.
 
 **MCP server (`/mcp`, for AI assistants):** details in `src/api/mcp/CLAUDE.md`. A mutation becomes a
-tool only with `extensions: mcpTool({...})`; anything reaching participants must be `outward` (the
+tool only with `extensions: mcpTool({...})`; anything reaching team members directly must be `outward` (the
 user approves it in their own session, never via the assistant); never opt in arguments that carry
 names or emails.
 

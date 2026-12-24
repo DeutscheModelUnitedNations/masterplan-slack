@@ -85,7 +85,8 @@ Global Admins können im Seitenpanel einer [Person](personen) **„Als diese Per
 ein Problem nachzustellen. Oben steht dann durchgehend, als wer sie angemeldet sind, mit **„Beenden“**.
 
 - Es gelten nur die Berechtigungen der anderen Person.
-- Gesperrt sind echter Slack-Versand, Rollen, KI-Zugang, Freigaben und das Kalender-Abo der Person. Fahrten
+- Gesperrt sind echter Slack-Versand, Rollen, KI-Zugang, Freigaben, Getränkestriche und das Kalender-Abo der
+  Person. Fahrten
   lassen sich nicht abhaken, solange das echte Slack-Nachrichten auslöst.
 - Läuft die Anmeldung ab oder beendest du sie in einem anderen Tab, ändert die offene Seite nichts mehr und
   bittet ums Neuladen.
@@ -113,7 +114,7 @@ Eine Rolle wird einer E-Mail-Adresse zugewiesen, entweder für **alle Veranstalt
 
 Unter **„Rolle zuweisen“** geht das für mehrere auf einmal:
 
-![Eine Rolle an eine ganze Gruppe vergeben](shot:rolle-zuweisen)
+![Eine Rolle einer ganzen Gruppe zuweisen](shot:rolle-zuweisen)
 
 - Gilt die Rolle für einen Jahrgang, stehen dessen Personen mit E-Mail zum Anhaken da, mit Suche und
   einem Klick für **„Alle“** oder eine [Gruppe](gruppen). Wer die Rolle dort schon hat, ist markiert.

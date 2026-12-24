@@ -20,6 +20,7 @@ Navigation. Welche Einträge dort erscheinen, hängt von deinen [Rollen](rollen)
 |                | [Personen](personen)                       | wer dabei ist, E-Mail, Anwesenheit, Slack-Konto  |
 |                | [Gruppen](gruppen)                         | viele Personen mit einem Klick einteilen         |
 |                | [Orte](orte)                               | Räume und Adressen mit Karte                     |
+|                | [Getränkeliste](getraenkeliste)            | Sorten, Preise und Abrechnung                    |
 | **Versand**    | [Slack-Versand](slack-versand)             | Tagespläne prüfen und verschicken                |
 |                | [Veranstaltungen & Daten](veranstaltungen) | Veranstaltungen anlegen, kopieren, Import/Export |
 | **Verwaltung** | [Rollen](rollen)                           | wer was darf                                     |
@@ -81,4 +82,4 @@ die eigenen Berechtigungen.
 ## Live
 
 Steht oben neben dem Titel **„Live“**, erscheinen Änderungen anderer von selbst, ohne Neuladen. Das
-gilt für Ablaufplan, Lagebild und „Mein Plan“.
+gilt für „Mein Plan“, „Meine Getränke“, Ablaufplan, Lagebild und Getränkeliste.

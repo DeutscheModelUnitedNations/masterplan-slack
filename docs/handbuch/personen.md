@@ -5,7 +5,7 @@ Personen. Ansehen kann, wer „Personen ansehen“ hat, ändern mit „bearbeite
 
 ![Die Personenliste](shot:personen)
 
-Die Liste zeigt je Person E-Mail, Gruppen, Anwesenheit, das bestätigte Slack-Konto und ob sie nicht
+Die Liste zeigt je Person E-Mail, Gruppen, Anwesenheit, das gespeicherte Slack-Konto und ob sie nicht
 fahren kann oder will. Mit „Ablaufplan ansehen“ steht dort auch, in wie vielen Programmpunkten der
 Veranstaltung sie eingeteilt ist. Auf schmalen Bildschirmen bleiben Name und Gruppen.
 Ein Klick auf einen Spaltenkopf **sortiert** danach, noch einer dreht die Reihenfolge um; leere Felder
@@ -35,7 +35,7 @@ Nach der Wahl des Channels zeigt eine Vorschau, was passiert:
 
 - **Neu:** bekommt eine Person mit dem Namen aus Slack. Die E-Mail wird auf **@dmun.de** umgestellt,
   der Teil vor dem @ bleibt („max.muster@gmail.com“ wird „max.muster@dmun.de“). Das Slack-Konto ist
-  gleich bestätigt.
+  gleich gespeichert.
 - **Schon da:** gleiches Slack-Konto, gleiche E-Mail oder gleicher Name im Jahrgang. Name und E-Mail
   bleiben, gespeichert wird höchstens das Slack-Konto. Passt nur der Name oder nur die auf @dmun.de
   umgestellte Adresse, steht dort „Unsicher“ mit Name und Adresse aus Slack, und die Person ist nicht
@@ -52,8 +52,9 @@ Gruppe, auch wer schon da war.
 Im Seitenpanel stehen außerdem:
 
 - **Gruppen** der Person (mit „Gruppen bearbeiten“),
-- das **Slack-Konto** im Workspace der Veranstaltung, mit „Wählen“ und „Lösen“, siehe
-  [Slack-Versand](slack-versand#slack-konten),
+- das **Slack-Konto** im Workspace der Veranstaltung, siehe
+  [Slack-Versand](slack-versand#slack-konten). Im Feld „Konto wählen“ suchst du es aus, „Entfernen“ hebt
+  die Zuordnung auf,
 - der Schalter **„Kann/Will nicht fahren“** für Fahrten,
 - **„„Mein Plan“ ansehen“** (mit „„Mein Plan“ anderer ansehen“): zeigt den Plan so, wie die Person ihn
   sieht. Dort kannst du nur lesen, also keine Fahrten abhaken und keine Anwesenheit ändern; das
@@ -77,7 +78,7 @@ wo sie bei der verbleibenden Person fehlen. Die andere Person wird gelöscht.
 ## Anwesenheit {#anwesenheit}
 
 Jede Person kann beliebig viele Zeiträume haben, in denen sie da ist (von Datum/Uhrzeit bis
-Datum/Uhrzeit, ohne Uhrzeit zählt der ganze Tag). **Ohne Eintrag gilt sie als immer da.** Pflegen kann
+Datum/Uhrzeit, ohne Uhrzeit zählt der ganze Tag). **Ohne Eintrag gilt sie als immer anwesend.** Pflegen kann
 das, wer Personen bearbeiten darf: im Seitenpanel oder oben mit **„Anwesenheit festlegen“** für mehrere auf
 einmal. Außerdem trägt jede Person ihre eigene in „Mein Plan“ ein.
 

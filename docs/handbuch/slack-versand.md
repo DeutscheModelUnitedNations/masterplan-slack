@@ -19,7 +19,7 @@ Dafür brauchst du „Slack: an Test-Channel senden“; an die Personen selbst n
 >
 > Im Test-Channel kommt **eine** Nachricht („🧪 Test: Im echten Betrieb bekämen diese Nachricht 9
 > Personen …“), die Pläne stehen als Antworten in ihrem Thread: je Person eine, mit dem Namen, dem
-> Slack-Konto, an das sie ginge, und ob es bestätigt ist. Wer kein Slack-Konto hat, steht auch dort,
+> Slack-Konto, an das sie ginge, und ob es sicher ist. Wer kein Slack-Konto hat, steht auch dort,
 > mit „bekäme nichts“.
 
 ![Die Rückfrage vor dem echten Versand](shot:slack-bestaetigung)
@@ -59,9 +59,9 @@ erstellen“** für denselben Tag behält deine Häkchen.
 
 ## Wie die Slack-Konten gefunden werden {#slack-konten}
 
-1. **Gespeichertes Konto:** Wurde ein Konto bestätigt, geht die Nachricht immer dorthin; in der Liste
-   steht „Gespeichert“. Bestätigt ist es, wenn jemand es hier oder in der [Person](personen) von Hand
-   gewählt hat, oder nach einem echten Versand an einen sicheren Treffer. **„Lösen“** hebt das auf;
+1. **Gespeichertes Konto:** Ist bei der Person ein Konto gespeichert, geht die Nachricht immer dorthin; in der Liste
+   steht „Gespeichert“. Gespeichert wird es, wenn jemand es hier oder in der [Person](personen) von Hand
+   gewählt hat, oder nach einem echten Versand an einen sicheren Treffer. **„Entfernen“** hebt das auf;
    ändert sich die E-Mail der Person, endet es von selbst.
 2. **E-Mail:** Gibt es ein Slack-Konto mit der E-Mail der Person, geht die Nachricht dorthin. Weicht der
    Slack-Name stark ab, warnt die App, weil dann vermutlich die falsche Adresse eingetragen ist.
@@ -69,9 +69,9 @@ erstellen“** für denselben Tag behält deine Häkchen.
    Reihenfolge, fehlende Zweitnamen, Umlaute und kleine Tippfehler, und zeigt die Ähnlichkeit:
    - 🟢 **Sicher** (ab 90 %)
    - 🟡 **Unsicher** (75–89 %), bitte prüfen: Es kann eine andere Person sein.
-   - 🔴 **Kein guter Treffer** (unter 75 %)
+   - 🔴 **Kaum ähnlich** (unter 75 %)
 
-Unsichere und schlechte Treffer sind **abgewählt**: Sie gehen erst raus, wenn jemand das Konto bestätigt
+Unsichere und schlechte Treffer sind **abgewählt**: Sie gehen erst raus, wenn jemand das Konto wählt
 oder das Häkchen setzt. Das Konto korrigierst du über das durchsuchbare Feld; haben mehrere Konten
 denselben Namen, steht die E-Mail dahinter.
 
