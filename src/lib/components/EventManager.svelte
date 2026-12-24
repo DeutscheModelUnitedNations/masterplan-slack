@@ -324,7 +324,8 @@
 								month: '2-digit',
 								year: 'numeric',
 								timeZone: 'UTC'
-							})}. Alle Tage und Mietzeiten verschieben sich um denselben Abstand.
+							})}. Alle Tage und die Verfügbarkeit der Fahrzeuge verschieben sich um denselben
+							Abstand.
 						</span>
 					</label>
 				{/if}

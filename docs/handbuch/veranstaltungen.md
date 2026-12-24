@@ -30,7 +30,7 @@ Vorjahres als Vorlage.
 
 - Kopiert werden Tage, Programmpunkte, Fahrzeuge, Orte und Gruppen. Orte und Gruppen, die in
   der neuen Veranstaltung schon sichtbar sind, werden weiterbenutzt statt verdoppelt.
-- **„Erster Tag“** verschiebt alle Tage und Mietzeiten um denselben Abstand (Vorschlag: 52 Wochen
+- **„Erster Tag“** verschiebt alle Tage und die Verfügbarkeit der Fahrzeuge um denselben Abstand (Vorschlag: 52 Wochen
   später, also derselbe Wochentag).
 - Was unterwegs geschah (losgefahren, Verspätung, nachträglich Mitfahrende), kommt nicht mit.
 
