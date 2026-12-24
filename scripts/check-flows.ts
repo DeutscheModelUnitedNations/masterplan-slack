@@ -103,6 +103,22 @@ try {
 		);
 		await page.getByRole('link', { name: 'Mein Plan', exact: true }).click();
 		await page.getByRole('heading', { name: 'Mein Plan' }).waitFor();
+
+		// Ohne das Recht: Agenda und Ping sagen, was fehlt, und antworten aufs Anklopfen
+		const { people } = await must(admin, `query($e: Int!) { people(eventId: $e) { id name } }`, {
+			e: demo
+		});
+		const alma = people.find((p: { name: string }) => p.name === 'Alma Ahorn').id;
+		const guest = await signIn(DEMO_PEOPLE[1].email);
+		await guest.goto(`${BASE}/plan?event=${demo}&person=${alma}`);
+		await guest.getByText('Dir fehlt das Recht').waitFor();
+		const said = async () => (await guest.locator('blockquote').allInnerTexts()).join();
+		const first = await said();
+		await guest.getByRole('button', { name: 'Anklopfen' }).click();
+		check('Gesperrter Plan: Anklopfen bringt eine neue Antwort', (await said()) !== first);
+		await guest.getByRole('link', { name: 'Zu „Mein Plan“' }).click();
+		await guest.getByText('Für Bruno Birke').first().waitFor();
+		check('Gesperrter Plan: zurück zum eigenen', true);
 	}
 
 	// ---- Aufgaben: vorschlagen, erst nach „Einteilen“ ausgewählt, Übersicht ----

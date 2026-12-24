@@ -2,7 +2,7 @@
 // Das eigene Protokoll sieht, wer ai.use oder ai.log hat; das aller nur mit ai.log.
 import { and, desc, eq } from 'drizzle-orm';
 import { error } from '@sveltejs/kit';
-import { can } from '#lib/permissions.ts';
+import { can, DENIED } from '#lib/permissions.ts';
 import { db, schema } from '#api/db/db.ts';
 import { schemaBuilder } from '#api/rumble.ts';
 import { getEvent } from '#api/services/events.ts';
@@ -37,7 +37,7 @@ schemaBuilder.queryFields((t) => ({
 		resolve: async (_root, { eventId, all }, ctx) => {
 			if (all) requirePermission(ctx.access, 'ai.log', eventId);
 			else if (!can(ctx.access, 'ai.use', eventId) && !can(ctx.access, 'ai.log', eventId))
-				error(403, 'Dafür fehlt dir die Berechtigung.');
+				error(403, DENIED);
 			const { editionId } = await getEvent(eventId);
 			const rows = await db
 				.select({

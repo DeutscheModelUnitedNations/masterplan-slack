@@ -1,5 +1,6 @@
 // Klicks aus Slack: prüft die Signatur und führt sie mit denselben Rechten aus, die die klickende
 // Person auch in der App hat (über ihre Slack-E-Mail).
+import { DENIED } from '#lib/permissions.ts';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { error, isHttpError } from '@sveltejs/kit';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -57,8 +58,6 @@ interface Payload {
 		state: { values: Record<string, Record<string, { selected_options?: { value: string }[] }>> };
 	};
 }
-
-const DENIED = 'Dafür fehlt dir die Berechtigung.';
 
 // Wer eingeteilt ist oder Shuttles bearbeiten darf. Die Fahrt muss zum Workspace gehören, aus dem
 // der (signierte) Klick kommt.

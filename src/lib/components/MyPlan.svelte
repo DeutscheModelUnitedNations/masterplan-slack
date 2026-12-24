@@ -17,6 +17,8 @@
 	import MyPresence from './MyPresence.svelte';
 	import NowPanel from './NowPanel.svelte';
 	import PageHead from './PageHead.svelte';
+	import PlanDenied from './PlanDenied.svelte';
+	import { DENIED } from '#lib/permissions.ts';
 	import ScheduleCalendar from './ScheduleCalendar.svelte';
 	import ScheduleList from './ScheduleList.svelte';
 	import Segmented from './Segmented.svelte';
@@ -128,7 +130,7 @@
 		: other
 			? `So sieht die Person „Mein Plan“${shownEvent ? ` in ${eventLabel(shownEvent)}` : ''}. Hier kannst du nur lesen.`
 			: `Für ${match.name}${shownEvent ? `, ${eventLabel(shownEvent)}` : ''}`}
-	{live}
+	live={live && !refused}
 >
 	{#if days.length}
 		<Segmented
@@ -145,6 +147,8 @@
 </PageHead>
 {#if !loaded}
 	<span class="loading loading-spinner loading-sm" aria-label="Lädt"></span>
+{:else if !match && other && refused === DENIED}
+	<PlanDenied />
 {:else if !match && other}
 	<p class="bg-base-200 max-w-prose p-6">{refused}</p>
 {:else if !match}

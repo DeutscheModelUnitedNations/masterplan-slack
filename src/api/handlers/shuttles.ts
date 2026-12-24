@@ -1,6 +1,6 @@
 // Shuttles: Startorte pro Tag, Status, Lagebild.
 import { error } from '@sveltejs/kit';
-import { can } from '#lib/permissions.ts';
+import { can, DENIED } from '#lib/permissions.ts';
 import { eq } from 'drizzle-orm';
 import { db, schema } from '#api/db/db.ts';
 import { schemaBuilder, type ApiContext } from '#api/rumble.ts';
@@ -34,7 +34,6 @@ import { itemSnapshot, record } from '#api/services/trash.ts';
 import { sendAlertTest, setAlertChannel } from '#api/services/shuttleAlerts.ts';
 import { DayStartRef, VehicleRef } from './objects';
 
-const DENIED = 'Dafür fehlt dir die Berechtigung.';
 // Bearbeiten (alle Shuttles) oder in genau diesem Shuttle eingeteilt, ob am Steuer oder nicht.
 async function requirePassengerOrEditor(ctx: ApiContext, itemId: number) {
 	const a = await shuttleAccess(ctx.email, ctx.access, itemId);

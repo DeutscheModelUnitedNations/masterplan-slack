@@ -183,3 +183,6 @@ export function impersonatedAccess(access: Access): Access {
 		byEvent: Object.fromEntries(Object.entries(access.byEvent).map(([id, l]) => [id, keep(l)]))
 	};
 }
+
+// Meldung des Servers bei fehlendem Recht; „Mein Plan“ anderer erkennt sie wieder
+export const DENIED = 'Dafür fehlt dir die Berechtigung.';

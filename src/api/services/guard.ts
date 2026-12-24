@@ -1,8 +1,6 @@
 import { error } from '@sveltejs/kit';
-import { can, canSomewhere, type Access, type Permission } from '#lib/permissions.ts';
+import { can, canSomewhere, DENIED, type Access, type Permission } from '#lib/permissions.ts';
 import { eventIdsOf, type OwnedKind } from './ownership';
-
-const DENIED = 'Dafür fehlt dir die Berechtigung.';
 
 // eventId weggelassen/null: nur eine Berechtigung für alle Veranstaltungen zählt.
 export function requirePermission(access: Access, perm: Permission, eventId?: number | null): void {
