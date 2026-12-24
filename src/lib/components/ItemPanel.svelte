@@ -785,7 +785,7 @@
 		</div>
 
 		<label class="flex flex-col gap-1">
-			<span class="text-sm font-bold">Programmpunkt</span>
+			<span class="text-sm font-bold">Titel</span>
 			<input class="input w-full" bind:value={itemTitle} data-autofocus={item ? undefined : true} />
 		</label>
 

@@ -1044,6 +1044,9 @@ try {
 		await eva.goto(`${BASE}/plan`);
 		const strip = eva.getByRole('group', { name: 'Tag' });
 		await strip.waitFor();
+		// Der Kopf misst mit den geladenen Schriften neu, ob „Mehr“ nötig ist
+		await eva.waitForLoadState('networkidle');
+		await eva.evaluate(() => document.fonts.ready);
 		const y = async (l: ReturnType<typeof eva.locator>) => (await l.boundingBox())!.y;
 		// Anwesenheit und Kalender-Abo: im Seitenkopf, schmal hinter „Mehr“, je ein Seitenpanel
 		for (const [name, title] of [
@@ -1209,14 +1212,12 @@ try {
 		check(
 			'Suche: Enter öffnet den Punkt an seinem Tag',
 			new URL(page.url()).pathname === '/ablauf' &&
-				(await panel.getByLabel('Programmpunkt', { exact: true }).last().inputValue()).includes(
-					'Spülen'
-				),
+				(await panel.getByLabel('Titel', { exact: true }).last().inputValue()).includes('Spülen'),
 			page.url()
 		);
 
 		// Von diesem Punkt aus: auf zwei Tage duplizieren
-		const title = await panel.getByLabel('Programmpunkt', { exact: true }).last().inputValue();
+		const title = await panel.getByLabel('Titel', { exact: true }).last().inputValue();
 		const from = Number(new URL(page.url()).searchParams.get('tag'));
 		const others = printDays.filter((d: { id: number }) => d.id !== from).slice(0, 2);
 		const itemsOf = async (dayId: number) =>

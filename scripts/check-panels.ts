@@ -258,7 +258,7 @@ try {
 	const copy = second.locator('.side-panel');
 	await copy.getByRole('button', { name: 'Duplizieren' }).click();
 	await copy.getByRole('button', { name: 'Anlegen' }).waitFor();
-	const title = await copy.getByLabel('Programmpunkt', { exact: true }).last().inputValue();
+	const title = await copy.getByLabel('Titel', { exact: true }).last().inputValue();
 	check('Teilfahrt duplizieren: Titel ohne Nummer', title === 'Panel-Fahrt', title);
 
 	// ---- Warnungen im Ablaufplan: Termine sind Links, stummschalten und zurückholen ----
@@ -270,7 +270,7 @@ try {
 		for (const name of ['Panel-Termin', 'Panel-Gleichzeitig']) {
 			await row.getByRole('link', { name: `„${name}“` }).click();
 			await copy.waitFor();
-			const got = await copy.getByLabel('Programmpunkt', { exact: true }).last().inputValue();
+			const got = await copy.getByLabel('Titel', { exact: true }).last().inputValue();
 			check(`Warnung: Link öffnet „${name}“`, got === name, got);
 			await second.keyboard.press('Escape');
 			await copy.waitFor({ state: 'detached' });
@@ -289,7 +289,7 @@ try {
 			.getByRole('link', { name: /^Panel-Termin/ })
 			.click();
 		await copy.waitFor();
-		const chosen = await copy.getByLabel('Programmpunkt', { exact: true }).last().inputValue();
+		const chosen = await copy.getByLabel('Titel', { exact: true }).last().inputValue();
 		check('Warnung lösen: Klick auf den Termin öffnet ihn', chosen === 'Panel-Termin', chosen);
 		await second.keyboard.press('Escape');
 		await copy.waitFor({ state: 'detached' });

@@ -3,7 +3,7 @@
 // Legt eine eigene Veranstaltung DMUN 2091 mit Testnamen an und löscht sie danach wieder.
 // Browser: der von Playwright (bunx playwright-core install chromium-headless-shell) oder CHROMIUM_PATH.
 import { chromium, type Request } from 'playwright-core';
-import { BASE, signInOn } from './devSession';
+import { ADMIN, BASE, login, must, signInOn } from './devSession';
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1100 }, locale: 'de-DE' });
@@ -116,7 +116,7 @@ try {
 	const trip = async (title: string, time: string, end?: string) => {
 		await main.getByRole('button', { name: 'Programmpunkt', exact: true }).click();
 		await panel.getByRole('button', { name: 'Shuttle' }).click();
-		await panel.getByLabel('Programmpunkt', { exact: true }).last().fill(title);
+		await panel.getByLabel('Titel', { exact: true }).last().fill(title);
 		await panel.locator('input[type=time]').first().fill(time);
 		if (end) await panel.locator('input[type=time]').nth(1).fill(end);
 		for (const [l, v] of [
@@ -226,8 +226,7 @@ try {
 	await wait(1500);
 	check(
 		'Leerfahrt-Dialog vorausgefüllt, noch nicht angelegt',
-		(await panel.getByLabel('Programmpunkt', { exact: true }).last().inputValue()) ===
-			'Leerfahrt' &&
+		(await panel.getByLabel('Titel', { exact: true }).last().inputValue()) === 'Leerfahrt' &&
 			(await panel.locator('input[type=time]').first().inputValue()) === '09:30' &&
 			!(await main.innerText()).includes('09:30'),
 		await panel.innerText()
@@ -281,7 +280,16 @@ try {
 		.getByRole('button', { name: /bearbeiten/ })
 		.click();
 	await panel.getByRole('button', { name: 'Löschen' }).click();
+	const dialog = page.getByRole('alertdialog');
+	await dialog.getByRole('textbox').fill(await dialog.locator('strong').first().innerText());
+	await dialog.getByRole('button', { name: 'Endgültig löschen' }).click();
+	await dialog.waitFor({ state: 'detached' });
 	await wait(1800);
+	const { events } = await must(await login(ADMIN), '{ events { id } }');
+	if (events.some((e: { id: number }) => e.id === Number(ev))) {
+		failures++;
+		console.log('FEHLER Test-Veranstaltung ist noch da');
+	}
 	await browser.close();
 }
 
