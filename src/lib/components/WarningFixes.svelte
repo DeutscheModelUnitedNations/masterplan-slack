@@ -12,11 +12,14 @@
 	let {
 		fixes,
 		items,
+		link,
 		onApply
 	}: {
 		fixes: Fix[];
 		// Die Punkte der Warnung und die, an denen ein Vorschlag etwas ändert
 		items: ScheduleItem[];
+		// Öffnet den Punkt im Seitenpanel
+		link: (item: ScheduleItem) => { href: string; onclick: (e: MouseEvent) => void };
 		onApply: (fix: Fix) => Promise<void>;
 	} = $props();
 
@@ -69,20 +72,20 @@
 			aria-label={item.title}
 			class="grid gap-x-6 gap-y-2 py-3 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]"
 		>
-			<div class="min-w-0">
-				<p class="font-semibold">{item.title}</p>
-				<p class="text-base-content/75 text-xs tabular-nums">{timeLabel(item)}</p>
+			<a {...link(item)} class="group block min-w-0" title="Bearbeiten">
+				<span class="block font-semibold group-hover:underline">{item.title}</span>
+				<span class="text-base-content/75 block text-xs tabular-nums">{timeLabel(item)}</span>
 				{#if clash && start != null}
-					<div class="bg-base-200 relative mt-2 h-1.5" aria-hidden="true">
+					<span class="bg-base-200 relative mt-2 block h-1.5" aria-hidden="true">
 						<span class="bg-base-content/40 absolute inset-y-0" style={clash.style(start, end)}
 						></span>
 						<span
 							class="bg-warning absolute inset-y-0"
 							style={clash.style(clash.both[0], clash.both[1])}
 						></span>
-					</div>
+					</span>
 				{/if}
-			</div>
+			</a>
 			<div class="flex flex-col gap-2">
 				{#each sets as set (set.lead)}
 					<div class="flex flex-wrap items-center gap-x-2 gap-y-1.5">

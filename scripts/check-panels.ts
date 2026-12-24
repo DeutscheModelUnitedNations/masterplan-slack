@@ -286,6 +286,15 @@ try {
 		await row.getByRole('button', { name: 'Lösen' }).click();
 		await row
 			.getByRole('group', { name: 'Panel-Termin' })
+			.getByRole('link', { name: /^Panel-Termin/ })
+			.click();
+		await copy.waitFor();
+		const chosen = await copy.getByLabel('Programmpunkt', { exact: true }).last().inputValue();
+		check('Warnung lösen: Klick auf den Termin öffnet ihn', chosen === 'Panel-Termin', chosen);
+		await second.keyboard.press('Escape');
+		await copy.waitFor({ state: 'detached' });
+		await row
+			.getByRole('group', { name: 'Panel-Termin' })
 			.getByRole('button', { name: /austragen$/ })
 			.click();
 		await row.waitFor({ state: 'detached' });

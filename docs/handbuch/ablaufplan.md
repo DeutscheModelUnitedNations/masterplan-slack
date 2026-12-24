@@ -148,7 +148,7 @@ An jeder Warnung:
   die Fahrt noch nicht losgefahren ist.
 - **Öffnen** zeigt den Kalender [nebeneinander](#nebeneinander): links die Betroffenen oder das Fahrzeug,
   rechts die Orte. Die Termine der Warnung leuchten kurz auf.
-- Ein Klick auf einen Termin im Text öffnet ihn zum Bearbeiten.
+- Ein Klick auf einen Termin, im Text oder unter „Lösen“, öffnet ihn zum Bearbeiten.
 
 Was gewollt ist, schaltest du mit der durchgestrichenen Glocke für alle **stumm**, hier oder im
 [Lagebild](lagebild); unter „Stummgeschaltet“ holst du es zurück. Dafür brauchst du „Startorte setzen, alle Shuttles abhaken, Warnungen stummschalten“.

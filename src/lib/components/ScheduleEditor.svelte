@@ -265,6 +265,15 @@
 	}
 
 	const locationIndex = $derived(indexLocations(locations));
+	const itemLink = (item: ScheduleItem) => ({
+		href: `/ablauf?event=${eventId}&tag=${selectedDayId}&offen=${item.id}`,
+		onclick: (e: MouseEvent) => {
+			// Mit Strg/Umschalt oder der mittleren Taste öffnet der Browser den Link selbst
+			if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+			e.preventDefault();
+			openItem(item);
+		}
+	});
 	// Warnung, deren Vorschläge gerade aufgeklappt sind (ihr erster Schlüssel)
 	let solving = $state<string | null>(null);
 	const fixes = (w: WarningRow) => {
@@ -709,16 +718,7 @@
 													typeof part !== 'string' &&
 													'itemId' in part &&
 													items.find((i) => i.id === part.itemId)}
-												{#if linked}<a
-														class="link link-hover font-semibold"
-														href="/ablauf?event={eventId}&tag={selectedDayId}&offen={linked.id}"
-														onclick={(e) => {
-															// Mit Strg/Umschalt oder der mittleren Taste öffnet der Browser den Link selbst
-															if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-															e.preventDefault();
-															openItem(linked);
-														}}
-													>
+												{#if linked}<a class="link link-hover font-semibold" {...itemLink(linked)}>
 														{(part as { text: string }).text}
 													</a>{:else}{typeof part === 'string' ? part : part.text}{/if}
 											{/each}
@@ -762,6 +762,7 @@
 														...items.filter((i) => solutions.some((f) => f.itemId === i.id))
 													])
 												]}
+												link={itemLink}
 												onApply={applyFix}
 											/>
 										</div>{/if}
