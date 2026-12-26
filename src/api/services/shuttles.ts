@@ -1,9 +1,10 @@
 // Shuttles: Startorte pro Tag, Status (losgefahren/angekommen/nicht mitgefahren), Lagebild.
 import { error } from '@sveltejs/kit';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { indexLocations, locationCoords, sameOrNested } from '$lib/locations';
-import { can, type Access } from '$lib/permissions';
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { indexLocations, locationCoords, sameOrNested } from '#lib/locations.ts';
+import { can, type Access } from '#lib/permissions.ts';
 import {
+	PLANNING_KINDS,
 	createSituation,
 	missingTransfer,
 	situation,
@@ -12,13 +13,14 @@ import {
 	type Now,
 	type Position,
 	type Warning
-} from '$lib/positions';
-import { availability } from '$lib/presence';
-import { isShuttle, overlaps, type VehicleTrip } from '$lib/shuttles';
-import { parseMinutes, formatMinutes } from '$lib/utils/dates';
+} from '#lib/positions.ts';
+import { availability } from '#lib/presence.ts';
+import { sendChecks } from '#lib/sendChecks.ts';
+import { isShuttle, overlaps, type VehicleTrip } from '#lib/shuttles.ts';
+import { parseMinutes, formatMinutes } from '#lib/utils/dates.ts';
 import { drivingRoute } from './routing';
-import type { ScheduleItem } from '$lib/types';
-import { db, schema } from '$api/db/db';
+import { VEHICLE_ICONS, type ScheduleItem, type VehicleIcon } from '#lib/types.ts';
+import { db, schema } from '#api/db/db.ts';
 import { listPeople } from './people';
 import { getDay, listDays, listItems } from './schedule';
 import { viewerOf } from './ownership';
@@ -43,7 +45,23 @@ export async function requirePeopleOfEvent(personIds: number[], eventId: number)
 		.select({ id: people.id })
 		.from(people)
 		.where(and(inArray(people.id, personIds), eq(people.editionId, editionId)));
-	if (rows.length !== new Set(personIds).size) error(400, 'Gehört zu einer anderen Veranstaltung.');
+	if (rows.length !== new Set(personIds).size)
+		error(400, 'Mindestens eine Person gehört zu einem anderen Jahrgang.');
+}
+
+// Ohne inzwischen gelöschte Personen: Ein offener Programmpunkt kennt sie noch.
+export async function withoutDeleted<T extends { id: number }>(persons: T[]): Promise<T[]> {
+	if (!persons.length) return persons;
+	const rows = await db
+		.select({ id: people.id })
+		.from(people)
+		.where(
+			inArray(
+				people.id,
+				persons.map((p) => p.id)
+			)
+		);
+	return persons.filter((p) => rows.some((r) => r.id === p.id));
 }
 
 // ---- Startorte --------------------------------------------------------------------
@@ -74,7 +92,8 @@ export async function setDayStarts(
 export async function copyDayStarts(fromDayId: number, toDayId: number): Promise<void> {
 	if (fromDayId === toDayId) error(400, 'Bitte einen anderen Tag wählen.');
 	const [from, to] = await Promise.all([getDay(fromDayId), getDay(toDayId)]);
-	if (from.eventId !== to.eventId) error(400, 'Gehört zu einer anderen Veranstaltung.');
+	if (from.eventId !== to.eventId)
+		error(400, 'Die beiden Tage gehören zu verschiedenen Veranstaltungen.');
 	await db.transaction(async (tx) => {
 		await tx.delete(personDayStarts).where(eq(personDayStarts.dayId, toDayId));
 		const rows = await tx
@@ -92,37 +111,57 @@ export async function copyDayStarts(fromDayId: number, toDayId: number): Promise
 
 // ---- Status -----------------------------------------------------------------------
 // Wer was darf, entscheidet shuttleAccess: shuttles.edit alles, Eingeteilte (über die exakt
-// hinterlegte Login-E-Mail, wie „Mein Plan“) ihr eigenes Shuttle, nur keine Personen entfernen.
+// hinterlegte Login-E-Mail, wie „Mein Plan“) ihr eigenes Shuttle, nur keine Personen entfernen. Beim
+// Klick in Slack zählt auch das gespeicherte Slack-Konto, aber nur für die eigene Fahrt, nie für Rollen.
 
 export interface ShuttleAccess {
 	item: typeof scheduleItems.$inferSelect;
 	editor: boolean;
 	passenger: boolean;
+	// Wer fährt mit: E-Mail oder, ohne eine, der Name
+	passengerName: string | null;
 }
 
 export async function shuttleAccess(
 	email: string | null,
 	access: Access,
-	itemId: number
+	itemId: number,
+	slack?: { workspace: string; userId: string }
 ): Promise<ShuttleAccess> {
 	const [item] = await db.select().from(scheduleItems).where(eq(scheduleItems.id, itemId));
-	if (!item || item.fromLocationId == null) error(404, 'Shuttle nicht gefunden.');
+	if (!item || item.fromLocationId == null) error(404, 'Fahrt nicht gefunden.');
 	// Im Planungsmodus gibt es die Fahrt nur fürs Orga-Team.
 	const { planning } = await getDay(item.dayId);
 	const mine =
-		email && !planning && (!access.onlyEvents || access.onlyEvents.includes(item.eventId))
+		(email || slack) &&
+		!planning &&
+		(!access.onlyEvents || access.onlyEvents.includes(item.eventId))
 			? await db
-					.select({ id: scheduleAssignments.id })
+					.select({ name: people.name, email: people.email })
 					.from(scheduleAssignments)
 					.innerJoin(people, eq(people.id, scheduleAssignments.personId))
 					.where(
 						and(
 							eq(scheduleAssignments.itemId, itemId),
-							eq(people.email, email.trim().toLowerCase())
+							or(
+								email ? eq(people.email, email.trim().toLowerCase()) : undefined,
+								slack
+									? and(
+											eq(people.slackId, slack.userId),
+											eq(people.slackWorkspace, slack.workspace)
+										)
+									: undefined
+							)
 						)
 					)
 			: [];
-	return { item, editor: can(access, 'shuttles.edit', item.eventId), passenger: mine.length > 0 };
+	const own = mine.find((p) => p.email === email?.trim().toLowerCase()) ?? mine[0];
+	return {
+		item,
+		editor: can(access, 'shuttles.edit', item.eventId),
+		passenger: mine.length > 0,
+		passengerName: own?.email ?? own?.name ?? null
+	};
 }
 
 // Zurücknehmen von „losgefahren“ nimmt auch „angekommen“ zurück; „angekommen“ setzt „losgefahren“ mit.
@@ -179,7 +218,7 @@ export async function setMissed(itemId: number, personId: number, missed: boolea
 		.set({ missed })
 		.where(and(eq(scheduleAssignments.itemId, itemId), eq(scheduleAssignments.personId, personId)))
 		.returning({ id: scheduleAssignments.id });
-	if (rows.length === 0) error(404, 'Die Person ist nicht in diesem Shuttle.');
+	if (rows.length === 0) error(404, 'Die Person ist nicht in dieser Fahrt.');
 }
 
 export async function listShuttles(dayId: number): Promise<ScheduleItem[]> {
@@ -257,6 +296,18 @@ export async function loadSituation(dayId: number, now: Now) {
 		dayStarts,
 		warnings: warnings.map((w) => ({ ...w, muted: muted.has(w.key) }))
 	};
+}
+
+// Was vor dem Slack-Versand eines Tages noch offen ist (#lib/sendChecks); nur Planung, nichts Aktuelles.
+export async function openSendChecks(dayId: number) {
+	const day = await getDay(dayId);
+	const { dayItems, persons, warnings } = await loadSituation(dayId, { date: '', minutes: 0 });
+	return sendChecks(
+		day,
+		dayItems,
+		persons,
+		warnings.filter((w) => !w.muted && PLANNING_KINDS.includes(w.kind))
+	);
 }
 
 // Alle Tage der Veranstaltung als Eingabe fürs Lagebild (positions.ts)
@@ -412,6 +463,7 @@ type VehicleInput = {
 	plate?: unknown;
 	availableFrom?: unknown;
 	availableUntil?: unknown;
+	icon?: unknown;
 };
 // „2026-03-09T10:00“ oder leer; undefined = nicht ändern
 function moment(v: unknown, label: string): string | null | undefined {
@@ -426,21 +478,24 @@ function vehicleValues(input: VehicleInput) {
 	if (!name) error(400, 'Das Fahrzeug braucht einen Namen.');
 	const seats = Number(input.seats);
 	if (!Number.isInteger(seats) || seats < 1 || seats > 99) error(400, 'Sitzplätze: 1 bis 99.');
-	const plate = typeof input.plate === 'string' && input.plate.trim() ? input.plate.trim() : null;
 	const availableFrom = moment(input.availableFrom, 'Verfügbar ab');
 	const availableUntil = moment(input.availableUntil, 'Verfügbar bis');
 	if (availableFrom && availableUntil && availableFrom >= availableUntil)
 		error(400, '„Verfügbar bis“ muss nach „Verfügbar ab“ liegen.');
+	if (input.icon != null && !Object.hasOwn(VEHICLE_ICONS, String(input.icon)))
+		error(400, `Symbol: eins von ${Object.keys(VEHICLE_ICONS).join(', ')}.`);
 	return {
 		name,
 		seats,
-		plate,
+		...(input.plate !== undefined && { plate: String(input.plate ?? '').trim() || null }),
+		...(input.icon != null && { icon: input.icon as VehicleIcon }),
 		...(availableFrom !== undefined && { availableFrom }),
 		...(availableUntil !== undefined && { availableUntil })
 	};
 }
 // Alle Fahrten mit Fahrzeug in einer Veranstaltung (Tage mit Datum), für „wo steht es, ist es frei“.
-export async function vehicleTrips(eventId: number): Promise<VehicleTrip[]> {
+// Tage in Planung nur mit `planning`: Die sieht nur, wer plant.
+export async function vehicleTrips(eventId: number, planning = false): Promise<VehicleTrip[]> {
 	const i = schema.scheduleItems;
 	const d = schema.scheduleDays;
 	const rows = await db
@@ -453,6 +508,7 @@ export async function vehicleTrips(eventId: number): Promise<VehicleTrip[]> {
 			fromLocationId: i.fromLocationId,
 			locationId: i.locationId,
 			title: i.title,
+			planning: d.planning,
 			driverIds: sql<
 				number[]
 			>`coalesce((select array_agg(a.person_id) from ${schema.scheduleAssignments} a where a.item_id = ${i.id} and a.driver), '{}')`
@@ -462,7 +518,7 @@ export async function vehicleTrips(eventId: number): Promise<VehicleTrip[]> {
 		.where(
 			and(
 				eq(d.eventId, eventId),
-				eq(d.planning, false),
+				planning ? undefined : eq(d.planning, false),
 				sql`${i.vehicleId} is not null`,
 				sql`${d.date} is not null`
 			)

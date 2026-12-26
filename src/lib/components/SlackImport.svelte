@@ -1,15 +1,15 @@
 <!--
 	Import aus Slack: einen Channel wählen, die Mitglieder prüfen, importieren. Neue Personen bekommen
 	ihre E-Mail auf @dmun.de umgestellt (der Teil vor dem @ bleibt) und ihr Slack-Konto gleich bestätigt;
-	wer schon da ist, bekommt höchstens das Slack-Konto und die Gruppe. Logik: $lib/slackImport.
+	wer schon da ist, bekommt höchstens das Slack-Konto und die Gruppe. Logik: #lib/slackImport.
 -->
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import { ask, change } from '$lib/api/raw';
-	import { errorMessage } from '$lib/api/call';
-	import { DMUN_DOMAIN, type ImportRow, type ImportStatus } from '$lib/slackImport';
-	import type { Group, Workspace } from '$lib/types';
-	import { leavePanel } from '$lib/utils/panel';
+	import { ask, change } from '#lib/api/raw.ts';
+	import { errorMessage } from '#lib/api/call.ts';
+	import { DMUN_DOMAIN, type ImportRow, type ImportStatus } from '#lib/slackImport.ts';
+	import type { Group, Workspace } from '#lib/types.ts';
+	import { leavePanel } from '#lib/utils/panel.ts';
 	import SidePanel from './SidePanel.svelte';
 
 	type Channel = { id: string; name: string; private: boolean; members: number | null };
@@ -59,9 +59,11 @@
 			const preview = await ask<ImportRow[]>('slackImportPreview', { eventId, channel: c.id });
 			if (channel?.id !== c.id) return;
 			rows = preview;
-			// Vorausgewählt: alle neuen, und wer schon da ist, wenn sich für die Person etwas ändert.
+			// Vorausgewählt: alle neuen, und wer sicher schon da ist, wenn sich für die Person etwas ändert.
 			selected = new Set(
-				preview.filter((r) => r.status === 'new' || r.linkSlack).map((r) => r.slackId)
+				preview
+					.filter((r) => r.status === 'new' || (r.linkSlack && !r.uncertain))
+					.map((r) => r.slackId)
 			);
 		} catch (e) {
 			failed = errorMessage(e);
@@ -79,7 +81,7 @@
 		{ status: 'existing', title: 'Schon da' },
 		{ status: 'skipped', title: 'Übersprungen' }
 	];
-	// Bei „schon da“ zuerst, wer sich ändert (Slack-Konto wird verknüpft).
+	// Bei „schon da“ zuerst, wer sich ändert (Slack-Konto wird gespeichert).
 	const of = (status: ImportStatus) =>
 		(rows ?? [])
 			.filter((r) => r.status === status)
@@ -132,7 +134,9 @@
 			toast.success(
 				[
 					`${plural(r.created, 'Person', 'Personen')} aus #${channel.name} importiert`,
-					r.linked ? `${r.linked} mit Slack verknüpft` : '',
+					r.linked
+						? `bei ${plural(r.linked, 'Person', 'Personen')} das Slack-Konto gespeichert`
+						: '',
 					r.grouped && group ? `${r.grouped} in „${group}“` : ''
 				]
 					.filter(Boolean)
@@ -168,7 +172,7 @@
 				siehst du die Liste und kannst Einzelne abwählen.
 			</p>
 			<label class="input input-sm w-full">
-				<i class="fa-solid fa-magnifying-glass opacity-50" aria-hidden="true"></i>
+				<i class="ph-bold ph-magnifying-glass opacity-50" aria-hidden="true"></i>
 				<input
 					type="search"
 					placeholder="Channel suchen"
@@ -200,7 +204,9 @@
 								onclick={() => choose(c)}
 							>
 								<i
-									class="fa-solid {c.private ? 'fa-lock' : 'fa-hashtag'} text-base-content/60 w-4"
+									class="ph-bold {c.private
+										? 'ph-lock-simple'
+										: 'ph-hash'} text-base-content/60 w-4"
 									aria-hidden="true"
 								></i>
 								<span class="min-w-0 flex-1 truncate font-medium">
@@ -225,14 +231,12 @@
 		<div class="flex items-center justify-between gap-2">
 			<p class="min-w-0 truncate font-bold">
 				<i
-					class="fa-solid {channel.private ? 'fa-lock' : 'fa-hashtag'} text-base-content/60"
+					class="ph-bold {channel.private ? 'ph-lock-simple' : 'ph-hash'} text-base-content/60"
 					aria-hidden="true"
 				></i>
 				{channel.name}
 			</p>
-			<button type="button" class="link link-hover text-primary shrink-0 text-sm" onclick={back}>
-				Anderer Channel
-			</button>
+			<button type="button" class="link shrink-0 text-sm" onclick={back}> Anderer Channel </button>
 		</div>
 
 		{#if failed}
@@ -272,11 +276,7 @@
 								</span>
 							</h3>
 							{#if s.status !== 'skipped' && list.length > 1}
-								<button
-									type="button"
-									class="link link-hover text-primary text-sm"
-									onclick={() => toggleAll(s.status)}
-								>
+								<button type="button" class="link text-sm" onclick={() => toggleAll(s.status)}>
 									{list.every((r) => selected.has(r.slackId)) ? 'Alle abwählen' : 'Alle wählen'}
 								</button>
 							{/if}
@@ -312,7 +312,11 @@
 											{:else if r.email}
 												<span class="text-base-content/70 truncate">{r.email}</span>
 											{/if}
-											{#if r.note}<span class="text-base-content/70 text-xs">{r.note}</span>{/if}
+											{#if r.note}<span
+													class="text-xs {r.uncertain ? 'text-caution' : 'text-base-content/70'}"
+												>
+													{r.note}
+												</span>{/if}
 										</span>
 									</label>
 								</li>

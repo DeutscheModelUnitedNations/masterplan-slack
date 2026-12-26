@@ -20,17 +20,18 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { PlanRow } from '../../lib/planChanges';
 import type { Presence } from '../../lib/presence';
+import type { VehicleIcon } from '../../lib/types';
 
 export type TrashKind = 'item' | 'person' | 'location' | 'group';
 
-// Projekt: bestimmt Akzentfarbe, Logo und Slack-Workspace (siehe PROJECTS in $lib/types).
+// Projekt: bestimmt Akzentfarbe, Logo und Slack-Workspace (siehe PROJECTS in #lib/types).
 export const project = pgEnum('project', ['dmun', 'munsh', 'munbw']);
 // Art der Veranstaltung innerhalb eines Jahrgangs.
 export const eventKind = pgEnum('event_kind', ['konferenz', 'vbt', 'epl']);
 // Reichweite von Gruppen und Orten: nur die eigene Veranstaltung, der ganze Jahrgang oder - nur
 // Orte - alle Jahrgänge des Projekts.
 export const scope = pgEnum('scope', ['event', 'year', 'project']);
-// Was die Slack-Nachricht zu einem Shuttle zusätzlich nennt (siehe SHUTTLE_DETAILS in $lib/shuttles).
+// Was die Slack-Nachricht zu einem Shuttle zusätzlich nennt (siehe SHUTTLE_DETAILS in #lib/shuttles).
 export const shuttleDetail = pgEnum('shuttle_detail', ['line', 'driver', 'roles', 'all']);
 // Automatische Slack-Nachrichten zu Shuttles: aus, nur in den Test-Channel oder echt per DM.
 export const shuttleSlack = pgEnum('shuttle_slack', ['off', 'test', 'live']);
@@ -44,7 +45,7 @@ const id = () => integer().primaryKey().generatedAlwaysAsIdentity();
 const lowercase = (name: string, column: { name: string } & object) =>
 	check(name, sql`${column} = lower(${column})`);
 
-// Jahrgang = Projekt + Jahr (z.B. MUNBW 2027). VBT, Konferenz und EPL eines Jahrgangs teilen sich
+// Jahrgang = Projekt + Jahr (z. B. MUNBW 2027). VBT, Konferenz und EPL eines Jahrgangs teilen sich
 // Personen und Rollen-Zuweisungen. Entsteht mit seiner ersten Veranstaltung und verschwindet mit der
 // letzten (siehe services/events.ts).
 export const editions = snakeCase.table(
@@ -61,7 +62,7 @@ export const editions = snakeCase.table(
 );
 
 // Eine Veranstaltung (Konferenz, VBT, EPL-WE) eines Jahrgangs. Der Name ist optional - ohne wird
-// er aus Projekt, Jahr und Art gebildet (eventLabel in $lib/types).
+// er aus Projekt, Jahr und Art gebildet (eventLabel in #lib/types).
 export const events = snakeCase.table(
 	'events',
 	{
@@ -77,7 +78,9 @@ export const events = snakeCase.table(
 		// So viele Minuten vor der Abfahrt kommt die Nachricht
 		shuttleSlackLead: smallint().notNull().default(10),
 		// Channel-ID für Meldungen ans Orga-Team (verspätet, fehlt, am falschen Ort); null = keine
-		shuttleAlertChannel: text()
+		shuttleAlertChannel: text(),
+		// Getränkeliste geschlossen: keine Striche mehr, nur noch abrechnen
+		drinksClosedAt: timestamp({ withTimezone: true })
 	},
 	(t) => [index('events_edition').on(t.editionId)]
 );
@@ -94,7 +97,7 @@ export const people = snakeCase.table(
 			.references(() => editions.id, { onDelete: 'cascade' }),
 		name: text().notNull(),
 		email: text(),
-		// Wann die Person da ist, je Veranstaltung: { [eventId]: Presence[] } ($lib/presence). Fehlt die
+		// Wann die Person da ist, je Veranstaltung: { [eventId]: Presence[] } (#lib/presence). Fehlt die
 		// Veranstaltung oder ist die Liste leer = immer da. Gelesen und ersetzt wird je Veranstaltung im Ganzen.
 		presences: jsonb().$type<Record<string, Presence[]>>().notNull().default({}),
 		// „Kann/Will nicht fahren“: am Steuer eines Shuttles gibt es dann eine Warnung
@@ -123,7 +126,7 @@ export const scheduleDays = snakeCase.table(
 		// ISO-Datum als String - kein Date-Objekt, das sich mit der Server-Zeitzone verschiebt.
 		date: date({ mode: 'string' }),
 		sortOrder: integer().notNull().default(0),
-		// Planungsmodus: nur das Orga-Team sieht den Tag, nicht „Mein Plan“; nichts geht an Teilnehmende
+		// Planungsmodus: nur das Orga-Team sieht den Tag, nicht „Mein Plan“; nichts geht an die Eingeteilten
 		planning: boolean().notNull().default(false)
 	},
 	// Ziel des zusammengesetzten Fremdschlüssels von schedule_items
@@ -187,6 +190,10 @@ export const scheduleItems = snakeCase.table(
 		teamInfo: boolean().notNull().default(false),
 		// Hinweis (FYI) statt Termin: zählt nicht für Warnungen und „Jetzt / Als Nächstes“. In Excel ein „*“ vor dem Titel.
 		info: boolean().notNull().default(false),
+		// Aufgabe (Spülen, Kochen …): ein Termin, der je Person mitgezählt wird. In Excel ein „#“ vor dem Titel.
+		chore: boolean().notNull().default(false),
+		// Mindestbesetzung bei Terminen und Aufgaben; null = egal. Bei Shuttles zählen die Plätze.
+		needed: smallint(),
 		sortOrder: integer().notNull().default(0)
 	},
 	(t) => [
@@ -226,8 +233,8 @@ export const scheduleAssignments = snakeCase.table(
 	]
 );
 
-// Wo eine Person einen Tag beginnt (z.B. ihr Hotel). Ohne Eintrag gilt, wo sie am Vortag aufgehört
-// hat (siehe $lib/positions).
+// Wo eine Person einen Tag beginnt (z. B. ihr Hotel). Ohne Eintrag gilt, wo sie am Vortag aufgehört
+// hat (siehe #lib/positions).
 export const personDayStarts = snakeCase.table(
 	'person_day_starts',
 	{
@@ -368,7 +375,9 @@ export const vehicles = snakeCase.table(
 		// Mietzeitraum als Ortszeit „2026-03-09T10:00“ (wie <input type="datetime-local">, als Text
 		// vergleichbar, ohne Zeitzonen); leer = unbegrenzt
 		availableFrom: text(),
-		availableUntil: text()
+		availableUntil: text(),
+		// Schlüssel aus VEHICLE_ICONS (#lib/types)
+		icon: text().$type<VehicleIcon>().notNull().default('van')
 	},
 	(t) => [
 		index('vehicles_event').on(t.eventId),
@@ -381,7 +390,7 @@ export const vehicles = snakeCase.table(
 );
 
 // Stummgeschaltete Lagebild-Warnungen. Der Schlüssel enthält die beteiligten Daten (siehe
-// $lib/positions) - ändern die sich, ist die Warnung neu und wieder sichtbar.
+// #lib/positions) - ändern die sich, ist die Warnung neu und wieder sichtbar.
 export const mutedWarnings = snakeCase.table(
 	'muted_warnings',
 	{
@@ -396,7 +405,7 @@ export const mutedWarnings = snakeCase.table(
 	(t) => [unique('muted_warnings_event_key').on(t.eventId, t.key)]
 );
 
-// Rollen = Bündel von Berechtigungen (siehe $lib/permissions). Der Global Admin steht nicht hier,
+// Rollen = Bündel von Berechtigungen (siehe #lib/permissions). Der Global Admin steht nicht hier,
 // sondern kommt aus ADMIN_EMAILS.
 export const roles = snakeCase.table('roles', {
 	id: id(),
@@ -425,31 +434,34 @@ export const roleAssignments = snakeCase.table(
 	]
 );
 
-// KI-Assistenten (MCP, siehe src/api/mcp/): TMK-Bot ist für sie selbst der OAuth-Server. Clients
-// registrieren sich selbst (RFC 7591) und haben kein Geheimnis; die Anmeldung läuft über PKCE.
-export const mcpClients = snakeCase.table('mcp_clients', {
-	id: text().primaryKey(),
-	name: text().notNull(),
-	redirectUris: text().array().notNull(),
-	createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
-});
+// Konto beim Login-Anbieter (sub) → bestätigte E-Mail, aus dem letzten Login (services/accounts.ts).
+export const accounts = snakeCase.table(
+	'accounts',
+	{
+		sub: text().primaryKey(),
+		email: text().notNull().unique(),
+		seenAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [lowercase('accounts_email_lowercase', t.email)]
+);
 
-// Eine Verbindung = eine Zustimmung einer Person für einen Client. Gespeichert ist nur der Hash des
-// Refresh-Tokens; Widerrufen löscht die Zeile, und jeder Aufruf prüft, ob sie noch da ist.
-export const mcpGrants = snakeCase.table(
-	'mcp_grants',
+// KI-Assistenten (MCP, siehe src/api/mcp/auth.ts): mit welchem Assistenten (Client bei GUARD) eine Person
+// arbeitet. blocked = von ihr getrennt; die Zeile bleibt, damit neue Tokens nichts daran ändern.
+export const mcpConnections = snakeCase.table(
+	'mcp_connections',
 	{
 		id: id(),
-		clientId: text()
-			.notNull()
-			.references(() => mcpClients.id, { onDelete: 'cascade' }),
 		email: text().notNull(),
-		refreshHash: text().notNull().unique(),
+		clientId: text().notNull(),
+		name: text().notNull(),
+		blocked: boolean().notNull().default(false),
 		createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-		lastUsedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-		expiresAt: timestamp({ withTimezone: true }).notNull()
+		lastUsedAt: timestamp({ withTimezone: true }).notNull().defaultNow()
 	},
-	(t) => [index('mcp_grants_email').on(t.email), lowercase('mcp_grants_email_lowercase', t.email)]
+	(t) => [
+		unique('mcp_connections_unique').on(t.email, t.clientId),
+		lowercase('mcp_connections_email_lowercase', t.email)
+	]
 );
 
 // Protokoll jedes Aufrufs, je Jahrgang (lesen: eigene Aufrufe mit ai.use, alle mit ai.log). Die
@@ -473,7 +485,7 @@ export const mcpCalls = snakeCase.table(
 	(t) => [index('mcp_calls_edition_at').on(t.editionId, t.at)]
 );
 
-// Freigaben: was ein KI-Assistent anstößt und Leute außerhalb des Teams erreicht (echte Slack-DMs, Tag
+// Freigaben: was ein KI-Assistent anstößt und Teammitglieder direkt erreicht (echte Slack-DMs, Tag
 // sichtbar machen), passiert erst, wenn die Person, die ihn verbunden hat, es in TMK-Bot freigibt -
 // mit ihrer eigenen Sitzung, nicht über den Assistenten. Die id steht im Link, daher zufällig.
 export const mcpApprovals = snakeCase.table('mcp_approvals', {
@@ -536,4 +548,42 @@ export const history = snakeCase.table(
 		at: timestamp({ withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [index('history_entity').on(t.kind, t.entityId, t.at)]
+);
+
+// ---- Getränkeliste (services/drinks.ts) ----
+export const drinks = snakeCase.table(
+	'drinks',
+	{
+		id: id(),
+		eventId: integer()
+			.notNull()
+			.references(() => events.id, { onDelete: 'cascade' }),
+		name: text().notNull(),
+		// kostenlos; sonst zum Selbstzahlen, der Preis darf nachkommen
+		free: boolean().notNull().default(false),
+		priceCents: integer(),
+		// steht in „Mein Plan“ zum Antippen
+		available: boolean().notNull().default(true)
+	},
+	(t) => [unique('drinks_name').on(t.eventId, t.name)]
+);
+
+// Ein Strich je Zeile
+export const drinkStrokes = snakeCase.table(
+	'drink_strokes',
+	{
+		id: id(),
+		// Kein cascade: Eine Sorte mit Strichen lässt sich nicht löschen; deleteEvent räumt die Striche selbst weg.
+		drinkId: integer()
+			.notNull()
+			.references(() => drinks.id),
+		personId: integer()
+			.notNull()
+			.references(() => people.id, { onDelete: 'cascade' }),
+		// Wer den Strich gemacht hat; byName nur, wenn für jemand anderes (bleibt, wenn die Person gelöscht wird)
+		byId: integer().references(() => people.id, { onDelete: 'set null' }),
+		byName: text(),
+		createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('drink_strokes_drink').on(t.drinkId), index('drink_strokes_person').on(t.personId)]
 );

@@ -1,16 +1,14 @@
 import { eq } from 'drizzle-orm';
-import { env } from '$env/dynamic/private';
-import { NO_ACCESS, PERMISSIONS, type Access, type Permission } from '$lib/permissions';
-import { db, schema } from '$api/db/db';
+import * as env from '$app/env/private';
+import { NO_ACCESS, PERMISSIONS, type Access, type Permission } from '#lib/permissions.ts';
+import { db, schema } from '#api/db/db.ts';
 
 const { events, roleAssignments, roles } = schema;
 
 // Global Admins stehen in ADMIN_EMAILS und haben immer alle Berechtigungen.
 export function globalAdminEmails(): string[] {
-	return (env.ADMIN_EMAILS ?? '')
-		.split(',')
-		.map((e) => e.trim().toLowerCase())
-		.filter(Boolean);
+	const list = (env.ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase());
+	return [...new Set(list.filter(Boolean))];
 }
 
 function isGlobalAdmin(email: string | null): boolean {

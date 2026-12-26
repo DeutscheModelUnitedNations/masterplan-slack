@@ -3,7 +3,7 @@
 import { routeUrls } from './locations';
 import { plannedEnd, type Warning } from './positions';
 import { DELAYS, delayText, isShuttle, shuttleDetailText } from './shuttles';
-import { timeLabel, vehicleLabel, type ScheduleItem } from './types';
+import { timeLabel, vehicleEmoji, vehicleLabel, type ScheduleItem } from './types';
 import { parseMinutes } from './utils/dates';
 
 export type ShuttleSlackMode = 'off' | 'test' | 'live';
@@ -75,12 +75,25 @@ export const canTest = (trip: Pick<Trip, 'departedAt' | 'arrivedAt'>, kind: Mess
 	(kind === 'late_departure' ? !trip.departedAt : !!trip.departedAt && !trip.arrivedAt);
 
 // Slack deutet &, < und > als Steuerzeichen (<!channel>, <@U…>, Links).
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+export const esc = (s: string) =>
+	s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const cut = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 
 export interface Rendered {
 	text: string;
 	blocks: Record<string, unknown>[];
+}
+
+// Gelöscht oder keine Fahrt mehr: ohne Buttons, die ins Leere gingen.
+export function renderCancelled(
+	trip: Pick<Trip, 'time' | 'endTime' | 'timeNote' | 'title' | 'locationLabel'>
+): Rendered {
+	const text = `${timeLabel(trip)} ${trip.locationLabel ?? trip.title}`.trim();
+	const full = `:no_entry_sign: ${esc(text)}: *Diese Fahrt entfällt.* Was jetzt gilt, steht in TMK-Bot unter „Mein Plan“.`;
+	return {
+		text: `${esc(text)}: Diese Fahrt entfällt.`,
+		blocks: [{ type: 'section', text: { type: 'mrkdwn', text: cut(full, 2900) } }]
+	};
 }
 
 export function renderTrip(
@@ -104,7 +117,7 @@ export function renderTrip(
 		type: 'section',
 		text: { type: 'mrkdwn', text: cut(text, 2900) }
 	});
-	const by = (name?: string | null) => (name ? `, bestätigt von ${esc(name)}` : '');
+	const by = (name?: string | null) => (name ? `, abgehakt von ${esc(name)}` : '');
 
 	if (personId != null && !trip.personIds.includes(personId)) {
 		const text = `${route}: Du bist für diese Fahrt nicht mehr eingeteilt.`;
@@ -114,13 +127,13 @@ export function renderTrip(
 	const status = trip.arrivedAt
 		? `:white_check_mark: Angekommen um ${clock(trip.arrivedAt)}${by(opts.arrivedBy)}`
 		: trip.departedAt
-			? `:minibus: Unterwegs seit ${clock(trip.departedAt)}${by(opts.departedBy)}`
-			: 'Bitte bestätigt hier, sobald ihr losgefahren seid.';
+			? `${vehicleEmoji(trip.vehicle)} Unterwegs seit ${clock(trip.departedAt)}${by(opts.departedBy)}`
+			: 'Bitte hakt hier ab, sobald ihr losgefahren seid.';
 	const reminder =
 		kind === 'late_departure' && !trip.departedAt
-			? ':alarm_clock: *Seid ihr schon losgefahren?* Die Abfahrt ist noch nicht bestätigt.'
+			? ':alarm_clock: *Seid ihr schon losgefahren?* Die Abfahrt ist noch nicht abgehakt.'
 			: kind === 'late_arrival' && trip.departedAt && !trip.arrivedAt
-				? ':alarm_clock: *Seid ihr schon angekommen?* Die Ankunft ist noch nicht bestätigt.'
+				? ':alarm_clock: *Seid ihr schon angekommen?* Die Ankunft ist noch nicht abgehakt.'
 				: null;
 
 	// Wer fehlt, steht nur unter „fehlt“.
@@ -147,9 +160,10 @@ export function renderTrip(
 	blocks.push(
 		section(
 			[
-				`:minibus: *${esc(route)}*`,
+				`${vehicleEmoji(trip.vehicle)} *${esc(route)}*`,
 				esc(trip.title),
 				vehicle && esc(vehicle),
+				personId != null && present(trip.driverIds).includes(personId) ? ':key: Du fährst' : '',
 				detail ? esc(detail) : ''
 			]
 				.filter(Boolean)
@@ -248,7 +262,7 @@ export function peopleModal(
 	for (const [title, list] of [
 		['An deinem Ort', others.filter((p) => !p.absent && !p.busy && p.place === 'here')],
 		['An einem anderen Ort', others.filter((p) => !p.absent && !p.busy && p.place !== 'here')],
-		['Zur gleichen Zeit schon in einem anderen Shuttle', others.filter((p) => !p.absent && p.busy)],
+		['Zur gleichen Zeit schon in einer anderen Fahrt', others.filter((p) => !p.absent && p.busy)],
 		['Abwesend', others.filter((p) => p.absent)]
 	] as const)
 		for (let i = 0; i < list.length; i += 100)

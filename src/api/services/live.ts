@@ -1,4 +1,4 @@
-// Live-Signal für Lagebild, Ablaufplan und „Mein Plan“: nur „es hat sich etwas geändert“, die Seite lädt dann selbst neu. So
+// Live-Signal für Lagebild, Ablaufplan, „Mein Plan“ und die Getränke: nur „es hat sich etwas geändert“, die Seite lädt dann selbst neu. So
 // gelten beim Laden die normalen Zugriffsregeln.
 // ponytail: ein Signal für alle Veranstaltungen und nur in diesem Prozess. Bei mehreren Instanzen
 // über Postgres LISTEN/NOTIFY verteilen, bei vielen parallelen Konferenzen nach Veranstaltung trennen.

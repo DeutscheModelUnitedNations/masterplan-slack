@@ -3,6 +3,8 @@
 @import '@deutschemodelunitednations/corporate-identity/css/shades/dmun';
 @import '@deutschemodelunitednations/corporate-identity/css/theme/dmun-light';
 @import '@deutschemodelunitednations/corporate-identity/css/theme/dmun-dark';
+/* Rundgang (#lib/tour) */
+@import '@deutschemodelunitednations/docs-kit/styles.css';
 
 /* Nur die beiden DMUN-Themes (registriert als `light` / `dark`), keine daisyUI-Standardthemes. */
 @plugin "daisyui" {
@@ -31,7 +33,7 @@
 	--color-accent: #dc770a;
 	--color-accent-content: #1b1837;
 }
-/* Auch für dunkle Teilbereiche (z.B. die Seitenleiste mit data-theme="dark" im hellen Modus). */
+/* Auch für dunkle Teilbereiche (z. B. die Seitenleiste mit data-theme="dark" im hellen Modus). */
 [data-theme='dark'][data-project='dmun'],
 [data-project='dmun'] [data-theme='dark'] {
 	--color-accent: #8aa9a8;
@@ -61,6 +63,61 @@
 }
 
 /*
+ * Farben im Kalender (#lib/dayGrid): sieben Farbtöne, auf Weiß und Navy auch bei Farbfehlsichtigkeit
+ * unterscheidbar, 0 = Hinweis, ohne Ort und alles ab dem achten. Kein Rot, das heißt „läuft gerade“.
+ */
+:root {
+	--cal-0: #82808f;
+	--cal-1: #257de0;
+	--cal-2: #f47230;
+	--cal-3: #00b894;
+	--cal-4: #f2a600;
+	--cal-5: #ee7fac;
+	--cal-6: #008a17;
+	--cal-7: #6a4ce2;
+}
+[data-theme='dark'] {
+	--cal-0: #8d8aa3;
+	--cal-1: #338ced;
+	--cal-2: #e76624;
+	--cal-3: #00a888;
+	--cal-4: #d28e05;
+	--cal-5: #e24d8b;
+	--cal-6: #0aac23;
+	--cal-7: #9887ef;
+}
+/* Kräftiger = mehr Personen (1–3, 4–10, ab 11) */
+.calendar-item {
+	--share: 0%;
+	background: color-mix(in oklab, var(--tint) var(--share), var(--color-base-100));
+	border-color: color-mix(in oklab, var(--tint) 60%, var(--color-base-100));
+}
+.calendar-item[data-strength='1'] {
+	--share: 12%;
+}
+.calendar-item[data-strength='2'] {
+	--share: 26%;
+}
+.calendar-item[data-strength='3'] {
+	--share: 42%;
+}
+.calendar-item:hover {
+	border-color: var(--color-base-content);
+}
+.calendar-now {
+	background: color-mix(in oklab, var(--color-error) 25%, var(--color-base-100));
+	border-color: var(--color-danger);
+}
+
+/* Phosphor zeichnet kleiner als die Schrift daneben: etwas größer und auf die Zeile gerückt. */
+@layer base {
+	i[class*='ph-'] {
+		font-size: 1.2em;
+		vertical-align: -0.15em;
+	}
+}
+
+/*
  * Seitenpanel (SidePanel.svelte): auf breiten Bildschirmen rückt die Seite zur Seite, damit die Liste
  * daneben bedienbar bleibt. Darunter liegt das Panel über der Seite, auf dem Handy bildschirmfüllend.
  */
@@ -70,9 +127,36 @@
 	}
 }
 
+/* Die Tage bleiben beim Scrollen oben stehen, unter der Leiste „Du bist als … angemeldet“ (ImpersonationBar). */
+.day-strip {
+	position: sticky;
+	top: var(--bar-height, 0px);
+	z-index: 20;
+}
+
+/* Gedrückter Knopf (ausgewählte Gruppe, Lenkrad, Krone): getönt, damit nur die Hauptaktion gefüllt ist. */
+@utility btn-picked {
+	--btn-color: color-mix(in oklab, var(--color-primary) 16%, var(--color-base-100));
+	--btn-fg: var(--color-base-content);
+	--btn-border: var(--color-primary);
+}
+
+/* Am Handy: kleine Knöpfe und Aufklapper groß genug für den Finger. */
+@media (pointer: coarse) {
+	.btn-xs,
+	.btn-sm,
+	.select-xs,
+	.select-sm,
+	.input-sm {
+		--size: 2.5rem;
+	}
+	summary:not(.btn) {
+		padding-block: 0.5rem;
+	}
+}
+
 /* Überschrift eines Abschnitts innerhalb einer Seite. */
 @utility section-title {
-	color: var(--color-primary);
 	border-bottom: 1px solid var(--color-base-300);
 	padding-bottom: 0.75rem;
 	font-size: 1.25rem;

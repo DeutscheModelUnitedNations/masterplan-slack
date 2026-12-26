@@ -12,6 +12,8 @@ export function normalizeName(input: string | null | undefined): string {
 		.replace(/ö/g, 'oe')
 		.replace(/ü/g, 'ue')
 		.replace(/ß/g, 'ss')
+		// Eigene Buchstaben, keine mit Zeichen darüber: normalize() zerlegt sie nicht
+		.replace(/[ıøłđæ]/g, (c) => ({ ı: 'i', ø: 'o', ł: 'l', đ: 'd', æ: 'ae' })[c]!)
 		.normalize('NFD')
 		.replace(/\p{Diacritic}/gu, '')
 		.replace(/[^a-z0-9]+/g, ' ');
@@ -155,7 +157,7 @@ export function matchQuality(score: number | null | undefined): MatchQuality {
 }
 
 // dmun.de-Adressen folgen dem Schema v.nachname@dmun.de (erster Buchstabe des
-// Vornamens + Nachname). "v.berger" fuer "Anna Berger" ergibt z.B. "a.berger".
+// Vornamens + Nachname). "v.berger" fuer "Anna Berger" ergibt z. B. "a.berger".
 // Nur noch ein Vorschlag im People Manager: das Login-Matching raet nicht mehr,
 // sondern akzeptiert ausschliesslich explizit hinterlegte E-Mails (siehe
 // findPeopleForEmail in lib/server/schedule.ts).

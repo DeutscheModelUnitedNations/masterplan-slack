@@ -1,7 +1,7 @@
 // Was ein KI-Assistent von einem GraphQL-Ergebnis sieht. Grundsatz: Text- und JSON-Felder sind
 // geschwärzt, außer sie stehen hier als sichtbar (fail-closed - ein neues Feld verrät nichts, bis es
 // eingetragen ist). Namen von Personen kommen als Pseudonym ("Amsel Mangold", gleiche Anfangsbuchstaben):
-// aus dem Namen mit MCP_SECRET, also überall gleich (Personenliste, Team-Listen, Warnungen), aber
+// aus dem Namen mit AUTH_OIDC_SECRET, also überall gleich (Personenliste, Team-Listen, Warnungen), aber
 // ohne den Schlüssel nicht umkehrbar. Namen in sichtbarem Text (Titel, Notizen) werden ebenso ersetzt. In der App findet die Personensuche eine Person über ihr Pseudonym.
 // Zahlen, Wahrheitswerte, Datumsangaben und Enums sind sichtbar.
 // Ohne Server-Importe, damit scripts/check-redact.ts es direkt prüfen kann.
@@ -60,6 +60,7 @@ const FIELDS: Record<string, FieldClass> = {
 	'SlackUser.realName': 'name',
 	'Vehicles.availableFrom': 'visible',
 	'Vehicles.availableUntil': 'visible',
+	'Vehicles.icon': 'visible',
 	'Vehicles.name': 'visible',
 	'Query.drivingRoute': 'json',
 	'Query.lagebild': 'json',
@@ -68,7 +69,8 @@ const FIELDS: Record<string, FieldClass> = {
 	'Query.vehicleTrips': 'json'
 };
 
-const TEXT_SCALARS = new Set(['String', 'JSON']);
+// ID: rumble macht daraus jede Textspalte, die auf „id“ endet (People.slackId); echte ids sind Int.
+const TEXT_SCALARS = new Set(['String', 'JSON', 'ID']);
 
 export function classify(typeName: string, fieldName: string, scalarName: string): FieldClass {
 	return (
@@ -157,10 +159,11 @@ export function pseudonym(name: string, key: string, attempt = 0): string {
 	return `${pick(ANIMALS, initial(words[0]), hash.readUInt16BE(0))} ${pick(PLANTS, initial(words.at(-1)!), hash.readUInt16BE(2))}`;
 }
 
-/** Name → Pseudonym; `text` ersetzt bekannte Namen in freiem Text (Titel, Notizen). */
+/** Name → Pseudonym; `text` ersetzt bekannte Namen in freiem Text (Titel, Notizen), `restore` macht das rückgängig. */
 export interface Alias {
 	(name: string): string;
 	text: (text: string) => string;
+	restore: (text: string) => string;
 }
 
 // Namensteile, die auch gewöhnliche Wörter sind ("Abholung von Gästen").
@@ -196,6 +199,8 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function aliasesFor(names: string[], key: string): Alias {
 	const byName = new Map<string, string>();
 	const taken = new Set<string>();
+	// Pseudonym (klein) → Name, wie er gespeichert ist
+	const real = new Map<string, string>();
 	const alias = ((name: string) => {
 		const norm = normName(name);
 		if (!norm) return '';
@@ -210,6 +215,7 @@ export function aliasesFor(names: string[], key: string): Alias {
 			}
 			taken.add(out);
 			byName.set(norm, out);
+			real.set(normName(out), name.trim());
 		}
 		return out;
 	}) as Alias;
@@ -228,14 +234,19 @@ export function aliasesFor(names: string[], key: string): Alias {
 				);
 	}
 	for (const [norm, out] of byName) parts.set(norm, out);
-	const tokens = [...parts.keys()].sort((a, b) => b.length - a.length).map(escapeRe);
-	const re = tokens.length
-		? new RegExp(
-				`(?<![\\p{L}\\p{N}])(${tokens.map((t) => t.replace(/ /g, '\\s+')).join('|')})(?![\\p{L}\\p{N}])`,
-				'giu'
-			)
-		: null;
+	const anyOf = (words: Iterable<string>) => {
+		const tokens = [...words].sort((a, b) => b.length - a.length).map(escapeRe);
+		return tokens.length
+			? new RegExp(
+					`(?<![\\p{L}\\p{N}])(${tokens.map((t) => t.replace(/ /g, '\\s+')).join('|')})(?![\\p{L}\\p{N}])`,
+					'giu'
+				)
+			: null;
+	};
+	const re = anyOf(parts.keys());
 	alias.text = (text) => (re ? text.replace(re, (m) => parts.get(normName(m)) ?? AMBIGUOUS) : text);
+	const back = anyOf(real.keys());
+	alias.restore = (text) => (back ? text.replace(back, (m) => real.get(normName(m)) ?? m) : text);
 	return alias;
 }
 
@@ -319,33 +330,37 @@ function fieldsOf(set: SelectionSetNode, fragments: Fragments, out: FieldNode[] 
 	return out;
 }
 
+// `sets`: alle Auswahlen dieses Objekts. Dasselbe Feld darf mehrfach dastehen (auch über Fragmente), GraphQL
+// legt die Teile zusammen; deshalb wird je Antwort-Schlüssel einmal geschwärzt, mit allen Teilen. `out`
+// fängt leer an: was hier keiner Auswahl zugeordnet wird, geht nicht hinaus.
 function redactObject(
 	schema: GraphQLSchema,
 	type: GraphQLObjectType,
-	set: SelectionSetNode,
+	sets: SelectionSetNode[],
 	data: Record<string, unknown>,
 	fragments: Fragments,
 	alias: Alias
 ): Record<string, unknown> {
-	const out: Record<string, unknown> = { ...data };
-	for (const node of fieldsOf(set, fragments)) {
+	const out: Record<string, unknown> = {};
+	const byKey = new Map<string, FieldNode[]>();
+	for (const node of sets.flatMap((s) => fieldsOf(s, fragments))) {
 		const key = node.alias?.value ?? node.name.value;
-		if (!(key in data) || node.name.value === '__typename') continue;
+		byKey.set(key, [...(byKey.get(key) ?? []), node]);
+	}
+	for (const [key, nodes] of byKey) {
+		const [node] = nodes;
+		if (!(key in data)) continue;
+		// __typename, __schema, __type: das Schema, keine Daten
+		if (node.name.value.startsWith('__')) out[key] = data[key];
 		const field = type.getFields()[node.name.value];
 		if (!field) continue;
 		const named = getNamedType(field.type);
 		const value = data[key];
-		if (isObjectType(named) && node.selectionSet) {
+		if (isObjectType(named)) {
+			const inner = nodes.flatMap((n) => n.selectionSet ?? []);
 			const sub = (v: unknown) =>
 				v && typeof v === 'object'
-					? redactObject(
-							schema,
-							named,
-							node.selectionSet!,
-							v as Record<string, unknown>,
-							fragments,
-							alias
-						)
+					? redactObject(schema, named, inner, v as Record<string, unknown>, fragments, alias)
 					: v;
 			out[key] = Array.isArray(value) ? value.map(sub) : sub(value);
 		} else {
@@ -380,7 +395,7 @@ export function redactResult(
 ) {
 	const root =
 		operation.operation === 'mutation' ? schema.getMutationType() : schema.getQueryType();
-	return root ? redactObject(schema, root, operation.selectionSet, data, fragments, alias) : {};
+	return root ? redactObject(schema, root, [operation.selectionSet], data, fragments, alias) : {};
 }
 
 // Filtern/Sortieren nach diesen Feldern könnte Geschwärztes erraten lassen - auch bei Gruppen- oder
@@ -394,6 +409,10 @@ const UNFILTERABLE = new Set([
 	'mutedBy',
 	'slackId',
 	'realName',
+	// Titel, Notizen und Adressen enthalten Namen („Abholung Bruno“)
+	'title',
+	'timeNote',
+	'address',
 	'label',
 	'personName',
 	'nameSlack',

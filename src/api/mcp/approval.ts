@@ -1,16 +1,17 @@
-// Freigaben: Was ein KI-Assistent anstößt und Leute außerhalb des Teams erreicht, führt er nicht selbst
+// Freigaben: Was ein KI-Assistent anstößt und Teammitglieder direkt erreicht, führt er nicht selbst
 // aus. Er bekommt einen Link; die Person, die ihn verbunden hat, gibt es in TMK-Bot frei (/freigabe/<id>)
 // - mit ihrer eigenen Sitzung. Ein Ja im Chat oder ein Skript, das Vorschau und Bestätigung in einem
 // Rutsch aufruft („Code Mode“), reicht dafür nicht.
 import { error, type RequestEvent } from '@sveltejs/kit';
 import { and, eq, gt, isNull } from 'drizzle-orm';
-import { narrowAccess, type Access } from '$lib/permissions';
-import { db, schema } from '$api/db/db';
-import { getEvent, listEvents } from '$api/services/events';
-import { requireOn, requirePermission, requireSameEvent } from '$api/services/guard';
-import { getDay } from '$api/services/schedule';
-import { run, schemaOf } from './graphql';
+import { narrowAccess, type Access } from '#lib/permissions.ts';
+import { db, schema } from '#api/db/db.ts';
+import { getEvent, listEvents } from '#api/services/events.ts';
+import { requireOn, requirePermission, requireSameEvent } from '#api/services/guard.ts';
+import { getDay } from '#api/services/schedule.ts';
+import { McpRefusal, run, schemaOf } from './graphql';
 import { mutationDocument, mutationTools } from './mutations';
+import { describeChange } from './riders';
 import { sendDayPlans, type SendInput } from './send';
 
 const { mcpApprovals, mcpCalls } = schema;
@@ -34,13 +35,16 @@ async function summarize(
 		}
 		case 'setDayPlanning':
 			await requireOn(access, 'schedule.edit', 'day', Number(args.id));
-			return `Tag „${await dayLabel(args.id)}“ für Teilnehmende sichtbar machen (Planungsmodus aus)`;
+			return `Tag „${await dayLabel(args.id)}“ für alle Eingeteilten sichtbar machen (Planungsmodus aus)`;
+		case 'createDay':
+			requirePermission(access, 'schedule.edit', eventId);
+			return `Tag „${args.label}“ anlegen, gleich für alle Eingeteilten sichtbar (ohne Planungsmodus)`;
 		case 'setShuttleSlack':
 			requirePermission(access, 'shuttles.edit', eventId);
 			requirePermission(access, 'slack.send_live', eventId);
-			return `Automatische Shuttle-Nachrichten als echte Direktnachrichten einschalten (${args.leadMinutes} Minuten vor Abfahrt)`;
+			return `Nachrichten zu Fahrten an alle Eingeteilten einschalten (${args.leadMinutes} Minuten vor Abfahrt)`;
 		default:
-			return `${tool}: ${JSON.stringify(args)}`;
+			return describeChange(tool, args);
 	}
 }
 
@@ -68,9 +72,10 @@ export async function requestApproval(
 		pending: true,
 		approvalId: row.id,
 		approvalUrl: `${event.url.origin}/freigabe/${row.id}`,
-		summary,
+		// Die Seite zeigt der Person echte Namen, der Assistent bekommt Pseudonyme.
+		summary: event.locals.mcpAlias?.text(summary),
 		expiresAt: row.expiresAt.toISOString(),
-		message: `Nothing has happened yet. This reaches people outside the team, so the user approves it in TMK-Bot themselves: give them the approvalUrl. You cannot approve it. The link is valid for ${VALID_HOURS} hours; approval_status tells you how it ended.`
+		message: `Nothing has happened yet. This reaches team members directly, so the user approves it in TMK-Bot themselves: give them the approvalUrl. You cannot approve it. The link is valid for ${VALID_HOURS} hours; approval_status tells you how it ended.`
 	};
 }
 
@@ -139,7 +144,8 @@ export async function decide(event: RequestEvent, id: string, approve: boolean) 
 			row.arguments
 		);
 	} catch (e) {
-		const message = (e as { body?: { message?: string } })?.body?.message;
+		const message =
+			e instanceof McpRefusal ? e.message : (e as { body?: { message?: string } })?.body?.message;
 		if (!message) console.error('Approved MCP action failed', e);
 		outcome = message ? 'refused' : 'error';
 		result = { error: message ?? 'Unerwarteter Fehler.' };

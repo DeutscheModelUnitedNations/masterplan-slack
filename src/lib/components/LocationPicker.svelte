@@ -10,8 +10,8 @@
 		locationPath,
 		locationTree,
 		searchLocations
-	} from '$lib/locations';
-	import type { Location } from '$lib/types';
+	} from '#lib/locations.ts';
+	import type { Location } from '#lib/types.ts';
 
 	let {
 		locations,
@@ -135,7 +135,7 @@
 			onblur={() => (open = false)}
 			{onkeydown}
 		/>
-		<i class="fa-solid fa-chevron-down text-base-content/50 text-xs" aria-hidden="true"></i>
+		<i class="ph-bold ph-caret-down text-base-content/50 text-xs" aria-hidden="true"></i>
 	</label>
 	{#if open}
 		<ul
@@ -177,7 +177,7 @@
 									{childCount.get(row.id)}
 								</span>{/if}
 						{/if}
-						{#if row.id === value}<i class="fa-solid fa-check ml-auto" aria-hidden="true"></i>{/if}
+						{#if row.id === value}<i class="ph-bold ph-check ml-auto" aria-hidden="true"></i>{/if}
 					</button>
 				</li>
 			{:else}

@@ -1,12 +1,13 @@
 // Shuttles: Startorte pro Tag, Status, Lagebild.
 import { error } from '@sveltejs/kit';
-import { can } from '$lib/permissions';
+import { can, DENIED } from '#lib/permissions.ts';
+import { PLANNING_KINDS } from '#lib/positions.ts';
 import { eq } from 'drizzle-orm';
-import { db, schema } from '$api/db/db';
-import { schemaBuilder, type ApiContext } from '$api/rumble';
-import { mcpTool } from '$api/mcp/mcpTool';
-import { requireOn, requirePermission, requireSameEvent } from '$api/services/guard';
-import { setAssignment, touchItem } from '$api/services/schedule';
+import { db, schema } from '#api/db/db.ts';
+import { schemaBuilder, type ApiContext } from '#api/rumble.ts';
+import { mcpTool } from '#api/mcp/mcpTool.ts';
+import { requireOn, requirePermission, requireSameEvent } from '#api/services/guard.ts';
+import { getDay, setAssignment, touchItem } from '#api/services/schedule.ts';
 import {
 	addPassengerLive,
 	copyDayStarts,
@@ -27,18 +28,20 @@ import {
 	setMissed,
 	shuttleAccess,
 	shuttlePeople
-} from '$api/services/shuttles';
-import { sendTest, setShuttleSlack, tripChanged } from '$api/services/shuttleBot';
-import { changes } from '$api/services/live';
-import { itemSnapshot, record } from '$api/services/trash';
-import { sendAlertTest, setAlertChannel } from '$api/services/shuttleAlerts';
+} from '#api/services/shuttles.ts';
+import { sendTest, setShuttleSlack, settingsOf, tripChanged } from '#api/services/shuttleBot.ts';
+import { changes } from '#api/services/live.ts';
+import { itemSnapshot, record } from '#api/services/trash.ts';
+import { sendAlertTest, setAlertChannel } from '#api/services/shuttleAlerts.ts';
 import { DayStartRef, VehicleRef } from './objects';
 
-const DENIED = 'Dafür fehlt dir die Berechtigung.';
 // Bearbeiten (alle Shuttles) oder in genau diesem Shuttle eingeteilt, ob am Steuer oder nicht.
 async function requirePassengerOrEditor(ctx: ApiContext, itemId: number) {
 	const a = await shuttleAccess(ctx.email, ctx.access, itemId);
 	if (!a.editor && !a.passenger) error(403, DENIED);
+	// Bei „live“ schreibt das sofort alle in der Fahrt an
+	if (ctx.impersonated && (await settingsOf(a.item.eventId)).mode === 'live')
+		error(403, 'Als andere Person angemeldet löst du keine echten Slack-Nachrichten aus.');
 	return a;
 }
 
@@ -73,7 +76,7 @@ schemaBuilder.queryFields((t) => ({
 		resolve: async (_root, { eventId }, ctx) => {
 			if (!can(ctx.access, 'schedule.read', eventId))
 				requirePermission(ctx.access, 'shuttles.read', eventId);
-			return vehicleTrips(eventId);
+			return vehicleTrips(eventId, can(ctx.access, 'schedule.edit', eventId));
 		}
 	}),
 	// Vorausgefüllte Leerfahrt vor einer Fahrt (JSON, TransferDraft); angelegt wird erst im Dialog
@@ -86,7 +89,8 @@ schemaBuilder.queryFields((t) => ({
 		}
 	}),
 	// Positionen, Warnungen (mit `muted`) und Shuttles eines Tages. today/minutes: Browser-Lokalzeit.
-	// JSON: Lagebild (services/shuttles.ts).
+	// JSON: Lagebild (services/shuttles.ts). Mit nur „Ablaufplan ansehen“ kommt, was der Ablaufplan zeigt:
+	// Planungswarnungen, Tagesbeginn laut Plan und Fahrten, nicht wer gerade wo ist.
 	lagebild: t.field({
 		type: 'JSON',
 		args: {
@@ -95,8 +99,16 @@ schemaBuilder.queryFields((t) => ({
 			minutes: t.arg.int({ required: true })
 		},
 		resolve: async (_root, { dayId, today, minutes }, ctx) => {
-			await requireOn(ctx.access, 'shuttles.read', 'day', dayId);
-			return lagebild(dayId, parseNow(today, minutes));
+			const { eventId } = await getDay(dayId);
+			const everything = can(ctx.access, 'shuttles.read', eventId);
+			if (!everything) requirePermission(ctx.access, 'schedule.read', eventId);
+			const lage = await lagebild(dayId, parseNow(today, minutes));
+			if (everything) return lage;
+			return {
+				starts: lage.starts,
+				warnings: lage.warnings.filter((w) => PLANNING_KINDS.includes(w.kind)),
+				shuttles: lage.shuttles
+			};
 		}
 	}),
 	// Für „Person hinzufügen“: alle Namen des Jahrgangs (nur Namen) und wer zur gleichen Zeit schon
@@ -132,13 +144,18 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		createVehicle: t.field({
-			extensions: mcpTool({ textArguments: ['name'] }),
+			extensions: mcpTool({
+				textArguments: ['name', 'availableFrom', 'availableUntil', 'icon']
+			}),
 			type: 'Int',
 			args: {
 				eventId: id(),
 				name: t.arg.string({ required: true }),
 				seats: id(),
-				plate: t.arg.string()
+				plate: t.arg.string(),
+				availableFrom: t.arg.string(),
+				availableUntil: t.arg.string(),
+				icon: t.arg.string()
 			},
 			resolve: async (_root, { eventId, ...input }, ctx) => {
 				// Auch wer Fahrten plant, legt im Programmpunkt ein neues Fahrzeug an
@@ -148,7 +165,11 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		updateVehicle: t.field({
-			extensions: mcpTool({ textArguments: ['name', 'availableFrom', 'availableUntil'] }),
+			extensions: mcpTool({
+				textArguments: ['name', 'availableFrom', 'availableUntil', 'icon'],
+				textOf: 'vehicles',
+				riders: (a) => ({ vehicles: a.id })
+			}),
 			type: 'Boolean',
 			// availableFrom/-Until: „2026-03-09T10:00“, leer = unbegrenzt, weggelassen = unverändert
 			args: {
@@ -157,7 +178,8 @@ schemaBuilder.mutationFields((t) => {
 				seats: id(),
 				plate: t.arg.string(),
 				availableFrom: t.arg.string(),
-				availableUntil: t.arg.string()
+				availableUntil: t.arg.string(),
+				icon: t.arg.string()
 			},
 			resolve: async (_root, { id, ...input }, ctx) => {
 				await requireOn(ctx.access, 'shuttles.edit', 'vehicle', id);
@@ -167,7 +189,7 @@ schemaBuilder.mutationFields((t) => {
 		}),
 		// Fahrten mit diesem Fahrzeug bleiben, nur ohne Fahrzeug.
 		deleteVehicle: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ vehicles: a.id }) }),
 			type: 'Boolean',
 			args: { id: id() },
 			resolve: async (_root, { id }, ctx) => {
@@ -188,30 +210,30 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		setShuttleDeparted: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ items: a.itemId }) }),
 			type: 'Boolean',
 			args: { itemId: id(), departed: t.arg.boolean({ required: true }) },
 			resolve: async (_root, { itemId, departed }, ctx) => {
 				await requirePassengerOrEditor(ctx, itemId);
-				await setDeparted(itemId, departed, ctx.email);
+				await setDeparted(itemId, departed, ctx.by);
 				tripChanged(itemId);
 				return true;
 			}
 		}),
 		setShuttleArrived: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ items: a.itemId }) }),
 			type: 'Boolean',
 			args: { itemId: id(), arrived: t.arg.boolean({ required: true }) },
 			resolve: async (_root, { itemId, arrived }, ctx) => {
 				await requirePassengerOrEditor(ctx, itemId);
-				await setArrived(itemId, arrived, ctx.email);
+				await setArrived(itemId, arrived, ctx.by);
 				tripChanged(itemId);
 				return true;
 			}
 		}),
 		// Verspätung melden darf, wer mitfährt. 0 = doch pünktlich.
 		setShuttleDelay: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ items: a.itemId }) }),
 			type: 'Boolean',
 			args: { itemId: id(), minutes: id() },
 			resolve: async (_root, { itemId, minutes }, ctx) => {
@@ -222,7 +244,7 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		setShuttleMissed: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ items: a.itemId }) }),
 			type: 'Boolean',
 			args: { itemId: id(), personId: id(), missed: t.arg.boolean({ required: true }) },
 			resolve: async (_root, { itemId, personId, missed }, ctx) => {
@@ -242,12 +264,12 @@ schemaBuilder.mutationFields((t) => {
 			},
 			resolve: async (_root, { eventId, key, muted }, ctx) => {
 				requirePermission(ctx.access, 'shuttles.edit', eventId);
-				await muteWarning(eventId, key, muted, ctx.email);
+				await muteWarning(eventId, key, muted, ctx.by);
 				return true;
 			}
 		}),
 		setShuttleLateMinutes: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ event: a.eventId }) }),
 			type: 'Boolean',
 			args: { eventId: id(), minutes: id() },
 			resolve: async (_root, { eventId, minutes }, ctx) => {
@@ -312,7 +334,7 @@ schemaBuilder.mutationFields((t) => {
 		}),
 		// Hinzufügen dürfen auch alle Eingeteilten, entfernen nur shuttles.edit.
 		setShuttlePassenger: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ items: a.itemId }) }),
 			type: 'Boolean',
 			args: { itemId: id(), personId: id(), assigned: t.arg.boolean({ required: true }) },
 			resolve: async (_root, { itemId, personId, assigned }, ctx) => {
@@ -322,7 +344,7 @@ schemaBuilder.mutationFields((t) => {
 				const before = await itemSnapshot(itemId, db);
 				if (assigned) await addPassengerLive(itemId, personId);
 				else await setAssignment(itemId, personId, false);
-				await touchItem(itemId, ctx.email);
+				await touchItem(itemId, ctx.by);
 				const [p] = await db
 					.select({ name: schema.people.name })
 					.from(schema.people)
@@ -331,7 +353,7 @@ schemaBuilder.mutationFields((t) => {
 					kind: 'item',
 					entityId: itemId,
 					text: `Personen: ${assigned ? '+' : '−'} ${p?.name ?? '?'} (unterwegs)`,
-					by: ctx.email,
+					by: ctx.by,
 					eventId: a.item.eventId,
 					before
 				});

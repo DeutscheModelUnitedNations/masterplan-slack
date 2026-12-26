@@ -1,9 +1,11 @@
 // Was gerade zu sehen ist, steht in der URL - so funktionieren Teilen, Zurück und Vorwärts:
-//   /ansicht ? event=ID & tag=ID & ansicht=kalender & offen=ID (Eintrag im Seitenpanel)
+//   /ansicht ? event=ID & tag=ID & ansicht=kalender & offen=ID (Eintrag im Seitenpanel) & filter=p12.g3
+//   Kalender „Nebeneinander“: links gilt filter, rechts der Parameter „rechts“ (auch leer)
 // Die URL ist die einzige Quelle: lesen mit `param`/`paramId`, ändern mit `navigate`.
 import { untrack } from 'svelte';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
+import { parseFilter } from '../filter';
 import { pickInitialDay } from './dates';
 
 type Patch = Record<string, string | number | null>;
@@ -21,6 +23,14 @@ export function param(name: string): string | null {
 }
 export const paramId = (name: string): number | null => Number(param(name)) || null;
 
+// Für Links zwischen Ansichten: Veranstaltung und Tag bleiben.
+export function carried(): string {
+	const keep = new URLSearchParams(
+		[...page.url.searchParams].filter(([k]) => k === 'event' || k === 'tag')
+	).toString();
+	return keep && `?${keep}`;
+}
+
 // Parameter setzen (null = entfernen). `replace` für Vorgaben, zu denen „Zurück“ nicht führen soll.
 export function navigate(patch: Patch, replace = false): Promise<void> {
 	if (leaving) return tail;
@@ -36,15 +46,14 @@ export function navigate(patch: Patch, replace = false): Promise<void> {
 async function flush() {
 	const patch = pending;
 	if (!Object.keys(patch).length) return;
-	const replaceState = !push;
+	const replace = !push;
 	push = false;
-	const url = new URL(page.url);
+	const url = new URL(page.url.href);
 	for (const [k, v] of Object.entries(patch))
 		v == null ? url.searchParams.delete(k) : url.searchParams.set(k, String(v));
 	try {
 		own = url.href;
-		if (url.href !== page.url.href)
-			await goto(url, { replaceState, keepFocus: true, noScroll: true });
+		if (url.href !== page.url.href) await goto(url, { replace, reset: false });
 	} finally {
 		own = null;
 		// Was während des Wechsels dazukam, bleibt stehen.
@@ -65,6 +74,10 @@ export function whileLeaving<T>(fn: () => T): T {
 		leaving = false;
 	}
 }
+
+// Der Filter (?filter, siehe #lib/filter). Kein eigener Verlaufseintrag je Haken.
+export const filterKeys = (name = 'filter') => parseFilter(param(name));
+export const setFilter = (keys: string[]) => navigate({ filter: keys.join('.') || null }, true);
 
 // Der gewählte Tag (?tag). Fehlt er oder gibt es ihn nicht, gilt heute bzw. der nächste - und steht
 // dann auch in der URL, damit ein geteilter Link später denselben Tag zeigt.

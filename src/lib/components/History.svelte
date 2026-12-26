@@ -1,17 +1,20 @@
 <!-- Verlauf eines Eintrags: wer hat wann was geändert. Lädt erst beim Aufklappen. -->
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import { ask, change } from '$lib/api/raw';
-	import { errorMessage } from '$lib/api/call';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
+	import { ask, change } from '#lib/api/raw.ts';
+	import { errorMessage } from '#lib/api/call.ts';
+	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
 
 	let {
 		kind,
 		id,
+		unsaved = false,
 		onReverted
 	}: {
 		kind: 'item' | 'person' | 'location' | 'group';
 		id: number;
+		// Offene Eingaben gehen beim Zurücksetzen verloren, das sagt dann die Rückfrage
+		unsaved?: boolean;
 		// gesetzt = darf zurücksetzen (nur Programmpunkte); danach neu laden
 		onReverted?: () => void;
 	} = $props();
@@ -38,7 +41,7 @@
 		if (
 			!(await confirmDialog({
 				title: `Auf den Stand vor ${when(entry.at)} zurücksetzen?`,
-				text: `Zurückgenommen werden „${entry.text}“ und alle späteren Änderungen an diesem Programmpunkt. Das Zurücksetzen steht danach selbst im Verlauf und lässt sich genauso zurücknehmen.`,
+				text: `Zurückgenommen werden „${entry.text}“ und alle späteren Änderungen an diesem Programmpunkt. Das Zurücksetzen steht danach selbst im Verlauf und lässt sich genauso zurücknehmen.${unsaved ? ' Deine ungespeicherten Eingaben gehen verloren.' : ''}`,
 				confirmLabel: 'Zurücksetzen'
 			}))
 		)
@@ -47,6 +50,7 @@
 			await change('revertHistory', { id: entry.id });
 			toast.success(`Auf den Stand vor ${when(entry.at)} zurückgesetzt.`);
 			onReverted?.();
+			await load();
 		} catch (e) {
 			toast.error(errorMessage(e));
 		}
@@ -69,7 +73,7 @@
 		class="text-base-content/70 hover:text-base-content flex w-fit cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden"
 	>
 		<i
-			class="fa-solid fa-chevron-right w-2 text-[0.6rem] transition-transform group-open:rotate-90 motion-reduce:transition-none"
+			class="ph-bold ph-caret-right w-2 text-[0.6rem] transition-transform group-open:rotate-90 motion-reduce:transition-none"
 			aria-hidden="true"
 		></i>
 		Verlauf

@@ -5,24 +5,25 @@
 -->
 <script lang="ts">
 	import {
+		IMPLIED_BY,
 		PERMISSION_GROUPS,
 		can,
 		type Access,
 		type Permission,
 		type Role,
 		type RoleAssignment
-	} from '$lib/permissions';
-	import { editionLabel, type Event } from '$lib/types';
-	import { client } from '$lib/api/rumbleClient/client';
-	import { fetchGroups, fetchPeople } from '$lib/api/places';
+	} from '#lib/permissions.ts';
+	import { editionLabel, type Event } from '#lib/types.ts';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { fetchGroups, fetchPeople } from '#lib/api/places.ts';
 	import { toast } from 'svelte-sonner';
-	import { change } from '$lib/api/raw';
-	import type { Group, Person } from '$lib/types';
+	import { change } from '#lib/api/raw.ts';
+	import type { Group, Person } from '#lib/types.ts';
 	import PeoplePicker from './PeoplePicker.svelte';
-	import { errorMessage } from '$lib/api/call';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
-	import { leavePanel } from '$lib/utils/panel';
-	import { navigate, useOpen } from '$lib/utils/url.svelte';
+	import { errorMessage } from '#lib/api/call.ts';
+	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
+	import { leavePanel } from '#lib/utils/panel.ts';
+	import { navigate, useOpen } from '#lib/utils/url.svelte.ts';
 	import PageHead from './PageHead.svelte';
 	import SidePanel from './SidePanel.svelte';
 
@@ -175,17 +176,19 @@
 
 	async function saveRole() {
 		if (form?.type !== 'role') return;
+		const mine = form;
 		const { id, name, permissions } = form;
 		const ok = await call(async () => {
 			if (id == null) await client.mutate.createRole({ __args: { name, permissions }, id: true });
 			else await client.mutate.updateRole({ __args: { id, name, permissions } });
 		});
-		if (ok) close();
+		if (ok && form === mine) close();
 	}
 	async function removeRole(id: number, name: string) {
 		if (
 			!(await confirmDialog({
 				title: `Rolle „${name}“ und alle ihre Zuweisungen löschen?`,
+				text: 'Das lässt sich nicht rückgängig machen.',
 				confirmLabel: 'Löschen',
 				danger: true
 			}))
@@ -195,6 +198,7 @@
 	}
 	async function saveAssignment() {
 		if (form?.type !== 'assign' || form.roleId == null) return;
+		const mine = form;
 		const { roleId, scope } = form;
 		let result = { added: 0, existing: 0 };
 		if (
@@ -208,13 +212,13 @@
 		) {
 			toast.success(
 				[
-					`„${roleName(roleId)}“ an ${result.added} ${result.added === 1 ? 'Person' : 'Personen'} vergeben`,
+					`„${roleName(roleId)}“ ${result.added} ${result.added === 1 ? 'Person' : 'Personen'} zugewiesen`,
 					result.existing && `${result.existing} hatten sie schon`
 				]
 					.filter(Boolean)
 					.join(', ') + '.'
 			);
-			close();
+			if (form === mine) close();
 		}
 	}
 	async function removeAssignment(a: RoleAssignment) {
@@ -234,12 +238,12 @@
 		editionId == null
 			? 'Alle Veranstaltungen'
 			: (editions.find((p) => p.id === String(editionId))?.name ?? `Jahrgang ${editionId}`);
-	// „Ablaufplan bearbeiten, Personen ansehen“ - bearbeiten schließt ansehen ein, also nur das Stärkste je Bereich.
+	// „Ablaufplan bearbeiten, Personen ansehen“ - ohne das, was ein anderes Recht schon einschließt (ansehen in bearbeiten).
 	const summary = (perms: Permission[]) =>
 		PERMISSION_GROUPS.flatMap((g) => {
 			const on = g.permissions.filter((p) => perms.includes(p.id));
 			if (!on.length) return [];
-			const shown = g.label === 'Daten' ? on : on.slice(-1);
+			const shown = on.filter((p) => !on.some((o) => o.id === IMPLIED_BY[p.id]));
 			return [`${g.label}: ${shown.map((p) => p.label).join(' und ')}`];
 		});
 </script>
@@ -251,7 +255,7 @@
 >
 	{#if scopes.length}
 		<button class="btn btn-primary btn-sm" onclick={openAssign}>
-			<i class="fa-solid fa-plus" aria-hidden="true"></i> Rolle zuweisen
+			<i class="ph-bold ph-plus" aria-hidden="true"></i> Rolle zuweisen
 		</button>
 	{/if}
 </PageHead>
@@ -261,7 +265,7 @@
 		<p class="bg-error/15 px-4 py-3 text-sm" role="alert">{error}</p>
 	{/if}
 
-	<section class="flex flex-col">
+	<section class="flex flex-col" data-tour="zuweisungen">
 		<h2 class="section-title">Wer darf was</h2>
 		<ul>
 			{#each globalAdmins as email (email)}
@@ -297,16 +301,17 @@
 		</ul>
 		{#if !assignments.length}
 			<p class="text-base-content/70 py-4 text-sm">
-				Noch niemandem ist eine Rolle zugewiesen. Ohne Rolle sieht man nur den eigenen Plan.
+				Noch niemandem ist eine Rolle zugewiesen. Ohne Rolle sieht man nur „Mein Plan“ und „Meine
+				Getränke“.
 			</p>
 		{/if}
 	</section>
 
-	<section class="flex flex-col">
+	<section class="flex flex-col" data-tour="rollen">
 		<div class="border-base-300 flex items-center justify-between gap-4 border-b pb-3">
-			<h2 class="text-primary text-xl leading-none font-light">Rollen</h2>
+			<h2 class="text-xl leading-none font-light">Rollen</h2>
 			{#if editRoles}<button class="btn btn-outline btn-sm" onclick={() => openRole(null)}>
-					<i class="fa-solid fa-plus" aria-hidden="true"></i> Neue Rolle
+					<i class="ph-bold ph-plus" aria-hidden="true"></i> Neue Rolle
 				</button>{/if}
 		</div>
 		<ul>
@@ -419,7 +424,7 @@
 					<span class="text-sm font-bold">Name</span>
 					<input
 						class="input w-full"
-						placeholder="z.B. Logistik"
+						placeholder="z. B. Logistik"
 						bind:value={form.name}
 						disabled={!editRoles}
 						data-autofocus={form.id == null ? true : undefined}

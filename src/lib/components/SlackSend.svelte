@@ -2,12 +2,14 @@
 	// Slack-Versand: Nachrichten eines Tages erstellen, prüfen und an Test-Channel oder Personen schicken.
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { ask, change } from '$lib/api/raw';
-	import { client } from '$lib/api/rumbleClient/client';
-	import { fetchDays } from '$lib/api/schedule';
-	import { errorMessage } from '$lib/api/call';
-	import { formatDayShort } from '$lib/utils/dates';
-	import { navigate, useDay } from '$lib/utils/url.svelte';
+	import { ask, change } from '#lib/api/raw.ts';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { fetchDays } from '#lib/api/schedule.ts';
+	import { errorMessage } from '#lib/api/call.ts';
+	import { matchQuality } from '#lib/matching.ts';
+	import type { SendCheck } from '#lib/sendChecks.ts';
+	import { formatDayShort } from '#lib/utils/dates.ts';
+	import { navigate, useDay } from '#lib/utils/url.svelte.ts';
 	import {
 		WORKSPACES,
 		workspaceOf,
@@ -17,7 +19,9 @@
 		type SlackStatus,
 		type SlackUser,
 		type Workspace
-	} from '$lib/types';
+	} from '#lib/types.ts';
+	import MascotNote from './MascotNote.svelte';
+	import PersonSelect from './PersonSelect.svelte';
 	import DayTabs from './DayTabs.svelte';
 	import Menu from './Menu.svelte';
 	import PageHead from './PageHead.svelte';
@@ -26,8 +30,15 @@
 	let {
 		eventId,
 		project,
-		canSendLive
-	}: { eventId: number; project: Project; canSendLive: boolean } = $props();
+		canSendLive,
+		canOpen
+	}: {
+		eventId: number;
+		project: Project;
+		canSendLive: boolean;
+		// Links der Checkliste nur, wohin man auch darf
+		canOpen: Record<SendCheck['view'], boolean>;
+	} = $props();
 
 	// ---- Verbindung -----------------------------------------------------------
 	// Der Workspace folgt dem Projekt der Veranstaltung; von Hand gewählt gilt er nur, bis die
@@ -84,6 +95,28 @@
 	});
 	const sendChosen = useDay(() => days);
 	const selectedDayId = $derived(sendChosen.id);
+	// ---- Checkliste: was an diesem Tag noch offen ist -------------------------
+	let checks = $state.raw<SendCheck[] | null>(null);
+	async function loadChecks() {
+		const dayId = selectedDayId;
+		if (!dayId) return;
+		const rows = await ask<SendCheck[]>('sendChecks', { dayId }).catch(() => null);
+		if (dayId === selectedDayId) checks = rows;
+	}
+	$effect(() => {
+		selectedDayId;
+		untrack(() => {
+			checks = null;
+			loadChecks();
+		});
+	});
+	const NAMES = 6;
+	const shorten = (list: string[]) =>
+		list.length > NAMES
+			? `${list.slice(0, NAMES - 1).join(', ')} und ${list.length - NAMES + 1} weitere`
+			: list.join(', ');
+	const urgentChecks = $derived((checks ?? []).filter((c) => c.urgent));
+
 	// ---- Schritt 3: Nachrichten erstellen & pruefen --------------------------
 	let messages = $state<MessageEntry[] | null>(null);
 	let picks = $state<Record<number, string>>({});
@@ -96,6 +129,7 @@
 	async function build() {
 		if (!selectedDayId) return;
 		building = true;
+		loadChecks();
 		const dayId = selectedDayId;
 		const ws = workspace;
 		try {
@@ -123,8 +157,6 @@
 			if (dayId !== selectedDayId || ws !== workspace) return;
 			messages = rows.map((m) => ({ ...m })) as MessageEntry[];
 			builtDayId = dayId;
-			picks = {};
-			includes = {};
 		} finally {
 			building = false;
 		}
@@ -136,6 +168,9 @@
 		workspace;
 		untrack(() => {
 			messages = null;
+			// Nur hier: beim Neuerstellen für denselben Tag bleibt, wer von Hand an- oder abgewählt ist.
+			picks = {};
+			includes = {};
 			sendStatus = null;
 			reviewFilter = 'all';
 			if (autoBuildDay != null && autoBuildDay === selectedDayId) {
@@ -198,6 +233,13 @@
 				slackId: user.id
 			});
 			includes[entry.personId] = true;
+			Object.assign(entry, {
+				slackId: user.id,
+				nameSlack: user.label,
+				matchedBy: 'saved',
+				matchQuality: 'good'
+			} satisfies Partial<MessageEntry>);
+			if (picks[entry.personId] === label) delete picks[entry.personId];
 			toast.success(`Slack-Konto für ${entry.personName} gespeichert.`);
 		} catch (e) {
 			toast.error(errorMessage(e));
@@ -210,7 +252,7 @@
 			await change('setPersonSlack', { eventId, personId: entry.personId, workspace });
 			delete picks[entry.personId];
 			delete includes[entry.personId];
-			toast.success(`Gespeichertes Slack-Konto von ${entry.personName} gelöst.`);
+			toast.success(`Gespeichertes Slack-Konto von ${entry.personName} entfernt.`);
 			await build();
 		} catch (e) {
 			toast.error(errorMessage(e));
@@ -347,7 +389,7 @@
 					aria-hidden="true"
 				></span>{/if}
 			{workspace}{status && !status.connected ? ' nicht verbunden' : ''}
-			<i class="fa-solid fa-chevron-down text-xs" aria-hidden="true"></i>
+			<i class="ph-bold ph-caret-down text-xs" aria-hidden="true"></i>
 		{/snippet}
 		{#if status?.connected}
 			<li class="text-base-content/70 px-3 py-1.5 text-sm">
@@ -369,8 +411,7 @@
 					aria-pressed={ws === workspace}
 					onclick={() => (workspaceOverride = ws)}
 				>
-					{ws}{#if ws === workspace}<i class="fa-solid fa-check ml-auto" aria-hidden="true"
-						></i>{/if}
+					{ws}{#if ws === workspace}<i class="ph-bold ph-check ml-auto" aria-hidden="true"></i>{/if}
 				</button>
 			</li>
 		{/each}
@@ -407,7 +448,7 @@
 			{/each}
 		</section>
 	{/if}
-	<section class="flex flex-col gap-4" aria-label="Nachrichten erstellen">
+	<section class="flex flex-col gap-4" aria-label="Nachrichten erstellen" data-tour="erstellen">
 		<DayTabs {days} bind:selectedId={() => selectedDayId, (id) => navigate({ tag: id })} />
 		<div class="flex flex-wrap items-center gap-x-4 gap-y-3">
 			<Segmented
@@ -442,6 +483,59 @@
 		</div>
 	</section>
 
+	{#if checks}
+		<section aria-label="Vor dem Versand" data-tour="checkliste">
+			{#if !checks.length}
+				<p class="flex items-center gap-2 text-sm">
+					<i class="ph-fill ph-check-circle text-success text-lg" aria-hidden="true"></i>
+					Der Tag ist bereit: keine Warnungen, alle eingeteilt und mit E-Mail oder Slack-Konto.
+				</p>
+			{:else}
+				<!-- Mit fertigen Nachrichten eingeklappt, dann geht es um die Zuordnung -->
+				<details class="group/checks" open={!messages}>
+					<summary
+						class="flex min-h-9 w-fit cursor-pointer list-none items-center gap-2 font-bold [&::-webkit-details-marker]:hidden"
+					>
+						<i
+							class="ph-bold ph-caret-right w-3 text-[0.6rem] transition-transform group-open/checks:rotate-90 motion-reduce:transition-none"
+							aria-hidden="true"
+						></i>
+						Vor dem Versand prüfen
+						<span class="text-base-content/70 font-normal tabular-nums">{checks.length}</span>
+					</summary>
+					<ul class="border-base-300/70 mt-1 border-t">
+						{#each checks as c (c.id)}
+							<li
+								class="border-base-300/70 grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-x-3 border-b py-2.5 text-sm"
+							>
+								<i
+									role="img"
+									class="mt-0.5 text-lg leading-none {c.urgent
+										? 'ph-fill ph-warning text-caution'
+										: 'ph-duotone ph-info opacity-70'}"
+									aria-label={c.urgent ? 'Wichtig' : 'Bitte prüfen'}
+								></i>
+								<span class="min-w-0">
+									<span class={c.urgent ? 'font-bold' : 'font-medium'}>{c.title}</span>
+									{#if c.details.length}<span class="text-base-content/75 block break-words">
+											{shorten(c.details)}
+										</span>{/if}
+								</span>
+								{#if canOpen[c.view]}<a
+										class="btn btn-ghost btn-xs"
+										aria-label="{c.title}: ansehen"
+										href="/{c.view}?event={eventId}&tag={selectedDayId}"
+									>
+										Ansehen
+									</a>{/if}
+							</li>
+						{/each}
+					</ul>
+				</details>
+			{/if}
+		</section>
+	{/if}
+
 	{#if !messages && !building}
 		<!-- Noch keine Liste: zeigt, wer verschickt (Agenda, Ping bringt nur die Fahrt-Nachrichten). -->
 		<div class="flex max-w-prose items-center gap-6">
@@ -454,11 +548,13 @@
 			</p>
 		</div>
 	{:else if messages && !messages.length}
-		<p class="bg-base-200 p-6">
-			{changesOnly
-				? 'Seit dem letzten Versand hat sich an diesem Tag nichts geändert.'
-				: 'Für diesen Tag gibt es keine Nachrichten.'}
-		</p>
+		{#if changesOnly}
+			<MascotNote who="ping" quip="Nichts zuzustellen. Dann lüfte ich so lange die Flügel.">
+				Seit dem letzten Versand hat sich an diesem Tag nichts geändert.
+			</MascotNote>
+		{:else}
+			<p class="bg-base-200 p-6">Für diesen Tag gibt es keine Nachrichten.</p>
+		{/if}
 	{:else if messages}
 		<section class="flex flex-col gap-3" aria-label="Nachrichten prüfen">
 			<div class="flex flex-wrap items-center gap-3">
@@ -483,9 +579,6 @@
 					</span>
 				{/if}
 			</div>
-			<datalist id="slack-users">
-				{#each users as u (u.id)}<option value={u.label}></option>{/each}
-			</datalist>
 			<ul class="border-base-300/70 border-t">
 				{#each reviewed as entry (entry.personId)}
 					{@const on = includedOf(entry)}
@@ -500,9 +593,11 @@
 								onchange={(e) => (includes[entry.personId] = e.currentTarget.checked)}
 							/>
 						</label>
-						<details class="min-w-0 flex-1 py-3 {on ? '' : 'opacity-55'}">
+						<details class="min-w-0 flex-1 py-3">
 							<summary
-								class="grid cursor-pointer list-none items-baseline gap-x-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_1rem]"
+								class="grid cursor-pointer list-none items-baseline gap-x-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_1rem] {on
+									? ''
+									: 'opacity-55'}"
 							>
 								<span class="truncate font-medium">{entry.personName}</span>
 								<span class="text-base-content/75 truncate text-sm">
@@ -525,13 +620,14 @@
 										</span>
 									{:else if entry.matchQuality === 'weak'}
 										<span class="text-caution font-bold">
-											Unsicher, {Math.round(entry.matchScore * 100)} % ähnlich
+											Unsicher, {entry.matchedBy === 'name' &&
+											matchQuality(entry.matchScore) === 'good'
+												? 'mehrere Konten heißen so'
+												: `${Math.round(entry.matchScore * 100)} % ähnlich`}
 										</span>
 									{:else}
 										<span class="text-danger font-bold">
-											{entry.matchedBy === 'email'
-												? 'Name passt nicht zur E-Mail'
-												: `Kaum ähnlich, ${Math.round(entry.matchScore * 100)} %`}
+											Kaum ähnlich, {Math.round(entry.matchScore * 100)} %
 										</span>
 									{/if}
 									{#if isEmpty(entry)}<span class="text-caution">Leerer Tag</span>{/if}
@@ -540,32 +636,28 @@
 										</span>{:else if entry.kind === 'new'}<span>Erster Versand</span>{/if}
 								</span>
 								<i
-									class="fa-solid fa-chevron-down text-xs opacity-60 max-sm:!hidden"
+									class="ph-bold ph-caret-down text-xs opacity-60 max-sm:!hidden"
 									aria-hidden="true"
 								></i>
 							</summary>
 							<div class="grid gap-4 pt-4 pr-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
 								<div class="flex flex-col gap-1">
-									<label class="flex flex-col gap-1">
-										<span class="text-sm font-bold">Slack-Konto</span>
-										<input
-											class="input input-sm w-full"
-											list="slack-users"
-											value={recipientOf(entry)}
-											oninput={(e) => pickSlack(entry, e.currentTarget.value)}
-										/>
-									</label>
+									<label class="text-sm font-bold" for="slack-{entry.personId}">Slack-Konto</label>
+									<PersonSelect
+										id="slack-{entry.personId}"
+										placeholder="Konto wählen"
+										people={users.map((u) => ({ id: u.id, name: u.label }))}
+										value={slackIdOf(entry)}
+										onpick={(id) => pickSlack(entry, users.find((u) => u.id === id)!.label)}
+									/>
 									{#if entry.matchedBy === 'saved' || (picked && slackIdOf(entry))}
 										<p class="text-base-content/70 text-sm">
 											Gespeichert, gilt auch bei jedem weiteren Versand.
 											{#if entry.matchedBy === 'saved' && !picked}
-												<button class="link" onclick={() => releaseSlack(entry)}>Lösen</button>
+												<button class="link" onclick={() => releaseSlack(entry)}>Entfernen</button>
 											{/if}
 										</p>
 									{/if}
-									{#if recipientOf(entry) && !slackIdOf(entry)}<p class="text-danger text-sm">
-											So heißt niemand in Slack. Wähle einen Namen aus den Vorschlägen.
-										</p>{/if}
 									{#if !picked && entry.matchedBy === 'email' && entry.matchQuality !== 'good'}
 										<p class="text-sm">
 											Der Slack-Name weicht stark ab. Stimmt die E-Mail unter „Personen“?
@@ -595,7 +687,7 @@
 		<!-- Ziel und Knopf stehen zusammen und bleiben im Bild: Beim Klick ist immer sichtbar, wohin es geht. -->
 		<section
 			aria-label="Versenden"
-			class="sticky bottom-0 z-20 -mx-2 flex flex-wrap items-center gap-x-5 gap-y-3 border-t-4 px-4 py-3 shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.5)] {testMode
+			class="sticky bottom-16 z-20 lg:bottom-0 -mx-2 flex flex-wrap items-center gap-x-5 gap-y-3 border-t-4 px-4 py-3 shadow-[0_-6px_16px_-12px_rgb(0_0_0/0.5)] {testMode
 				? 'border-base-300 bg-base-200'
 				: 'border-error bg-base-100'}"
 		>
@@ -632,7 +724,7 @@
 				disabled={!sendCount || sending || building}
 			>
 				{#if sending}<span class="loading loading-spinner loading-sm"></span>{:else}<i
-						class="fa-solid fa-paper-plane"
+						class="ph-duotone ph-paper-plane-tilt"
 						aria-hidden="true"
 					></i>{/if}
 				{sendCount === 1 ? '1 Nachricht' : `${sendCount} Nachrichten`}
@@ -664,6 +756,13 @@
 					Einige Nachrichten könnten an die falsche Person gehen. Prüfe sie vorher unter „Zuordnung
 					prüfen“.
 				</div>
+			{/if}
+			{#if urgentChecks.length}
+				<p class="mt-3 text-sm">
+					<i class="ph-fill ph-warning text-caution" aria-hidden="true"></i>
+					<strong>Am Tag noch offen:</strong>
+					{urgentChecks.map((c) => c.title).join(', ')}.
+				</p>
 			{/if}
 			<div class="modal-action">
 				<button class="btn" onclick={() => (showConfirmModal = false)}>Abbrechen</button>

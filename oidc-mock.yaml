@@ -1,0 +1,35 @@
+# Login-Anbieter für Entwicklung und Prüfungen (https://github.com/strehk/oidc-mock), ersetzt GUARD.
+# `bun run dev:oidc` startet ihn mit dem Dev-Server (vite.config.ts), check:all auf Port 9401.
+# Nur erfundene Leute. Rechte vergibt die App über Rollen; admin@dev.test steht in ADMIN_EMAILS.
+host: 127.0.0.1
+port: 9400
+base_path: /oidc
+
+# „Custom claims“: beliebige E-Mail, z.B. {"email": "x@example.invalid", "email_verified": true}.
+# Die Prüfskripte melden sich so an.
+custom_login: true
+
+users:
+  - { sub: admin, label: Global Admin, claims: { email: admin@dev.test, email_verified: true } }
+  - {
+      sub: planung,
+      label: planung@dev.test,
+      claims: { email: planung@dev.test, email_verified: true }
+    }
+  - {
+      sub: versand,
+      label: versand@dev.test,
+      claims: { email: versand@dev.test, email_verified: true }
+    }
+  - { sub: lesen, label: lesen@dev.test, claims: { email: lesen@dev.test, email_verified: true } }
+  - {
+      sub: niemand,
+      label: niemand@dev.test (ohne Rolle),
+      claims: { email: niemand@dev.test, email_verified: true }
+    }
+  - sub: alma
+    label: Alma Ahorn (Demo-Daten)
+    claims: { email: alma.ahorn@example.invalid, email_verified: true }
+  - sub: unbestaetigt
+    label: Unbestätigte E-Mail
+    claims: { email: neu@dev.test, email_verified: false }

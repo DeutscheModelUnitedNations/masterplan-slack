@@ -1,10 +1,10 @@
 import { error } from '@sveltejs/kit';
-import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
-import { EVENT_KINDS, PROJECTS, type Event, type EventKind, type Project } from '$lib/types';
-import { db, schema, type Executor } from '$api/db/db';
+import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
+import { EVENT_KINDS, PROJECTS, type Event, type EventKind, type Project } from '#lib/types.ts';
+import { db, schema, type Executor } from '#api/db/db.ts';
 import { viewerOf } from './ownership';
 
-const { editions, events, groups, locations } = schema;
+const { drinks, drinkStrokes, editions, events, groups, locations, scheduleDays } = schema;
 
 export type EventFields = Pick<Event, 'project' | 'year' | 'kind' | 'name'>;
 
@@ -16,7 +16,7 @@ export function parseEventFields(body: unknown): EventFields {
 	const kind = b.kind as EventKind;
 	if (!EVENT_KINDS.some((k) => k.id === kind)) error(400, 'Bitte eine Art wählen.');
 	const year = Number(b.year);
-	if (!(Number.isInteger(year) && year >= 2000 && year <= 2100)) error(400, 'Ungültiger Jahrgang.');
+	if (!(Number.isInteger(year) && year >= 2000 && year <= 2100)) error(400, 'Ungültiges Jahr.');
 	const name = typeof b.name === 'string' && b.name.trim() ? b.name.trim() : null;
 	return { project, year, kind, name };
 }
@@ -47,6 +47,21 @@ export async function getEvent(id: number): Promise<Event> {
 		.where(eq(events.id, id));
 	if (!row) error(404, 'Veranstaltung nicht gefunden.');
 	return row;
+}
+
+// Die laufende Veranstaltung (bis einen Tag nach dem letzten Tag), sonst die nächste, sonst die letzte.
+export async function currentEvent(ids: number[], today: string): Promise<number | undefined> {
+	const spans = await db
+		.select({
+			id: scheduleDays.eventId,
+			from: sql<string>`min(${scheduleDays.date})::text`,
+			until: sql<string>`(max(${scheduleDays.date}) + 1)::text`
+		})
+		.from(scheduleDays)
+		.where(and(inArray(scheduleDays.eventId, ids), isNotNull(scheduleDays.date)))
+		.groupBy(scheduleDays.eventId);
+	spans.sort((a, b) => a.from.localeCompare(b.from));
+	return (spans.find((s) => s.until >= today) ?? spans.at(-1))?.id;
 }
 
 // Jahrgang zu Projekt + Jahr, bei Bedarf neu angelegt.
@@ -90,7 +105,7 @@ export async function updateEvent(id: number, fields: EventFields): Promise<void
 			if (others > 0) {
 				error(
 					409,
-					'Der Jahrgang hat noch weitere Veranstaltungen – Projekt/Jahr kann nur geändert werden, solange es die einzige ist.'
+					'Der Jahrgang hat noch weitere Veranstaltungen – Projekt und Jahr lassen sich nur ändern, solange es die einzige ist.'
 				);
 			}
 			const [taken] = await tx
@@ -116,6 +131,15 @@ export async function updateEvent(id: number, fields: EventFields): Promise<void
 export async function deleteEvent(id: number): Promise<void> {
 	const v = await viewerOf(id);
 	await db.transaction(async (tx) => {
+		// Sorten mit Strichen lassen sich sonst nicht löschen, auch nicht mit der Veranstaltung
+		await tx
+			.delete(drinkStrokes)
+			.where(
+				inArray(
+					drinkStrokes.drinkId,
+					tx.select({ id: drinks.id }).from(drinks).where(eq(drinks.eventId, id))
+				)
+			);
 		// Gruppennamen sind je Veranstaltung eindeutig: gleichnamige bekommen vor dem Umzug eine Nummer.
 		const [next] = await tx
 			.select({ id: events.id })

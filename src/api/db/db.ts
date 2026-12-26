@@ -1,6 +1,6 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { building } from '$app/environment';
-import { env } from '$env/dynamic/private';
+import { building } from '$app/env';
+import * as env from '$app/env/private';
 import { relations } from './relations';
 import * as schema from './schema';
 
@@ -10,6 +10,13 @@ const config = { relations } as const;
 export const db = building
 	? drizzle.mock(config)
 	: drizzle({ connection: { connectionString: env.DATABASE_URL, max: 10 }, ...config });
+
+// Ohne Zuhörer beendet Node die App, wenn Postgres eine ruhende Verbindung schließt (Neustart der
+// Datenbank). Der Pool ersetzt sie bei der nächsten Abfrage selbst.
+if (!building)
+	(db.$client as import('pg').Pool).on('error', (e) =>
+		console.error('Datenbankverbindung verloren:', e.message)
+	);
 
 export { schema };
 

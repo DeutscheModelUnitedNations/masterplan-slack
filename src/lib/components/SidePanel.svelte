@@ -12,8 +12,8 @@
 		mayLeavePanel,
 		panelDirty,
 		registerPanel
-	} from '$lib/utils/panel';
-	import { isOwnNavigation, whileLeaving } from '$lib/utils/url.svelte';
+	} from '#lib/utils/panel.ts';
+	import { isOwnNavigation, whileLeaving } from '#lib/utils/url.svelte.ts';
 
 	let {
 		title,
@@ -44,14 +44,22 @@
 			if (
 				(panel.contains(document.activeElement) || document.activeElement === document.body) &&
 				opener?.isConnected
-			)
+			) {
 				opener.focus({ preventScroll: true });
+				// Neben dem Panel war der Knopf vielleicht ausgeblendet (MoreMenu misst erst im nächsten Bild neu)
+				requestAnimationFrame(() =>
+					requestAnimationFrame(() => {
+						if (document.activeElement === document.body) opener.focus({ preventScroll: true });
+					})
+				);
+			}
 		};
 	});
 
 	// Der Wechsel kann nicht auf die Antwort warten: erst abbrechen, nach „Verwerfen“ nachholen.
 	// Beim Schließen oder Neuladen des Tabs fragt der Browser selbst, dort ist nichts Eigenes möglich.
-	beforeNavigate(({ cancel, willUnload, to, delta }) => {
+	beforeNavigate((navigation) => {
+		const { cancel, willUnload, to } = navigation;
 		if (willUnload) {
 			if (dirty) cancel();
 			return;
@@ -62,7 +70,7 @@
 		mayLeavePanel().then((ok) => {
 			if (!ok) return;
 			whileLeaving(closePanel);
-			if (delta) history.go(delta);
+			if (navigation.type === 'popstate') history.go(navigation.delta);
 			else if (to) goto(to.url);
 		});
 	});
@@ -90,9 +98,8 @@
 	class="side-panel bg-base-100 border-base-300 fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l shadow-2xl outline-none sm:w-[30rem] xl:shadow-none"
 >
 	<header class="border-base-300 flex items-start gap-3 border-b px-5 py-4">
-		<span aria-hidden="true" class="bg-accent mt-0.5 h-6 w-2 shrink-0 rounded-full"></span>
 		<div class="min-w-0 flex-1">
-			<h2 id={titleId} class="text-primary text-xl leading-7 font-bold break-words">{title}</h2>
+			<h2 id={titleId} class="text-xl leading-7 font-bold break-words">{title}</h2>
 			{#if subtitle}<p class="text-base-content/70 text-sm">{subtitle}</p>{/if}
 		</div>
 		<button
@@ -101,7 +108,7 @@
 			onclick={leavePanel}
 			aria-label="Schließen"
 		>
-			<i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i>
+			<i class="ph-bold ph-x text-lg" aria-hidden="true"></i>
 		</button>
 	</header>
 	<div class="flex flex-1 flex-col gap-5 overflow-y-auto px-5 py-5">{@render children()}</div>

@@ -1,11 +1,12 @@
 <!-- Ein Programmpunkt nur zum Ansehen (Mein Plan, oder Ablaufplan ohne Bearbeitungsrecht): Zeit, Ort mit Karte, Personen. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { fetchRoute, type Route } from '$lib/api/places';
-	import { availability, type Availability } from '$lib/presence';
-	import { indexLocations, locationCoords, routeUrls } from '$lib/locations';
-	import { isShuttle } from '$lib/shuttles';
-	import { timeLabel, type Location, type Person, type ScheduleItem } from '$lib/types';
+	import { fetchRoute, type Route } from '#lib/api/places.ts';
+	import { availability, type Availability } from '#lib/presence.ts';
+	import { indexLocations, locationCoords, routeUrls } from '#lib/locations.ts';
+	import { isShuttle } from '#lib/shuttles.ts';
+	import { timeLabel, type Location, type Person, type ScheduleItem } from '#lib/types.ts';
+	import FilterLink from './FilterLink.svelte';
 	import LocationMap from './LocationMap.svelte';
 	import SidePanel from './SidePanel.svelte';
 
@@ -85,10 +86,11 @@
 	);
 </script>
 
-<SidePanel title={item.title} subtitle={timeLabel(item) || 'ohne Uhrzeit'} {onClose}>
-	{#if item.info || (item.teamInfo && !item.team)}
+<SidePanel title={item.title} subtitle={timeLabel(item) || 'ohne Zeit'} {onClose}>
+	{#if item.info || item.chore || (item.teamInfo && !item.team)}
 		<p class="flex gap-2">
 			{#if item.info}<span class="badge badge-ghost">Hinweis</span>{/if}
+			{#if item.chore}<span class="badge badge-ghost">Aufgabe</span>{/if}
 			{#if item.teamInfo && !item.team}<span class="badge badge-ghost">Team-Info</span>{/if}
 		</p>
 	{/if}
@@ -98,7 +100,7 @@
 	{#if leads.length}
 		<section class="flex flex-col gap-1">
 			<h3 class="text-sm font-bold">
-				<i class="fa-solid fa-crown text-primary mr-1" aria-hidden="true"></i>Verantwortlich
+				<i class="ph-fill ph-crown mr-1" aria-hidden="true"></i>Verantwortlich
 			</h3>
 			<p>{leads.join(', ')}</p>
 		</section>
@@ -150,16 +152,20 @@
 				{#each names as p (p.id)}
 					<li class="truncate {p.presence === 'away' ? 'text-base-content/60' : ''}">
 						{#if p.driver}<i
-								class="fa-solid fa-steering-wheel mr-1 {p.noDriving ? 'text-error' : ''}"
+								role="img"
+								class="ph-fill ph-steering-wheel mr-1 {p.noDriving ? 'text-error' : ''}"
 								title={p.noDriving ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'}
 								aria-label={p.noDriving ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'}
 							></i>{:else if p.lead}<i
-								class="fa-solid fa-crown mr-1"
+								role="img"
+								class="ph-fill ph-crown mr-1"
 								title="Verantwortlich"
 								aria-label="Verantwortlich"
-
-							></i>{/if}{p.name}{#if p.presence === 'away'}{' '}(abwesend){:else if p.presence === 'partly'}<i
-								class="fa-solid fa-clock text-caution ml-1"
+							></i>{/if}<FilterLink kind="p" id={item.team ? null : p.id}>
+							{p.name}
+						</FilterLink>{#if p.presence === 'away'}{' '}(abwesend){:else if p.presence === 'partly'}<i
+								role="img"
+								class="ph-duotone ph-clock text-caution ml-1"
 								title="Nur teilweise anwesend"
 								aria-label="Nur teilweise anwesend"
 							></i>{/if}

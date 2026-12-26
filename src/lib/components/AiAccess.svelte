@@ -5,11 +5,11 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
 	import { page } from '$app/state';
-	import { can, type Access } from '$lib/permissions';
-	import { editionLabel, type Event } from '$lib/types';
-	import { act } from '$lib/api/call';
-	import { ask, change } from '$lib/api/raw';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
+	import { can, type Access } from '#lib/permissions.ts';
+	import { editionLabel, type Event } from '#lib/types.ts';
+	import { act } from '#lib/api/call.ts';
+	import { ask, change } from '#lib/api/raw.ts';
+	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
 	import PageHead from './PageHead.svelte';
 
 	let { access, event }: { access: Access; event: Event | null } = $props();
@@ -19,7 +19,7 @@
 		client: string;
 		createdAt: Date;
 		lastUsedAt: Date;
-		expiresAt: Date;
+		blocked: boolean;
 	};
 	type Call = {
 		id: number;
@@ -62,13 +62,16 @@
 	async function revoke(c: Connection) {
 		const ok = await confirmDialog({
 			title: `${c.client} trennen?`,
-			text: 'Der Assistent kann ab sofort nichts mehr lesen oder ändern. Zum erneuten Verbinden meldest du dich im Assistenten wieder an.',
+			text: 'Der Assistent kann ab sofort nichts mehr lesen oder ändern, bis du ihn hier wieder zulässt.',
 			confirmLabel: 'Trennen',
 			danger: true
 		});
 		if (!ok) return;
-		if (await act(() => change('revokeAiConnection', { id: c.id })))
-			toast.success(`${c.client} getrennt.`);
+		await setBlocked(c, true);
+	}
+	async function setBlocked(c: Connection, blocked: boolean) {
+		if (await act(() => change('setAiConnectionBlocked', { id: c.id, blocked })))
+			toast.success(`${c.client} ${blocked ? 'getrennt' : 'wieder zugelassen'}.`);
 		await loadConnections();
 	}
 
@@ -98,12 +101,12 @@
 <PageHead
 	help="ki-zugang"
 	title="KI-Zugang"
-	text="Ein KI-Assistent wie Claude arbeitet mit deinen Rechten im Masterplan – E-Mail-Adressen und volle Nachnamen bekommt er nie zu sehen."
+	text="Ein KI-Assistent wie Claude arbeitet mit deinen Berechtigungen im Masterplan. Statt der Namen sieht er erfundene, z. B. „Amsel Mangold“. E-Mail-Adressen sieht er nie."
 />
 
 <div class="flex flex-col gap-10">
 	{#if canUse}
-		<section class="flex flex-col gap-4">
+		<section class="flex flex-col gap-4" data-tour="verbinden">
 			<h2 class="section-title">Assistent verbinden</h2>
 			<div class="flex max-w-2xl flex-col gap-1">
 				<label for="mcp-url" class="text-sm font-bold">Adresse des Servers</label>
@@ -116,7 +119,7 @@
 						onfocus={(e) => e.currentTarget.select()}
 					/>
 					<button class="btn btn-primary join-item" onclick={copy}>
-						<i class="fa-regular fa-copy" aria-hidden="true"></i> Kopieren
+						<i class="ph-duotone ph-copy" aria-hidden="true"></i> Kopieren
 					</button>
 				</div>
 			</div>
@@ -124,7 +127,7 @@
 				<dt class="font-medium">Claude</dt>
 				<dd class="text-base-content/80">
 					Einstellungen › Konnektoren › Eigenen Konnektor hinzufügen, Adresse einfügen. Beim ersten
-					Gebrauch meldest du dich hier an und stimmst zu.
+					Gebrauch meldest du dich mit deinem GUARD-Konto an.
 				</dd>
 				<dt class="font-medium">Claude Code</dt>
 				<dd class="text-base-content/80">
@@ -135,34 +138,40 @@
 				</dd>
 				<dt class="font-medium">Andere</dt>
 				<dd class="text-base-content/80">
-					Jeder Assistent, der MCP-Server über HTTP mit Anmeldung (OAuth) einbinden kann, z. B.
-					ChatGPT, Le Chat oder VS Code.
+					Assistenten, die MCP-Server über HTTP mit Anmeldung (OAuth) einbinden. Verlangt einer eine
+					Client-ID, bekommst du sie von den Global Admins.
 				</dd>
 			</dl>
 		</section>
 	{/if}
 
-	<section class="flex flex-col">
+	<section class="flex flex-col" data-tour="verbindungen">
 		<h2 class="section-title">Deine Verbindungen</h2>
 		<ul>
 			{#each connections as c (c.id)}
 				<li
-					class="border-base-300/70 grid min-h-11 items-center gap-x-6 border-b py-1.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,2fr)_6rem]"
+					class="border-base-300/70 grid min-h-11 items-center gap-x-6 border-b py-1.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,2fr)_8rem]"
 				>
 					<span class="truncate font-medium">{c.client}</span>
 					<span class="text-base-content/70 text-sm">
 						verbunden am {date.format(new Date(c.createdAt))}
 					</span>
 					<span class="text-base-content/70 text-sm">
-						zuletzt {dateTime.format(new Date(c.lastUsedAt))}
+						{c.blocked ? 'getrennt, ' : ''}zuletzt {dateTime.format(new Date(c.lastUsedAt))}
 					</span>
-					<button
-						class="btn btn-ghost btn-xs text-danger justify-self-start sm:justify-self-end"
-						onclick={() => revoke(c)}
-						aria-label="{c.client} trennen"
-					>
-						Trennen
-					</button>
+					{#if c.blocked}<button
+							class="btn btn-ghost btn-xs justify-self-start sm:justify-self-end"
+							onclick={() => setBlocked(c, false)}
+							aria-label="{c.client} wieder zulassen"
+						>
+							Wieder zulassen
+						</button>{:else}<button
+							class="btn btn-ghost btn-xs text-danger justify-self-start sm:justify-self-end"
+							onclick={() => revoke(c)}
+							aria-label="{c.client} trennen"
+						>
+							Trennen
+						</button>{/if}
 				</li>
 			{/each}
 		</ul>
@@ -178,7 +187,7 @@
 	{#if event && (canUse || canLog)}
 		<section class="flex flex-col">
 			<div class="border-base-300 flex flex-wrap items-center justify-between gap-4 border-b pb-3">
-				<h2 class="text-primary text-xl leading-none font-light">
+				<h2 class="text-xl leading-none font-light">
 					Protokoll {editionLabel(event)}
 				</h2>
 				{#if canLog}

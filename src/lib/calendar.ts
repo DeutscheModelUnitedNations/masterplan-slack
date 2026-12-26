@@ -1,4 +1,4 @@
-// Kalender-Abo (iCalendar, RFC 5545) für „Mein Plan“. Bewusst sparsam: nur Titel, Zeit und Ort, keine
+// Kalender-Abo (iCalendar, RFC 5545) für „Mein Plan“. Bewusst sparsam: nur Titel, Zeit, Ort und Fahrzeug, keine
 // Namen anderer Personen. Reine Funktion, geprüft in scripts/check-calendar.ts.
 import { isShuttle } from './shuttles';
 import { vehicleLabel, type ScheduleItem } from './types';
@@ -84,7 +84,10 @@ export function toIcs(name: string, days: CalendarDay[], now = new Date()): stri
 						: [`DTSTART;VALUE=DATE:${ymd(date)}`, `DTEND;VALUE=DATE:${ymd(nextDay(date))}`];
 					const trip = isShuttle(i);
 					const summary = trip ? `Shuttle ${i.locationLabel ?? ''}: ${i.title}` : i.title;
-					const place = trip ? null : (i.location?.address ?? i.locationLabel);
+					// Raum und Adresse: die Adresse allein führt nur bis zum Haus
+					const place = trip
+						? null
+						: [i.locationLabel, i.location?.address].filter(Boolean).join(', ');
 					const notes = [
 						i.timeNote,
 						trip && i.vehicle ? `Fahrzeug: ${vehicleLabel(i.vehicle)}` : null

@@ -1,7 +1,7 @@
 // Die Pseudonyme eines Jahrgangs (redact.ts), für KI-Assistenten und das Feld People.alias in der App.
-import { env } from '$env/dynamic/private';
+import * as env from '$app/env/private';
 import { asc, eq } from 'drizzle-orm';
-import { db, schema } from '$api/db/db';
+import { db, schema } from '#api/db/db.ts';
 import { aliasesFor, type Alias } from './redact';
 
 export async function editionAliases(editionId: number): Promise<Alias> {
@@ -12,6 +12,6 @@ export async function editionAliases(editionId: number): Promise<Alias> {
 		.orderBy(asc(schema.people.id));
 	return aliasesFor(
 		rows.map((r) => r.name),
-		env.MCP_SECRET ?? ''
+		`pseudonyme:${env.AUTH_OIDC_SECRET ?? ''}`
 	);
 }

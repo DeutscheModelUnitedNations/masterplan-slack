@@ -161,6 +161,7 @@ export type Events = {
     orderBy?: ScheduledaysOrderInputArgument | null | undefined,
     where?: ScheduledaysWhereInputArgument | null | undefined
   }) => Scheduledays[],
+  drinksClosedAt: DateTime | null,
   edition: (p?: {
     orderBy?: EditionsOrderInputArgument | null | undefined,
     where?: EditionsWhereInputArgument | null | undefined
@@ -208,6 +209,7 @@ export type Events = {
 };
 		
 export type EventsOrderInputArgument = {
+  drinksClosedAt?: SortingParameter | null | undefined,
   editionId?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
   kind?: SortingParameter | null | undefined,
@@ -223,6 +225,7 @@ export type EventsWhereInputArgument = {
   NOT?: EventsWhereInputArgument | null | undefined,
   OR?: EventsWhereInputArgument[] | undefined,
   days?: ScheduledaysWhereInputArgument | null | undefined,
+  drinksClosedAt?: DateTimeWhereInputArgument | null | undefined,
   edition?: EditionsWhereInputArgument | null | undefined,
   editionId?: IntWhereInputArgument | null | undefined,
   groups?: GroupsWhereInputArgument | null | undefined,
@@ -503,6 +506,10 @@ export type MessageEntry = {
 };
 		
 export type Mutation = {
+  addDrinkStroke: (p: {
+    drinkId: Int,
+    personId?: Int | null | undefined
+  }) => Int,
   copyDayStarts: (p: {
     fromDayId: Int,
     toDayId: Int
@@ -522,7 +529,8 @@ export type Mutation = {
   createDay: (p: {
     date?: String | null | undefined,
     eventId: Int,
-    label: String
+    label: String,
+    planning?: Boolean | null | undefined
   }) => Scheduledays,
   createEvent: (p: {
     kind: String,
@@ -535,11 +543,13 @@ export type Mutation = {
     name: String
   }) => Groups,
   createItem: (p: {
+    chore?: Boolean | null | undefined,
     dayIds: Int[],
     endTime?: String | null | undefined,
     fromLocationId?: Int | null | undefined,
     info?: Boolean | null | undefined,
     locationId?: Int | null | undefined,
+    needed?: Int | null | undefined,
     people?: ItemPerson[] | null | undefined,
     shuttleDetail?: String | null | undefined,
     teamInfo?: Boolean | null | undefined,
@@ -576,7 +586,10 @@ export type Mutation = {
     roleId: Int
   }) => JSON,
   createVehicle: (p: {
+    availableFrom?: String | null | undefined,
+    availableUntil?: String | null | undefined,
     eventId: Int,
+    icon?: String | null | undefined,
     name: String,
     plate?: String | null | undefined,
     seats: Int
@@ -585,6 +598,9 @@ export type Mutation = {
     eventId: Int
   }) => Boolean,
   deleteDay: (p: {
+    id: Int
+  }) => Boolean,
+  deleteDrink: (p: {
     id: Int
   }) => Boolean,
   deleteEvent: (p: {
@@ -634,6 +650,9 @@ export type Mutation = {
   refreshSlack: (p?: {
     workspace?: String | null | undefined
   }) => SlackStatus,
+  removeDrinkStroke: (p: {
+    id: Int
+  }) => Boolean,
   renameGroup: (p: {
     id: Int,
     name: String
@@ -645,9 +664,14 @@ export type Mutation = {
   revertHistory: (p: {
     id: Int
   }) => Int,
-  revokeAiConnection: (p: {
-    id: Int
-  }) => Boolean,
+  saveDrink: (p: {
+    available: Boolean,
+    eventId: Int,
+    free: Boolean,
+    id?: Int | null | undefined,
+    name: String,
+    priceCents?: Int | null | undefined
+  }) => Int,
   sendMessages: (p: {
     dayId: Int,
     entries: SendEntry[],
@@ -661,6 +685,10 @@ export type Mutation = {
   sendShuttleTest: (p: {
     itemId: Int,
     kind: String
+  }) => Boolean,
+  setAiConnectionBlocked: (p: {
+    blocked: Boolean,
+    id: Int
   }) => Boolean,
   setAssignment: (p: {
     assigned: Boolean,
@@ -676,6 +704,10 @@ export type Mutation = {
     dayId: Int,
     locationId?: Int | null | undefined,
     personIds: Int[]
+  }) => Boolean,
+  setDrinksClosed: (p: {
+    closed: Boolean,
+    eventId: Int
   }) => Boolean,
   setGroupMember: (p: {
     groupId: Int,
@@ -745,6 +777,7 @@ export type Mutation = {
     parts: SplitPartInput[]
   }) => Int[],
   syncSplit: (p: {
+    endShift?: Int | null | undefined,
     fields: String[],
     itemId: Int,
     shift: Int
@@ -763,12 +796,14 @@ export type Mutation = {
   }) => Boolean,
   updateItem: (p: {
     base?: JSON | null | undefined,
+    chore?: Boolean | null | undefined,
     dayId: Int,
     endTime?: String | null | undefined,
     fromLocationId?: Int | null | undefined,
     id: Int,
     info?: Boolean | null | undefined,
     locationId?: Int | null | undefined,
+    needed?: Int | null | undefined,
     people?: ItemPerson[] | null | undefined,
     shuttleDetail?: String | null | undefined,
     teamInfo?: Boolean | null | undefined,
@@ -782,12 +817,12 @@ export type Mutation = {
     id: Int,
     lat?: Float | null | undefined,
     lng?: Float | null | undefined,
-    name: String
+    name?: String | null | undefined
   }) => Boolean,
   updatePerson: (p: {
     email?: String | null | undefined,
     id: Int,
-    name: String,
+    name?: String | null | undefined,
     noDriving?: Boolean | null | undefined
   }) => Boolean,
   updateRole: (p: {
@@ -798,6 +833,7 @@ export type Mutation = {
   updateVehicle: (p: {
     availableFrom?: String | null | undefined,
     availableUntil?: String | null | undefined,
+    icon?: String | null | undefined,
     id: Int,
     name: String,
     plate?: String | null | undefined,
@@ -951,17 +987,26 @@ export type Query = {
     eventId: Int
   }) => JSON,
   aiConnections: JSON,
+  assignmentCounts: (p: {
+    eventId: Int
+  }) => JSON,
   buildMessages: (p: {
     changesSince?: String | null | undefined,
     dayId: Int,
     workspace?: String | null | undefined
   }) => MessageEntry[],
+  chores: (p: {
+    eventId: Int
+  }) => JSON,
   dayStarts: (p: {
     dayId: Int
   }) => Persondaystarts[],
   days: (p: {
     eventId: Int
   }) => Scheduledays[],
+  drinkList: (p: {
+    eventId: Int
+  }) => JSON,
   drivingRoute: (p: {
     fromLat: Float,
     fromLng: Float,
@@ -1000,6 +1045,9 @@ export type Query = {
   locations: (p: {
     eventId: Int
   }) => Locations[],
+  myDrinks: (p: {
+    eventId: Int
+  }) => JSON | null,
   mySchedule: (p?: {
     eventId?: Int | null | undefined
   }) => JSON,
@@ -1009,8 +1057,15 @@ export type Query = {
   people: (p: {
     eventId: Int
   }) => People[],
+  personSchedule: (p: {
+    eventId: Int,
+    personId: Int
+  }) => JSON,
   roleAssignments: () => Roleassignments[],
   roles: () => Roles[],
+  sendChecks: (p: {
+    dayId: Int
+  }) => JSON,
   shuttlePeople: (p: {
     itemId: Int
   }) => JSON,
@@ -1204,6 +1259,7 @@ export type Scheduleitems = {
     orderBy?: ScheduleassignmentsOrderInputArgument | null | undefined,
     where?: ScheduleassignmentsWhereInputArgument | null | undefined
   }) => Scheduleassignments[],
+  chore: Boolean,
   day: (p?: {
     orderBy?: ScheduledaysOrderInputArgument | null | undefined,
     where?: ScheduledaysWhereInputArgument | null | undefined
@@ -1230,6 +1286,7 @@ export type Scheduleitems = {
     where?: LocationsWhereInputArgument | null | undefined
   }) => Locations | null,
   locationId: Int | null,
+  needed: Int | null,
   shuttleDetail: ShuttledetailEnum,
   sortOrder: Int,
   splitId: Int | null,
@@ -1249,6 +1306,7 @@ export type Scheduleitems = {
 export type ScheduleitemsOrderInputArgument = {
   arrivedAt?: SortingParameter | null | undefined,
   arrivedBy?: SortingParameter | null | undefined,
+  chore?: SortingParameter | null | undefined,
   dayId?: SortingParameter | null | undefined,
   delayMinutes?: SortingParameter | null | undefined,
   departedAt?: SortingParameter | null | undefined,
@@ -1259,6 +1317,7 @@ export type ScheduleitemsOrderInputArgument = {
   id?: SortingParameter | null | undefined,
   info?: SortingParameter | null | undefined,
   locationId?: SortingParameter | null | undefined,
+  needed?: SortingParameter | null | undefined,
   shuttleDetail?: SortingParameter | null | undefined,
   sortOrder?: SortingParameter | null | undefined,
   splitId?: SortingParameter | null | undefined,
@@ -1278,6 +1337,7 @@ export type ScheduleitemsWhereInputArgument = {
   arrivedAt?: DateTimeWhereInputArgument | null | undefined,
   arrivedBy?: StringWhereInputArgument | null | undefined,
   assignments?: ScheduleassignmentsWhereInputArgument | null | undefined,
+  chore?: BooleanWhereInputArgument | null | undefined,
   day?: ScheduledaysWhereInputArgument | null | undefined,
   dayId?: IntWhereInputArgument | null | undefined,
   delayMinutes?: IntWhereInputArgument | null | undefined,
@@ -1292,6 +1352,7 @@ export type ScheduleitemsWhereInputArgument = {
   info?: BooleanWhereInputArgument | null | undefined,
   location?: LocationsWhereInputArgument | null | undefined,
   locationId?: IntWhereInputArgument | null | undefined,
+  needed?: IntWhereInputArgument | null | undefined,
   shuttleDetail?: ShuttledetailEnum | null | undefined,
   sortOrder?: IntWhereInputArgument | null | undefined,
   splitId?: IntWhereInputArgument | null | undefined,
@@ -1403,6 +1464,7 @@ export type Vehicles = {
     where?: EventsWhereInputArgument | null | undefined
   }) => Events,
   eventId: Int,
+  icon: String,
   id: Int,
   items: (p?: {
     limit?: Int | null | undefined,
@@ -1419,6 +1481,7 @@ export type VehiclesOrderInputArgument = {
   availableFrom?: SortingParameter | null | undefined,
   availableUntil?: SortingParameter | null | undefined,
   eventId?: SortingParameter | null | undefined,
+  icon?: SortingParameter | null | undefined,
   id?: SortingParameter | null | undefined,
   name?: SortingParameter | null | undefined,
   plate?: SortingParameter | null | undefined,
@@ -1433,6 +1496,7 @@ export type VehiclesWhereInputArgument = {
   availableUntil?: StringWhereInputArgument | null | undefined,
   event?: EventsWhereInputArgument | null | undefined,
   eventId?: IntWhereInputArgument | null | undefined,
+  icon?: StringWhereInputArgument | null | undefined,
   id?: IntWhereInputArgument | null | undefined,
   items?: ScheduleitemsWhereInputArgument | null | undefined,
   name?: StringWhereInputArgument | null | undefined,

@@ -5,10 +5,10 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { ancestry, type LocationIndex } from '$lib/locations';
-	import { plannedEnd, plannedPosition } from '$lib/positions';
-	import type { ScheduleItem } from '$lib/types';
-	import { parseMinutes, formatMinutes } from '$lib/utils/dates';
+	import { ancestry, type LocationIndex } from '#lib/locations.ts';
+	import { plannedEnd, plannedPosition } from '#lib/positions.ts';
+	import type { ScheduleItem } from '#lib/types.ts';
+	import { parseMinutes, formatMinutes } from '#lib/utils/dates.ts';
 
 	let {
 		value = $bindable(null),
@@ -131,7 +131,7 @@
 	onMount(() => {
 		if (now == null && value == null && trips.length) value = min;
 	});
-	const live = $derived(now == null ? 'Bestätigt' : 'Live');
+	const live = $derived(now == null ? 'Abgehakt' : 'Live');
 </script>
 
 {#if !trips.length}
@@ -140,14 +140,14 @@
 	<section class="bg-base-200 flex flex-col gap-3 px-4 py-4" aria-label="Bildfahrplan">
 		<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
 			<p class="flex flex-wrap items-baseline gap-x-3">
-				<strong class="text-primary text-2xl font-bold tabular-nums">
+				<strong class="text-2xl font-bold tabular-nums">
 					{value == null ? live : hhmm(value)}
 				</strong>
 				<span class="text-base-content/75 text-sm">
 					{value != null
 						? 'laut Plan, '
 						: now == null
-							? 'nur Fahrten, die als losgefahren oder angekommen markiert sind, '
+							? 'nur Fahrten, die als losgefahren oder angekommen abgehakt sind, '
 							: ''}{summary}
 				</span>
 			</p>
@@ -159,7 +159,7 @@
 					aria-label="Vorherige Abfahrt"
 					title="Vorherige Abfahrt"
 				>
-					<i class="fa-solid fa-backward-step" aria-hidden="true"></i>
+					<i class="ph-fill ph-skip-back" aria-hidden="true"></i>
 				</button>
 				<button
 					class="btn btn-ghost btn-sm btn-square"
@@ -168,12 +168,12 @@
 					aria-label="Nächste Abfahrt"
 					title="Nächste Abfahrt"
 				>
-					<i class="fa-solid fa-forward-step" aria-hidden="true"></i>
+					<i class="ph-fill ph-skip-forward" aria-hidden="true"></i>
 				</button>
-				{#if value != null}<button class="btn btn-primary btn-sm" onclick={() => (value = null)}>
-						{now == null ? 'Nur bestätigte Fahrten zählen' : 'Zurück zu live'}
+				{#if value != null}<button class="btn btn-outline btn-sm" onclick={() => (value = null)}>
+						{now == null ? 'Nur abgehakte Fahrten zählen' : 'Zurück zu live'}
 					</button>
-				{:else if now == null}<button class="btn btn-primary btn-sm" onclick={() => (value = min)}>
+				{:else if now == null}<button class="btn btn-outline btn-sm" onclick={() => (value = min)}>
 						Zurück zum Plan
 					</button>{/if}
 			</div>
@@ -272,12 +272,12 @@
 			</div>
 			<span></span>
 			<div class="text-base-content/70 relative mt-1 h-4 text-xs tabular-nums" aria-hidden="true">
-				{#each hours as h (h)}<span
+				{#each hours as h, i (h)}<span
 						class="absolute {pct(h) < 4
 							? ''
 							: pct(h) > 96
 								? '-translate-x-full'
-								: '-translate-x-1/2'}"
+								: '-translate-x-1/2'} {i % 2 ? 'max-sm:hidden' : ''}"
 						style:left="{pct(h)}%"
 					>
 						{hhmm(h)}

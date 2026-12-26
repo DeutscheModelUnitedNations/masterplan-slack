@@ -12,7 +12,7 @@ import {
 	type OperationDefinitionNode
 } from 'graphql';
 import type { RequestEvent } from '@sveltejs/kit';
-import { yoga } from '$api/yoga';
+import { yoga } from '#api/yoga.ts';
 import { classify, forbiddenFilter, fragmentsOf, redactResult } from './redact';
 
 /** Eine Ablehnung, deren Meldung der Assistent sehen soll (kein Fehler des Servers). */
@@ -60,7 +60,11 @@ export async function run(
 		fragments,
 		(result.data ?? {}) as Record<string, unknown>,
 		// aboutEvent setzt es; ohne gibt es keine Namen zu sehen.
-		event.locals.mcpAlias ?? Object.assign(() => '[redacted]', { text: () => '[redacted]' })
+		event.locals.mcpAlias ??
+			Object.assign(() => '[redacted]', {
+				text: () => '[redacted]',
+				restore: (t: string) => t
+			})
 	);
 }
 

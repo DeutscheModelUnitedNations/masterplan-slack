@@ -1197,6 +1197,15 @@ export const schema = {
             ]
           },
           {
+            "name": "drinksClosedAt",
+            "type": {
+              "kind": "SCALAR",
+              "name": "DateTime",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
             "name": "edition",
             "type": {
               "kind": "NON_NULL",
@@ -1602,6 +1611,14 @@ export const schema = {
         "name": "EventsOrderInputArgument",
         "inputFields": [
           {
+            "name": "drinksClosedAt",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
             "name": "editionId",
             "type": {
               "kind": "ENUM",
@@ -1712,6 +1729,14 @@ export const schema = {
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "ScheduledaysWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "drinksClosedAt",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "DateTimeWhereInputArgument",
               "ofType": null
             }
           },
@@ -3905,6 +3930,38 @@ export const schema = {
         "name": "Mutation",
         "fields": [
           {
+            "name": "addDrinkStroke",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Int",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "drinkId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "personId",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              }
+            ]
+          },
+          {
             "name": "copyDayStarts",
             "type": {
               "kind": "NON_NULL",
@@ -4090,6 +4147,14 @@ export const schema = {
                     "ofType": null
                   }
                 }
+              },
+              {
+                "name": "planning",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
+                }
               }
             ]
           },
@@ -4200,6 +4265,14 @@ export const schema = {
             },
             "args": [
               {
+                "name": "chore",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
+                }
+              },
+              {
                 "name": "dayIds",
                 "type": {
                   "kind": "NON_NULL",
@@ -4242,6 +4315,14 @@ export const schema = {
               },
               {
                 "name": "locationId",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "needed",
                 "type": {
                   "kind": "SCALAR",
                   "name": "Int",
@@ -4570,6 +4651,22 @@ export const schema = {
             },
             "args": [
               {
+                "name": "availableFrom",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "availableUntil",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              {
                 "name": "eventId",
                 "type": {
                   "kind": "NON_NULL",
@@ -4578,6 +4675,14 @@ export const schema = {
                     "kind": "SCALAR",
                     "ofType": null
                   }
+                }
+              },
+              {
+                "name": "icon",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
                 }
               },
               {
@@ -4638,6 +4743,30 @@ export const schema = {
           },
           {
             "name": "deleteDay",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "name": "deleteDrink",
             "type": {
               "kind": "NON_NULL",
               "ofType": {
@@ -5058,6 +5187,30 @@ export const schema = {
             ]
           },
           {
+            "name": "removeDrinkStroke",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
             "name": "renameGroup",
             "type": {
               "kind": "NON_NULL",
@@ -5152,18 +5305,29 @@ export const schema = {
             ]
           },
           {
-            "name": "revokeAiConnection",
+            "name": "saveDrink",
             "type": {
               "kind": "NON_NULL",
               "ofType": {
-                "name": "Boolean",
+                "name": "Int",
                 "kind": "SCALAR",
                 "ofType": null
               }
             },
             "args": [
               {
-                "name": "id",
+                "name": "available",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Boolean",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "eventId",
                 "type": {
                   "kind": "NON_NULL",
                   "ofType": {
@@ -5171,6 +5335,44 @@ export const schema = {
                     "kind": "SCALAR",
                     "ofType": null
                   }
+                }
+              },
+              {
+                "name": "free",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Boolean",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "id",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "name",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "String",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "priceCents",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
                 }
               }
             ]
@@ -5295,6 +5497,41 @@ export const schema = {
                   "kind": "NON_NULL",
                   "ofType": {
                     "name": "String",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "name": "setAiConnectionBlocked",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "blocked",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Boolean",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "id",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
                     "kind": "SCALAR",
                     "ofType": null
                   }
@@ -5435,6 +5672,41 @@ export const schema = {
                         "ofType": null
                       }
                     }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "name": "setDrinksClosed",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "closed",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Boolean",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "eventId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
                   }
                 }
               }
@@ -6063,6 +6335,14 @@ export const schema = {
             },
             "args": [
               {
+                "name": "endShift",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              {
                 "name": "fields",
                 "type": {
                   "kind": "NON_NULL",
@@ -6228,6 +6508,14 @@ export const schema = {
                 }
               },
               {
+                "name": "chore",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Boolean",
+                  "ofType": null
+                }
+              },
+              {
                 "name": "dayId",
                 "type": {
                   "kind": "NON_NULL",
@@ -6275,6 +6563,14 @@ export const schema = {
               },
               {
                 "name": "locationId",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "Int",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "needed",
                 "type": {
                   "kind": "SCALAR",
                   "name": "Int",
@@ -6397,12 +6693,9 @@ export const schema = {
               {
                 "name": "name",
                 "type": {
-                  "kind": "NON_NULL",
-                  "ofType": {
-                    "name": "String",
-                    "kind": "SCALAR",
-                    "ofType": null
-                  }
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
                 }
               }
             ]
@@ -6440,12 +6733,9 @@ export const schema = {
               {
                 "name": "name",
                 "type": {
-                  "kind": "NON_NULL",
-                  "ofType": {
-                    "name": "String",
-                    "kind": "SCALAR",
-                    "ofType": null
-                  }
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
                 }
               },
               {
@@ -6531,6 +6821,14 @@ export const schema = {
               },
               {
                 "name": "availableUntil",
+                "type": {
+                  "kind": "SCALAR",
+                  "name": "String",
+                  "ofType": null
+                }
+              },
+              {
+                "name": "icon",
                 "type": {
                   "kind": "SCALAR",
                   "name": "String",
@@ -7655,6 +7953,30 @@ export const schema = {
             "args": []
           },
           {
+            "name": "assignmentCounts",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "JSON",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "eventId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
             "name": "buildMessages",
             "type": {
               "kind": "NON_NULL",
@@ -7696,6 +8018,30 @@ export const schema = {
                   "kind": "SCALAR",
                   "name": "String",
                   "ofType": null
+                }
+              }
+            ]
+          },
+          {
+            "name": "chores",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "JSON",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "eventId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
                 }
               }
             ]
@@ -7744,6 +8090,30 @@ export const schema = {
                     "ofType": null
                   }
                 }
+              }
+            },
+            "args": [
+              {
+                "name": "eventId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "name": "drinkList",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "JSON",
+                "kind": "SCALAR",
+                "ofType": null
               }
             },
             "args": [
@@ -8127,6 +8497,27 @@ export const schema = {
             ]
           },
           {
+            "name": "myDrinks",
+            "type": {
+              "kind": "SCALAR",
+              "name": "JSON",
+              "ofType": null
+            },
+            "args": [
+              {
+                "name": "eventId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
             "name": "mySchedule",
             "type": {
               "kind": "NON_NULL",
@@ -8202,6 +8593,41 @@ export const schema = {
             ]
           },
           {
+            "name": "personSchedule",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "JSON",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "eventId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              },
+              {
+                "name": "personId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
+          },
+          {
             "name": "roleAssignments",
             "type": {
               "kind": "NON_NULL",
@@ -8236,6 +8662,30 @@ export const schema = {
               }
             },
             "args": []
+          },
+          {
+            "name": "sendChecks",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "JSON",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": [
+              {
+                "name": "dayId",
+                "type": {
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Int",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            ]
           },
           {
             "name": "shuttlePeople",
@@ -9686,6 +10136,18 @@ export const schema = {
             ]
           },
           {
+            "name": "chore",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "day",
             "type": {
               "kind": "NON_NULL",
@@ -9901,6 +10363,15 @@ export const schema = {
             "args": []
           },
           {
+            "name": "needed",
+            "type": {
+              "kind": "SCALAR",
+              "name": "Int",
+              "ofType": null
+            },
+            "args": []
+          },
+          {
             "name": "shuttleDetail",
             "type": {
               "kind": "NON_NULL",
@@ -10052,6 +10523,14 @@ export const schema = {
             }
           },
           {
+            "name": "chore",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
             "name": "dayId",
             "type": {
               "kind": "ENUM",
@@ -10125,6 +10604,14 @@ export const schema = {
           },
           {
             "name": "locationId",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
+            "name": "needed",
             "type": {
               "kind": "ENUM",
               "name": "SortingParameter",
@@ -10278,6 +10765,14 @@ export const schema = {
             }
           },
           {
+            "name": "chore",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "BooleanWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
             "name": "day",
             "type": {
               "kind": "INPUT_OBJECT",
@@ -10383,6 +10878,14 @@ export const schema = {
           },
           {
             "name": "locationId",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IntWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "needed",
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "IntWhereInputArgument",
@@ -11289,6 +11792,18 @@ export const schema = {
             "args": []
           },
           {
+            "name": "icon",
+            "type": {
+              "kind": "NON_NULL",
+              "ofType": {
+                "name": "String",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "args": []
+          },
+          {
             "name": "id",
             "type": {
               "kind": "NON_NULL",
@@ -11416,6 +11931,14 @@ export const schema = {
             }
           },
           {
+            "name": "icon",
+            "type": {
+              "kind": "ENUM",
+              "name": "SortingParameter",
+              "ofType": null
+            }
+          },
+          {
             "name": "id",
             "type": {
               "kind": "ENUM",
@@ -11518,6 +12041,14 @@ export const schema = {
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "IntWhereInputArgument",
+              "ofType": null
+            }
+          },
+          {
+            "name": "icon",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "StringWhereInputArgument",
               "ofType": null
             }
           },

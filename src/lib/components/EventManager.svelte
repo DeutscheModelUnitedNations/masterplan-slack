@@ -1,13 +1,13 @@
 <!--
 	Veranstaltungen anlegen und pflegen, nach Jahrgang gruppiert. Jede Veranstaltung hat Projekt (Farben, Logo, Slack-Workspace),
 	Jahrgang und Art (Konferenz, VBT, EPL-WE) – daraus baut die Seitenleiste ihre Auswahl. Ein eigener
-	Name ist optional, sonst gilt z.B. „MUN-SH 2027 VBT“. Projekt/Jahr lassen sich nur ändern, solange
+	Name ist optional, sonst gilt z. B. „MUN-SH 2027 VBT“. Projekt/Jahr lassen sich nur ändern, solange
 	die Veranstaltung die einzige ihres Jahrgangs ist (prüft der Server).
 -->
 <script lang="ts">
-	import { client } from '$lib/api/rumbleClient/client';
-	import { errorMessage } from '$lib/api/call';
-	import { fetchDays } from '$lib/api/schedule';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { errorMessage } from '#lib/api/call.ts';
+	import { fetchDays } from '#lib/api/schedule.ts';
 	import {
 		EVENT_KINDS,
 		PROJECTS,
@@ -16,10 +16,10 @@
 		type Event,
 		type EventKind,
 		type Project
-	} from '$lib/types';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
-	import { leavePanel } from '$lib/utils/panel';
-	import { navigate, useOpen } from '$lib/utils/url.svelte';
+	} from '#lib/types.ts';
+	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
+	import { leavePanel } from '#lib/utils/panel.ts';
+	import { navigate, useOpen } from '#lib/utils/url.svelte.ts';
 	import SidePanel from './SidePanel.svelte';
 
 	let {
@@ -137,6 +137,7 @@
 
 	async function save() {
 		if (!form || saving) return;
+		const mine = form;
 		const { event } = form;
 		const args = {
 			name: form.name.trim() || null,
@@ -166,7 +167,7 @@
 			return event.id;
 		});
 		if (id == null) return;
-		close();
+		if (form === mine) close();
 		await reload();
 		if (!event) selectedId = id;
 	}
@@ -174,9 +175,10 @@
 	async function remove(event: Event) {
 		if (
 			!(await confirmDialog({
-				title: `„${eventLabel(event)}“ mit allen Tagen, Orten und Gruppen löschen?`,
-				text: 'Ist sie die letzte ihres Jahrgangs, verschwinden auch dessen Personen.',
-				confirmLabel: 'Löschen',
+				title: `„${eventLabel(event)}“ endgültig löschen?`,
+				text: 'Weg sind dann alle Tage, Programmpunkte, Fahrzeuge und Getränkestriche, dazu Orte und Gruppen, die in keiner anderen Veranstaltung sichtbar sind. Ist es die letzte ihres Jahrgangs, auch dessen Personen und zugewiesene Rollen. Das lässt sich nicht rückgängig machen, auch nicht über den Papierkorb.',
+				mustType: eventLabel(event),
+				confirmLabel: 'Endgültig löschen',
 				danger: true
 			}))
 		)
@@ -195,13 +197,13 @@
 
 <section class="flex flex-col gap-4">
 	<div class="border-base-300 flex items-center justify-between gap-4 border-b pb-3">
-		<h2 class="text-primary text-xl leading-none font-light">Veranstaltungen</h2>
+		<h2 class="text-xl leading-none font-light">Veranstaltungen</h2>
 		{#if canCreate}
 			<button
 				class="btn btn-sm {events.length ? 'btn-outline' : 'btn-primary'}"
 				onclick={() => open(null)}
 			>
-				<i class="fa-solid fa-plus" aria-hidden="true"></i> Veranstaltung
+				<i class="ph-bold ph-plus" aria-hidden="true"></i> Veranstaltung
 			</button>
 		{/if}
 	</div>
@@ -216,9 +218,7 @@
 		{#each editions as list (list[0].editionId)}
 			<div data-project={list[0].project} class="flex flex-col">
 				<h3 class="mb-1 flex items-center gap-2 font-bold">
-					<span aria-hidden="true" class="bg-accent h-2 w-7 rounded-full"></span>{editionLabel(
-						list[0]
-					)}
+					{editionLabel(list[0])}
 				</h3>
 				<ul>
 					{#each list as e (e.id)}
@@ -289,7 +289,7 @@
 					</select>
 				</label>
 				<label class="flex flex-col gap-1">
-					<span class="text-sm font-bold">Jahrgang</span>
+					<span class="text-sm font-bold">Jahr</span>
 					<input class="input w-full" type="number" min="2000" max="2100" bind:value={form.year} />
 				</label>
 			</div>
@@ -310,8 +310,8 @@
 			</label>
 			{#if form.copyFrom}
 				<p class="text-base-content/70 text-sm">
-					Kopiert werden Tage, Programmpunkte, Fahrzeuge, Orte und Gruppen. Orte und Gruppen, die
-					die neue Veranstaltung über ihre Reichweite schon sieht, werden weiterbenutzt.
+					Kopiert werden Tage, Programmpunkte, Fahrzeuge, Orte und Gruppen. Orte und Gruppen, die in
+					der neuen Veranstaltung schon sichtbar sind, werden weiterbenutzt.
 				</p>
 				{#if form.firstDay}
 					<label class="flex flex-col gap-1">
@@ -324,7 +324,8 @@
 								month: '2-digit',
 								year: 'numeric',
 								timeZone: 'UTC'
-							})}. Alle Tage und Mietzeiten verschieben sich um denselben Abstand.
+							})}. Alle Tage und die Verfügbarkeit der Fahrzeuge verschieben sich um denselben
+							Abstand.
 						</span>
 					</label>
 				{/if}
@@ -334,15 +335,15 @@
 						<span class="text-sm font-bold">Personen mitkopieren</span>
 						<span class="text-base-content/70 text-sm">
 							{sameEdition
-								? 'Gleicher Jahrgang: dieselben Personen, mit Einteilungen, Gruppen und Tagesstarts.'
-								: 'Neuer Jahrgang: nur die Namen, ohne E-Mail, Anwesenheit und Slack-Konto – mit Einteilungen, Gruppen und Tagesstarts.'}
+								? 'Gleicher Jahrgang: dieselben Personen, mit Einteilungen, Gruppen und Startorten, aber ohne Anwesenheit.'
+								: 'Neuer Jahrgang: nur die Namen, ohne E-Mail, Anwesenheit und Slack-Konto – mit Einteilungen, Gruppen und Startorten.'}
 						</span>
 					</span>
 				</label>
 			{/if}
 			{#if form.event}
 				<p class="text-base-content/70 text-sm">
-					Projekt und Jahrgang lassen sich nur ändern, solange die Veranstaltung die einzige ihres
+					Projekt und Jahr lassen sich nur ändern, solange die Veranstaltung die einzige ihres
 					Jahrgangs ist.
 				</p>
 			{/if}
@@ -352,7 +353,7 @@
 						onclick={() => remove(form!.event!)}
 						disabled={saving}
 					>
-						Löschen
+						Veranstaltung löschen
 					</button>{/if}
 				<button
 					class="btn btn-primary ml-auto"

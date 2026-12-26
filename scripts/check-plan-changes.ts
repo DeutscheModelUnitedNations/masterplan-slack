@@ -24,21 +24,21 @@ assert.equal(
 );
 assert.equal(
 	planChanges(plan, [row(101, { time: '08:30', title: 'Punkt 1' }), plan[1]]).split('\n')[0],
-	'Geändert: 08:30 · Punkt 1 · Landtag',
+	'✏️ Geändert: 08:30 · Punkt 1 · Landtag',
 	'neu importiert und verschoben'
 );
 assert.equal(
 	planChanges(plan, [row(1, { time: '08:30', location: '' }), plan[1]]),
-	'Geändert: 08:30 · Punkt 1\n    Uhrzeit: 08:30 statt 08:00\n    Ort: – statt Landtag'
+	'✏️ Geändert: 08:30 · Punkt 1\n    Uhrzeit: 08:30 statt 08:00\n    Ort: – statt Landtag'
 );
 assert.equal(
 	planChanges(plan, [plan[0], row(3)]),
-	'Neu: 08:00 · Punkt 3 · Landtag\nEntfällt: 09:00 · Punkt 2 · Landtag'
+	'🆕 Neu: 08:00 · Punkt 3 · Landtag\n❌ Entfällt: 09:00 · Punkt 2 · Landtag'
 );
 assert.ok(
 	planChanges(plan, [])
 		.split('\n')
-		.every((l) => l.startsWith('Entfällt'))
+		.every((l) => l.startsWith('❌ Entfällt'))
 );
 assert.ok(
 	planChanges([row(1, { drivers: 'Anna' })], [row(1, { drivers: 'Ben' })]).includes(

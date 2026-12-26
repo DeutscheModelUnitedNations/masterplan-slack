@@ -1,7 +1,9 @@
 <script lang="ts">
-	import { change } from '$lib/api/raw';
-	import { timeLabel, type Group, type Person } from '$lib/types';
-	import { errorMessage } from '$lib/api/call';
+	import { impersonationHeader } from '#lib/api/client.ts';
+	import { change } from '#lib/api/raw.ts';
+	import { timeLabel, type Group, type Person } from '#lib/types.ts';
+	import { count } from '#lib/utils/count.ts';
+	import { errorMessage } from '#lib/api/call.ts';
 	import {
 		HEAD_FIELDS,
 		HEAD_FIELD_LABELS,
@@ -18,7 +20,7 @@
 		type ImportSummary,
 		type RawSheet,
 		type SheetRole
-	} from '$lib/import';
+	} from '#lib/import.ts';
 
 	let {
 		eventId,
@@ -42,7 +44,7 @@
 
 	const ROLE_LABELS: Record<SheetRole, string> = {
 		day: 'Tag',
-		groups: 'Gruppen (Mapping)',
+		groups: 'Gruppen',
 		locations: 'Orte',
 		people: 'Personen',
 		ignore: 'Ignorieren'
@@ -77,7 +79,7 @@
 		try {
 			const res = await fetch('/api/export', {
 				method: 'POST',
-				headers: { 'content-type': 'application/json' },
+				headers: { 'content-type': 'application/json', ...impersonationHeader() },
 				body: JSON.stringify({ eventId, url: googleLink, confirmed })
 			});
 			const data = await res.json();
@@ -151,7 +153,8 @@
 			name: g.name,
 			people: g.personIds.map((id) => names.get(id)).filter((n): n is string => !!n)
 		}));
-		return [...fromSheets, ...existing];
+		// Die Tabelle gilt: bei gleichem Namen gewinnt der spätere Eintrag.
+		return [...existing, ...fromSheets];
 	});
 
 	let parsedDays = $derived(
@@ -214,7 +217,7 @@
 </script>
 
 {#if eventId}
-	<section class="mt-4 flex flex-col gap-5">
+	<section class="mt-4 flex flex-col gap-5" data-tour="masterplan">
 		<h2 class="section-title">Masterplan von {eventName}</h2>
 		<div class="grid gap-x-10 gap-y-6 md:grid-cols-2">
 			{#if canImport}
@@ -224,7 +227,7 @@
 						Aus einer Excel-Datei oder einem Google Sheet: ein Blatt pro Tag, danach eine Spalte pro
 						Person. Vor dem Speichern siehst du eine Vorschau.
 					</p>
-					<button class="btn btn-primary btn-sm" onclick={openModal}>Import starten</button>
+					<button class="btn btn-outline btn-sm" onclick={openModal}>Import starten</button>
 				</div>
 			{/if}
 			{#if canExport}
@@ -259,15 +262,31 @@
 
 			{#if summary}
 				<div class="alert alert-success">
-					<i class="fa-solid fa-circle-check"></i>
+					<i class="ph-fill ph-check-circle"></i>
 					<div>
 						<div class="font-semibold">Import abgeschlossen</div>
 						<div class="text-sm">
-							{summary.days} Tag(e) mit {summary.items} Programmpunkten angelegt{#if summary.replacedDays > 0},
-								{summary.replacedDays} alte(r) Tag(e) ersetzt{/if}. Neu: {summary.newPeople} Personen,
-							{summary.newLocations} Orte, {summary.newGroups} Gruppen.
+							{count(summary.days, 'Tag', 'Tage')} mit {count(
+								summary.items,
+								'Programmpunkt',
+								'Programmpunkten'
+							)} angelegt{#if summary.replacedDays > 0},
+								{count(summary.replacedDays, 'alter Tag', 'alte Tage')} ersetzt{/if}. Neu: {count(
+								summary.newPeople,
+								'Person',
+								'Personen'
+							)}, {count(summary.newLocations, 'Ort', 'Orte')}, {count(
+								summary.newGroups,
+								'Gruppe',
+								'Gruppen'
+							)}.
 							{#if summary.ambiguousLocations.length}
 								<br />Diese Orte gibt es mehrfach, bitte die Zuordnung prüfen: {summary.ambiguousLocations.join(
+									', '
+								)}.
+							{/if}
+							{#if summary.unknownVehicles.length}
+								<br />Diese Fahrzeuge gibt es hier nicht, die Fahrten haben noch keins: {summary.unknownVehicles.join(
 									', '
 								)}.
 							{/if}
@@ -316,7 +335,7 @@
 					disabled={reading || (!file?.length && !link.trim())}
 				>
 					{#if reading}<span class="loading loading-spinner loading-xs"></span>{:else}<i
-							class="fa-solid fa-table"
+							class="ph-duotone ph-table"
 						></i>{/if}
 					Einlesen
 				</button>
@@ -344,7 +363,7 @@
 										<input
 											class="input input-bordered input-xs w-44"
 											bind:value={config.mapping.label}
-											aria-label="Bezeichnung"
+											aria-label="Tagesname"
 										/>
 										<input
 											type="date"
@@ -354,30 +373,37 @@
 										/>
 										{#if parsed}
 											<span class="text-xs text-base-content/60">
-												{parsed.day.items.length} Punkte, {personColumns(sheet, config.mapping)
-													.length} Personen
-												{#if parsed.skippedRows > 0}· {parsed.skippedRows} Zeile(n) ohne Titel übersprungen{/if}
+												{count(parsed.day.items.length, 'Programmpunkt', 'Programmpunkte')}, {count(
+													personColumns(sheet, config.mapping).length,
+													'Person',
+													'Personen'
+												)}
+												{#if parsed.skippedRows > 0}· {count(parsed.skippedRows, 'Zeile', 'Zeilen')} ohne
+													Titel übersprungen{/if}
 											</span>
+											{#if parsed.unknownColumns.length}<span class="text-caution text-xs">
+													Nicht übernommen: {parsed.unknownColumns.map((c) => `„${c}“`).join(', ')}
+												</span>{/if}
 										{/if}
 										<button
 											class="btn btn-ghost btn-xs ml-auto"
 											onclick={() => (config.open = !config.open)}
 										>
-											Spalten <i
-												class="fa-solid {config.open ? 'fa-chevron-up' : 'fa-chevron-down'}"
+											Spalten <i class="ph-bold {config.open ? 'ph-caret-up' : 'ph-caret-down'}"
 											></i>
 										</button>
 									{:else if config.role === 'groups'}
 										<span class="text-xs text-base-content/60">
-											{parseGroupsSheet(sheet).length} Gruppen (Spalte A: Name, B: Personen mit ; getrennt)
+											{count(parseGroupsSheet(sheet).length, 'Gruppe', 'Gruppen')} (Spalte A: Name, B:
+											Personen mit ; getrennt)
 										</span>
 									{:else if config.role === 'locations'}
 										<span class="text-xs text-base-content/60">
-											{parseLocationsSheet(sheet).length} Orte (Name, Lat, Lng, Übergeordnet)
+											{count(parseLocationsSheet(sheet).length, 'Ort', 'Orte')} (Name, Lat, Lng, Übergeordnet)
 										</span>
 									{:else if config.role === 'people'}
 										<span class="text-xs text-base-content/60">
-											{parsePeopleSheet(sheet).length} Personen (Name, E-Mail)
+											{count(parsePeopleSheet(sheet).length, 'Person', 'Personen')} (Name, E-Mail, Anwesenheit)
 										</span>
 									{/if}
 								</div>
@@ -386,7 +412,7 @@
 									{@const header = sheet.rows[config.mapping.headerRow] ?? []}
 									<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
 										<fieldset class="fieldset py-0">
-											<legend class="fieldset-legend text-xs">Kopfzeile (Zeile)</legend>
+											<legend class="fieldset-legend text-xs">Zeile mit den Überschriften</legend>
 											<input
 												type="number"
 												min="1"
@@ -473,7 +499,7 @@
 							<div>
 								<p class="font-semibold">Noch nichts importiert. Beim Ersetzen geht verloren:</p>
 								<ul class="mt-1 list-inside list-disc">
-									{#each losses as loss (loss)}<li>{loss}</li>{/each}
+									{#each losses as loss, k (k)}<li>{loss}</li>{/each}
 								</ul>
 							</div>
 						</div>
@@ -481,7 +507,11 @@
 
 					<div class="modal-action items-center">
 						<span class="text-sm text-base-content/60 mr-auto">
-							{payload.days.length} Tag(e), {totalItems} Programmpunkte, {newPeopleCount} neue Person(en)
+							{count(payload.days.length, 'Tag', 'Tage')}, {count(
+								totalItems,
+								'Programmpunkt',
+								'Programmpunkte'
+							)}, {count(newPeopleCount, 'neue Person', 'neue Personen')}
 						</span>
 						<button class="btn" onclick={() => (showModal = false)}>Abbrechen</button>
 						<button
@@ -515,7 +545,7 @@
 			<h3 class="mb-1 text-lg font-bold">In Google Sheet exportieren</h3>
 			{#if !googleAccount}
 				<p class="text-sm">
-					Dafür muss am Server ein Google-Dienstkonto eingerichtet sein (<code>
+					Dafür muss am Server ein Google-Service-Account eingerichtet sein (<code>
 						GOOGLEAUTH_EMAIL
 					</code>
 					und <code>GOOGLEAUTH_SECRET</code>). Bis dahin: als Excel exportieren und in Google Sheets
@@ -523,7 +553,7 @@
 				</p>
 			{:else if target?.written}
 				<div role="status" class="alert alert-success text-sm">
-					<i class="fa-solid fa-circle-check"></i> „{target.name}“ enthält jetzt den Stand von {eventName}.
+					<i class="ph-fill ph-check-circle"></i> „{target.name}“ enthält jetzt den Stand von {eventName}.
 				</div>
 			{:else}
 				<p class="text-base-content/60 text-sm">

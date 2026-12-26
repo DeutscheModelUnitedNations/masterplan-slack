@@ -1,13 +1,14 @@
 import { createSign, randomUUID } from 'node:crypto';
-import { env } from '$env/dynamic/private';
+import * as env from '$app/env/private';
 import ExcelJS from 'exceljs';
 import { error } from '@sveltejs/kit';
 import { eq, inArray } from 'drizzle-orm';
-import type { ImportPayload, ImportResult, ImportSummary, RawSheet } from '$lib/import';
-import { ancestry, indexLocations, locationPath } from '$lib/locations';
-import { presencesFromText, presencesToText } from '$lib/presence';
-import { SHUTTLE_DETAILS, isShuttle } from '$lib/shuttles';
-import { db, schema } from '$api/db/db';
+import type { ImportPayload, ImportResult, ImportSummary, RawSheet } from '#lib/import.ts';
+import { ancestry, indexLocations, locationPath } from '#lib/locations.ts';
+import { presencesFromText, presencesToText } from '#lib/presence.ts';
+import { SHUTTLE_DETAILS, isShuttle } from '#lib/shuttles.ts';
+import { count } from '#lib/utils/count.ts';
+import { db, schema } from '#api/db/db.ts';
 import { getEvent } from './events';
 import { listPeople, setPresences } from './people';
 import { listGroups, listLocations } from './places';
@@ -21,7 +22,8 @@ const {
 	scheduleAssignments,
 	scheduleDays,
 	scheduleItems,
-	shuttleMessages
+	shuttleMessages,
+	vehicles
 } = schema;
 const PATH = ' › ';
 
@@ -52,7 +54,8 @@ function cellText(value: ExcelJS.CellValue): string {
 				.join('')
 				.trim();
 		if ('result' in value) return cellText(value.result as ExcelJS.CellValue);
-		if ('text' in value) return String(value.text).trim();
+		// Bei teils formatierten Links ist auch der Text wieder Rich-Text
+		if ('text' in value) return cellText(value.text as ExcelJS.CellValue);
 		return '';
 	}
 	if (typeof value === 'boolean') return value ? '1' : '0';
@@ -167,6 +170,9 @@ function key(name: string): string {
 	return name.trim().toLowerCase();
 }
 
+// „*Titel“ kennzeichnet einen Hinweis, „#Titel“ eine Aufgabe; Fahrten sind immer Termine
+const plainTitle = (title: string) => title.replace(/^(\*+|#)\s*(?=\S)/, '');
+
 // Alles in einer Transaktion: Personen, Orte und Gruppen per Name wiederverwenden, fehlende anlegen;
 // gleichnamige Tage auf Wunsch vorher ersetzen.
 export async function importIntoEvent(
@@ -185,7 +191,8 @@ export async function importIntoEvent(
 		newPeople: 0,
 		newLocations: 0,
 		newGroups: 0,
-		ambiguousLocations: []
+		ambiguousLocations: [],
+		unknownVehicles: []
 	};
 
 	await db.transaction(async (tx) => {
@@ -279,7 +286,7 @@ export async function importIntoEvent(
 			if (!presences)
 				error(
 					400,
-					`Nichts importiert: Die Anwesenheit von „${p.name}“ ist nicht lesbar („${p.presence}“). Erwartet wird z.B. „2026-03-13 14:00 bis 2026-03-15“.`
+					`Nichts importiert: Die Anwesenheit von „${p.name}“ ist nicht lesbar („${p.presence}“). Erwartet wird z. B. „2026-03-13 14:00 bis 2026-03-15“.`
 				);
 			await setPresences([id], eventId, presences, tx);
 		}
@@ -291,7 +298,8 @@ export async function importIntoEvent(
 		for (const l of simple) {
 			if (!l.parent) continue;
 			const loc = locs.find((x) => x.id === known.get(key(l.name)))!;
-			if (loc.parentId != null) continue;
+			// Geteilte Orte anderer Veranstaltungen ändert ein Import nicht
+			if (loc.parentId != null || loc.eventId !== eventId) continue;
 			const parentId = await locationId(l.parent);
 			if (ancestry(parentId, indexLocations(locs)).some((x) => x.id === loc.id)) continue;
 			loc.parentId = parentId;
@@ -300,7 +308,7 @@ export async function importIntoEvent(
 		for (const l of payload.locations) {
 			const id = await locationId(l.name);
 			const loc = locs.find((x) => x.id === id)!;
-			if (l.lat == null || l.lng == null || loc.lat != null) continue;
+			if (l.lat == null || l.lng == null || loc.lat != null || loc.eventId !== eventId) continue;
 			Object.assign(loc, { lat: l.lat, lng: l.lng });
 			await tx.update(locations).set({ lat: l.lat, lng: l.lng }).where(eq(locations.id, id));
 		}
@@ -324,6 +332,15 @@ export async function importIntoEvent(
 			}
 		}
 
+		const vehicleIds = new Map(
+			(
+				await tx
+					.select({ id: vehicles.id, name: vehicles.name })
+					.from(vehicles)
+					.where(eq(vehicles.eventId, eventId))
+			).map((v) => [key(v.name), v.id])
+		);
+		const unknownVehicles = new Set<string>();
 		const existingDays = await listDays(eventId, tx);
 		const replaced = new Set<number>();
 		for (const day of payload.days) {
@@ -352,21 +369,25 @@ export async function importIntoEvent(
 				if (from != null && (to == null || from === to))
 					error(
 						400,
-						`Nichts importiert: „${item.title}“ (${day.label}) hat einen Startort, aber ${to == null ? 'keinen Ort als Ziel' : 'Start und Ziel sind gleich'}.`
+						`Nichts importiert: „${item.title}“ (${day.label}) hat einen Start, aber ${to == null ? 'keinen Ort als Ziel' : 'Start und Ziel sind gleich'}.`
 					);
+				const vehicleId = item.vehicle ? vehicleIds.get(key(item.vehicle)) : null;
+				if (from != null && vehicleId === undefined) unknownVehicles.add(item.vehicle!.trim());
 				const itemId = await createItem(
 					created,
 					{
 						time: parseTimeOrNull(item.time),
 						endTime: parseTimeOrNull(item.endTime),
 						timeNote: item.timeNote,
-						// „*Titel“ kennzeichnet einen Hinweis; Fahrten sind immer Termine
-						title: from == null ? item.title.replace(/^\*+\s*(?=\S)/, '') : item.title,
+						title: from == null ? plainTitle(item.title) : item.title,
 						info: from == null && item.title.startsWith('*'),
+						chore: from == null && item.title.startsWith('#'),
 						locationId: to,
 						fromLocationId: from,
+						vehicleId,
 						shuttleDetail: SHUTTLE_DETAILS.find((d) => d.id === item.shuttleDetail)?.id,
-						teamInfo: item.teamInfo
+						teamInfo: item.teamInfo,
+						needed: item.needed
 					},
 					tx,
 					i
@@ -386,6 +407,7 @@ export async function importIntoEvent(
 			}
 		}
 		summary.ambiguousLocations = [...ambiguous];
+		summary.unknownVehicles = [...unknownVehicles];
 	});
 	return { summary };
 }
@@ -393,7 +415,8 @@ export async function importIntoEvent(
 // Was beim Ersetzen vorhandener Tage unwiderruflich verloren ginge.
 async function importLosses(eventId: number, payload: ImportPayload): Promise<string[]> {
 	const days = await listDays(eventId);
-	const trips = (await listItems(days.map((d) => d.id))).filter(isShuttle);
+	const items = await listItems(days.map((d) => d.id));
+	const trips = items.filter(isShuttle);
 	const messages = trips.length
 		? await db
 				.select({ itemId: shuttleMessages.itemId })
@@ -418,15 +441,48 @@ async function importLosses(eventId: number, payload: ImportPayload): Promise<st
 				t.addedIds.length ||
 				messaged.has(t.id)
 		);
+		const driven = old.filter((t) => t.vehicleId != null).length;
+		const split = old.filter((t) => t.splitId != null).length;
+		const staffed = items.filter((i) => ids.has(i.dayId) && i.needed != null).length;
+		// Über den Titel: Umbenanntes zählt als fehlend, Doppeltes so oft, wie es vorkommt.
+		const left = payload.days
+			.filter((d) => key(d.label) === key(day.label))
+			.flatMap((d) => d.items.map((i) => key(i.from ? i.title : plainTitle(i.title))));
+		const missing = items.filter((i) => {
+			if (!ids.has(i.dayId)) return false;
+			const at = left.indexOf(key(i.title));
+			if (at >= 0) left.splice(at, 1);
+			return at < 0;
+		}).length;
 		return [
+			...(missing
+				? [
+						`${day.label}: ${count(missing, 'Programmpunkt steht nicht in der Tabelle und fällt', 'Programmpunkte stehen nicht in der Tabelle und fallen')} weg.`
+					]
+				: []),
+			...(staffed && !day.hasNeeded
+				? [
+						`${day.label}: Bei ${count(staffed, 'Programmpunkt', 'Programmpunkten')} geht verloren, wie viele Personen nötig sind, weil die Spalte „Benötigt“ fehlt.`
+					]
+				: []),
+			...(driven && day.hasFrom && !day.hasVehicle
+				? [
+						`${day.label}: ${count(driven, 'Fahrt verliert', 'Fahrten verlieren')} ihr Fahrzeug, weil die Spalte „Fahrzeug“ fehlt.`
+					]
+				: []),
+			...(split && day.hasFrom
+				? [
+						`${day.label}: ${split === 1 ? '1 aufgeteilte Fahrt ist' : `${split} aufgeteilte Fahrten sind`} danach nicht mehr mit den anderen Teilfahrten verbunden.`
+					]
+				: []),
 			...(old.length && !day.hasFrom
 				? [
-						`${day.label}: ${old.length} Fahrt(en) werden zu normalen Programmpunkten, weil die Spalte „Startort“ fehlt.`
+						`${day.label}: ${old.length === 1 ? '1 Fahrt wird zu einem normalen Programmpunkt' : `${old.length} Fahrten werden zu normalen Programmpunkten`}, weil die Spalte „Start“ fehlt.`
 					]
 				: []),
 			...(running.length
 				? [
-						`${day.label}: Bei ${running.length} Fahrt(en) gehen Status (losgefahren, angekommen, Verspätung, wer gefehlt hat) und verschickte Slack-Nachrichten verloren.`
+						`${day.label}: Bei ${count(running.length, 'Fahrt', 'Fahrten')} gehen Status (losgefahren, angekommen, Verspätung, wer gefehlt hat) und verschickte Slack-Nachrichten verloren.`
 					]
 				: [])
 		];
@@ -448,11 +504,12 @@ function parseTimeOrNull(value: string | null): string | null {
 // Veranstaltung) wieder eingelesen werden kann.
 
 function sheetName(name: string, used: Set<string>): string {
-	const base =
-		name
-			.replace(/[[\]:*?/\\]/g, ' ')
-			.trim()
-			.slice(0, 31) || 'Tag';
+	// Excel verbietet auch Apostrophe am Rand und den Namen „History“.
+	const clean = name
+		.replace(/[[\]:*?/\\]/g, ' ')
+		.slice(0, 31)
+		.replace(/^[\s']+|[\s']+$/g, '');
+	const base = /^history$/i.test(clean) ? `${clean} (1)` : clean || 'Tag';
 	let candidate = base;
 	for (let n = 2; used.has(candidate.toLowerCase()); n++) candidate = `${base.slice(0, 27)} (${n})`;
 	used.add(candidate.toLowerCase());
@@ -472,7 +529,7 @@ export async function exportToGoogle(
 	const account = googleServiceAccount();
 	if (!account)
 		throw new Error(
-			'Für den Export nach Google Sheets fehlt das Dienstkonto (GOOGLEAUTH_EMAIL und GOOGLEAUTH_SECRET).'
+			'Für den Export nach Google Sheets fehlt der Service-Account (GOOGLEAUTH_EMAIL und GOOGLEAUTH_SECRET).'
 		);
 	const headers = {
 		authorization: `Bearer ${await googleAccessToken(account, 'https://www.googleapis.com/auth/drive')}`
@@ -542,7 +599,10 @@ export async function exportEvent(eventId: number): Promise<ArrayBuffer> {
 		listGroups(eventId),
 		listDays(eventId)
 	]);
-	const items = await listItems(days.map((d) => d.id));
+	// Zeilen in der Reihenfolge der importierten Tabelle, nicht nach Uhrzeit
+	const items = (await listItems(days.map((d) => d.id))).sort(
+		(a, b) => a.sortOrder - b.sortOrder || a.id - b.id
+	);
 	const peopleById = new Map(persons.map((p) => [p.id, p.name]));
 	const workbook = new ExcelJS.Workbook();
 	const used = new Set<string>(['personen', 'orte', 'gruppen']);
@@ -566,10 +626,12 @@ export async function exportEvent(eventId: number): Promise<ArrayBuffer> {
 			'Bis',
 			'Zeit-Hinweis',
 			'Programmpunkt',
-			'Startort',
+			'Start',
 			'Ort',
-			'Fahrt-Details',
+			'Namen in Slack',
+			'Fahrzeug',
 			'Team Info',
+			'Benötigt',
 			...(longName ? ['Tagesname'] : []),
 			...persons.map((p) => p.name)
 		]);
@@ -582,11 +644,13 @@ export async function exportEvent(eventId: number): Promise<ArrayBuffer> {
 				item.time ?? '',
 				item.endTime ?? '',
 				item.timeNote ?? '',
-				item.info ? `*${item.title}` : item.title,
+				`${item.info ? '*' : item.chore ? '#' : ''}${item.title}`,
 				isShuttle(item) ? place(item.fromLocationId) : '',
 				place(item.locationId),
 				isShuttle(item) ? item.shuttleDetail : '',
+				(isShuttle(item) && item.vehicle?.name) || '',
 				item.teamInfo ? 1 : '',
+				item.needed ?? '',
 				...(longName ? [day.label] : []),
 				...persons.map((p) =>
 					drivers.has(p.id) ? 'F' : leads.has(p.id) ? 'V' : assigned.has(p.id) ? 1 : ''

@@ -1,7 +1,8 @@
 // Shuttles = Programmpunkte mit Startort (fromLocationId). Geteilt von Server und Client.
 import { locationPath, type LocationIndex } from './locations';
 import type { ScheduleItem } from './types';
-import { parseMinutes } from './utils/dates';
+import { count } from './utils/count';
+import { parseMinutes, shiftDate } from './utils/dates';
 
 type Timed = Pick<ScheduleItem, 'time' | 'endTime'>;
 
@@ -50,14 +51,19 @@ export function delayText(
 // Was die Slack-Nachricht zu einem Shuttle zusätzlich zeigt - pro Shuttle im Editor gewählt.
 export type ShuttleDetail = ScheduleItem['shuttleDetail'];
 export const SHUTTLE_DETAILS: { id: ShuttleDetail; label: string }[] = [
-	{ id: 'line', label: 'Nur die Zeile' },
-	{ id: 'driver', label: 'Zeile + Fahrer*innen' },
-	{ id: 'roles', label: 'Mitfahrende sehen Fahrer*innen, Fahrer*innen sehen Mitfahrende' },
-	{ id: 'all', label: 'Fahrer*innen + alle Mitfahrenden für alle' }
+	{ id: 'line', label: 'Keine Namen' },
+	{ id: 'driver', label: 'Nur Fahrer*innen' },
+	{
+		id: 'roles',
+		label: 'Je nach Rolle: wer fährt, sieht die Mitfahrenden, alle anderen die Fahrer*innen'
+	},
+	{ id: 'all', label: 'Alle Namen' }
 ];
 export const DEFAULT_SHUTTLE_DETAIL: ShuttleDetail = 'all';
 
-// Zusatz für Person `personId` zu einem Shuttle, z.B. "Fahrer*in: Anna; Mitfahrende: Ben, Cem".
+export const driversLabel = (n: number) => count(n, 'Fahrer*in', 'Fahrer*innen');
+
+// Zusatz für Person `personId` zu einem Shuttle, z. B. "Fahrer*in: Anna; Mitfahrende: Ben, Cem".
 // Stern statt Doppelpunkt, weil Slack „:in:“ als Emoji lesen könnte.
 export function shuttleDetailText(
 	item: Pick<ScheduleItem, 'personIds' | 'driverIds'>,
@@ -83,6 +89,8 @@ export interface VehicleTrip extends Timed {
 	locationId: number | null;
 	title: string;
 	driverIds?: number[];
+	// Der Tag ist noch in Planung
+	planning?: boolean;
 }
 
 // Wo steht das Fahrzeug vor dieser Fahrt (Ziel seiner letzten Fahrt davor, auch an Vortagen), und
@@ -222,7 +230,9 @@ export function outsideRental(
 ): 'from' | 'until' | null {
 	if (!date || !time) return null;
 	const start = `${date}T${time}`;
-	const end = `${date}T${endTime && endTime >= time ? endTime : time}`;
+	// Ankunft vor der Abfahrt heißt: am nächsten Tag
+	const endDate = endTime && endTime < time ? shiftDate(date, 1) : date;
+	const end = `${endDate}T${endTime ?? time}`;
 	if (v.availableFrom && start < v.availableFrom) return 'from';
 	if (v.availableUntil && end > v.availableUntil) return 'until';
 	return null;

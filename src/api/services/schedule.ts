@@ -1,15 +1,17 @@
+import type { Chore } from '#lib/chores.ts';
 import { error } from '@sveltejs/kit';
 import { and, asc, eq, inArray, notInArray, sql } from 'drizzle-orm';
-import { slackMatch } from '$lib/matching';
+import { slackMatch } from '#lib/matching.ts';
 import {
 	timeLabel,
+	vehicleEmoji,
 	type MessageEntry,
 	type Person,
 	type ScheduleDay,
 	type ScheduleItem,
 	type SlackUser
-} from '$lib/types';
-import { indexLocations, locationAddress, locationCoords } from '$lib/locations';
+} from '#lib/types.ts';
+import { indexLocations, locationAddress, locationCoords } from '#lib/locations.ts';
 import {
 	DEFAULT_SHUTTLE_DETAIL,
 	SHUTTLE_DETAILS,
@@ -18,10 +20,10 @@ import {
 	shuttleDetailText,
 	splitTitle,
 	type ShuttleDetail
-} from '$lib/shuttles';
-import { sameState, type ItemConflict, type ItemState } from '$lib/itemState';
-import { parsePlan, planChanges, type PlanRow } from '$lib/planChanges';
-import { db, schema, type Executor } from '$api/db/db';
+} from '#lib/shuttles.ts';
+import { sameState, type ItemConflict, type ItemState } from '#lib/itemState.ts';
+import { parsePlan, planChanges, type PlanRow } from '#lib/planChanges.ts';
+import { db, schema, type Executor } from '#api/db/db.ts';
 import { listPeople } from './people';
 import { describeItem, itemSnapshot, record, trashItem } from './trash';
 
@@ -35,7 +37,7 @@ function normalizeDate(date: unknown): string | null {
 
 function requireLabel(label: unknown): string {
 	const l = typeof label === 'string' ? label.trim() : '';
-	if (!l) error(400, 'Bezeichnung fehlt.');
+	if (!l) error(400, 'Tagesname fehlt.');
 	return l;
 }
 
@@ -65,6 +67,40 @@ export async function getDay(id: number): Promise<ScheduleDay> {
 	return day;
 }
 
+export async function assignmentCounts(eventId: number): Promise<Record<number, number>> {
+	const rows = await db
+		.select({ personId: scheduleAssignments.personId, n: sql<number>`count(*)::int` })
+		.from(scheduleAssignments)
+		.innerJoin(scheduleItems, eq(scheduleItems.id, scheduleAssignments.itemId))
+		.innerJoin(scheduleDays, eq(scheduleDays.id, scheduleItems.dayId))
+		.where(eq(scheduleDays.eventId, eventId))
+		.groupBy(scheduleAssignments.personId);
+	return Object.fromEntries(rows.map((r) => [r.personId, r.n]));
+}
+
+// Aufgaben der Veranstaltung in Tag- und Zeit-Reihenfolge, mit den Eingeteilten (#lib/chores)
+export async function listChores(eventId: number): Promise<Chore[]> {
+	const rows = await db
+		.select({
+			id: scheduleItems.id,
+			title: scheduleItems.title,
+			dayId: scheduleDays.id,
+			day: scheduleDays.label,
+			date: scheduleDays.date,
+			time: scheduleItems.time,
+			personIds: sql<
+				number[]
+			>`coalesce(array_agg(${scheduleAssignments.personId}) filter (where ${scheduleAssignments.personId} is not null), '{}')`
+		})
+		.from(scheduleItems)
+		.innerJoin(scheduleDays, eq(scheduleDays.id, scheduleItems.dayId))
+		.leftJoin(scheduleAssignments, eq(scheduleAssignments.itemId, scheduleItems.id))
+		.where(and(eq(scheduleItems.eventId, eventId), eq(scheduleItems.chore, true)))
+		.groupBy(scheduleItems.id, scheduleDays.id)
+		.orderBy(scheduleDays.date, scheduleDays.sortOrder, scheduleItems.time, scheduleItems.id);
+	return rows.map((r) => ({ ...r, time: hhmm(r.time) }));
+}
+
 export async function createDay(
 	eventId: number,
 	label: unknown,
@@ -85,10 +121,14 @@ export async function createDay(
 	return row;
 }
 
+// date weggelassen: bleibt
 export async function updateDay(id: number, label: unknown, date: unknown): Promise<void> {
 	await db
 		.update(scheduleDays)
-		.set({ label: requireLabel(label), date: normalizeDate(date) })
+		.set({
+			label: requireLabel(label),
+			...(date !== undefined && { date: normalizeDate(date) })
+		})
 		.where(eq(scheduleDays.id, id));
 }
 
@@ -107,7 +147,7 @@ export function parseTime(value: unknown): string | null {
 	const s = typeof value === 'string' ? value.trim() : '';
 	if (!s) return null;
 	const m = /^(\d{1,2})[:.](\d{2})(?::\d{2})?$/.exec(s);
-	if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) error(400, `Ungültige Uhrzeit: ${s}`);
+	if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) error(400, `Ungültige Uhrzeit: ${s}.`);
 	return `${m[1].padStart(2, '0')}:${m[2]}`;
 }
 
@@ -124,7 +164,8 @@ export async function listItems(dayIds: number[], q: Executor = db): Promise<Sch
 		.leftJoin(locations, eq(locations.id, scheduleItems.locationId))
 		.leftJoin(vehicles, eq(vehicles.id, scheduleItems.vehicleId))
 		.where(inArray(scheduleItems.dayId, dayIds))
-		.orderBy(asc(scheduleItems.sortOrder), asc(scheduleItems.id));
+		// Nach Uhrzeit, ohne Uhrzeit zuletzt; nur nach sortOrder stünde Nachgetragenes immer am Ende
+		.orderBy(asc(scheduleItems.time), asc(scheduleItems.sortOrder), asc(scheduleItems.id));
 	if (rows.length === 0) return [];
 	// Für Pfad und geerbte Koordinaten. ponytail: ganze Ortstabelle, nur die Vorfahren laden, falls sie groß wird.
 	const index = indexLocations(await q.select().from(locations));
@@ -158,6 +199,8 @@ export async function listItems(dayIds: number[], q: Executor = db): Promise<Sch
 		locationLabel: itemLocationLabel(item, index),
 		teamInfo: item.teamInfo,
 		info: item.info,
+		chore: item.chore,
+		needed: item.needed,
 		sortOrder: item.sortOrder,
 		personIds: assignments.filter((a) => a.itemId === item.id).map((a) => a.personId),
 		driverIds: assignments.filter((a) => a.itemId === item.id && a.driver).map((a) => a.personId),
@@ -183,19 +226,29 @@ export interface ItemInput {
 	vehicleId?: number | null;
 	teamInfo?: unknown;
 	info?: unknown;
+	chore?: unknown;
+	needed?: unknown;
+}
+
+function neededCount(value: unknown): number | null {
+	if (value == null) return null;
+	const n = Number(value);
+	if (!Number.isInteger(n) || n < 1 || n > 999)
+		error(400, 'Benötigte Personen: bitte eine Zahl von 1 bis 999.');
+	return n;
 }
 
 function itemValues(input: ItemInput) {
 	const title = typeof input.title === 'string' ? input.title.trim() : '';
-	if (!title) error(400, 'Programmpunkt fehlt.');
+	if (!title) error(400, 'Titel fehlt.');
 	const fromLocationId = input.fromLocationId || null;
 	if (fromLocationId != null && !input.locationId)
 		error(400, 'Ein Shuttle braucht ein Ziel (Ort).');
 	if (fromLocationId != null && fromLocationId === input.locationId)
-		error(400, 'Start und Ziel des Shuttles sind gleich.');
+		error(400, 'Start und Ziel der Fahrt sind gleich.');
 	const shuttleDetail = (input.shuttleDetail ?? DEFAULT_SHUTTLE_DETAIL) as ShuttleDetail;
 	if (!SHUTTLE_DETAILS.some((d) => d.id === shuttleDetail))
-		error(400, 'Unbekannte Shuttle-Auswahl.');
+		error(400, 'Ungültige Auswahl bei „Namen in der Slack-Nachricht“.');
 	return {
 		time: parseTime(input.time),
 		endTime: parseTime(input.endTime),
@@ -206,7 +259,10 @@ function itemValues(input: ItemInput) {
 		shuttleDetail,
 		vehicleId: fromLocationId == null ? null : input.vehicleId || null,
 		teamInfo: Boolean(input.teamInfo),
-		info: fromLocationId == null && Boolean(input.info)
+		info: fromLocationId == null && Boolean(input.info),
+		// Shuttle, Hinweis und Aufgabe schließen sich aus
+		chore: fromLocationId == null && !input.info && Boolean(input.chore),
+		needed: fromLocationId == null && !input.info ? neededCount(input.needed) : null
 	};
 }
 
@@ -316,7 +372,9 @@ export async function updateItem(
 				shuttleDetail,
 				vehicleId,
 				teamInfo,
-				info
+				info,
+				chore,
+				needed
 			} = row;
 			const current: ItemState = {
 				dayId,
@@ -330,6 +388,8 @@ export async function updateItem(
 				vehicleId,
 				teamInfo,
 				info,
+				chore,
+				needed,
 				people: assigned
 			};
 			if (!sameState(opts.base, current)) {
@@ -438,10 +498,16 @@ export async function setAssignment(
 
 // ---- Nachrichten aus dem Zeitplan bauen -------------------------------------
 
+// Titel im gemerkten Stand (planRows). Nicht ändern: „Nur Änderungen“ vergleicht diesen Text, sonst
+// gälte der Plan aller als geändert.
 const shownTitle = (i: ScheduleItem) => (i.info ? `ℹ️ ${i.title}` : i.title);
+// In der Nachricht steht das Symbol vorn und zeigt die Art
+const kindIcon = (i: ScheduleItem) =>
+	isShuttle(i) ? vehicleEmoji(i.vehicle) : i.info ? 'ℹ️' : '🕐';
 
 // Ein Block je Punkt, wie Slack ihn lesbar zeigt (keine Tabelle: Tabs werden dort keine Spalten):
-// Zeit fett, Titel; darunter nur, was es gibt - Ort und bei Team-Info wer noch dabei ist.
+// Symbol, Zeit fett, Titel; darunter nur, was es gibt - Ort, ob man fährt, wer verantwortlich ist und
+// bei Team-Info wer noch dabei ist. Eine Leerzeile trennt die Punkte.
 // Darüber eine Zeile Überblick: erster Termin und Fahrten am Steuer.
 function formatMessageBody(items: ScheduleItem[], people: Person[], personId: number): string {
 	const peopleById = new Map(people.map((p) => [p.id, p.name]));
@@ -449,7 +515,7 @@ function formatMessageBody(items: ScheduleItem[], people: Person[], personId: nu
 		const extra = isShuttle(item)
 			? shuttleDetailText(item, personId, item.shuttleDetail, (id) => peopleById.get(id))
 			: '';
-		const title = extra ? `${item.title || 'Shuttle'} (${extra})` : shownTitle(item);
+		const title = extra ? `${item.title || 'Shuttle'} (${extra})` : item.title;
 		const time = timeLabel(item);
 		const team = item.teamInfo
 			? item.personIds
@@ -460,8 +526,9 @@ function formatMessageBody(items: ScheduleItem[], people: Person[], personId: nu
 			: '';
 		const lead = responsibleNames(item, peopleById);
 		return [
-			[time && `*${time}*`, title].filter(Boolean).join('  '),
+			[kindIcon(item), time && `*${time}*`, title].filter(Boolean).join('  '),
 			item.locationLabel && `      📍 ${item.locationLabel}`,
+			isShuttle(item) && item.driverIds.includes(personId) && '      🔑 Du fährst',
 			lead && `      👑 Verantwortlich: ${lead}`,
 			team && `      👥 ${team}`
 		]
@@ -472,13 +539,13 @@ function formatMessageBody(items: ScheduleItem[], people: Person[], personId: nu
 	const driving = items.filter((i) => isShuttle(i) && i.driverIds.includes(personId)).length;
 	const leading = items.filter((i) => i.responsibleIds.includes(personId)).length;
 	const summary = [
-		first && `Erster Termin ${first.time}`,
-		driving && `${driving} ${driving === 1 ? 'Fahrt' : 'Fahrten'} am Steuer`,
+		first && `Erster Programmpunkt ${first.time}`,
+		driving && `du fährst ${driving === 1 ? 'eine Fahrt' : `${driving} Fahrten`}`,
 		leading && `${leading}× verantwortlich`
 	]
 		.filter(Boolean)
 		.join(' · ');
-	return [summary && `${summary}\n`, ...blocks].filter(Boolean).join('\n');
+	return [summary, ...blocks].filter(Boolean).join('\n\n');
 }
 
 // Alle Verantwortlichen, auch man selbst: so weiß jede*r, wen sie fragen kann.
@@ -509,8 +576,9 @@ const planRows = (
 			isShuttle(i) &&
 			shuttleDetailText(i, personId, i.shuttleDetail, () => 'x').startsWith('Fahrer*')
 				? i.driverIds
-						.map((id) => nameOf.get(id))
+						.map((id) => nameOf.get(id) ?? '')
 						.filter(Boolean)
+						.sort((a, b) => a.localeCompare(b, 'de'))
 						.join(', ')
 				: '',
 		responsible: responsibleNames(i, nameOf)
@@ -591,7 +659,10 @@ export async function buildMessagesForDay(
 			// Unsichere Treffer erst nach Prüfung: sonst geht der Plan womöglich an jemand anderen.
 			include: !!match.user && match.quality === 'good',
 			messageHead: agendaHead(person.name, day, !!before),
-			messageBody: before ? changes : formatMessageBody(relevantItems, people, person.id)
+			messageBody: before
+				? changes
+				: formatMessageBody(relevantItems, people, person.id) ||
+					'An diesem Tag bist du nirgends eingeteilt.'
 		} satisfies MessageEntry;
 	});
 }

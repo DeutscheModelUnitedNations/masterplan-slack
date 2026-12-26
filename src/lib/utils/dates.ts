@@ -1,5 +1,5 @@
 // Datums-Helfer fuer die Tages-Tabs und die Jetzt-Markierung. Bewusst in
-// Browser-Lokalzeit - Nutzer:innen und Konferenz sitzen in derselben Zeitzone.
+// Browser-Lokalzeit - Nutzende und Konferenz sitzen in derselben Zeitzone.
 
 export function toISODate(d: Date): string {
 	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -34,6 +34,9 @@ export function pickInitialDay<T extends { date: string | null }>(days: T[]): T 
 export const formatMinutes = (m: number) =>
 	`${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
+// Als Ende eines Tages heißt Mitternacht 24:00
+export const formatEnd = (m: number) => (m === 1440 ? '24:00' : formatMinutes(m));
+
 export function parseMinutes(t: string | null | undefined): number | null {
 	if (!t) return null;
 	const m = /^(\d{1,2}):(\d{2})/.exec(t.trim());
@@ -42,4 +45,12 @@ export function parseMinutes(t: string | null | undefined): number | null {
 	const mm = Number(m[2]);
 	if (h > 23 || mm > 59) return null;
 	return h * 60 + mm;
+}
+
+// „2026-03-09“ bzw. „2026-03-09T10:00“ um days Tage verschieben; Uhrzeit bleibt.
+export function shiftDate(value: string | null, days: number): string | null {
+	if (!value) return value;
+	const d = new Date(`${value.slice(0, 10)}T00:00:00Z`);
+	d.setUTCDate(d.getUTCDate() + days);
+	return d.toISOString().slice(0, 10) + value.slice(10);
 }

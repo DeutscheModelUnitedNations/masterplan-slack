@@ -1,4 +1,4 @@
-FROM oven/bun:1.3-slim AS build
+FROM oven/bun:1.4-slim AS build
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
@@ -8,7 +8,7 @@ RUN bun run build
 RUN bun build ./src/api/db/migrate.ts --target=node --external pg --external 'drizzle-orm' --external 'drizzle-orm/*' --outfile=migrate.mjs \
 	&& bun build ./src/api/db/seed.ts --target=node --external pg --external 'drizzle-orm' --external 'drizzle-orm/*' --outfile=seed.mjs
 
-FROM oven/bun:1.3-slim AS deps
+FROM oven/bun:1.4-slim AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production

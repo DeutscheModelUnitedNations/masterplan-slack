@@ -8,10 +8,10 @@ anzuhaken. Einzelne lassen sich danach trotzdem abwählen.
 
 - Mitglieder setzt du in der Gruppe oder in der [Person](personen).
 - Im Lagebild filtert die Gruppe alle Tabs, und Startorte lassen sich für ganze Gruppen setzen.
-- Beim [Aufteilen einer Fahrt](fahrzeuge) bleiben Gruppen zusammen.
+- Beim [Aufteilen einer Fahrt](fahrzeuge) bleiben Gruppen möglichst zusammen.
 
-## Reichweite
+## Sichtbar in {#sichtbar-in}
 
-Eine Gruppe gilt entweder **nur für diese Veranstaltung** (Standard) oder für den **ganzen Jahrgang**
+**„Sichtbar in“** legt fest, wo es die Gruppe gibt: entweder **nur in dieser Veranstaltung** (Standard) oder im **ganzen Jahrgang**
 (VBT, Konferenz und EPL-WE). Wird die Veranstaltung gelöscht, zu der sie gehört, wandert die Gruppe an
 eine andere, in der sie sichtbar ist.

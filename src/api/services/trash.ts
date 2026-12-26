@@ -3,12 +3,14 @@
 // alles mit den alten ids wieder an; Verknüpfungen zu inzwischen Gelöschtem fallen weg.
 // ponytail: Tage und ganze Veranstaltungen landen nicht im Papierkorb, ebenso wenig, was ein Import ersetzt.
 import { error } from '@sveltejs/kit';
-import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
-import { db, schema, type Executor } from '$api/db/db';
-import type { TrashKind } from '$api/db/schema';
+import { db, schema, type Executor } from '#api/db/db.ts';
+import type { TrashKind } from '#api/db/schema.ts';
 
 const {
+	drinks,
+	drinkStrokes,
 	events,
 	groupMembers,
 	groups,
@@ -152,7 +154,7 @@ export async function describeItem(
 	const flat = (s: { item: ItemRow }) => ({
 		...s.item,
 		time: [hhmm(s.item.time), hhmm(s.item.endTime)].filter(Boolean).join('–') || null,
-		info: s.item.info ? 'Hinweis' : 'Termin',
+		info: s.item.info ? 'Hinweis' : s.item.chore ? 'Aufgabe' : 'Termin',
 		teamInfo: s.item.teamInfo ? 'an' : 'aus'
 	});
 	const fields = describe(
@@ -168,7 +170,8 @@ export async function describeItem(
 				before.item.fromLocationId != null || after.item.fromLocationId != null ? 'Ziel' : 'Ort',
 			vehicleId: 'Fahrzeug',
 			info: 'Art',
-			teamInfo: 'Team-Info'
+			teamInfo: 'Team-Info',
+			needed: 'Benötigte Personen'
 		},
 		(key, value) =>
 			key === 'locationId' || key === 'fromLocationId'
@@ -194,9 +197,29 @@ export async function describeItem(
 	);
 }
 
+// Zeile im Verlauf für eine Änderung an einem Programmpunkt; `before` ist der Abzug von vorher.
+export async function recordItem(
+	id: number,
+	before: Awaited<ReturnType<typeof itemSnapshot>>,
+	by: string | null,
+	q: Executor
+): Promise<void> {
+	const after = await itemSnapshot(id, q);
+	if (!after) return;
+	await record(q, {
+		kind: 'item',
+		entityId: id,
+		text: before ? await describeItem(before, after, q) : 'Angelegt',
+		by,
+		eventId: after.item.eventId,
+		...(before && { before })
+	});
+}
+
 // ---- In den Papierkorb ------------------------------------------------------
 
-async function purge(q: Executor): Promise<void> {
+// Auch täglich (hooks.server.ts), falls lange niemand etwas löscht
+export async function purge(q: Executor = db): Promise<void> {
 	await q
 		.delete(trash)
 		.where(lt(trash.deletedAt, sql`now() - make_interval(days => ${KEEP_DAYS})`));
@@ -224,11 +247,21 @@ export async function trashItem(id: number, by: string | null, q: Executor): Pro
 	const snap = await itemSnapshot(id, q);
 	if (!snap) return;
 	const [day] = await q.select().from(scheduleDays).where(eq(scheduleDays.id, snap.item.dayId));
+	const siblings =
+		snap.item.splitId == null
+			? []
+			: (
+					await q
+						.select({ id: scheduleItems.id })
+						.from(scheduleItems)
+						.where(and(eq(scheduleItems.splitId, snap.item.splitId), ne(scheduleItems.id, id)))
+				).map((r) => r.id);
 	await put(q, {
 		kind: 'item',
 		entityId: id,
 		label: `${snap.item.title}${day ? ` (${day.label})` : ''}`,
-		data: snap,
+		// siblings: Bleibt nur eine Teilfahrt übrig, verliert sie ihre splitId; beim Wiederherstellen kommt sie zurück.
+		data: { ...snap, siblings },
 		by,
 		eventId: snap.item.eventId,
 		editionId: await editionOf(snap.item.eventId, q)
@@ -238,16 +271,17 @@ export async function trashItem(id: number, by: string | null, q: Executor): Pro
 export async function trashPerson(id: number, by: string | null, q: Executor): Promise<void> {
 	const [person] = await q.select().from(people).where(eq(people.id, id));
 	if (!person) return;
-	const [assignments, memberships, dayStarts] = await Promise.all([
+	const [assignments, memberships, dayStarts, strokes] = await Promise.all([
 		q.select().from(scheduleAssignments).where(eq(scheduleAssignments.personId, id)),
 		q.select().from(groupMembers).where(eq(groupMembers.personId, id)),
-		q.select().from(personDayStarts).where(eq(personDayStarts.personId, id))
+		q.select().from(personDayStarts).where(eq(personDayStarts.personId, id)),
+		q.select().from(drinkStrokes).where(eq(drinkStrokes.personId, id))
 	]);
 	await put(q, {
 		kind: 'person',
 		entityId: id,
 		label: person.name,
-		data: { person, assignments, memberships, dayStarts },
+		data: { person, assignments, memberships, dayStarts, strokes },
 		by,
 		eventId: null,
 		editionId: person.editionId
@@ -329,7 +363,12 @@ export async function getTrash(id: number) {
 const existing = async (
 	q: Executor,
 	table:
-		typeof people | typeof scheduleItems | typeof groups | typeof locations | typeof scheduleDays,
+		| typeof people
+		| typeof drinks
+		| typeof scheduleItems
+		| typeof groups
+		| typeof locations
+		| typeof scheduleDays,
 	ids: number[]
 ) =>
 	ids.length
@@ -392,6 +431,19 @@ export async function restore(id: number, by: string | null): Promise<void> {
 				const keep = assignments.filter((a) => alive.has(a.personId));
 				if (keep.length) await insertWithId(q, scheduleAssignments, keep);
 				if (item.splitId != null) {
+					const siblings = (d.siblings ?? []) as number[];
+					if (siblings.length)
+						await q
+							.update(scheduleItems)
+							.set({ splitId: item.splitId })
+							.where(
+								and(
+									inArray(scheduleItems.id, siblings),
+									eq(scheduleItems.dayId, item.dayId),
+									isNull(scheduleItems.splitId),
+									isNotNull(scheduleItems.fromLocationId)
+								)
+							);
 					const { renumberSplit } = await import('./schedule');
 					await renumberSplit(item.splitId, q);
 				}
@@ -426,6 +478,30 @@ export async function restore(id: number, by: string | null): Promise<void> {
 				);
 				const s = starts.filter((x) => ds.has(x.dayId) && ls.has(x.locationId));
 				if (s.length) await insertWithId(q, personDayStarts, s);
+				// Älteres im Papierkorb kennt noch keine Getränkeliste
+				const strokes = (d.strokes ?? []) as {
+					drinkId: number;
+					byId: number | null;
+					createdAt: string;
+				}[];
+				const dr = await existing(
+					q,
+					drinks,
+					strokes.map((x) => x.drinkId)
+				);
+				const makers = await existing(
+					q,
+					people,
+					strokes.flatMap((x) => x.byId ?? [])
+				);
+				const st = strokes
+					.filter((x) => dr.has(x.drinkId))
+					.map((x) => ({
+						...x,
+						byId: x.byId != null && makers.has(x.byId) ? x.byId : null,
+						createdAt: new Date(x.createdAt)
+					}));
+				if (st.length) await insertWithId(q, drinkStrokes, st);
 			} else if (row.kind === 'location') {
 				const location = d.location as { id: number; parentId: number | null };
 				const parent =
@@ -449,8 +525,18 @@ export async function restore(id: number, by: string | null): Promise<void> {
 							.set(set)
 							.where(and(inArray(table.id, ids), sql`${column} is null`));
 				};
+				// Liegt der Eltern-Ort inzwischen selbst in einem der früheren Unterorte, entstünde ein Kreis.
+				const above = new Set<number>();
+				for (let up = parent ? location.parentId : null; up != null && !above.has(up);) {
+					above.add(up);
+					const [next]: { parentId: number | null }[] = await q
+						.select({ parentId: locations.parentId })
+						.from(locations)
+						.where(eq(locations.id, up));
+					up = next?.parentId ?? null;
+				}
 				await relink(
-					d.children as number[],
+					(d.children as number[]).filter((c) => !above.has(c)),
 					{ parentId: location.id },
 					locations.parentId,
 					locations
@@ -548,10 +634,17 @@ export async function revertItem(historyId: number, by: string | null): Promise<
 			.select({ id: scheduleDays.id })
 			.from(scheduleDays)
 			.where(and(eq(scheduleDays.id, s.dayId), eq(scheduleDays.eventId, current.item.eventId)));
+		const dayId = day ? s.dayId : current.item.dayId;
+		// Die gemeldete Verspätung galt der jetzigen Uhrzeit (wie beim Ändern).
+		const sameTime =
+			s.time === current.item.time &&
+			s.endTime === current.item.endTime &&
+			dayId === current.item.dayId;
 		await tx
 			.update(scheduleItems)
 			.set({
-				dayId: day ? s.dayId : current.item.dayId,
+				...(!sameTime && { delayMinutes: 0 }),
+				dayId,
 				time: s.time,
 				endTime: s.endTime,
 				timeNote: s.timeNote,
@@ -561,7 +654,10 @@ export async function revertItem(historyId: number, by: string | null): Promise<
 				vehicleId: (await car(s.vehicleId)) ? s.vehicleId : null,
 				shuttleDetail: s.shuttleDetail,
 				teamInfo: s.teamInfo,
-				info: s.info
+				info: s.info,
+				// Verlauf von vor der Einführung kennt das Feld nicht
+				chore: s.chore ?? false,
+				needed: s.needed ?? null
 			})
 			.where(eq(scheduleItems.id, entry.entityId));
 		const alive = new Set(
@@ -573,7 +669,29 @@ export async function revertItem(historyId: number, by: string | null): Promise<
 			).map((p) => p.id)
 		);
 		await tx.delete(scheduleAssignments).where(eq(scheduleAssignments.itemId, entry.entityId));
-		const keep = saved.assignments.filter((a) => alive.has(a.personId));
+		// Inzwischen aufgeteilt: Wer in einer anderen Teilfahrt sitzt, käme sonst in zwei Fahrzeuge.
+		const elsewhere = current.item.splitId
+			? await tx
+					.select({ personId: scheduleAssignments.personId })
+					.from(scheduleAssignments)
+					.innerJoin(scheduleItems, eq(scheduleItems.id, scheduleAssignments.itemId))
+					.where(
+						and(
+							eq(scheduleItems.splitId, current.item.splitId),
+							ne(scheduleItems.id, entry.entityId)
+						)
+					)
+			: [];
+		// Live bleibt: wer unterwegs dazukam oder fehlte, steht so da wie jetzt.
+		const now = new Map(current.assignments.map((a) => [a.personId, a]));
+		const keep = [
+			...saved.assignments.filter(
+				(a) => alive.has(a.personId) && !elsewhere.some((e) => e.personId === a.personId)
+			),
+			...current.assignments.filter(
+				(a) => a.addedLive && !saved.assignments.some((s) => s.personId === a.personId)
+			)
+		];
 		if (keep.length)
 			await tx.insert(scheduleAssignments).values(
 				keep.map((a) => ({
@@ -581,8 +699,8 @@ export async function revertItem(historyId: number, by: string | null): Promise<
 					personId: a.personId,
 					driver: a.driver,
 					responsible: a.responsible,
-					missed: a.missed,
-					addedLive: a.addedLive
+					missed: (now.get(a.personId) ?? a).missed,
+					addedLive: (now.get(a.personId) ?? a).addedLive
 				}))
 			);
 		await touchItem(entry.entityId, by, tx);

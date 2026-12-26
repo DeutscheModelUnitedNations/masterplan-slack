@@ -1,10 +1,10 @@
 // Rollen (Bündel von Berechtigungen) und ihre Zuweisungen per E-Mail. Niemand vergibt mehr, als er
 // selbst im Geltungsbereich hat (siehe requireCanGrant in services/roles.ts).
 import { assertFindFirstExists } from '@m1212e/rumble';
-import { db } from '$api/db/db';
-import { schemaBuilder } from '$api/rumble';
-import { globalAdminEmails } from '$api/services/access';
-import { requirePermission, requireSomewhere } from '$api/services/guard';
+import { db } from '#api/db/db.ts';
+import { schemaBuilder } from '#api/rumble.ts';
+import { globalAdminEmails } from '#api/services/access.ts';
+import { requirePermission, requireSomewhere } from '#api/services/guard.ts';
 import {
 	createAssignment,
 	createAssignments,
@@ -12,7 +12,7 @@ import {
 	deleteAssignment,
 	deleteRole,
 	updateRole
-} from '$api/services/roles';
+} from '#api/services/roles.ts';
 import { RoleAssignmentRef, RoleRef } from './objects';
 
 schemaBuilder.queryFields((t) => ({

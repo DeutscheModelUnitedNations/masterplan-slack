@@ -57,10 +57,22 @@ assert.equal(
 	'von bleibt'
 );
 assert.equal(aliasesFor([], KEY).text('Abholung Bruno'), 'Abholung Bruno');
+// Zurückschreiben: Pseudonyme werden wieder zu Namen, auch mit Nummer („Uhu Ulme 2“)
+assert.equal(
+	team.restore(
+		`Abholung ${team('Bruno Birke')} am Gleis, mit ${team('Anna Müller').toUpperCase()}`
+	),
+	'Abholung Bruno Birke am Gleis, mit Anna Müller'
+);
+assert.deepEqual(
+	uu.map((n) => uuAlias.restore(`x ${uuAlias(n)} y`)),
+	uu.map((n) => `x ${n} y`)
+);
+assert.equal(team.restore('Ein Adler im Wald'), 'Ein Adler im Wald');
 
 const schema = buildSchema(`
 	scalar JSON
-	type People { id: Int name: String email: String presences: JSON }
+	type People { id: Int name: String email: String presences: JSON slackId: ID friend: People }
 	type Scheduleitems { id: Int title: String departedBy: String people(where: JSON, orderBy: JSON): [People] }
 	type Query { people(where: JSON): [People] items: [Scheduleitems] globalAdmins: [String] lagebild: JSON shuttlePeople: JSON secret: String }
 `);
@@ -108,6 +120,41 @@ assert.deepEqual(
 		secret: REDACTED
 	},
 	'Aliase, Fragmente, Listen, null bleibt null, unbekannte Textfelder geschwärzt'
+);
+
+// Dasselbe Feld mehrfach (direkt, über Fragmente): jede Auswahl wird geschwärzt, keine überschreibt die andere
+const twice = run(
+	`{ people { name } people { email friend { email } } ...Q p2: people { id } }
+	fragment Q on Query { people { id slackId friend { name } } }`,
+	{
+		people: [
+			{
+				id: 1,
+				name: 'Anna Müller',
+				email: 'a@x.de',
+				slackId: 'U123',
+				friend: { name: 'Ben Bauer', email: 'b@x.de' }
+			}
+		],
+		p2: [{ id: 1 }],
+		extra: 'nicht ausgewählt'
+	}
+);
+assert.deepEqual(
+	twice,
+	{
+		people: [
+			{
+				id: 1,
+				name: P('Anna Müller'),
+				email: REDACTED,
+				slackId: REDACTED,
+				friend: { name: P('Ben Bauer'), email: REDACTED }
+			}
+		],
+		p2: [{ id: 1 }]
+	},
+	'mehrfach ausgewählt: alles geschwärzt, Slack-ID (Typ ID) auch, Unbekanntes fehlt'
 );
 
 const lage = run(`{ lagebild shuttlePeople }`, {
@@ -165,6 +212,10 @@ assert.ok(
 	'verschachtelt und über Variablen'
 );
 assert.ok(filter(`{ items { people(orderBy: { name: asc }) { id } } }`), 'Sortieren nach Name');
+assert.ok(
+	filter(`{ people { id } items { people(where: { title: { ilike: "%Anna%" } }) { id } } }`),
+	'Titel enthalten Namen'
+);
 assert.equal(filter(`{ people(where: { id: { eq: 1 } }) { id } }`), undefined);
 
 console.log('redact ok');

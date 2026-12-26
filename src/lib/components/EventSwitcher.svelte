@@ -12,7 +12,7 @@
 		eventLabel,
 		type Event,
 		type Project
-	} from '$lib/types';
+	} from '#lib/types.ts';
 
 	let {
 		events,
@@ -96,7 +96,7 @@
 			{:else}Veranstaltung wählen{/if}
 		</span>
 		<i
-			class="fa-solid fa-chevron-down text-xs transition-transform {open ? 'rotate-180' : ''}"
+			class="ph-bold ph-caret-down text-xs transition-transform {open ? 'rotate-180' : ''}"
 			aria-hidden="true"
 		></i>
 	</button>

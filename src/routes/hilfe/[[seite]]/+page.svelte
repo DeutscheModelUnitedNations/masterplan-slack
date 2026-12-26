@@ -1,6 +1,6 @@
 <!-- Handbuch: links die Seiten, rechts der Text mit Bildern im gewählten Design. -->
 <script lang="ts">
-	import { theme } from '$lib/utils/theme.svelte';
+	import { theme } from '#lib/utils/theme.svelte.ts';
 
 	let { data } = $props();
 </script>
@@ -29,19 +29,19 @@
 <div class="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 lg:flex-row lg:gap-10 lg:py-10">
 	<aside class="flex shrink-0 flex-col gap-2 lg:sticky lg:top-6 lg:h-fit lg:w-60">
 		<div class="flex items-center justify-between gap-2">
-			<a href="/hilfe" class="text-primary text-xl font-bold">TMK-Bot Handbuch</a>
+			<a href="/hilfe" class="text-xl font-bold">TMK-Bot Handbuch</a>
 			<button
 				class="btn btn-ghost btn-sm btn-square"
 				onclick={() => theme.toggle()}
 				aria-label={theme.resolved === 'dark' ? 'Helles Design' : 'Dunkles Design'}
 				title={theme.resolved === 'dark' ? 'Helles Design' : 'Dunkles Design'}
 			>
-				<i class="fa-solid {theme.resolved === 'dark' ? 'fa-sun' : 'fa-moon'}" aria-hidden="true"
+				<i class="ph-duotone {theme.resolved === 'dark' ? 'ph-sun' : 'ph-moon'}" aria-hidden="true"
 				></i>
 			</button>
 		</div>
 		<a href="/" class="link link-hover text-sm opacity-75">
-			<i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Zur App
+			<i class="ph-bold ph-arrow-left" aria-hidden="true"></i> Zur App
 		</a>
 		<nav aria-label="Handbuch" class="hidden lg:block">{@render pages()}</nav>
 		<details class="lg:hidden">
@@ -51,8 +51,7 @@
 	</aside>
 
 	<main class="min-w-0 flex-1">
-		<span aria-hidden="true" class="bg-accent mb-3 block h-2 w-16 rounded-full"></span>
-		<h1 class="text-primary mb-4 text-3xl leading-tight font-bold">{data.title}</h1>
+		<h1 class="mb-4 text-3xl leading-tight font-bold">{data.title}</h1>
 		{#if data.toc.length > 2}
 			<nav aria-label="Auf dieser Seite" class="mb-6 text-sm">
 				<span class="font-bold">Auf dieser Seite:</span>
@@ -81,7 +80,6 @@
 		margin: 2.25rem 0 0.75rem;
 		font-size: 1.5rem;
 		font-weight: 700;
-		color: var(--color-primary);
 		scroll-margin-top: 1rem;
 	}
 	.handbuch :global(h3) {
@@ -115,7 +113,10 @@
 		background: var(--color-base-200);
 		font-size: 0.9em;
 	}
+	/* Schmal: die Tabelle scrollt für sich, nicht die Seite */
 	.handbuch :global(table) {
+		display: block;
+		overflow-x: auto;
 		border-collapse: collapse;
 		width: 100%;
 	}
@@ -130,7 +131,7 @@
 	.handbuch :global(blockquote) {
 		margin: 1.25rem 0;
 		padding: 0.5rem 1rem;
-		border-left: 4px solid var(--color-accent);
+		border-left: 4px solid var(--color-base-300);
 		background: var(--color-base-200);
 	}
 	.handbuch :global(img) {

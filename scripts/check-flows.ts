@@ -1,16 +1,27 @@
 // Browser-Tests der Hauptabläufe mit den Demo-Daten (bun run db:seed:demo) und dem Fake-Slack:
-// „Mein Plan“ als Teilnehmende*r, Slack-Versand (Test und echt), Import einer exportierten Datei,
+// „Mein Plan“ als Teammitglied, Slack-Versand (Test und echt), Import einer exportierten Datei,
 // KI-Zugang verbinden und trennen. Läuft in bun run check:all; allein braucht es eine App mit
-// SLACK_API_URL auf einen Fake-Slack (SLACK_FAKE_URL) und MCP_SECRET.
-import { createHash, randomBytes } from 'node:crypto';
+// SLACK_API_URL auf einen Fake-Slack (SLACK_FAKE_URL) und MCP_RESOURCE.
 import { tmpdir } from 'node:os';
+import ExcelJS from 'exceljs';
 import { chromium, type Browser, type Page } from 'playwright-core';
+import { PLANNING_KINDS, type WarningKind } from '../src/lib/positions';
 import { DEMO_PEOPLE, DEMO_YEAR, FAKE_SLACK_USERS } from './demoData';
 import { IMPORT_CHANNEL, TEST_CHANNEL, type SentMessage } from './fakeSlack';
-import { ADMIN, BASE, check, failed, gql, login, must, request } from './devSession';
+import {
+	ADMIN,
+	assistantToken,
+	BASE,
+	signInOn,
+	check,
+	failed,
+	gql,
+	login,
+	must,
+	request
+} from './devSession';
 
 const SLACK = process.env.SLACK_FAKE_URL ?? 'http://localhost:9402';
-const REDIRECT = 'http://localhost:9/cb';
 const browser: Browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const admin = await login(ADMIN);
 const { events } = await must(admin, `{ events { id project year } }`);
@@ -23,20 +34,13 @@ const { slackStatus } = await must(admin, `{ slackStatus(workspace: "DMUN") { te
 if (slackStatus.team !== 'Fake-Slack')
 	throw new Error('Die App spricht nicht mit dem Fake-Slack (SLACK_API_URL) - abgebrochen.');
 
+const pageErrors: string[] = [];
 // Anmelden wie ein Mensch, über die Login-Seite des Mock-OIDC.
 async function signIn(email: string): Promise<Page> {
 	const page = await (await browser.newContext({ locale: 'de-DE' })).newPage();
 	page.setDefaultTimeout(15_000);
-	page.on('pageerror', (e) => console.log('Seitenfehler:', e.message.split('\n')[0]));
-	await page.goto(`${BASE}/login`);
-	for (let i = 0; i < 4 && !(await page.locator('#email').count()); i++) {
-		const b = page.locator('button,a.btn').first();
-		if (await b.count()) await b.click();
-		await page.waitForTimeout(1000);
-	}
-	await page.fill('#email', email);
-	await page.click('button[type=submit]');
-	await page.waitForURL(new RegExp(`^${BASE}`));
+	page.on('pageerror', (e) => pageErrors.push(e.message.split('\n')[0]));
+	await signInOn(page, email);
 	return page;
 }
 const sent = async (): Promise<SentMessage[]> => (await fetch(`${SLACK}/_sent`)).json();
@@ -59,7 +63,7 @@ try {
 		plan.slice(0, 800)
 	);
 	check('Mein Plan: keine Verwaltung ohne Rolle', !(await me.getByText('Ablaufplan').count()));
-	await me.getByRole('button', { name: 'Kalender' }).click();
+	await me.getByRole('button', { name: 'Kalender', exact: true }).click();
 	await me.waitForURL(/ansicht=kalender/);
 	check('Mein Plan: Kalenderansicht', true);
 	await me.context().close();
@@ -67,7 +71,7 @@ try {
 	// ---- Ablaufplan: Verantwortliche im Programmpunkt ----
 	const page = await signIn(ADMIN);
 	await page.goto(`${BASE}/ablauf?event=${demo}`);
-	await page.locator('main').getByText('Plenum').first().click();
+	await page.locator('main').getByText('Plenum', { exact: true }).first().click();
 	const crown = page.getByRole('button', { name: `${alma.name} ist verantwortlich` });
 	await crown.waitFor();
 	check(
@@ -83,6 +87,278 @@ try {
 	);
 	await crown.click();
 	await page.keyboard.press('Escape');
+
+	// ---- „Mein Plan“ einer anderen Person: aus dem Personen-Panel, nur lesen ----
+	{
+		await page.goto(`${BASE}/personen?event=${demo}`);
+		await page.locator('main tbody tr', { hasText: 'Alma Ahorn' }).click();
+		await page.getByRole('link', { name: '„Mein Plan“ ansehen' }).click();
+		await page.getByRole('heading', { name: 'Plan von Alma Ahorn' }).waitFor();
+		await page.getByRole('button', { name: 'Anreise' }).click();
+		await page.locator('main').getByText('Bus 1 (').first().waitFor();
+		check(
+			'Fremder Plan: ohne Abhaken, Anwesenheit und Kalender-Abo',
+			(await page.getByRole('button', { name: 'Losgefahren' }).count()) === 0 &&
+				(await page.locator('main button', { hasText: 'Kalender-Abo' }).count()) === 0
+		);
+		await page.getByRole('link', { name: 'Mein Plan', exact: true }).click();
+		await page.getByRole('heading', { name: 'Mein Plan' }).waitFor();
+
+		// Ohne das Recht: Agenda und Ping sagen, was fehlt, und antworten aufs Anklopfen
+		const { people } = await must(admin, `query($e: Int!) { people(eventId: $e) { id name } }`, {
+			e: demo
+		});
+		const alma = people.find((p: { name: string }) => p.name === 'Alma Ahorn').id;
+		const guest = await signIn(DEMO_PEOPLE[1].email);
+		await guest.goto(`${BASE}/plan?event=${demo}&person=${alma}`);
+		await guest.getByText('Dir fehlt die Berechtigung').waitFor();
+		const said = async () => (await guest.locator('blockquote').allInnerTexts()).join();
+		const first = await said();
+		await guest.getByRole('button', { name: 'Anklopfen' }).click();
+		check('Gesperrter Plan: Anklopfen bringt eine neue Antwort', (await said()) !== first);
+		await guest.getByRole('link', { name: 'Zu „Mein Plan“' }).click();
+		await guest.getByText('Für Bruno Birke').first().waitFor();
+		check('Gesperrter Plan: zurück zum eigenen', true);
+	}
+
+	// ---- Aufgaben: vorschlagen, erst nach „Einteilen“ ausgewählt, Übersicht ----
+	{
+		const boss = await signIn(ADMIN);
+		await boss.goto(`${BASE}/ablauf?event=${demo}`);
+		await boss.locator('main').getByText('Spülen').first().click();
+		const panel = boss.locator('.side-panel');
+		const picked = () => panel.locator('li input:checked').count();
+		await panel.getByLabel('Benötigte Personen').fill('4');
+		await panel.getByRole('button', { name: 'Person vorschlagen' }).click();
+		await panel.getByText('bisher 0× dran').waitFor();
+		check('Aufgaben: Vorschlag teilt noch niemanden ein', (await picked()) === 3, await picked());
+		await panel.getByRole('button', { name: 'Einteilen', exact: true }).click();
+		await boss.waitForTimeout(300);
+		check('Aufgaben: „Einteilen“ hakt die Person an', (await picked()) === 4, await picked());
+		await panel.getByRole('button', { name: 'Speichern' }).click();
+		await panel.waitFor({ state: 'detached' });
+		await boss.goto(`${BASE}/personen?event=${demo}&ansicht=aufgaben`);
+		await boss.locator('main tbody tr').first().waitFor();
+		const counts = await boss.locator('main tbody tr td:nth-child(2)').allInnerTexts();
+		check(
+			'Aufgaben: Übersicht, seltenste zuerst',
+			counts.map(Number).reduce((a, b) => a + b, 0) === 10 &&
+				counts.every((n, i) => !i || Number(counts[i - 1]) <= Number(n)),
+			counts
+		);
+		const column = (n: number) => boss.locator(`main tbody tr td:nth-child(${n})`).allInnerTexts();
+		await boss.getByRole('button', { name: 'Anzahl' }).click();
+		const most = (await column(2)).map(Number);
+		check('Aufgaben: umgekehrt sortiert', most[0] === Math.max(...most) && most.at(-1) === 0, most);
+		await boss.goto(`${BASE}/personen?event=${demo}`);
+		await boss.locator('main tbody tr').first().waitFor();
+		const names = await column(1);
+		await boss.getByRole('columnheader', { name: 'Name' }).getByRole('button').click();
+		check(
+			'Personen: Klick auf „Name“ dreht die Liste um',
+			(await column(1)).join() === names.toReversed().join(),
+			names
+		);
+	}
+
+	// ---- Getränkeliste: über den QR-Link hinein, Strich machen, zurücknehmen ----
+	{
+		const eva = await signIn(DEMO_PEOPLE[0].email);
+		await eva.setViewportSize({ width: 390, height: 800 });
+		await eva.goto(`${BASE}/meine-getraenke?event=${demo}`);
+		const section = eva.locator('main');
+		await section.locator('li', { hasText: 'Cola' }).first().waitFor();
+		const row = section.locator('li', { hasText: 'Cola' }).first();
+		await row.getByRole('button', { name: 'Strich machen' }).click();
+		await row.getByText('3 Striche').waitFor();
+		await row.getByRole('button', { name: 'zurücknehmen' }).click();
+		await row.getByText('2 Striche').waitFor();
+		check(
+			'Getränke: Betrag stimmt, Strich von anderen genannt',
+			/3,40/.test(await section.innerText()) && (await section.innerText()).includes('Bruno Birke'),
+			await section.innerText()
+		);
+		// Strich für jemand anderen: Name getippt und angetippt
+		const ownWater = await section
+			.locator('[data-tour=sorten] li', { hasText: 'Wasser' })
+			.innerText();
+		const who = eva.getByRole('combobox', { name: 'Strich für' });
+		await who.click();
+		await who.fill('LARCH');
+		const found = eva.getByRole('option');
+		check(
+			'Getränke: Name tippen findet die Person',
+			(await found.allInnerTexts()).join() === 'Lena Lärche'
+		);
+		await found.first().click();
+		check(
+			'Getränke: nach der Wahl ist die Tastatur zu',
+			(await who.inputValue()) === 'Lena Lärche' &&
+				(await who.evaluate((e) => e !== document.activeElement))
+		);
+		await section.getByRole('button', { name: 'Strich machen für Lena Lärche: Wasser' }).click();
+		const forLena = section.locator('li', { hasText: 'Lena Lärche' });
+		await forLena.waitFor();
+		await eva.waitForTimeout(200);
+		check(
+			'Getränke: Strich für andere ändert die eigene Liste nicht',
+			(await section.locator('[data-tour=sorten] li', { hasText: 'Wasser' }).innerText()) ===
+				ownWater
+		);
+		await forLena.getByRole('button', { name: 'Zurücknehmen' }).click();
+		await forLena.waitFor({ state: 'detached' });
+	}
+
+	// ---- Getränkeliste: ein Strich von jemand anderem erscheint ohne Neuladen ----
+	{
+		const eva = await signIn(DEMO_PEOPLE[0].email);
+		await eva.goto(`${BASE}/meine-getraenke?event=${demo}`);
+		const row = eva.locator('main li', { hasText: 'Cola' }).first();
+		await row.getByText('2 Striche').waitFor();
+		await eva.getByTitle('Änderungen erscheinen von selbst').waitFor();
+		const bruno = await login(DEMO_PEOPLE[1].email);
+		const { myDrinks } = await must(bruno, `query($e: Int!) { myDrinks(eventId: $e) }`, {
+			e: demo
+		});
+		const { addDrinkStroke: id } = await must(
+			bruno,
+			`mutation($d: Int!, $p: Int) { addDrinkStroke(drinkId: $d, personId: $p) }`,
+			{
+				d: myDrinks.drinks.find((d: { name: string }) => d.name === 'Cola').id,
+				p: myDrinks.people.find((p: { name: string }) => p.name === DEMO_PEOPLE[0].name).id
+			}
+		);
+		const seen = await row
+			.getByText('3 Striche')
+			.waitFor({ timeout: 6000 })
+			.then(
+				() => true,
+				() => false
+			);
+		check('Getränke: Strich von anderen erscheint von selbst', seen);
+		await must(bruno, `mutation($i: Int!) { removeDrinkStroke(id: $i) }`, { i: id });
+		await row.getByText('2 Striche').waitFor();
+	}
+
+	// ---- Getränkeliste der Orga: Sorte, Preis, schließen, Abrechnung ----
+	{
+		const boss = await signIn(ADMIN);
+		await boss.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+		await boss.goto(`${BASE}/getraenke?event=${demo}`);
+		const main = boss.locator('main');
+		const panel = boss.locator('.side-panel');
+		const confirm = (name: string) =>
+			boss.locator('dialog.modal[open]').getByRole('button', { name, exact: true }).click();
+		await main.getByText('Alma Ahorn').waitFor();
+		await boss.getByRole('button', { name: 'Sorte', exact: true }).click();
+		await panel.getByLabel('Name').fill('Test-Limo');
+		await panel.getByLabel('Preis in Euro').fill('viel');
+		check(
+			'Getränkeliste: unlesbarer Preis lässt sich nicht speichern',
+			(await panel.getByText('Bitte einen Betrag').isVisible()) &&
+				(await panel.getByRole('button', { name: 'Speichern' }).isDisabled())
+		);
+		await panel.getByLabel('Preis in Euro').fill('1,5');
+		await panel.getByRole('button', { name: 'Speichern' }).click();
+		const limo = main.locator('li', { hasText: 'Test-Limo' });
+		await limo.waitFor();
+		check(
+			'Getränkeliste: neue Sorte mit Preis',
+			/1,50/.test(await limo.innerText()),
+			await limo.innerText()
+		);
+		await limo.getByRole('button').click();
+		await panel.getByRole('button', { name: 'Löschen' }).click();
+		await confirm('Löschen');
+		await limo.waitFor({ state: 'detached' });
+		check('Getränkeliste: Sorte ohne Striche gelöscht', true);
+
+		const bill = await main.locator('tbody tr', { hasText: 'Alma Ahorn' }).innerText();
+		check('Getränkeliste: Abrechnung je Person', /3,40/.test(bill), bill);
+		await main.getByRole('button', { name: 'Kopieren' }).click();
+		await boss.getByText('Abrechnung kopiert.').waitFor();
+		const copied = await boss.evaluate(() => navigator.clipboard.readText());
+		check('Getränkeliste: kopierte Abrechnung', /Alma Ahorn: 3,40.*2× Cola/.test(copied), copied);
+		const [file] = await Promise.all([
+			boss.waitForEvent('download'),
+			main.getByRole('link', { name: 'Excel' }).click()
+		]);
+		const book = new ExcelJS.Workbook();
+		await book.xlsx.readFile(await file.path());
+		const rows: unknown[][] = [];
+		book.worksheets[0].eachRow((r) => void rows.push((r.values as unknown[]).slice(1)));
+		check(
+			'Getränkeliste: Excel mit Betrag',
+			rows.find((r) => r[0] === 'Alma Ahorn')?.at(-1) === 3.4,
+			rows
+		);
+
+		const eva = await signIn(DEMO_PEOPLE[0].email);
+		await eva.goto(`${BASE}/meine-getraenke?event=${demo}`);
+		const stroke = eva.getByRole('button', { name: 'Strich machen' });
+		await stroke.first().waitFor();
+		await main.getByRole('button', { name: 'Liste schließen' }).click();
+		await confirm('Schließen');
+		await main.getByText('Liste geschlossen').waitFor();
+		await stroke.first().waitFor({ state: 'detached' });
+		check(
+			'Getränkeliste: geschlossen, Knöpfe verschwinden bei allen',
+			(await stroke.count()) === 0
+		);
+		await main.getByRole('button', { name: 'Wieder öffnen' }).click();
+		await confirm('Öffnen');
+		await stroke.first().waitFor();
+		check('Getränkeliste: wieder offen', true);
+		await boss.context().close();
+		await eva.context().close();
+	}
+
+	// ---- Als andere Person anmelden und wieder beenden (Alma war oben schon angemeldet) ----
+	{
+		const boss = await signIn(ADMIN);
+		await boss.goto(`${BASE}/personen?event=${demo}`);
+		await boss.locator('main tbody tr', { hasText: 'Alma Ahorn' }).click();
+		await boss.getByRole('button', { name: 'Als diese Person anmelden' }).click();
+		await boss.locator('dialog.modal[open]').getByRole('button', { name: 'Anmelden' }).click();
+		await boss.getByText('Du bist als').waitFor();
+		await boss.getByText('Für Alma Ahorn').waitFor();
+		check(
+			'Als andere Person: nur die eigenen Ansichten in der Navigation',
+			(await boss.getByRole('link', { name: 'Personen' }).count()) === 0
+		);
+		await boss.getByRole('button', { name: 'Beenden' }).click();
+		await boss.getByRole('link', { name: 'Personen' }).waitFor();
+		check('Als andere Person: beendet', (await boss.getByText('Du bist als').count()) === 0);
+	}
+
+	// ---- Rundgang: Angebot beim ersten Öffnen, danach nicht mehr ----
+	{
+		await page.goto(`${BASE}/gruppen?event=${demo}`);
+		await page.getByRole('button', { name: 'Rundgang starten' }).click();
+		const step = page.locator('.driver-popover');
+		await step.waitFor();
+		check(
+			'Rundgang: erster Schritt',
+			(await step.innerText()).includes('1 von 2'),
+			await step.innerText()
+		);
+		await step.getByRole('button', { name: 'Weiter' }).click();
+		await step.getByRole('button', { name: 'Fertig' }).click();
+		await step.waitFor({ state: 'detached' });
+		await page.reload();
+		await page.locator('main h1').waitFor();
+		await page.waitForTimeout(500);
+		check(
+			'Rundgang: danach nicht mehr angeboten',
+			(await page.getByText('Neu hier?').count()) === 0
+		);
+		await page.goto(`${BASE}/orte?event=${demo}`);
+		await page.getByRole('button', { name: 'Nein danke' }).click();
+		await page.goto(`${BASE}/personen?event=${demo}`);
+		await page.locator('main h1').waitFor();
+		await page.waitForTimeout(500);
+		check('Rundgang: abgelehnt gilt überall', (await page.getByText('Neu hier?').count()) === 0);
+	}
 
 	// ---- Slack-Versand: erst Test-Channel, dann echt mit Rückfrage ----
 	await page.goto(`${BASE}/versand?event=${demo}`);
@@ -103,9 +379,13 @@ try {
 			(await Promise.all((await boxes.all()).map((b) => b.isChecked()))).every((c) => !c)
 	);
 	await page.getByRole('button', { name: /^Alle \d+/ }).click();
-	await page.getByRole('button', { name: /Nachrichten testen/ }).click();
-	await page.getByRole('status').waitFor();
+	const testButton = page.getByRole('button', { name: /Nachrichten testen/ });
+	// Eine Kopfnachricht und je Person eine im Thread
+	const expected = 1 + Number.parseInt(await testButton.innerText());
+	await testButton.click();
+	for (let i = 0; i < 50 && (await sent()).length < expected; i++) await page.waitForTimeout(200);
 	const test = await sent();
+	check('Versand: Test schickt alle ausgewählten', test.length === expected, test.length);
 	check(
 		'Versand: Test geht nur in den Test-Channel',
 		test.length > 0 && test.every((m) => m.channel === TEST_CHANNEL),
@@ -124,32 +404,82 @@ try {
 	check(
 		'Versand: Verantwortliche mit Krone, eigene in der Übersicht',
 		almaPlan.includes(`👑 Verantwortlich: ${alma.name}, ${DEMO_PEOPLE[1].name}`) &&
-			almaPlan.includes('1× verantwortlich'),
+			almaPlan.includes('1× verantwortlich') &&
+			/\n\n🕐 +\*/u.test(almaPlan) &&
+			/\n\n🚌 +\*/u.test(almaPlan),
 		almaPlan
 	);
 	check(
 		'Versand: Tagespläne kommen von Agenda',
 		test.every(
 			(m) =>
-				m.username === 'Agenda (TMK-Bot)' && m.icon_url?.endsWith('/maskottchen/agenda-kopf.png')
+				m.username === 'Agenda (TMK-Bot)' &&
+				m.icon_url === 'https://cdn.dmun.de/cdn/maskottchen/agenda-kopf.png'
 		),
 		test.map((m) => m.username)
 	);
+
+	// Titel sind Text: Slack-Steuerzeichen erreichen niemanden
+	{
+		const { days: ds } = await must(admin, `query($e: Int!) { days(eventId: $e) { id } }`, {
+			e: demo
+		});
+		await fetch(`${SLACK}/_reset`);
+		for (const test of [true, false])
+			await must(
+				admin,
+				`mutation($e: Int!, $d: Int!, $t: Boolean, $x: [SendEntry!]!) { sendMessages(eventId: $e, dayId: $d, test: $t, entries: $x) }`,
+				{
+					e: demo,
+					d: ds[0].id,
+					t: test,
+					x: [
+						{
+							recipient: alma.name,
+							slackId: FAKE_SLACK_USERS[0].id,
+							text: 'Bier & <!channel> <@UDEMO002>'
+						}
+					]
+				}
+			);
+		const texts = (await sent()).map((m) => m.text);
+		check(
+			'Versand: „<!channel>“ im Titel bleibt Text, im Test und echt',
+			texts.filter((t) => t.includes('Bier &amp; &lt;!channel&gt; &lt;@UDEMO002&gt;')).length ===
+				2 && !texts.some((t) => t.includes('<!channel>') || t.includes('<@')),
+			texts
+		);
+	}
 
 	// Wie gedacht: alles Unsichere vor dem echten Versand ausschließen.
 	await toCheck.click();
 	for (const box of await boxes.all()) await box.uncheck();
 	// Von Hand gewählt: wird gespeichert und geht mit.
-	const kai = page.locator('li', { hasText: 'Kai Kiefer' });
-	await kai.locator('summary').click();
-	await kai.locator('input[list]').fill('Kalle Kiefer');
-	await page.getByText('Slack-Konto für Kai Kiefer gespeichert.').waitFor();
-	// Bestätigt ist nichts mehr zu prüfen: die Person steht nur noch unter „Alle“.
 	await page.getByRole('button', { name: /^Alle \d+/ }).click();
+	const kai = page
+		.locator('li')
+		.filter({ has: page.getByRole('checkbox', { name: 'An Kai Kiefer senden' }) });
+	await kai.locator('summary').click();
+	// Erst richtig, dann falsch, dann wieder das erste: gespeichert ist am Ende, was dasteht.
+	for (const label of ['Kalle Kiefer', DEMO_PEOPLE[1].name, 'Kalle Kiefer']) {
+		const stored = page.waitForResponse((r) =>
+			(r.request().postData() ?? '').includes('setPersonSlack')
+		);
+		await kai.getByRole('combobox', { name: 'Slack-Konto' }).fill(label);
+		await kai.getByRole('combobox').press('Enter');
+		await stored;
+		await page.waitForTimeout(100);
+	}
 	check(
 		'Versand: Wahl von Hand nimmt die Person mit',
 		await page.getByRole('checkbox', { name: 'An Kai Kiefer senden' }).isChecked()
 	);
+	const almaBox = page.getByRole('checkbox', { name: `An ${alma.name} senden` });
+	await almaBox.uncheck();
+	await page.getByRole('button', { name: 'Neu erstellen' }).click();
+	await page.locator('button:has-text("Neu erstellen"):not(:has(.loading))').waitFor();
+	check('Versand: „Neu erstellen“ behält, wer abgewählt ist', !(await almaBox.isChecked()));
+	await almaBox.check();
 	await fetch(`${SLACK}/_reset`);
 	await page.getByRole('button', { name: 'Direktnachrichten' }).click();
 	await page.getByRole('button', { name: /Nachrichten senden/ }).click();
@@ -244,12 +574,50 @@ try {
 
 	// ---- Papierkorb und Verlauf ----
 	await page.goto(`${BASE}/ablauf?event=${demo}`);
-	await page.locator('summary[aria-label="Papierkorb"]').click();
-	const bin = page.locator('details.dropdown[open]');
+	// Breit steht er direkt da, schmal hinter „Mehr“
+	const more = page.locator('summary[aria-label="Mehr"]');
+	const binButton = page.getByRole('button', { name: 'Papierkorb' });
+	await binButton.waitFor();
+	check('Seitenkopf: breit ohne „Mehr“', !(await more.isVisible()));
+	const bin = page.locator('.side-panel');
+	await binButton.click();
+	await bin.waitFor();
+	await page.keyboard.press('Escape');
+	await bin.waitFor({ state: 'detached' });
+	await page.waitForTimeout(100);
+	check(
+		'Papierkorb: der Fokus geht an den Knopf zurück',
+		await binButton.evaluate((b) => b === document.activeElement)
+	);
+	const wideSize = page.viewportSize()!;
+	// Es zählt der Platz, nicht die Fensterbreite: dieselbe Breite reicht für Gruppen, für Personen nicht
+	await page.setViewportSize({ width: 1024, height: 800 });
+	for (const [view, direct] of [
+		['gruppen', true],
+		['personen', false]
+	] as const) {
+		await page.goto(`${BASE}/${view}?event=${demo}`);
+		await (direct ? binButton : more).waitFor();
+		await page.waitForTimeout(200);
+		check(
+			`Seitenkopf: ${view} bei 1024 px ${direct ? 'ohne' : 'mit'} „Mehr“`,
+			(await binButton.isVisible()) === direct && (await more.isVisible()) !== direct
+		);
+	}
+	await page.goto(`${BASE}/ablauf?event=${demo}`);
+	await page.setViewportSize({ width: 320, height: 800 });
+	check(
+		'Seitenkopf: auf dem Handy scrollt nichts zur Seite',
+		await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+	);
+	await more.click();
+	await binButton.click();
+	await bin.waitFor();
+	await page.setViewportSize(wideSize);
 	await bin.getByText('Zusatztermin').waitFor();
 	await bin.getByRole('button', { name: 'Wiederherstellen' }).first().click();
 	await page.getByText('„Zusatztermin (Anreise)“ wiederhergestellt.').waitFor();
-	await page.getByText('Zusatztermin').first().click();
+	await page.locator('main').getByText('Zusatztermin', { exact: true }).first().click();
 	await page.getByText('Verlauf').click();
 	await page.getByText('Wiederhergestellt').waitFor();
 	const log = await page
@@ -269,7 +637,7 @@ try {
 		{ i: extra, d: sendDays[0].id }
 	);
 	await page.goto(`${BASE}/ablauf?event=${demo}`);
-	await page.getByText('Zusatztermin').first().click();
+	await page.locator('main').getByText('Zusatztermin', { exact: true }).first().click();
 	await page.getByText('Verlauf').click();
 	await page
 		.getByRole('button', { name: /zurücksetzen$/ })
@@ -284,6 +652,20 @@ try {
 		'Verlauf: Zurücksetzen holt die alte Uhrzeit zurück',
 		String(timeNow).startsWith('21:00'),
 		timeNow
+	);
+	const timeField = page.locator('.side-panel input[type=time]').first();
+	await page
+		.waitForFunction(
+			() =>
+				document.querySelector<HTMLInputElement>('.side-panel input[type=time]')?.value === '21:00',
+			undefined,
+			{ timeout: 5000 }
+		)
+		.catch(() => {});
+	check(
+		'Verlauf: Panel bleibt offen und zeigt den neuen Stand',
+		(await timeField.inputValue()) === '21:00' &&
+			(await page.locator('.side-panel ol').innerText()).includes('Zurückgesetzt auf')
 	);
 	await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: extra });
 	// Person samt Einteilungen: löschen und wiederherstellen (über die API)
@@ -312,9 +694,13 @@ try {
 	);
 
 	// ---- Druckansichten ----
-	const { days: printDays } = await must(admin, `query($e: Int!) { days(eventId: $e) { id } }`, {
-		e: demo
-	});
+	const { days: printDays } = await must(
+		admin,
+		`query($e: Int!) { days(eventId: $e) { id label } }`,
+		{
+			e: demo
+		}
+	);
 	const { items: firstItems } = await must(
 		admin,
 		`query($d: Int!) { items(dayId: $d) { fromLocationId locationId } }`,
@@ -344,7 +730,7 @@ try {
 	).createItem;
 	const printed = async (query: string) => {
 		await page.goto(`${BASE}/druck?event=${demo}&${query}`);
-		await page.getByText(/Blatt|Blätter/).waitFor();
+		await page.getByText('auf eigener Seite').waitFor();
 		return page.locator('.druck').innerText();
 	};
 	const vanSheet = await printed('art=fahrzeug');
@@ -354,7 +740,7 @@ try {
 			'Druck-Bus',
 			'DM-UN 89',
 			'Druckfahrt',
-			`Am Steuer: ${DEMO_PEOPLE[0].name}`,
+			`Fahrer*in: ${DEMO_PEOPLE[0].name}`,
 			`Mit: ${bruno.name}`
 		].every((t) => vanSheet.includes(t)),
 		vanSheet
@@ -366,9 +752,9 @@ try {
 	);
 	const almaSheet = await printed(`art=person&id=${almaId}`);
 	check(
-		'Druck: persönlicher Plan nur dieser Person, mit Rolle am Steuer',
+		'Druck: persönlicher Plan nur dieser Person, mit „Fahrer*in“',
 		almaSheet.includes(DEMO_PEOPLE[0].name) &&
-			almaSheet.includes('Am Steuer') &&
+			almaSheet.includes('Fahrer*in') &&
 			!almaSheet.includes(bruno.name) &&
 			(await page.locator('article').count()) === 1,
 		almaSheet
@@ -381,6 +767,579 @@ try {
 	await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: tripId });
 	await must(admin, `mutation($i: Int!) { deleteVehicle(id: $i) }`, { i: vanId });
 
+	// ---- Ablaufplan nach Fahrzeug: als Text und als Vorschlag ----
+	{
+		await page.goto(`${BASE}/ablauf?event=${demo}&tag=${printDays[0].id}&ansicht=liste`);
+		const main = page.locator('main');
+		await main.getByText('Pressearbeit').first().waitFor();
+		const search = page.getByRole('combobox', { name: 'Programmpunkt, Ort, Person, Fahrzeug' });
+		await search.fill('bus 1');
+		await main.getByText('Pressearbeit').first().waitFor({ state: 'detached' });
+		check(
+			'Ablaufplan: Textsuche findet das Fahrzeug',
+			(await main.getByText('Shuttle zum Tagungszentrum').count()) > 0
+		);
+		await page.keyboard.press('Enter');
+		await page.waitForURL(/filter=f\d+/);
+		await main.getByRole('button', { name: /^Bus 1.* entfernen$/ }).waitFor();
+		check(
+			'Ablaufplan: nach Fahrzeug gefiltert',
+			(await main.getByText('Shuttle zum Tagungszentrum').count()) > 0 &&
+				(await main.getByText('Abholung am Bahnhof').count()) === 0 &&
+				(await main.getByText('Pressearbeit').count()) === 0
+		);
+	}
+
+	// ---- Namen als Links: Lagebild -> Ablaufplan, auf die Person gefiltert; „Zurück“ stellt alles wieder her ----
+	await page.goto(`${BASE}/lage?event=${demo}&tag=${printDays[0].id}&ansicht=wege`);
+	await page.getByRole('button', { name: 'Liste', exact: true }).click();
+	await page.getByRole('combobox', { name: 'Nach Person oder Gruppe filtern' }).fill('Presse');
+	await page.keyboard.press('Enter');
+	const wege = page.locator('main');
+	await wege.getByRole('button', { name: 'Presse entfernen' }).waitFor();
+	await page.waitForURL(/filter=g\d+/);
+	const lageUrl = page.url();
+	await wege.getByRole('link', { name: 'Kai Kiefer', exact: true }).first().click();
+	await page.waitForURL(/\/ablauf\?.*filter=p\d+/);
+	await wege.getByRole('button', { name: 'Kai Kiefer entfernen' }).waitFor();
+	check(
+		'Namen: Klick öffnet den Ablaufplan am selben Tag',
+		page.url().includes(`tag=${printDays[0].id}`)
+	);
+	await page.goBack();
+	await wege.getByRole('button', { name: 'Presse entfernen' }).waitFor();
+	check('Namen: „Zurück“ stellt Ansicht und Filter wieder her', page.url() === lageUrl, page.url());
+
+	// ---- Kalender: ziehen, Rand ziehen, zurücknehmen, Karte, zwei Spalten ----
+	{
+		const day = printDays[0].id;
+		const times = async (title: string) =>
+			(
+				await must(admin, `query($d: Int!) { items(dayId: $d) { title time endTime } }`, { d: day })
+			).items
+				.filter((i: { title: string }) => i.title === title)
+				.map((i: { time: string; endTime: string | null }) =>
+					[i.time, i.endTime].map((t) => t?.slice(0, 5)).join('–')
+				)[0];
+		await page.goto(`${BASE}/ablauf?event=${demo}&tag=${day}`);
+		await page.locator('main').getByText('Bus 1 (').first().waitFor();
+		check('Ablaufplan: Fahrzeug mit Symbol', (await page.locator('main .ph-bus').count()) > 0);
+		await page.goto(`${BASE}/ablauf?event=${demo}&tag=${day}&ansicht=kalender`);
+		const box = page.locator('.calendar-item', { hasText: 'Pressearbeit' });
+		await box.waitFor();
+		const before = await times('Pressearbeit');
+		// line: genau auf der Rahmenlinie oben
+		const pull = async (from: 'middle' | 'bottom' | 'top' | 'line', by: number, cancel = false) => {
+			await box.scrollIntoViewIfNeeded();
+			const b = (await box.boundingBox())!;
+			const y = b.y + { middle: b.height / 2, bottom: b.height - 3, top: 4, line: 0.5 }[from];
+			await page.mouse.move(b.x + 40, y);
+			await page.mouse.down();
+			await page.mouse.move(b.x + 40, y + by / 2, { steps: 3 });
+			await page.mouse.move(b.x + 40, y + by, { steps: 3 });
+			if (cancel) await page.keyboard.press('Escape');
+			await page.mouse.up();
+		};
+		await pull('middle', 96, true);
+		await page.waitForTimeout(300);
+		check('Kalender: Esc bricht das Ziehen ab', (await times('Pressearbeit')) === before);
+		check(
+			'Kalender: Ziehen öffnet den Punkt nicht',
+			(await page.locator('.side-panel').count()) === 0
+		);
+		await pull('middle', 96);
+		await page.getByText('„Pressearbeit“ ist jetzt').waitFor();
+		check(
+			'Kalender: um eine Stunde verschoben',
+			(await times('Pressearbeit')) === '14:30–',
+			await times('Pressearbeit')
+		);
+		await page.getByRole('button', { name: 'Rückgängig' }).first().click();
+		await page.getByText('„Pressearbeit“ ist wieder').waitFor();
+		check(
+			'Kalender: Rückgängig',
+			(await times('Pressearbeit')) === before,
+			await times('Pressearbeit')
+		);
+		await page.locator('.calendar-item', { hasText: '13:30' }).waitFor();
+		await pull('bottom', 48);
+		await page.getByText('„Pressearbeit“ ist jetzt 13:30–14:30').waitFor();
+		check('Kalender: am unteren Rand verlängert', (await times('Pressearbeit')) === '13:30–14:30');
+		await page.getByRole('button', { name: 'Rückgängig' }).first().click();
+		await page.waitForFunction(
+			() =>
+				![...document.querySelectorAll('.calendar-item')].some((e) =>
+					e.textContent!.includes('14:30')
+				)
+		);
+		// Ohne Endzeit: oben ziehen setzt Beginn und Ende
+		for (const from of ['top', 'line'] as const) {
+			await pull(from, -48);
+			// Auf den Stand warten, nicht auf die Meldung: die vom Durchgang davor steht noch da
+			for (let i = 0; i < 25 && (await times('Pressearbeit')) === before; i++)
+				await page.waitForTimeout(200);
+			check(
+				`Kalender: nach oben verlängert (${from})`,
+				(await times('Pressearbeit')) === '13:00–14:00',
+				await times('Pressearbeit')
+			);
+			await page.getByRole('button', { name: 'Rückgängig' }).first().click();
+			for (let i = 0; i < 25 && (await times('Pressearbeit')) !== before; i++)
+				await page.waitForTimeout(200);
+			await page.locator('.calendar-item', { hasText: /13:30\s+Presse/ }).waitFor();
+		}
+		await page.mouse.move(5, 5);
+		await box.hover();
+		const card = page.getByRole('tooltip');
+		await card.waitFor({ timeout: 4000 });
+		check(
+			'Kalender: Karte nennt die Verantwortlichen',
+			(await card.innerText()).includes('Verantwortlich: Ella Esche')
+		);
+		await page.mouse.move(5, 5);
+
+		// Zoom: gleiche Punkte höher, bleibt nach dem Neuladen; Farben nach Ort und Gruppe mit Legende
+		const height = async () => (await box.boundingBox())!.height;
+		const normal = await height();
+		await page.getByRole('button', { name: 'Größer', exact: true }).click();
+		await page.waitForTimeout(200);
+		const bigger = await height();
+		await page.reload();
+		await box.waitFor();
+		await page.waitForTimeout(200);
+		check(
+			'Kalender: Zoom vergrößert und bleibt gemerkt',
+			bigger > normal && Math.abs((await height()) - bigger) < 1,
+			[normal, bigger, await height()]
+		);
+		await page.getByRole('button', { name: 'Kleiner', exact: true }).click();
+		const legend = page.locator('main ul', { hasText: 'Kräftiger heißt' }).locator('li');
+		const colorsBy = async (name: string) => {
+			await page
+				.getByRole('group', { name: 'Farbe nach' })
+				.or(page.getByRole('radiogroup', { name: 'Farbe nach' }))
+				.getByText(name, { exact: true })
+				.click();
+			await page.waitForTimeout(200);
+			return legend.evaluateAll((all) =>
+				all.slice(0, -1).map((li) => ({
+					name: li.textContent!.trim(),
+					color: getComputedStyle(li.querySelector('span')!).backgroundColor
+				}))
+			);
+		};
+		const places = await colorsBy('Ort');
+		check(
+			'Kalender: Farben nach Ort, je Ort eine eigene',
+			['Jugendherberge Lindenhof', 'Tagungszentrum am See'].every((n) =>
+				places.some((l) => l.name === n)
+			) && new Set(places.map((l) => l.color)).size === places.length,
+			places
+		);
+		const teams = await colorsBy('Gruppe');
+		check(
+			'Kalender: Farben nach Gruppe',
+			teams.some((l) => l.name === 'Presse') &&
+				new Set(teams.map((l) => l.color)).size === teams.length,
+			teams
+		);
+		await colorsBy('Art');
+
+		// Neuer Punkt während des Plenums: Eingeteilte sind markiert, „Nur freie“ blendet sie aus
+		await page.getByRole('button', { name: 'Programmpunkt', exact: true }).click();
+		const draft = page.locator('.side-panel');
+		await draft.getByLabel('Von').fill('10:00');
+		await draft.getByLabel('Bis').fill('11:00');
+		const alma10 = draft.locator('li', { hasText: alma.name });
+		await alma10.getByText('Plenum').waitFor();
+		const everyone = await draft.locator('li input[type=checkbox]').count();
+		await draft.getByLabel('Nur freie').check();
+		await alma10.waitFor({ state: 'detached' });
+		check(
+			'Einteilen: Belegte markiert, „Nur freie“ blendet sie aus',
+			(await draft.locator('li input[type=checkbox]').count()) < everyone
+		);
+		await draft.getByRole('button', { name: 'Schließen' }).first().click();
+		const leave = page.locator('dialog.modal[open]');
+		await leave.waitFor();
+		await leave.locator('.modal-action button').last().click();
+		await draft.waitFor({ state: 'detached' });
+
+		await page.getByRole('button', { name: 'Nebeneinander' }).click();
+		const cols = page.locator('main section');
+		for (const [n, who] of [
+			[0, 'Logistik'],
+			[1, 'Kai Kiefer']
+		] as const) {
+			await cols.nth(n).getByRole('combobox').fill(who);
+			await page.keyboard.press('Enter');
+			await cols
+				.nth(n)
+				.getByRole('button', { name: `${who} entfernen` })
+				.waitFor();
+		}
+		const freeText = await page.getByText('Beide Seiten frei:').locator('..').innerText();
+		check(
+			'Kalender: gemeinsame freie Zeit',
+			freeText.includes('12:30–12:45, 13:15–13:30'),
+			freeText
+		);
+		await page.waitForURL(/rechts=p\d+/);
+		await page.reload();
+		await cols.nth(1).getByRole('button', { name: 'Kai Kiefer entfernen' }).waitFor();
+		check('Kalender: zwei Spalten stehen in der URL', true);
+	}
+
+	// ---- Eine Farbe je Art, schlanker Kopf, Leiste auf dem Handy ----
+	{
+		const day = printDays[0].id;
+		await page.goto(`${BASE}/ablauf?event=${demo}&tag=${day}&ansicht=liste`);
+		const pill = (title: string) =>
+			page
+				.locator('main li button:visible', { hasText: title })
+				.first()
+				.locator('span.rounded-full')
+				.first()
+				.evaluate((e) => getComputedStyle(e).backgroundColor);
+		await page.getByText('Spülen').first().waitFor();
+		const [event, chore, trip] = [
+			await pill('Plenum'),
+			await pill('Spülen'),
+			await pill('Shuttle zum Tagungszentrum')
+		];
+		await page.goto(`${BASE}/ablauf?event=${demo}&tag=${day}&ansicht=kalender`);
+		const legend = page.locator('main ul', { hasText: 'Kräftiger heißt' }).locator('li');
+		await legend.first().waitFor();
+		const shown = Object.fromEntries(
+			await legend.evaluateAll((all) =>
+				all
+					.slice(0, -1)
+					.map((li) => [
+						li.textContent!.trim(),
+						getComputedStyle(li.querySelector('span')!).backgroundColor
+					])
+			)
+		);
+		check(
+			'Farben: Liste und Kalender gleich, je Art eine eigene',
+			shown.Termin === event &&
+				shown.Aufgabe === chore &&
+				shown.Shuttle === trip &&
+				new Set([event, chore, trip]).size === 3,
+			{ event, chore, trip, shown }
+		);
+
+		await page.goto(`${BASE}/personen?event=${demo}`);
+		await page.locator('main h1').waitFor();
+		const text = 'Das Team dieses Jahrgangs.';
+		const hiddenFirst = !(await page.getByText(text).isVisible());
+		await page.getByRole('button', { name: "So funktioniert's" }).click();
+		check(
+			'Kopf: Beschreibung und Hilfe erst hinter dem „?“',
+			hiddenFirst && (await page.getByText(text).isVisible())
+		);
+
+		const eva = await signIn(DEMO_PEOPLE[0].email);
+		await eva.setViewportSize({ width: 390, height: 600 });
+		await eva.goto(`${BASE}/plan`);
+		const strip = eva.getByRole('group', { name: 'Tag' });
+		await strip.waitFor();
+		// Der Kopf misst mit den geladenen Schriften neu, ob „Mehr“ nötig ist
+		await eva.waitForLoadState('networkidle');
+		await eva.evaluate(() => document.fonts.ready);
+		const y = async (l: ReturnType<typeof eva.locator>) => (await l.boundingBox())!.y;
+		// Anwesenheit und Kalender-Abo: im Seitenkopf, schmal hinter „Mehr“, je ein Seitenpanel
+		for (const [name, title] of [
+			['Anwesenheit', 'Meine Anwesenheit'],
+			['Kalender-Abo', 'Kalender-Abo']
+		]) {
+			const button = eva.getByRole('button', { name, exact: true });
+			if (!(await button.isVisible())) await eva.locator('summary[aria-label="Mehr"]').click();
+			await button.click();
+			const panel = eva.locator('.side-panel');
+			await panel.getByRole('heading', { name: title, exact: true }).waitFor();
+			await eva.keyboard.press('Escape');
+			await panel.waitFor({ state: 'detached' });
+		}
+		check('Mein Plan: Anwesenheit und Kalender-Abo aus dem Seitenkopf', true);
+		const ask = 'Wann bist du da?';
+		const asked = await eva.getByText(ask).isVisible();
+		await eva.getByRole('button', { name: 'Ich bin die ganze Zeit da' }).click();
+		await eva.reload();
+		await strip.waitFor();
+		check(
+			'Mein Plan: fragt nach der Anwesenheit, bis sie beantwortet ist',
+			asked && (await eva.getByText(ask).count()) === 0
+		);
+		const wim = await signIn(DEMO_PEOPLE[19].email);
+		await wim.goto(`${BASE}/plan`);
+		await wim.getByText('Für Wim Wacholder').waitFor();
+		check(
+			'Mein Plan: keine Frage, wenn schon etwas eingetragen ist',
+			(await wim.getByText(ask).count()) === 0
+		);
+		await wim.context().close();
+		// Ganz unten auf der Seite geht die Liste nach oben auf, statt hinter der Leiste zu enden
+		await eva.getByRole('button', { name: 'Anreise' }).click();
+		await eva.locator('summary', { hasText: 'Mitfahrende' }).first().click();
+		const add = eva.getByRole('combobox', { name: 'Person hinzufügen' }).first();
+		await add.click();
+		const suggestions = (await eva.getByRole('listbox').boundingBox())!;
+		const quick = await y(eva.getByRole('navigation', { name: 'Schnellzugriff' }));
+		check(
+			'Handy: Auswahlliste ganz sichtbar',
+			suggestions.y >= 0 && suggestions.y + suggestions.height <= quick,
+			{ suggestions, quick }
+		);
+		await add.press('Escape');
+		await eva.evaluate(() => scrollTo(0, 450));
+		await eva.waitForTimeout(200);
+		check('Tage bleiben beim Scrollen oben', Math.abs(await y(strip)) < 1, await y(strip));
+		const bar = eva.getByRole('navigation', { name: 'Schnellzugriff' });
+		check('Handy: ohne Rolle zwei Ansichten unten', (await bar.getByRole('link').count()) === 2);
+		await bar.getByRole('link', { name: 'Getränke' }).click();
+		await eva.waitForURL(/meine-getraenke/);
+		await eva.getByRole('heading', { name: 'Meine Getränke' }).waitFor();
+		const box = (await bar.boundingBox())!;
+		check('Handy: Leiste steht unten am Rand', Math.abs(box.y + box.height - 600) < 1, box);
+		await eva.context().close();
+	}
+
+	// ---- Die Demodaten haben zu jeder Planungswarnung einen Fall, einer ist stummgeschaltet ----
+	{
+		const { lagebild } = await must(
+			admin,
+			`query($d: Int!) { lagebild(dayId: $d, today: "2089-01-01", minutes: 0) }`,
+			{ d: printDays[1].id }
+		);
+		const all = lagebild.warnings as { kind: WarningKind; muted: boolean }[];
+		const missing = PLANNING_KINDS.filter((k) => !all.some((w) => w.kind === k && !w.muted));
+		check('Demodaten: jede Warnungsart kommt vor', !missing.length, missing);
+		check('Demodaten: eine Warnung ist stummgeschaltet', all.filter((w) => w.muted).length === 1);
+	}
+
+	// ---- Mindestbesetzung und Checkliste vor dem Versand ----
+	{
+		const chore = async () =>
+			(
+				await must(
+					admin,
+					`query($d: Int!) { items(dayId: $d) { id title needed assignments { personId } } }`,
+					{ d: printDays[1].id }
+				)
+			).items.find((i: { title: string }) => i.title === 'Getränke auffüllen') as {
+				id: number;
+				needed: number | null;
+				assignments: unknown[];
+			};
+		const panel = page.locator('.side-panel');
+		await page.goto(`${BASE}/ablauf?event=${demo}&tag=${printDays[1].id}`);
+		await page.locator('main').getByText('Getränke auffüllen').last().click();
+		await panel.getByText('Es fehlen noch 2 Personen.').waitFor();
+		check(
+			'Mindestbesetzung: Vorschlag füllt auf, was fehlt',
+			await panel.getByRole('button', { name: '2 Personen vorschlagen' }).isVisible()
+		);
+		const boxes = await panel
+			.locator('li input')
+			.evaluateAll((all) => all.map((b) => (b as HTMLInputElement).checked));
+		check(
+			'Programmpunkt: Eingeteilte stehen oben',
+			boxes[0] && boxes.lastIndexOf(true) < boxes.indexOf(false),
+			boxes
+		);
+		const more = panel.locator('summary', { hasText: 'Weitere Angaben' });
+		await more.click();
+		await panel.getByLabel('Zeit-Hinweis').fill('nach dem Essen');
+		await more.click();
+		check(
+			'Programmpunkt: zugeklappt nennt „Weitere Angaben“, was eingetragen ist',
+			(await more.innerText()).includes('„nach dem Essen“')
+		);
+		await panel.getByLabel('Benötigte Personen').fill('3');
+		await panel.getByText('Es fehlt noch eine Person.').waitFor();
+		await panel.getByRole('button', { name: 'Speichern' }).click();
+		await panel.waitFor({ state: 'detached' });
+		const saved = await chore();
+		check('Mindestbesetzung: gespeichert', saved.needed === 3, saved);
+		for (const needed of [0, 1000]) {
+			const res = await gql(
+				admin,
+				`mutation($i: Int!, $d: Int!, $n: Int) { updateItem(id: $i, dayId: $d, title: "Getränke auffüllen", needed: $n) }`,
+				{ i: saved.id, d: printDays[1].id, n: needed }
+			);
+			check(`Mindestbesetzung: ${needed} wird abgelehnt`, !!res.errors, res);
+		}
+		await page.goto(`${BASE}/versand?event=${demo}&tag=${printDays[1].id}`);
+		const list = page.getByRole('region', { name: 'Vor dem Versand' });
+		await list.getByText('Vor dem Versand prüfen').waitFor();
+		check(
+			'Checkliste: nennt Warnungen und was fehlt',
+			(await list.getByText(/wichtige Warnungen/).isVisible()) &&
+				(await list.getByText(/Es fehlen noch Personen \(1\)/).isVisible()),
+			await list.innerText()
+		);
+		await list.getByRole('link', { name: /wichtige Warnungen: ansehen/ }).click();
+		await page.waitForURL(new RegExp(`/ablauf\\?.*tag=${printDays[1].id}`));
+		check('Checkliste: „Ansehen“ öffnet den Tag im Ablaufplan', true);
+	}
+
+	// ---- Suche über alles, Duplizieren, Warnungen nach Art ----
+	{
+		const search = page.getByRole('dialog', { name: 'Suche' });
+		const field = search.getByRole('combobox');
+		const panel = page.locator('.side-panel');
+		// Direkt nach dem Laden hört die Seite noch nicht auf Tasten: drücken, bis die Suche da ist.
+		const openSearch = async () => {
+			for (let i = 0; i < 20 && !(await field.isVisible()); i++) {
+				await page.keyboard.press('Control+k');
+				await field.waitFor({ timeout: 500 }).catch(() => {});
+			}
+		};
+		const find = async (text: string) => {
+			await openSearch();
+			await field.fill(text);
+			await search.getByRole('option').first().waitFor();
+		};
+		await page.goto(`${BASE}/orte?event=${demo}`);
+		await page.locator('main h1').waitFor();
+		await find('spul');
+		const hit = search.getByRole('option', { name: /Spülen/ }).first();
+		const where = await hit.innerText();
+		check('Suche: Programmpunkt mit Tag und Uhrzeit', /\d\d:\d\d/.test(where), where);
+		await page.keyboard.press('Enter');
+		await panel.waitFor();
+		check(
+			'Suche: Enter öffnet den Punkt an seinem Tag',
+			new URL(page.url()).pathname === '/ablauf' &&
+				(await panel.getByLabel('Titel', { exact: true }).last().inputValue()).includes('Spülen'),
+			page.url()
+		);
+
+		// Von diesem Punkt aus: auf zwei Tage duplizieren
+		const title = await panel.getByLabel('Titel', { exact: true }).last().inputValue();
+		const from = Number(new URL(page.url()).searchParams.get('tag'));
+		const others = printDays.filter((d: { id: number }) => d.id !== from).slice(0, 2);
+		const itemsOf = async (dayId: number) =>
+			(
+				await must(
+					admin,
+					`query($d: Int!) { items(dayId: $d) { id title assignments { personId } } }`,
+					{
+						d: dayId
+					}
+				)
+			).items.filter((i: { title: string }) => i.title === title);
+		const before = await Promise.all(others.map((d: { id: number }) => itemsOf(d.id)));
+		const [source] = await itemsOf(from);
+		await panel.getByRole('button', { name: 'Duplizieren' }).click();
+		await panel.getByText('An welchen Tagen anlegen?').waitFor();
+		const create = panel.getByRole('button', { name: 'Anlegen', exact: true });
+		check('Duplizieren: ohne Tag geht es nicht', await create.isDisabled());
+		for (const d of others) await panel.getByLabel(d.label, { exact: true }).check();
+		await create.click();
+		await panel.waitFor({ state: 'detached' });
+		const after = await Promise.all(others.map((d: { id: number }) => itemsOf(d.id)));
+		const added = after.flatMap((list, n) =>
+			list.filter((i: { id: number }) => !before[n].some((b: { id: number }) => b.id === i.id))
+		);
+		check(
+			'Duplizieren: an beiden Tagen, mit denselben Personen, das Original bleibt',
+			added.length === others.length &&
+				added.every((i) => i.assignments.length === source.assignments.length) &&
+				(await itemsOf(from)).length === 1,
+			added
+		);
+		for (const i of added)
+			await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: i.id });
+
+		await find(alma.name);
+		await search.getByRole('option', { name: alma.name }).click();
+		await panel.waitFor();
+		check('Suche: Person öffnet ihren Eintrag', new URL(page.url()).pathname === '/personen');
+		await openSearch();
+		await field.fill('gibtesnicht');
+		await search.getByText('Nichts gefunden').waitFor();
+		await page.keyboard.press('Escape');
+		await search.waitFor({ state: 'detached' });
+		check('Suche: Esc schließt nur die Suche', await panel.isVisible());
+
+		// Teammitglied ohne Rolle: keine Suche
+		const eva = await signIn(DEMO_PEOPLE[0].email);
+		await eva.goto(`${BASE}/plan`);
+		// Steht der Plan da, läuft die Seite: Er kommt erst im Browser.
+		await eva.getByText(`Für ${DEMO_PEOPLE[0].name}`).waitFor();
+		await eva.keyboard.press('Control+k');
+		await eva.waitForTimeout(500);
+		check(
+			'Suche: ohne Rolle gibt es sie nicht',
+			(await eva.getByRole('dialog', { name: 'Suche' }).count()) === 0 &&
+				(await eva.getByRole('button', { name: 'Suchen' }).count()) === 0
+		);
+		await eva.context().close();
+	}
+
+	// ---- Lagebild: Schnittmenge, Bänder, Fahrzeugsuche, Symbol, Druck je Tag ----
+	{
+		const day = printDays[0].id;
+		const lage = (view: string) =>
+			page.goto(`${BASE}/lage?event=${demo}&tag=${day}&ansicht=${view}`);
+		await lage('belegung');
+		const cells = page.locator('main td button');
+		await cells.first().click();
+		await cells.nth(1).click();
+		await cells.nth(2).click();
+		const both = await page.locator('main section[aria-live]').innerText();
+		check(
+			'Personen je Ort: Schnittmenge oder „Keine Überschneidung“',
+			/in allen gewählten Feldern|Keine Überschneidung/.test(both),
+			both
+		);
+		await lage('wege');
+		// Die Bänder stehen zuerst da
+		await page.locator('main button[aria-expanded]').first().click();
+		check(
+			'Wege: Band aufgeklappt',
+			(await page.locator('main button[aria-expanded="true"]').count()) === 1
+		);
+		await lage('fahrzeuge');
+		await page.locator('main figure').waitFor();
+		const search = page.locator('main').getByRole('combobox');
+		await search.fill('MU 892');
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Escape');
+		await page.getByRole('button', { name: /Bus 2.*entfernen/ }).waitFor();
+		const rest = await page.locator('main').innerText();
+		check('Fahrzeuge: Suche nach Kennzeichen', !rest.includes('DS-MU 891'), rest);
+		await page.getByRole('button', { name: /Bus 2.*entfernen/ }).click();
+		await page.keyboard.press('Escape');
+		await page.getByRole('button', { name: 'Fahrzeuge bearbeiten' }).click();
+		await page.getByLabel('Symbol von Bus 2').selectOption('taxi');
+		await page.waitForTimeout(800);
+		const { vehicles } = await must(
+			admin,
+			`query($e: Int!) { vehicles(eventId: $e) { id name seats icon } }`,
+			{ e: demo }
+		);
+		const bus = vehicles.find((v: { name: string }) => v.name === 'Bus 2');
+		check('Fahrzeuge: Symbol gespeichert', bus?.icon === 'taxi', vehicles);
+		await must(
+			admin,
+			`mutation($i: Int!, $s: Int!) { updateVehicle(id: $i, name: "Bus 2", seats: $s, plate: "DS-MU 892", icon: "bus") }`,
+			{ i: bus.id, s: bus.seats }
+		);
+		await page.goto(`${BASE}/druck?event=${demo}&art=fahrzeug`);
+		await page.locator('.blatt h1').first().waitFor();
+		const byDay = await page.locator('.blatt h1').allInnerTexts();
+		await page.getByRole('button', { name: 'Ein Blatt je Fahrzeug' }).click();
+		const byVehicle = await page.locator('.blatt h1').allInnerTexts();
+		check(
+			'Druck: je Tag oder je Fahrzeug',
+			byDay[0].startsWith('Anreise') && byVehicle.includes('Bus 1'),
+			{ byDay, byVehicle }
+		);
+	}
+
 	// ---- Personen-Panel: Slack-Konto und Gruppen ----
 	const kaiRow = (
 		await must(admin, `query($e: Int!) { people(eventId: $e) { id name } }`, { e: demo })
@@ -389,6 +1348,27 @@ try {
 	const personPanel = page.locator('[role="dialog"]');
 	await personPanel.getByText('Kalle Kiefer').waitFor();
 	check('Personen: gespeichertes Slack-Konto im Panel', true);
+	{
+		const field = personPanel.getByRole('combobox', { name: 'Slack-Konto wählen' });
+		await field.click();
+		const list = personPanel.getByRole('listbox');
+		const [f, l, p] = await Promise.all(
+			[field, list, personPanel].map(async (x) => (await x.boundingBox())!)
+		);
+		check(
+			'Personen: Slack-Konten gehen unter dem Feld auf, im Panel',
+			l.x >= p.x && l.x + l.width <= p.x + p.width && l.y >= f.y + f.height,
+			{ f, l, p }
+		);
+		await field.press('Enter');
+		await field.press('Escape');
+		await list.waitFor({ state: 'detached' });
+		check(
+			'Personen: Enter ohne Eingabe wählt nichts, Esc schließt nur die Liste',
+			(await personPanel.getByText('Kalle Kiefer').isVisible()) &&
+				(await page.getByText('gespeichert.').count()) === 0
+		);
+	}
 	const groupsOf = async () =>
 		(
 			await must(
@@ -450,7 +1430,7 @@ try {
 		.getByRole('button', { name: 'Kopieren' })
 		.click();
 	const copyPanel = page.locator('[role="dialog"]').filter({ hasText: 'Kopie von' }).last();
-	await copyPanel.getByLabel('Jahrgang', { exact: true }).fill(String(DEMO_YEAR + 1));
+	await copyPanel.getByLabel('Jahr', { exact: true }).fill(String(DEMO_YEAR + 1));
 	await copyPanel.getByText('Personen mitkopieren').click();
 	await copyPanel.getByRole('button', { name: 'Kopie anlegen' }).click();
 	await copyPanel.waitFor({ state: 'detached' });
@@ -492,10 +1472,53 @@ try {
 		sameCopy.items === original.items && sameCopy.assigned === 0,
 		sameCopy
 	);
-	for (const id of [same.id, nextYear].filter(Boolean))
+	// Eine zweite Kopie in dasselbe Jahr verdoppelt weder Jahrgangsgruppen noch geteilte Orte
+	const { createGroup: shared } = await must(
+		admin,
+		`mutation($e: Int!) { createGroup(eventId: $e, name: "Check-Jahrgang") { id } }`,
+		{ e: demo }
+	);
+	const { createLocation: sharedPlace } = await must(
+		admin,
+		`mutation($e: Int!) { createLocation(eventId: $e, name: "Check-Ort") { id } }`,
+		{ e: demo }
+	);
+	await must(
+		admin,
+		`mutation($g: Int!, $l: Int!) { setGroupScope(id: $g, scope: "year") setLocationScope(id: $l, scope: "year") }`,
+		{ g: shared.id, l: sharedPlace.id }
+	);
+	const twice: number[] = [];
+	for (const kind of ['konferenz', 'vbt'])
+		twice.push(
+			(
+				await must(
+					admin,
+					`mutation($s: Int!, $k: String!) { copyEvent(sourceId: $s, days: 0, withPeople: true, project: "dmun", year: ${DEMO_YEAR + 6}, kind: $k) { id } }`,
+					{ s: demo, k: kind }
+				)
+			).copyEvent.id
+		);
+	const there = await must(
+		admin,
+		`query($e: Int!) { groups(eventId: $e) { name } locations(eventId: $e) { name } }`,
+		{ e: twice[1] }
+	);
+	const named = (list: { name: string }[], name: string) =>
+		list.filter((x) => x.name === name).length;
+	check(
+		'Kopie: zwei nacheinander verdoppeln nichts Geteiltes',
+		named(there.groups, 'Check-Jahrgang') === 1 && named(there.locations, 'Check-Ort') === 1,
+		there
+	);
+	await must(admin, `mutation($g: Int!, $l: Int!) { deleteGroup(id: $g) deleteLocation(id: $l) }`, {
+		g: shared.id,
+		l: sharedPlace.id
+	});
+	for (const id of [same.id, nextYear, ...twice].filter(Boolean))
 		await must(admin, `mutation($i: Int!) { deleteEvent(id: $i) }`, { i: id });
 
-	// ---- Fahrt-Nachricht: kommt von Ping (Testmodus, von Hand ausgelöst) ----
+	// ---- Nachricht zur Fahrt: kommt von Ping (Testmodus, von Hand ausgelöst) ----
 	const { days } = await must(admin, `query($e: Int!) { days(eventId: $e) { id } }`, { e: demo });
 	const trips = (
 		await Promise.all(
@@ -515,10 +1538,65 @@ try {
 			e: demo
 		}
 	);
+	// „Meldungen testen“: im Testmodus alles in den Test-Channel, auch mit eingetragenem Orga-Channel
+	const orga = (channel: string) =>
+		gql(
+			admin,
+			`mutation($e: Int!, $c: String!) { setShuttleAlertChannel(eventId: $e, channel: $c) }`,
+			{ e: demo, c: channel }
+		);
+	check('Orga-Channel: ohne den Bot abgewiesen', !!(await orga('CPRESSE')).errors);
+	check('Orga-Channel: mit dem Bot gespeichert', !(await orga('CVORSTAND')).errors);
+	await page.goto(`${BASE}/lage?event=${demo}&tag=${printDays[0].id}`);
+	await page.getByRole('button', { name: 'Einstellungen' }).click();
 	await fetch(`${SLACK}/_reset`);
-	await must(admin, `mutation($i: Int!) { sendShuttleTest(itemId: $i, kind: "trip") }`, {
-		i: trips[0].id
-	});
+	await page.getByRole('button', { name: 'Meldungen testen' }).click();
+	await page.getByText(/^\d+ gesendet$/).waitFor();
+	const alerts = await sent();
+	check(
+		'Meldungen testen: eine Nachricht von Ping, nur in den Test-Channel',
+		alerts.length === 1 &&
+			alerts[0].channel === TEST_CHANNEL &&
+			alerts[0].username === 'Ping (TMK-Bot)' &&
+			alerts[0].text.startsWith('Test: '),
+		alerts
+	);
+	await orga('');
+	await fetch(`${SLACK}/_reset`);
+	const sendTrip = (i: number) =>
+		must(admin, `mutation($i: Int!) { sendShuttleTest(itemId: $i, kind: "trip") }`, { i });
+	await sendTrip(trips[0].id);
+	const tripSent = await sent();
+	// Angekündigte Fahrt gelöscht, einzeln und mit ihrem Tag: die Nachricht sagt es
+	const { createDay: goneDay } = await must(
+		admin,
+		`mutation($e: Int!) { createDay(eventId: $e, label: "Entfällt", date: "2089-03-20", planning: false) { id } }`,
+		{ e: demo }
+	);
+	const { locations: ends } = await must(
+		admin,
+		`query($e: Int!) { locations(eventId: $e) { id } }`,
+		{ e: demo }
+	);
+	const { createItem: gone } = await must(
+		admin,
+		`mutation($d: [Int!]!, $p: [ItemPerson!], $f: Int, $t: Int) { a: createItem(dayIds: $d, people: $p, title: "Check-Fahrt A", time: "08:00", fromLocationId: $f, locationId: $t) createItem(dayIds: $d, people: $p, title: "Check-Fahrt B", time: "09:00", fromLocationId: $f, locationId: $t) }`,
+		{ d: [goneDay.id], p: [{ id: almaId }], f: ends[0].id, t: ends[1].id }
+	).then((r) => ({ createItem: [r.a[0], r.createItem[0]] as number[] }));
+	for (const id of gone) await sendTrip(id);
+	await fetch(`${SLACK}/_reset`);
+	const cancelled = async (n: number) => {
+		for (let i = 0; i < 25 && (await sent()).length < n; i++) await page.waitForTimeout(200);
+		const all = await sent();
+		return (
+			all.length === n &&
+			all.every((m) => m.method === 'chat.update' && m.text.includes('Diese Fahrt entfällt'))
+		);
+	};
+	await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: gone[0] });
+	check('Fahrten: gelöscht, die Nachricht sagt „entfällt“', await cancelled(1), await sent());
+	await must(admin, `mutation($i: Int!) { deleteDay(id: $i) }`, { i: goneDay.id });
+	check('Fahrten: auch mit dem Tag gelöscht', await cancelled(2), await sent());
 	await must(
 		admin,
 		`mutation($e: Int!) { setShuttleSlack(eventId: $e, mode: "off", leadMinutes: 10) }`,
@@ -526,12 +1604,14 @@ try {
 			e: demo
 		}
 	);
-	const trip = await sent();
+	const trip = tripSent;
 	check(
 		'Fahrten: Nachricht kommt von Ping',
 		trip.length > 0 &&
 			trip.every(
-				(m) => m.username === 'Ping (TMK-Bot)' && m.icon_url?.endsWith('/maskottchen/ping-kopf.png')
+				(m) =>
+					m.username === 'Ping (TMK-Bot)' &&
+					m.icon_url === 'https://cdn.dmun.de/cdn/maskottchen/ping-kopf.png'
 			),
 		trip.map((m) => m.username)
 	);
@@ -545,7 +1625,7 @@ try {
 		`mutation($y: Int!) { createEvent(project: "dmun", year: $y, kind: "konferenz") { id } }`,
 		{ y: DEMO_YEAR - 1 }
 	);
-	try {
+	const readFile = async () => {
 		await page.goto(`${BASE}/daten?event=${target.id}`);
 		await page.getByRole('button', { name: 'Import starten' }).click();
 		await page.locator('input[type=file]').setInputFiles({
@@ -554,12 +1634,15 @@ try {
 			buffer: xlsx
 		});
 		await page.getByRole('button', { name: 'Einlesen' }).click();
-		const summary = page.getByText(/\d+ Tag\(e\), \d+ Programmpunkte/);
+	};
+	try {
+		await readFile();
+		const summary = page.getByText(/\d+ Tage, \d+ Programmpunkte/);
 		await summary.waitFor();
 		check(
 			'Import: Vorschau erkennt Tage, Punkte und Personen',
 			(await summary.innerText()).startsWith(
-				`3 Tag(e), ${original.items} Programmpunkte, ${DEMO_PEOPLE.length} neue Person`
+				`3 Tage, ${original.items} Programmpunkte, ${DEMO_PEOPLE.length} neue Personen`
 			),
 			await summary.innerText()
 		);
@@ -569,60 +1652,175 @@ try {
 			e: target.id
 		});
 		check('Import: Personen angelegt', people.length === DEMO_PEOPLE.length, people.length);
+		check(
+			'Import: unbekannte Fahrzeuge werden genannt',
+			await page.getByText(/Fahrzeuge gibt es hier nicht.*Bus 1/s).isVisible()
+		);
+		for (const name of ['Bus 1', 'Bus 2', 'Mietwagen'])
+			await must(
+				admin,
+				`mutation($e: Int!, $n: String!) { createVehicle(eventId: $e, name: $n, seats: 9) }`,
+				{ e: target.id, n: name }
+			);
+		await readFile();
+		await page.getByRole('button', { name: 'Importieren', exact: true }).click();
+		await page.getByRole('button', { name: 'Fertig' }).waitFor();
+		const driven = async (eventId: number) =>
+			(
+				await must(admin, `query($e: Int!) { days(eventId: $e) { items { title vehicleId } } }`, {
+					e: eventId
+				})
+			).days
+				.flatMap((d: { items: { title: string; vehicleId: number | null }[] }) => d.items)
+				.filter((i: { vehicleId: number | null }) => i.vehicleId != null).length as number;
+		const [got, want] = [await driven(target.id), await driven(demo)];
+		check('Import: Fahrten behalten ihr Fahrzeug', got > 0 && got === want, { got, want });
+		// Noch einmal ohne die Spalte: Der Verlust steht da, bevor etwas gespeichert ist.
+		const loss = await must(
+			admin,
+			`mutation($e: Int!, $p: JSON!) { importMasterplan(eventId: $e, payload: $p) }`,
+			{
+				e: target.id,
+				p: {
+					days: (
+						await must(admin, `query($e: Int!) { days(eventId: $e) { label } }`, { e: target.id })
+					).days.map((d: { label: string }) => ({
+						label: d.label,
+						date: null,
+						hasFrom: true,
+						items: []
+					})),
+					groups: [],
+					locations: [],
+					people: [],
+					replaceExistingDays: true
+				}
+			}
+		);
+		check(
+			'Import: fehlende Spalte „Fahrzeug“ fragt nach',
+			JSON.stringify(loss).includes('verlieren ihr Fahrzeug') && (await driven(target.id)) === got,
+			loss
+		);
+		check(
+			'Import: Programmpunkte, die in der Tabelle fehlen, fragen nach',
+			JSON.stringify(loss).includes('Programmpunkte stehen nicht in der Tabelle und fallen weg.'),
+			loss
+		);
 	} finally {
 		await must(admin, `mutation($id: Int!) { deleteEvent(id: $id) }`, { id: target.id });
 	}
 
-	// ---- KI-Zugang: verbinden, in der Liste sehen, trennen ----
+	// ---- Personen: Speichern ändert nur, was hier geändert wurde ----
+	{
+		const alma2 = (await must(
+			admin,
+			`query($e: Int!) { groups(eventId: $e) { id members { personId } } }`,
+			{
+				e: demo
+			}
+		)) as { groups: { id: number; members: { personId: number }[] }[] };
+		const groupsOf = (list: typeof alma2) =>
+			list.groups.filter((g) => g.members.some((m) => m.personId === almaId)).length;
+		// Gruppen kommen erst, wenn die Leiste über den Link schon offen ist
+		await page.route('**/api/graphql', async (route) => {
+			if (/\bgroups/.test(route.request().postData() ?? ''))
+				await new Promise((r) => setTimeout(r, 1500));
+			await route.continue();
+		});
+		await page.goto(`${BASE}/personen?event=${demo}&offen=${almaId}`);
+		const panel = page.locator('.side-panel');
+		await panel.waitFor();
+		await page.waitForTimeout(2000);
+		await page.unroute('**/api/graphql');
+		// Jemand anderes ändert inzwischen die E-Mail
+		await setEmail('inzwischen@example.invalid');
+		await panel.getByLabel(/nicht fahren/).check();
+		await panel.getByRole('button', { name: 'Speichern' }).click();
+		await panel.waitFor({ state: 'detached' });
+		const now = (await must(
+			admin,
+			`query($e: Int!) { groups(eventId: $e) { id members { personId } } people(eventId: $e) { id email noDriving } }`,
+			{ e: demo }
+		)) as typeof alma2 & { people: { id: number; email: string; noDriving: boolean }[] };
+		check(
+			'Personen: Gruppen bleiben beim Speichern',
+			groupsOf(alma2) > 0 && groupsOf(now) === groupsOf(alma2),
+			[groupsOf(alma2), groupsOf(now)]
+		);
+		const saved = now.people.find((p) => p.id === almaId)!;
+		check(
+			'Personen: fremde Änderung bleibt, eigene ist da',
+			saved.noDriving && saved.email === 'inzwischen@example.invalid',
+			saved
+		);
+		await must(
+			admin,
+			`mutation($i: Int!, $m: String) { updatePerson(id: $i, email: $m, noDriving: false) }`,
+			{ i: almaId, m: alma.email }
+		);
+	}
+
+	// ---- Zwei gleich lautende Warnungen an einem Punkt lassen den Kalender nicht abstürzen ----
+	{
+		const day = printDays[0].id;
+		const twins: number[] = [];
+		for (let i = 0; i < 3; i++)
+			twins.push(
+				(
+					await must(
+						admin,
+						`mutation($d: [Int!]!, $p: [ItemPerson!]) { createItem(dayIds: $d, people: $p, title: "Check-Zwilling", time: "22:00", endTime: "22:30") }`,
+						{ d: [day], p: [{ id: almaId }] }
+					)
+				).createItem[0]
+			);
+		await page.goto(`${BASE}/ablauf?event=${demo}&tag=${day}&ansicht=kalender`);
+		await page.locator('.calendar-item', { hasText: 'Check-Zwilling' }).first().hover();
+		await page.waitForTimeout(700);
+		check('Kalender: gleich lautende Warnungen', !pageErrors.length, pageErrors);
+		for (const i of twins) await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i });
+	}
+
+	// ---- KI-Zugang: in der Liste sehen, trennen, wieder zulassen ----
 	await page.goto(`${BASE}/ki-zugang`);
 	check(
 		'KI-Zugang: Adresse des Servers',
 		(await page.locator('input[readonly]').inputValue()).endsWith('/mcp')
 	);
-	const client = await (
-		await fetch(`${BASE}/mcp/register`, {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ client_name: 'Check-Flows', redirect_uris: [REDIRECT] })
-		})
-	).json();
-	const verifier = randomBytes(32).toString('base64url');
-	const consent = new URLSearchParams({
-		response_type: 'code',
-		client_id: client.client_id,
-		redirect_uri: REDIRECT,
-		code_challenge: createHash('sha256').update(verifier).digest('base64url'),
-		code_challenge_method: 'S256'
-	});
-	await page.goto(`${BASE}/mcp/authorize?${consent}`);
-	const back = page.waitForRequest((r) => r.url().startsWith(REDIRECT));
-	await page.getByRole('button', { name: 'Verbinden' }).click();
-	const code = new URL((await back).url()).searchParams.get('code');
-	check('KI-Zugang: Zustimmung gibt einen Code zurück', !!code);
-	// Eintauschen wie ein Assistent; erst dann gibt es eine Verbindung.
-	const token = await fetch(`${BASE}/mcp/token`, {
-		method: 'POST',
-		body: new URLSearchParams({
-			grant_type: 'authorization_code',
-			code: code ?? '',
-			client_id: client.client_id,
-			redirect_uri: REDIRECT,
-			code_verifier: verifier
-		})
-	});
-	check('KI-Zugang: Code eingetauscht', token.ok, token.status);
-	// Den Assistenten unter der Rücksprungadresse gibt es nicht; weiter in einem neuen Tab.
-	const ki = await page.context().newPage();
-	await ki.goto(`${BASE}/ki-zugang`);
-	const rows = ki.locator('main li', { hasText: 'Check-Flows' });
-	await rows.first().waitFor();
-	const before = await rows.count();
-	await rows.first().getByRole('button', { name: 'Trennen' }).click();
-	await ki.locator('dialog.modal[open]').getByRole('button', { name: 'Trennen' }).click();
-	await ki.getByText('Check-Flows getrennt.').waitFor();
-	// Die Meldung kommt vor der neu geladenen Liste.
-	for (let i = 0; i < 20 && (await rows.count()) >= before; i++) await ki.waitForTimeout(250);
-	check('KI-Zugang: getrennt und aus der Liste', (await rows.count()) === before - 1);
+	// Ein Assistent, der sich bei GUARD angemeldet hat
+	const initialize = async () =>
+		(
+			await fetch(`${BASE}/mcp`, {
+				method: 'POST',
+				headers: {
+					authorization: `Bearer ${await assistantToken(ADMIN, { client: 'check-flows' })}`,
+					'content-type': 'application/json',
+					accept: 'application/json, text/event-stream'
+				},
+				body: JSON.stringify({
+					jsonrpc: '2.0',
+					id: 1,
+					method: 'initialize',
+					params: {
+						protocolVersion: '2025-06-18',
+						capabilities: {},
+						clientInfo: { name: 'Check-Flows', version: '1' }
+					}
+				})
+			})
+		).status;
+	check('KI-Zugang: Assistent verbunden', (await initialize()) === 200);
+	await page.reload();
+	const row = page.locator('main li', { hasText: 'Check-Flows' });
+	await row.getByRole('button', { name: 'Trennen' }).click();
+	await page.locator('dialog.modal[open]').getByRole('button', { name: 'Trennen' }).click();
+	const again = row.getByRole('button', { name: 'Wieder zulassen' });
+	await again.waitFor();
+	check('KI-Zugang: getrennt', (await initialize()) === 403);
+	await again.click();
+	await row.getByRole('button', { name: 'Trennen' }).waitFor();
+	check('KI-Zugang: wieder zugelassen', (await initialize()) === 200);
 
 	// ---- Rollen: mehrere auf einmal (Gruppe + eingefügte Adresse), danach wieder entzogen ----
 	{
@@ -666,7 +1864,7 @@ try {
 		const save = panel.getByRole('button', { name: /Personen zuweisen/ });
 		const label = await save.innerText();
 		await save.click();
-		await ui.getByText(/„Lesen“ an \d+ Personen vergeben/).waitFor();
+		await ui.getByText(/„Lesen“ \d+ Personen zugewiesen/).waitFor();
 		await ui.context().close();
 		const given = await ofRole();
 		const emails = given.map((a) => a.email);
@@ -762,10 +1960,15 @@ try {
 	} finally {
 		await gql(admin, `mutation($id: Int!) { deleteEvent(id: $id) }`, { id: imp.id });
 	}
+	check('Keine Fehler auf den Seiten', !pageErrors.length, pageErrors);
 } catch (e) {
-	const shot = `${tmpdir()}/check-flows-fehler.png`;
-	await browser.contexts().at(-1)?.pages().at(-1)?.screenshot({ path: shot, fullPage: true });
-	console.log(`Abbruch, Bildschirm: ${shot}`);
+	if (pageErrors.length) console.log('Seitenfehler:', pageErrors);
+	const pages = browser.contexts().flatMap((c) => c.pages());
+	for (const [i, p] of pages.entries()) {
+		const shot = `${tmpdir()}/check-flows-fehler-${i + 1}.png`;
+		await p.screenshot({ path: shot, fullPage: true }).catch(() => {});
+		console.log(`Abbruch, Bildschirm: ${shot} (${p.url()})`);
+	}
 	throw e;
 } finally {
 	await browser.close();

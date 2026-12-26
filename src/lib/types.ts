@@ -1,4 +1,5 @@
 import type { Presence } from './presence';
+import { count } from './utils/count';
 
 export type Workspace = 'DMUN' | 'MUN-SH' | 'MUNBW';
 
@@ -59,7 +60,7 @@ export const EVENT_KINDS: { id: EventKind; label: string; long: string }[] = [
 	{ id: 'epl', label: 'EPL-WE', long: 'EPL-Wochenende' }
 ];
 
-// Eine Veranstaltung (z.B. MUN-SH 2027 VBT) gehört zu genau einem Jahrgang (Projekt + Jahr).
+// Eine Veranstaltung (z. B. MUN-SH 2027 VBT) gehört zu genau einem Jahrgang (Projekt + Jahr).
 // VBT, Konferenz und EPL eines Jahrgangs teilen sich Personen und Rollen-Zuweisungen.
 export interface Event {
 	id: number;
@@ -112,8 +113,33 @@ export interface Vehicle {
 	// Mietzeitraum, Ortszeit „2026-03-09T10:00“; null = unbegrenzt
 	availableFrom: string | null;
 	availableUntil: string | null;
+	icon: VehicleIcon;
 }
 
+// Feste Auswahl; der Schlüssel ist der Name bei Phosphor („ph-van“)
+export const VEHICLE_ICONS = {
+	car: 'Auto',
+	van: 'Van',
+	bus: 'Bus',
+	truck: 'Transporter',
+	taxi: 'Taxi',
+	bicycle: 'Fahrrad',
+	train: 'Bahn'
+} as const;
+export type VehicleIcon = keyof typeof VEHICLE_ICONS;
+// Dasselbe für Slack, das die Symbole von Phosphor nicht kennt; ohne Fahrzeug der Van
+const VEHICLE_EMOJI: Record<VehicleIcon, string> = {
+	car: '🚗',
+	van: '🚐',
+	bus: '🚌',
+	truck: '🚚',
+	taxi: '🚕',
+	bicycle: '🚲',
+	train: '🚆'
+};
+export const vehicleEmoji = (v?: { icon?: VehicleIcon } | null) => VEHICLE_EMOJI[v?.icon ?? 'van'];
+
+export const seatsLabel = (n: number) => count(n, 'Platz', 'Plätze');
 export const vehicleLabel = (v: Pick<Vehicle, 'name' | 'plate'>) =>
 	v.plate ? `${v.name} (${v.plate})` : v.name;
 
@@ -129,7 +155,7 @@ export interface ScheduleDay {
 }
 
 // Reichweite von Gruppen und Orten: nur diese Veranstaltung, alle des Jahrgangs
-// (z.B. VBT und Konferenz) oder - nur Orte - alle Jahrgänge des Projekts.
+// (z. B. VBT und Konferenz) oder - nur Orte - alle Jahrgänge des Projekts.
 export type Scope = 'event' | 'year' | 'project';
 export const SCOPES: { id: Scope; label: string }[] = [
 	{ id: 'event', label: 'Nur diese Veranstaltung' },
@@ -146,7 +172,7 @@ export interface Location {
 	lng: number | null;
 	// Postanschrift (aus der Adresssuche), sonst geerbt wie die Koordinaten
 	address: string | null;
-	// Übergeordneter Ort (Landtag › Plenarsaal), siehe $lib/locations
+	// Übergeordneter Ort (Landtag › Plenarsaal), siehe #lib/locations
 	parentId: number | null;
 }
 
@@ -156,13 +182,13 @@ export interface ScheduleItem {
 	// "HH:MM" oder null (ohne Uhrzeit)
 	time: string | null;
 	endTime: string | null;
-	// Freitext statt/neben der Uhrzeit, z.B. "danach", "open end"
+	// Freitext statt/neben der Uhrzeit, z. B. "danach", "open end"
 	timeNote: string | null;
 	title: string;
 	locationId: number | null;
 	// Koordinaten ggf. vom Eltern-Ort geerbt
 	location: Location | null;
-	// Gesetzt = Shuttle von hier nach locationId (siehe $lib/shuttles)
+	// Gesetzt = Shuttle von hier nach locationId (siehe #lib/shuttles)
 	fromLocationId: number | null;
 	// Was die Slack-Nachricht zu diesem Shuttle nennt (siehe SHUTTLE_DETAILS)
 	shuttleDetail: 'line' | 'driver' | 'roles' | 'all';
@@ -182,6 +208,10 @@ export interface ScheduleItem {
 	responsible?: string[];
 	// Hinweis (nur zur Info) statt Termin; Shuttles sind immer Termine
 	info: boolean;
+	// Aufgabe (Spülen, Kochen …): ein Termin, der je Person gezählt wird (#lib/chores)
+	chore: boolean;
+	// Mindestbesetzung (nur Termine und Aufgaben), null = egal
+	needed: number | null;
 	sortOrder: number;
 	personIds: number[];
 	// Teilmenge von personIds: fahren das Shuttle
@@ -216,12 +246,14 @@ export interface Group {
 // Ansichten der Seite; jede hat ihren eigenen Pfad (/ablauf, /personen, ...), siehe src/params/view.ts.
 export const VIEW_IDS = [
 	'plan',
+	'meine-getraenke',
 	'ablauf',
 	'lage',
 	'personen',
 	'gruppen',
 	'orte',
 	'versand',
+	'getraenke',
 	'daten',
 	'rollen',
 	'ki-zugang'

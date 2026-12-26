@@ -28,10 +28,10 @@
 		<p class="text-base-content/70 text-sm">
 			{data.client} hat am {when(data.createdAt)} angefragt · {data.event}
 		</p>
-		<h1 class="text-primary text-2xl leading-tight font-bold">{data.summary}</h1>
+		<h1 class="text-2xl leading-tight font-bold">{data.summary}</h1>
 		{#if data.status === 'pending'}
 			<p>
-				Das erreicht Leute außerhalb des Teams. Der KI-Assistent kann es nicht selbst auslösen – es
+				Das erreicht die Teammitglieder direkt. Der KI-Assistent kann es nicht selbst auslösen – es
 				passiert erst, wenn du es hier freigibst.
 			</p>
 		{/if}
@@ -42,7 +42,7 @@
 			<h2 id="people" class="font-semibold">
 				{data.people.length === 1 ? 'Empfänger*in' : `${data.people.length} Empfänger*innen`}
 			</h2>
-			<ul class="border-accent max-h-72 overflow-y-auto border-l-4 py-1 pl-3 text-sm">
+			<ul class="border-base-300 max-h-72 overflow-y-auto border-l-4 py-1 pl-3 text-sm">
 				{#each data.people as name, i (i)}
 					<li class="py-0.5">{name}</li>
 				{/each}

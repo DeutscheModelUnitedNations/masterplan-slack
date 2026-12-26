@@ -1,12 +1,21 @@
 import { error } from '@sveltejs/kit';
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
-import { readPresences } from '$lib/presence';
-import type { Event, Person } from '$lib/types';
-import { db, schema, type Executor } from '$api/db/db';
+import { and, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
+import { readPresences } from '#lib/presence.ts';
+import type { Event, Person } from '#lib/types.ts';
+import { db, schema, type Executor } from '#api/db/db.ts';
 import { getEvent, listEvents } from './events';
 import { describe, record, trashPerson } from './trash';
 
-const { calendarLinks, groupMembers, people, personDayStarts, scheduleAssignments } = schema;
+const {
+	calendarLinks,
+	drinkStrokes,
+	groupMembers,
+	people,
+	personDayStarts,
+	scheduleAssignments,
+	sentPlans,
+	shuttleMessages
+} = schema;
 
 // Leer = keine E-Mail; sonst klein geschrieben, damit der Login-Vergleich nicht an Groß-/
 // Kleinschreibung scheitert.
@@ -65,56 +74,54 @@ export async function createPerson(
 	}
 }
 
-// noDriving weggelassen: bleibt, wie es ist
+// Weggelassen (undefined) bleibt, wie es ist; email null oder leer = keine E-Mail.
 export async function updatePerson(
 	id: number,
-	name: unknown,
-	email: unknown,
-	noDriving?: boolean | null,
+	input: { name?: unknown; email?: unknown; noDriving?: boolean | null },
 	by: string | null = null
 ): Promise<void> {
 	try {
-		const next = normalizeEmail(email);
 		await db.transaction(async (tx) => {
-			const [before] = await tx.select().from(people).where(eq(people.id, id));
-			// Andere E-Mail: das bestätigte Slack-Konto wurde vielleicht über die alte Adresse gefunden.
+			const [before] = await tx.select().from(people).where(eq(people.id, id)).for('update');
+			if (!before) error(404, 'Person nicht gefunden.');
+			const name = input.name == null ? before.name : requireName(input.name);
+			const next = input.email === undefined ? before.email : normalizeEmail(input.email);
+			const noDriving = input.noDriving ?? before.noDriving;
+			// Andere E-Mail: das bestätigte Slack-Konto wurde vielleicht über die alte Adresse gefunden. Eine erste
+			// Adresse ändert daran nichts.
 			await tx
 				.update(people)
 				.set({ slackId: null, slackWorkspace: null })
-				.where(and(eq(people.id, id), sql`${people.email} is distinct from ${next}`));
-			await tx
-				.update(people)
-				.set({ name: requireName(name), email: next, ...(noDriving == null ? {} : { noDriving }) })
-				.where(eq(people.id, id));
+				.where(
+					and(
+						eq(people.id, id),
+						isNotNull(people.email),
+						sql`${people.email} is distinct from ${next}`
+					)
+				);
+			await tx.update(people).set({ name, email: next, noDriving }).where(eq(people.id, id));
 			// Andere E-Mail = vielleicht eine andere Person: das Kalender-Abo endet, auch wenn die alte zurückkommt.
 			await tx
 				.delete(calendarLinks)
 				.where(and(eq(calendarLinks.personId, id), ne(calendarLinks.email, next ?? '')));
-			if (before) {
-				// Die E-Mail selbst steht nicht im Verlauf, nur dass sie sich geändert hat.
-				const flat = (p: { name: string; email: string | null; noDriving: boolean }) => ({
-					name: p.name,
-					noDriving: p.noDriving ? 'ja' : 'nein'
-				});
-				const after = flat({
-					name: requireName(name),
-					email: next,
-					noDriving: noDriving ?? before.noDriving
-				});
-				let text = describe(flat(before), after, {
-					name: 'Name',
-					noDriving: 'Kann/Will nicht fahren'
-				});
-				if (before.email !== next) text = [text, 'E-Mail geändert'].filter(Boolean).join('; ');
-				await record(tx, {
-					kind: 'person',
-					entityId: id,
-					text,
-					by,
-					eventId: null,
-					editionId: before.editionId
-				});
-			}
+			// Die E-Mail selbst steht nicht im Verlauf, nur dass sie sich geändert hat.
+			const flat = (p: { name: string; noDriving: boolean }) => ({
+				name: p.name,
+				noDriving: p.noDriving ? 'ja' : 'nein'
+			});
+			let text = describe(flat(before), flat({ name, noDriving }), {
+				name: 'Name',
+				noDriving: 'Kann/Will nicht fahren'
+			});
+			if (before.email !== next) text = [text, 'E-Mail geändert'].filter(Boolean).join('; ');
+			await record(tx, {
+				kind: 'person',
+				entityId: id,
+				text,
+				by,
+				eventId: null,
+				editionId: before.editionId
+			});
 		});
 	} catch (e) {
 		rethrowDuplicate(e);
@@ -172,7 +179,12 @@ export async function deletePerson(id: number, by: string | null = null): Promis
 
 // Einteilungen und Gruppen von source auf target umhängen, source löschen, E-Mail (falls
 // target keine hat) und Anwesenheiten (je Veranstaltung, die target noch nicht hat) übernehmen.
-async function movePerson(q: Executor, sourceId: number, targetId: number): Promise<void> {
+async function movePerson(
+	q: Executor,
+	sourceId: number,
+	targetId: number,
+	by: string | null
+): Promise<void> {
 	const rows = await q
 		.select()
 		.from(people)
@@ -181,7 +193,8 @@ async function movePerson(q: Executor, sourceId: number, targetId: number): Prom
 	const source = rows.find((r) => r.id === sourceId);
 	const target = rows.find((r) => r.id === targetId);
 	if (!source || !target) error(404, 'Person nicht gefunden.');
-	if (source.editionId !== target.editionId) error(400, 'Gehört zu einem anderen Jahrgang.');
+	if (source.editionId !== target.editionId)
+		error(400, 'Die beiden Personen gehören zu verschiedenen Jahrgängen.');
 	await q.execute(sql`
 		insert into ${scheduleAssignments} (item_id, person_id, driver, responsible, added_live, missed)
 		select item_id, ${targetId}, driver, responsible, added_live, missed from ${scheduleAssignments} where person_id = ${sourceId}
@@ -196,14 +209,41 @@ async function movePerson(q: Executor, sourceId: number, targetId: number): Prom
 		insert into ${personDayStarts} (person_id, day_id, location_id)
 		select ${targetId}, day_id, location_id from ${personDayStarts} where person_id = ${sourceId}
 		on conflict do nothing`);
-	// Erst löschen, dann die E-Mail übernehmen - sonst kollidiert sie mit dem Unique-Key.
+	await q
+		.update(drinkStrokes)
+		.set({ personId: targetId })
+		.where(eq(drinkStrokes.personId, sourceId));
+	await q.update(drinkStrokes).set({ byId: targetId }).where(eq(drinkStrokes.byId, sourceId));
+	await q.execute(sql`
+		insert into ${sentPlans} (person_id, day_id, test, rows, sent_at)
+		select ${targetId}, day_id, test, rows, sent_at from ${sentPlans} where person_id = ${sourceId}
+		on conflict do nothing`);
+	// Verschickte Fahrt-Nachrichten folgen weiter dem Stand
+	await q.execute(sql`
+		update ${shuttleMessages} m set person_id = ${targetId}
+		where m.person_id = ${sourceId} and not exists (
+			select 1 from ${shuttleMessages} o where o.item_id = m.item_id and o.kind = m.kind and o.person_id = ${targetId})`);
+	const takesEmail = !target.email && source.email;
+	if (takesEmail) {
+		// Das Kalender-Abo hängt an der E-Mail und zieht mit ihr um.
+		await q
+			.update(calendarLinks)
+			.set({ personId: targetId })
+			.where(eq(calendarLinks.personId, sourceId));
+		// Frei machen: Sie ist im Jahrgang eindeutig, auch für ein Wiederherstellen aus dem Papierkorb.
+		await q.update(people).set({ email: null }).where(eq(people.id, sourceId));
+	}
+	await trashPerson(sourceId, by, q);
 	await q.delete(people).where(eq(people.id, sourceId));
 	// Je Veranstaltung: was die Zielperson schon hat, bleibt.
 	await q
 		.update(people)
-		.set({ presences: { ...source.presences, ...target.presences } })
+		.set({
+			presences: { ...source.presences, ...target.presences },
+			noDriving: source.noDriving || target.noDriving
+		})
 		.where(eq(people.id, targetId));
-	if (!target.email && source.email)
+	if (takesEmail)
 		await q.update(people).set({ email: source.email }).where(eq(people.id, targetId));
 	if (!target.slackId && source.slackId)
 		await q
@@ -224,7 +264,7 @@ export async function setPersonSlack(
 		.where(eq(people.id, personId));
 }
 
-// Doppelt angelegte Person (z.B. Tippfehler im Import) in eine andere desselben Jahrgangs
+// Doppelt angelegte Person (z. B. Tippfehler im Import) in eine andere desselben Jahrgangs
 // überführen - alles in einer Transaktion.
 export async function mergePerson(
 	sourceId: number,
@@ -234,7 +274,7 @@ export async function mergePerson(
 	if (sourceId === targetId) error(400, 'Bitte eine andere Person als Ziel wählen.');
 	await db.transaction(async (tx) => {
 		const [source] = await tx.select().from(people).where(eq(people.id, sourceId));
-		await movePerson(tx, sourceId, targetId);
+		await movePerson(tx, sourceId, targetId, by);
 		if (source)
 			await record(tx, {
 				kind: 'person',

@@ -2,15 +2,33 @@
 // Fahrt aufteilen, aufgeteilte Fahrt löschen, Leerfahrt anlegen, Mietzeitraum.
 // Legt eine eigene Veranstaltung DMUN 2091 mit Testnamen an und löscht sie danach wieder.
 // Browser: der von Playwright (bunx playwright-core install chromium-headless-shell) oder CHROMIUM_PATH.
-import { chromium } from 'playwright-core';
+import { chromium, type Request } from 'playwright-core';
+import { ADMIN, BASE, login, must, signInOn } from './devSession';
 
-const BASE = process.env.BASE_URL ?? 'http://localhost:8888';
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1100 }, locale: 'de-DE' });
 page.on('pageerror', (e) => console.log('Seitenfehler:', e.message.split('\n')[0]));
 const panel = page.locator('.side-panel');
 const main = page.locator('main');
-const wait = (ms = 900) => page.waitForTimeout(ms);
+
+// Warten, bis die App 300 ms lang nichts mehr lädt, höchstens `ms` plus 3 s. Der Live-Kanal bleibt immer offen.
+const loading = new Set<Request>();
+let lastActivity = Date.now();
+page.on('request', (r) => {
+	if (r.resourceType() !== 'eventsource') loading.add(r);
+	lastActivity = Date.now();
+});
+const loaded = (r: Request) => {
+	loading.delete(r);
+	lastActivity = Date.now();
+};
+page.on('requestfinished', loaded);
+page.on('requestfailed', loaded);
+async function wait(ms = 900) {
+	const start = (lastActivity = Date.now());
+	do await page.waitForTimeout(50);
+	while ((loading.size || Date.now() - lastActivity < 300) && Date.now() - start < ms + 3000);
+}
 
 let failures = 0;
 function check(name: string, ok: boolean, detail?: unknown) {
@@ -46,15 +64,7 @@ const autoAnswer = () => {
 await page.addInitScript(autoAnswer);
 
 // Anmelden über den Mock-OIDC
-await page.goto(`${BASE}/login`);
-for (let i = 0; i < 4 && !(await page.locator('#email').count()); i++) {
-	const b = page.locator('button,a.btn').first();
-	if (await b.count()) await b.click();
-	await wait(1500);
-}
-await page.fill('#email', 'admin@dev.test');
-await page.click('button[type=submit]');
-await page.waitForURL(new RegExp(BASE));
+await signInOn(page, 'admin@dev.test');
 await wait(2000);
 
 const go = async (view: string, query: string) => {
@@ -106,7 +116,7 @@ try {
 	const trip = async (title: string, time: string, end?: string) => {
 		await main.getByRole('button', { name: 'Programmpunkt', exact: true }).click();
 		await panel.getByRole('button', { name: 'Shuttle' }).click();
-		await panel.getByLabel('Programmpunkt', { exact: true }).last().fill(title);
+		await panel.getByLabel('Titel', { exact: true }).last().fill(title);
 		await panel.locator('input[type=time]').first().fill(time);
 		if (end) await panel.locator('input[type=time]').nth(1).fill(end);
 		for (const [l, v] of [
@@ -143,7 +153,7 @@ try {
 	};
 	const remove = async (title: string, a: boolean | number) => {
 		answer = a;
-		await main.getByText(title).first().click();
+		await main.getByText(title).filter({ visible: true }).first().click();
 		await wait(900);
 		await panel.getByRole('button', { name: 'Löschen' }).click();
 		await wait(1800);
@@ -203,19 +213,20 @@ try {
 	}
 	// Nicht die Kurzhilfe im Seitenkopf, die erwähnt Warnungen auch.
 	const warnings = main.locator('details:not(header details)').filter({ hasText: 'Warnung' });
-	await warnings.locator('summary').click();
+	await warnings.locator('summary').first().click();
 	await wait(300);
 	check(
 		'Warnung „Leerfahrt fehlt“',
 		(await warnings.innerText()).includes('Leerfahrt fehlt: Van L steht laut Plan in Testhalle'),
 		await warnings.innerText()
 	);
-	await warnings.getByRole('button', { name: 'Leerfahrt anlegen' }).click();
+	const away = warnings.locator('li', { hasText: 'Leerfahrt fehlt: Van L' });
+	await away.getByRole('button', { name: 'Lösen' }).click();
+	await away.getByRole('button', { name: 'Leerfahrt anlegen' }).click();
 	await wait(1500);
 	check(
 		'Leerfahrt-Dialog vorausgefüllt, noch nicht angelegt',
-		(await panel.getByLabel('Programmpunkt', { exact: true }).last().inputValue()) ===
-			'Leerfahrt' &&
+		(await panel.getByLabel('Titel', { exact: true }).last().inputValue()) === 'Leerfahrt' &&
 			(await panel.locator('input[type=time]').first().inputValue()) === '09:30' &&
 			!(await main.innerText()).includes('09:30'),
 		await panel.innerText()
@@ -247,7 +258,7 @@ try {
 	check('Mietzeitraum unter dem Namen', text.includes('ab Do 15.03. 10:00'), text);
 	check(
 		'Fahrt außerhalb rot markiert',
-		(await main.locator('li.text-error').innerText()).includes('außerhalb des Mietzeitraums')
+		(await main.locator('li.text-error').innerText()).includes('nicht verfügbar')
 	);
 	await go('ablauf', `event=${ev}&tag=${days.Miete}`);
 	await main.getByText('Früh', { exact: true }).first().click();
@@ -269,7 +280,16 @@ try {
 		.getByRole('button', { name: /bearbeiten/ })
 		.click();
 	await panel.getByRole('button', { name: 'Löschen' }).click();
+	const dialog = page.getByRole('alertdialog');
+	await dialog.getByRole('textbox').fill(await dialog.locator('strong').first().innerText());
+	await dialog.getByRole('button', { name: 'Endgültig löschen' }).click();
+	await dialog.waitFor({ state: 'detached' });
 	await wait(1800);
+	const { events } = await must(await login(ADMIN), '{ events { id } }');
+	if (events.some((e: { id: number }) => e.id === Number(ev))) {
+		failures++;
+		console.log('FEHLER Test-Veranstaltung ist noch da');
+	}
 	await browser.close();
 }
 

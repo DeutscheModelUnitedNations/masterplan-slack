@@ -1,6 +1,6 @@
-import { error, json } from '@sveltejs/kit';
-import { requireSomewhere } from '$api/services/guard';
-import { fetchGoogleSheet, readWorkbook } from '$api/services/spreadsheet';
+import { error } from '@sveltejs/kit';
+import { requireSomewhere } from '#api/services/guard.ts';
+import { fetchGoogleSheet, readWorkbook } from '#api/services/spreadsheet.ts';
 
 // Liest eine hochgeladene .xlsx oder ein freigegebenes Google Sheet und gibt nur die rohen Zellen
 // zurück - die Spalten-Zuordnung passiert im Browser.
@@ -18,7 +18,7 @@ export async function POST({ request, locals }) {
 					? await fetchGoogleSheet(link)
 					: null;
 		if (!data) error(400, 'Bitte eine Datei auswählen oder einen Link angeben.');
-		return json({ sheets: await readWorkbook(data) });
+		return Response.json({ sheets: await readWorkbook(data) });
 	} catch (e) {
 		if (e instanceof Error) error(400, e.message);
 		throw e;

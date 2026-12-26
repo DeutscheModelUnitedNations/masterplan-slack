@@ -1,15 +1,24 @@
 <!--
-	Fahrt auf Fahrzeuge aufteilen (im Programmpunkt-Dialog). Vorschlag aus planSplit ($lib/shuttles):
+	Fahrt auf Fahrzeuge aufteilen (im Programmpunkt-Dialog). Vorschlag aus planSplit (#lib/shuttles):
 	Fahrer*innen zuerst, Gruppen zusammen; danach je Person umsetzbar. „Aufteilen“ legt je Fahrzeug eine
 	Teilfahrt an (services/split.ts).
 -->
 <script lang="ts">
-	import { change } from '$lib/api/raw';
+	import VehicleIcon from './VehicleIcon.svelte';
+	import { change } from '#lib/api/raw.ts';
 	import { untrack } from 'svelte';
-	import { act } from '$lib/api/call';
-	import { planSplit, splitBase, type SplitMode, type SplitPart } from '$lib/shuttles';
+	import { act } from '#lib/api/call.ts';
+	import { planSplit, splitBase, type SplitMode, type SplitPart } from '#lib/shuttles.ts';
 	import Segmented from './Segmented.svelte';
-	import type { Group, Person, ScheduleItem, Vehicle } from '$lib/types';
+	import {
+		seatsLabel,
+		type Group,
+		type Person,
+		type ScheduleItem,
+		type Vehicle
+	} from '#lib/types.ts';
+	import { count } from '#lib/utils/count.ts';
+
 	import Menu from './Menu.svelte';
 
 	let {
@@ -19,6 +28,7 @@
 		vehicles,
 		hint,
 		lastDrivers,
+		touched = $bindable(false),
 		onDone,
 		onCancel
 	}: {
@@ -28,6 +38,8 @@
 		vehicles: Vehicle[];
 		hint: (vehicleId: number) => string;
 		lastDrivers: Map<number, number[]>;
+		// Jemand hat von Hand umgesetzt: das Panel fragt dann vor dem Schließen
+		touched?: boolean;
 		onDone: () => void;
 		onCancel: () => void;
 	} = $props();
@@ -42,6 +54,7 @@
 	$effect(() => {
 		const list = chosen.map((id) => vehicles.find((v) => v.id === id)!).filter(Boolean);
 		const m = mode;
+		touched = false;
 		parts = untrack(() =>
 			planSplit(riders, list, { mode: m, drivers: item.driverIds, lastDrivers, noDriving, groups })
 		);
@@ -58,6 +71,7 @@
 		(chosen = chosen.includes(id) ? chosen.filter((c) => c !== id) : [...chosen, id]);
 
 	function move(p: number, to: number) {
+		touched = true;
 		parts = parts.map((part) => ({
 			...part,
 			personIds:
@@ -67,10 +81,12 @@
 			driverIds: part.vehicleId === to ? part.driverIds : part.driverIds.filter((x) => x !== p)
 		}));
 	}
-	const setDriver = (vehicleId: number, p: number | null) =>
-		(parts = parts.map((part) =>
+	function setDriver(vehicleId: number, p: number | null) {
+		touched = true;
+		parts = parts.map((part) =>
 			part.vehicleId === vehicleId ? { ...part, driverIds: p == null ? [] : [p] } : part
-		));
+		);
+	}
 
 	let busy = $state(false);
 	async function split() {
@@ -91,14 +107,14 @@
 			aria-label="Zurück zum Programmpunkt"
 			title="Zurück"
 		>
-			<i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+			<i class="ph-bold ph-arrow-left" aria-hidden="true"></i>
 		</button>
 		<div class="flex flex-col">
 			<h3 class="text-lg font-bold">Auf Fahrzeuge aufteilen</h3>
 			<p class="text-base-content/75 text-sm">
-				„{splitBase(item.title)}“ mit {riders.length} Personen. Je Fahrzeug entsteht eine Teilfahrt „{splitBase(
-					item.title
-				)} (1/{Math.max(2, chosen.length)})“ …, die einzeln fährt.
+				„{splitBase(item.title)}“ mit {count(riders.length, 'Person', 'Personen')}. Je Fahrzeug
+				entsteht eine Teilfahrt „{splitBase(item.title)} (1/{Math.max(2, chosen.length)})“ …, die
+				einzeln fährt.
 			</p>
 		</div>
 	</div>
@@ -115,7 +131,8 @@
 					onchange={() => toggle(v.id)}
 				/>
 				<span class="flex-1">
-					{v.name} <span class="text-base-content/70">{v.seats} Plätze</span>
+					<VehicleIcon vehicle={v} class="mr-1" />{v.name}
+					<span class="text-base-content/70">{seatsLabel(v.seats)}</span>
 				</span>
 				{#if h}<span class="text-caution text-xs">{h}</span>{/if}
 			</label>
@@ -126,7 +143,7 @@
 		class="text-sm {seats && seats < riders.length ? 'text-caution' : 'text-base-content/75'}"
 		role="status"
 	>
-		{riders.length} Personen, {seats} Plätze{seats && seats < riders.length
+		{count(riders.length, 'Person', 'Personen')}, {seatsLabel(seats)}{seats && seats < riders.length
 			? `: ${riders.length - seats} zu wenig, die Fahrzeuge werden überbucht`
 			: ''}.
 		{#if chosen.length < 2}Wähle mindestens zwei Fahrzeuge.{/if}
@@ -152,7 +169,7 @@
 				<section class="border-base-300 flex flex-col gap-2 border p-3" aria-label={v.name}>
 					<header class="flex flex-col gap-1">
 						<span class="flex items-baseline justify-between gap-2">
-							<strong class="truncate">{v.name}</strong>
+							<strong class="truncate"><VehicleIcon vehicle={v} class="mr-1" />{v.name}</strong>
 							<span
 								class="text-sm tabular-nums {full
 									? 'text-error font-semibold'
@@ -163,47 +180,41 @@
 						</span>
 						<span class="bg-base-200 block h-1.5 overflow-hidden" aria-hidden="true">
 							<span
-								class="block h-full {full ? 'bg-error' : 'bg-primary'}"
+								class="block h-full {full ? 'bg-error' : 'bg-base-content/50'}"
 								style:width="{Math.min(100, (part.personIds.length / v.seats) * 100)}%"
 							></span>
 						</span>
 					</header>
-					<label class="flex items-center gap-2 text-sm">
-						<i
-							class="fa-solid fa-steering-wheel {part.driverIds.some((d) => noDriving.has(d))
-								? 'text-error'
-								: ''}"
-							aria-hidden="true"
-						></i>
-						<span class="sr-only">Am Steuer von {v.name}</span>
-						<select
-							class="select select-sm flex-1"
-							value={part.driverIds[0] ?? null}
-							onchange={(e) =>
-								setDriver(v.id, e.currentTarget.value ? Number(e.currentTarget.value) : null)}
-						>
-							<option value={null}>Niemand am Steuer</option>
-							{#each part.personIds as p (p)}<option value={p}>
-									{name(p)}{noDriving.has(p) ? ' (kann/will nicht fahren)' : ''}
-								</option>{/each}
-						</select>
-					</label>
 					<ul class="flex flex-col">
 						{#each [...part.driverIds, ...part.personIds.filter((p) => !part.driverIds.includes(p))] as p (p)}
 							{@const drives = part.driverIds.includes(p)}
 							<li class="border-base-300/70 flex items-center gap-2 border-t py-1 text-sm">
 								<span class="min-w-0 flex-1 truncate {drives ? 'font-semibold' : ''}">
-									{#if drives}<i
-											class="fa-solid fa-steering-wheel mr-1 {noDriving.has(p) ? 'text-error' : ''}"
-											title="fährt"
-											aria-label="fährt"
-										></i>{/if}{name(p)}
+									{name(p)}
 								</span>
-								<Menu
-									label="Fahrzeug für {name(p)} ändern"
-									class="btn btn-ghost btn-xs btn-square text-primary"
+								<button
+									type="button"
+									class="btn btn-xs btn-square {drives
+										? noDriving.has(p)
+											? 'btn-error'
+											: 'btn-picked'
+										: noDriving.has(p)
+											? 'btn-ghost text-error'
+											: 'btn-ghost opacity-50'}"
+									title={noDriving.has(p) ? 'Kann/Will nicht fahren' : `Fährt ${v.name}`}
+									aria-label="{name(p)} fährt {v.name}{noDriving.has(p)
+										? ' (kann/will nicht fahren)'
+										: ''}"
+									aria-pressed={drives}
+									onclick={() => setDriver(v.id, drives ? null : p)}
 								>
-									{#snippet trigger()}<i class="fa-solid fa-right-left" aria-hidden="true"
+									<i
+										class="{drives ? 'ph-fill' : 'ph-duotone'} ph-steering-wheel"
+										aria-hidden="true"
+									></i>
+								</button>
+								<Menu label="Fahrzeug für {name(p)} ändern" class="btn btn-ghost btn-xs btn-square">
+									{#snippet trigger()}<i class="ph-bold ph-arrows-left-right" aria-hidden="true"
 										></i>{/snippet}
 									{#each parts.filter((o) => o.vehicleId !== part.vehicleId) as o (o.vehicleId)}
 										{@const ov = vehicleOf(o.vehicleId)}

@@ -1,8 +1,6 @@
 import { error } from '@sveltejs/kit';
-import { can, canSomewhere, type Access, type Permission } from '$lib/permissions';
+import { can, canSomewhere, DENIED, type Access, type Permission } from '#lib/permissions.ts';
 import { eventIdsOf, type OwnedKind } from './ownership';
-
-const DENIED = 'Dafür fehlt dir die Berechtigung.';
 
 // eventId weggelassen/null: nur eine Berechtigung für alle Veranstaltungen zählt.
 export function requirePermission(access: Access, perm: Permission, eventId?: number | null): void {
@@ -28,13 +26,21 @@ export async function requireOn(
 
 // Verweise (Person, Tag, Ort) müssen zur selben Veranstaltung gehören - sonst könnte man mit
 // Rechten für A Daten von B verknüpfen.
+const THIS: Record<OwnedKind, string> = {
+	person: 'Diese Person',
+	day: 'Dieser Tag',
+	item: 'Dieser Programmpunkt',
+	location: 'Dieser Ort',
+	group: 'Diese Gruppe',
+	vehicle: 'Dieses Fahrzeug'
+};
 export async function requireSameEvent(
 	kind: OwnedKind,
 	id: number,
 	eventId: number
 ): Promise<void> {
 	if (!(await eventIdsOf(kind, id)).includes(eventId))
-		error(400, 'Gehört zu einer anderen Veranstaltung.');
+		error(400, `${THIS[kind]} gehört zu einer anderen Veranstaltung.`);
 }
 
 export function idParam(value: unknown, name = 'id'): number {

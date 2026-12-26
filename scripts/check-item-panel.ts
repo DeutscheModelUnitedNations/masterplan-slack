@@ -1,7 +1,8 @@
-// Selbsttest für die Logik des Programmpunkt-Dialogs ($lib/itemPanel): bun scripts/check-item-panel.ts
+// Selbsttest für die Logik des Programmpunkt-Dialogs (#lib/itemPanel): bun scripts/check-item-panel.ts
 import assert from 'node:assert/strict';
 import { indexLocations } from '../src/lib/locations';
 import {
+	busyAt,
 	placesAt,
 	splitChanges,
 	splitSiblings,
@@ -26,6 +27,7 @@ const v = (id: number, seats: number, rental: Partial<Vehicle> = {}): Vehicle =>
 	plate: null,
 	availableFrom: null,
 	availableUntil: null,
+	icon: 'van',
 	...rental
 });
 const trip = (o: Partial<VehicleTrip> & { id: number; vehicleId: number }): VehicleTrip => ({
@@ -130,6 +132,8 @@ const state = (o: Partial<ItemState>): ItemState =>
 		vehicleId: 1,
 		teamInfo: false,
 		info: false,
+		chore: false,
+		needed: null,
 		people: [],
 		...o
 	}) as ItemState;
@@ -144,5 +148,55 @@ assert.deepEqual(
 	[],
 	'Fahrzeug wird nicht übernommen'
 );
+// „Von“ und „Bis“ je für sich
+{
+	const times = (a: [string, string | null], b: [string, string | null]) => {
+		const s = splitChanges(
+			state({ time: a[0], endTime: a[1] }),
+			state({ time: b[0], endTime: b[1] })
+		);
+		return [s.shift, s.endShift, s.labels.join()];
+	};
+	assert.deepEqual(times(['08:00', '09:00'], ['08:15', '09:15']), [15, 15, 'Uhrzeit (+15 Min.)']);
+	assert.deepEqual(times(['08:00', '09:00'], ['08:00', '09:30']), [0, 30, '„Bis“ (+30 Min.)']);
+	assert.deepEqual(times(['08:00', '09:00'], ['07:45', '09:00']), [-15, 0, '„Von“ (−15 Min.)']);
+	assert.deepEqual(times(['23:00', '23:50'], ['23:00', '00:10']), [0, 20, '„Bis“ (+20 Min.)']);
+	assert.deepEqual(times(['01:00', '02:00'], ['15:00', '16:00']), [
+		840,
+		840,
+		'Uhrzeit (+840 Min.)'
+	]);
+	assert.deepEqual(times(['08:00', null], ['08:10', null]), [10, 10, 'Uhrzeit (+10 Min.)']);
+	assert.deepEqual(times(['08:00', null], ['08:00', '09:00']), [0, 0, '']);
+}
+
+// Belegt: gleiche Zeit zählt, Hinweise und der Punkt selbst nicht, zwei Fahrten schon
+{
+	const at = (o: Partial<ScheduleItem>) =>
+		({
+			time: '10:00',
+			endTime: '11:00',
+			info: false,
+			fromLocationId: null,
+			personIds: [1],
+			...o
+		}) as ScheduleItem;
+	const self = at({ id: 1 });
+	const ids = (s: ScheduleItem, list: ScheduleItem[]) =>
+		(busyAt(s, list).get(1) ?? []).map((i) => i.id);
+	assert.deepEqual(
+		ids(self, [
+			self,
+			at({ id: 3, time: '10:30' }),
+			at({ id: 2, time: '09:30', endTime: '10:15' }),
+			at({ id: 4, time: '11:00', endTime: '12:00' }),
+			at({ id: 5, info: true }),
+			at({ id: 6, fromLocationId: 1 })
+		]),
+		[2, 6, 3]
+	);
+	assert.deepEqual(ids(at({ id: 7, fromLocationId: 1 }), [at({ id: 6, fromLocationId: 2 })]), [6]);
+	assert.equal(busyAt(at({ id: 1, info: true }), [at({ id: 2 })]).size, 0);
+}
 
 console.log('item-panel ok');

@@ -1,16 +1,17 @@
 <!-- Orte als Baum (Landtag › Plenarsaal); Name, Adresse, Kartenposition und Reichweite im Seitenpanel. -->
 <script lang="ts">
-	import { client } from '$lib/api/rumbleClient/client';
-	import { act } from '$lib/api/call';
-	import { SCOPES, type Location, type Scope } from '$lib/types';
-	import { indexLocations, locationCoords, locationTree, searchLocations } from '$lib/locations';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
-	import { leavePanel } from '$lib/utils/panel';
-	import { navigate, useOpen } from '$lib/utils/url.svelte';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { act } from '#lib/api/call.ts';
+	import { SCOPES, type Location, type Scope } from '#lib/types.ts';
+	import { indexLocations, locationCoords, locationTree, searchLocations } from '#lib/locations.ts';
+	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
+	import { leavePanel } from '#lib/utils/panel.ts';
+	import { navigate, useOpen } from '#lib/utils/url.svelte.ts';
+	import MascotNote from './MascotNote.svelte';
 	import LocationMap from './LocationMap.svelte';
 	import LocationPicker from './LocationPicker.svelte';
 	import History from './History.svelte';
-	import TrashMenu from './TrashMenu.svelte';
+	import MoreMenu from './MoreMenu.svelte';
 	import PageHead from './PageHead.svelte';
 	import SidePanel from './SidePanel.svelte';
 
@@ -33,7 +34,11 @@
 				}))
 			: locationTree(locations).map((t) => ({ ...t, path: t.loc.name }))
 	);
-	const scopeLabel = (s: Scope) => SCOPES.find((x) => x.id === s)?.label ?? s;
+	// Geteilte gehören der Veranstaltung, in der sie angelegt wurden; „nur diese“ hieße dort, nicht hier.
+	const scopeLabel = (s: Scope, loc?: Location | null) =>
+		s === 'event' && loc && loc.eventId !== eventId
+			? 'Nur die Veranstaltung, die ihn angelegt hat'
+			: (SCOPES.find((x) => x.id === s)?.label ?? s);
 	function position(loc: Location): { text: string; missing: boolean } {
 		if (loc.lat != null && loc.lng != null)
 			return { text: loc.address ?? 'Auf der Karte gesetzt', missing: false };
@@ -73,6 +78,7 @@
 		navigate({ offen: loc?.id ?? null });
 		results = null;
 		addressQuery = '';
+		moving = false;
 	}
 
 	function close() {
@@ -87,6 +93,8 @@
 
 	// ---- Adresssuche ----------------------------------------------------------------
 	let addressQuery = $state('');
+	// Ein gesetzter Pin ist gesperrt, bis „Pin versetzen“ ihn für einen Klick freigibt
+	let moving = $state(false);
 	let results = $state<{ name: string; lat: number; lng: number }[] | null>(null);
 	let searching = $state(false);
 	async function searchAddress() {
@@ -106,6 +114,7 @@
 	}
 	function pickResult(r: { name: string; lat: number; lng: number }) {
 		if (!form) return;
+		moving = false;
 		form.lat = r.lat;
 		form.lng = r.lng;
 		form.address = r.name;
@@ -116,15 +125,22 @@
 
 	async function save() {
 		if (!form?.name.trim() || !eventId || saving) return;
+		const mine = form;
 		const { loc, parentId, scope, lat, lng } = form;
 		const input = { name: form.name.trim(), lat, lng, address: form.address.trim() || null };
 		const event = eventId;
 		saving = true;
+		let id = loc?.id ?? 0;
 		const ok = await act(async () => {
-			const id =
-				loc?.id ??
-				(await client.mutate.createLocation({ __args: { eventId: event, ...input }, id: true })).id;
-			if (loc) await client.mutate.updateLocation({ __args: { id, ...input } });
+			id ||= (
+				await client.mutate.createLocation({ __args: { eventId: event, ...input }, id: true })
+			).id;
+			// Nur Geändertes: was andere inzwischen gespeichert haben, bleibt.
+			const changed = Object.fromEntries(
+				Object.entries(input).filter(([k, v]) => v !== (loc?.[k as keyof typeof input] ?? null))
+			);
+			if (loc && Object.keys(changed).length)
+				await client.mutate.updateLocation({ __args: { id, ...changed } });
 			const before = { parentId: loc?.parentId ?? null, scope: loc?.scope ?? 'event' };
 			// Ein Unterort darf nie weiter sichtbar sein als der Ort darüber: enger werden vor dem Umhängen, weiter danach.
 			const rank = (s: Scope) => SCOPES.findIndex((x) => x.id === s);
@@ -135,7 +151,7 @@
 			if (rank(scope) > rank(before.scope)) await setScope();
 		});
 		// Beim Anlegen kann der Ort trotz Fehler schon da sein; offen lassen hieße doppelt anlegen.
-		if (ok || !loc) close();
+		if ((ok || (!loc && id)) && form === mine) close();
 		saving = false;
 		reload();
 	}
@@ -144,7 +160,7 @@
 		if (
 			!(await confirmDialog({
 				title: `„${loc.name}“ löschen?`,
-				text: 'Programmpunkte verlieren dann ihren Ort, Unterorte werden zu eigenständigen Orten.',
+				text: 'Programmpunkte verlieren dann ihren Ort, Fahrten von hier werden zu normalen Terminen. Hier festgelegte Startorte fallen weg, Unterorte werden eigenständig. 30 Tage lang lässt sich der Ort aus dem Papierkorb zurückholen.',
 				confirmLabel: 'Löschen',
 				danger: true
 			}))
@@ -161,18 +177,16 @@
 	title="Orte"
 	text="Räume und Treffpunkte. Mit Kartenposition gibt es Karte, Route und Fahrtzeit."
 >
-	{#if eventId}<a
-			class="btn btn-outline btn-sm"
-			href="/druck?event={eventId}&art=ort"
-			target="_blank"
-			rel="noopener"
-		>
-			<i class="fa-solid fa-print" aria-hidden="true"></i> Raumpläne drucken
-		</a>{/if}
-	{#if canEdit && eventId}<TrashMenu kind="location" {eventId} onRestored={reload} />{/if}
+	{#if eventId}<MoreMenu kind={canEdit ? 'location' : undefined} {eventId} onRestored={reload}>
+			<li>
+				<a href="/druck?event={eventId}&art=ort" target="_blank" rel="noopener">
+					<i class="ph-duotone ph-printer" aria-hidden="true"></i> Raumpläne drucken
+				</a>
+			</li>
+		</MoreMenu>{/if}
 	{#if canEdit}
 		<button class="btn btn-primary btn-sm" onclick={() => open(null)} disabled={!eventId}>
-			<i class="fa-solid fa-plus" aria-hidden="true"></i> Ort
+			<i class="ph-bold ph-plus" aria-hidden="true"></i> Ort
 		</button>
 	{/if}
 </PageHead>
@@ -180,15 +194,15 @@
 {#if !eventId}
 	<p class="text-base-content/70 text-sm">Wähle zuerst links eine Veranstaltung.</p>
 {:else if !locations.length}
-	<p class="bg-base-200 p-6">
+	<MascotNote who="ping" quip="Irgendwo muss ich doch landen können!">
 		Noch keine Orte. {canEdit
-			? 'Lege z.B. zuerst das Tagungsgebäude an und danach seine Räume als Unterorte.'
+			? 'Lege z. B. zuerst das Tagungsgebäude an und danach seine Räume als Unterorte.'
 			: ''}
-	</p>
+	</MascotNote>
 {:else}
 	<div class="flex flex-col gap-4">
 		<label class="input input-sm w-72 max-w-full">
-			<i class="fa-solid fa-magnifying-glass opacity-50" aria-hidden="true"></i>
+			<i class="ph-bold ph-magnifying-glass opacity-50" aria-hidden="true"></i>
 			<input type="search" placeholder="Ort suchen" aria-label="Ort suchen" bind:value={query} />
 		</label>
 		<div class="@container">
@@ -220,7 +234,7 @@
 							<span class="truncate {pos.missing ? 'text-caution' : 'text-base-content/70'}">
 								{pos.text}
 							</span>
-							{#if loc.scope !== 'event'}<span class="badge badge-ghost badge-sm">
+							{#if loc.scope !== 'event'}<span class="badge badge-ghost badge-sm h-auto py-0.5">
 									{scopeLabel(loc.scope)}
 								</span>{/if}
 						</button>
@@ -243,7 +257,7 @@
 					<span class="text-sm font-bold">Name</span>
 					<input
 						class="input w-full"
-						placeholder="z.B. Plenarsaal"
+						placeholder="z. B. Plenarsaal"
 						bind:value={form.name}
 						data-autofocus={form.loc ? undefined : true}
 					/>
@@ -266,7 +280,7 @@
 							<input
 								class="input w-full flex-1"
 								type="search"
-								placeholder="Adresse suchen, z.B. Rathausplatz 1, Stuttgart"
+								placeholder="Adresse suchen, z. B. Rathausplatz 1, Stuttgart"
 								aria-label="Adresse suchen"
 								bind:value={addressQuery}
 								onkeydown={(e) => e.key === 'Enter' && searchAddress()}
@@ -303,25 +317,50 @@
 						lat={form.lat}
 						lng={form.lng}
 						height="240px"
-						editable={canEdit}
-						onpick={(lat, lng) => form && ((form.lat = lat), (form.lng = lng))}
+						editable={canEdit && (moving || form.lat == null)}
+						onpick={(lat, lng) => {
+							if (!form) return;
+							form.lat = lat;
+							form.lng = lng;
+							moving = false;
+						}}
 					/>
-					<p class="text-base-content/70 text-sm">
-						{#if form.lat != null}
-							Ein Klick auf die Karte verschiebt die Position.
-							{#if canEdit}<button
+					{#if form.lat != null}
+						{#if canEdit}
+							<div class="flex flex-wrap items-center gap-2">
+								<button
 									type="button"
-									class="link"
-									onclick={() => form && ((form.lat = null), (form.lng = null))}
+									class="btn btn-outline btn-sm"
+									aria-pressed={moving}
+									onclick={() => (moving = !moving)}
+								>
+									{moving ? 'Doch nicht versetzen' : 'Pin versetzen'}
+								</button>
+								<button
+									type="button"
+									class="btn btn-ghost btn-sm"
+									onclick={() => {
+										if (!form) return;
+										form.lat = null;
+										form.lng = null;
+										moving = false;
+									}}
 								>
 									Position entfernen
-								</button>{/if}
-						{:else if form.parentId != null}
-							Ohne eigene Position gilt die des übergeordneten Orts.
-						{:else}
-							Adresse suchen oder auf die Karte klicken.
+								</button>
+								<span class="text-base-content/70 text-sm" role="status">
+									{moving ? 'Klick auf die neue Stelle.' : ''}
+								</span>
+							</div>
 						{/if}
-					</p>
+					{:else}
+						<p class="text-base-content/70 text-sm">
+							{#if form.parentId != null}
+								Ohne eigene Position gilt die des übergeordneten Orts.
+							{/if}
+							{#if canEdit}Adresse suchen oder auf die Karte klicken.{/if}
+						</p>
+					{/if}
 				</div>
 
 				<label class="flex flex-col gap-1">
@@ -339,7 +378,9 @@
 				<label class="flex flex-col gap-1">
 					<span class="text-sm font-bold">Sichtbar in</span>
 					<select class="select w-full" bind:value={form.scope}>
-						{#each SCOPES as s (s.id)}<option value={s.id}>{s.label}</option>{/each}
+						{#each SCOPES as s (s.id)}<option value={s.id}>
+								{scopeLabel(s.id, form.loc)}
+							</option>{/each}
 					</select>
 				</label>
 			</fieldset>
@@ -349,7 +390,7 @@
 					target="_blank"
 					rel="noopener"
 				>
-					<i class="fa-solid fa-print" aria-hidden="true"></i> Raumplan drucken
+					<i class="ph-duotone ph-printer" aria-hidden="true"></i> Raumplan drucken
 				</a>{/if}
 			{#if form.loc}<History kind="location" id={form.loc.id} />{/if}
 			{#snippet footer()}

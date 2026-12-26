@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { and, eq, or, sql, type SQL } from 'drizzle-orm';
-import { db, schema, type Executor } from '$api/db/db';
+import { db, schema, type Executor } from '#api/db/db.ts';
 
 const { events, editions, groups, locations, people, scheduleDays, scheduleItems, vehicles } =
 	schema;

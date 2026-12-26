@@ -1,34 +1,47 @@
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { error, type RequestEvent } from '@sveltejs/kit';
-import { loadAccess } from '$api/services/access';
-import { cors, CORS, mcpEnabled, verifyAccess } from '$api/mcp/oauth';
-import { createMcpServer } from '$api/mcp/server';
+import { loadAccess } from '#api/services/access.ts';
+import { checkMcpAccess, cors, CORS, mcpEnabled } from '#api/mcp/auth.ts';
+import { createMcpServer } from '#api/mcp/server.ts';
 import type { RequestHandler } from './$types';
 
 // Der MCP-Endpunkt (Streamable HTTP, zustandslos). Ohne gültiges Token antwortet er mit 401 und nennt
 // die Metadaten, über die ein Client die Anmeldung findet.
 async function serve(event: RequestEvent) {
 	if (!mcpEnabled()) error(404, 'Not found');
-	const origin = event.url.origin;
-	const principal = await verifyAccess(event.request.headers.get('authorization'), origin);
-	if (!principal) {
-		return new Response(
-			JSON.stringify({ error: 'invalid_token', error_description: 'Sign in to TMK-Bot first.' }),
+	const { request, url } = event;
+	const body =
+		request.method === 'POST'
+			? await request
+					.clone()
+					.json()
+					.catch(() => null)
+			: null;
+	const result = await checkMcpAccess(request.headers.get('authorization'), body);
+	if (!('principal' in result)) {
+		const unknown = result.status === 401;
+		return Response.json(
 			{
-				status: 401,
+				error: unknown ? 'invalid_token' : 'access_denied',
+				error_description: unknown ? 'Sign in first.' : result.message
+			},
+			{
+				status: result.status,
 				headers: {
-					'content-type': 'application/json',
-					'WWW-Authenticate': `Bearer error="invalid_token", resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
+					...(unknown && {
+						'WWW-Authenticate': `Bearer error="invalid_token", resource_metadata="${url.origin}/.well-known/oauth-protected-resource/mcp"`
+					}),
 					...CORS
 				}
 			}
 		);
 	}
+	const { principal } = result;
 	const access = await loadAccess(principal.email);
 	const handler = createMcpHandler(() => createMcpServer({ event, principal, access }), {
 		responseMode: 'json'
 	});
-	return cors(await handler.fetch(event.request));
+	return cors(await handler.fetch(request));
 }
 
 export const POST: RequestHandler = serve;

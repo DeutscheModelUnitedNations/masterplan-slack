@@ -1,6 +1,6 @@
 <!-- Zeiträume, in denen jemand da ist. Ohne Uhrzeit zählt der ganze Tag, ohne Zeitraum gilt: immer da. -->
 <script lang="ts">
-	import { rowError, type PresenceRow } from '$lib/presence';
+	import { rowError, type PresenceRow } from '#lib/presence.ts';
 
 	let { rows = $bindable() }: { rows: PresenceRow[] } = $props();
 </script>
@@ -37,7 +37,7 @@
 				aria-label="Zeitraum {i + 1} entfernen"
 				title="Zeitraum entfernen"
 			>
-				<i class="fa-solid fa-xmark" aria-hidden="true"></i>
+				<i class="ph-bold ph-x" aria-hidden="true"></i>
 			</button>
 			<span>Bis</span>
 			<input
@@ -63,7 +63,7 @@
 			class="btn btn-outline btn-sm"
 			onclick={() => rows.push({ fromDate: '', fromTime: '', toDate: '', toTime: '' })}
 		>
-			<i class="fa-solid fa-plus" aria-hidden="true"></i> Zeitraum
+			<i class="ph-bold ph-plus" aria-hidden="true"></i> Zeitraum
 		</button>
 		{#if rows.length}<span class="text-base-content/70 text-sm">
 				Ohne Uhrzeit zählt der ganze Tag.

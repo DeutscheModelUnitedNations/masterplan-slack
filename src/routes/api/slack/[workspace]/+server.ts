@@ -1,8 +1,8 @@
 // Interactivity-Adresse der Slack-Apps, je Workspace eine: /api/slack/munbw, /munsh, /dmun.
 // Ohne Sitzung erreichbar (hooks.server.ts) - die Signatur beweist, dass Slack anfragt.
-import { error, json } from '@sveltejs/kit';
-import { handleInteraction, validSignature } from '$api/services/shuttleActions';
-import { signingSecret, workspaceBySuffix } from '$api/services/slack';
+import { error } from '@sveltejs/kit';
+import { handleInteraction, validSignature } from '#api/services/shuttleActions.ts';
+import { signingSecret, workspaceBySuffix } from '#api/services/slack.ts';
 
 export const POST = async ({ params, request }) => {
 	const ws = workspaceBySuffix(params.workspace);
@@ -24,5 +24,5 @@ export const POST = async ({ params, request }) => {
 		error(400, 'Ungültige Anfrage.');
 	}
 	const answer = await handleInteraction(ws, payload);
-	return answer ? json(answer) : new Response(null, { status: 200 });
+	return answer ? Response.json(answer) : new Response(null, { status: 200 });
 };

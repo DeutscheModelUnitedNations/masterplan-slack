@@ -3,29 +3,23 @@
 // niemand bestätigt. Verschickte Nachrichten folgen danach dem Stand in der Datenbank - egal ob der
 // sich per Slack, im Lagebild oder im Ablaufplan ändert.
 import { error } from '@sveltejs/kit';
-import { and, eq, gte, inArray, ne, sql } from 'drizzle-orm';
-import { isShuttle } from '$lib/shuttles';
+import { and, eq, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { isShuttle } from '#lib/shuttles.ts';
 import {
 	absoluteMinutes,
 	canTest,
 	dueKinds,
+	renderCancelled,
 	renderTrip,
 	type MessageKind,
 	type ShuttleSlackMode
-} from '$lib/shuttleSlack';
-import { workspaceOf, type Person, type ScheduleItem, type Workspace } from '$lib/types';
-import { db, schema } from '$api/db/db';
+} from '#lib/shuttleSlack.ts';
+import { workspaceOf, type Person, type ScheduleItem, type Workspace } from '#lib/types.ts';
+import { db, schema } from '#api/db/db.ts';
 import { announceChange } from './live';
 import { listPeople } from './people';
 import { listItems } from './schedule';
-import {
-	isRejected,
-	missingConfig,
-	postAs,
-	slackClient,
-	slackIdsByEmail,
-	testChannelOf
-} from './slack';
+import { isRejected, missingConfig, postAs, slackClient, slackIdsOf, testChannelOf } from './slack';
 
 const { editions, events, scheduleDays, scheduleItems, shuttleMessages } = schema;
 
@@ -118,7 +112,12 @@ async function syncTrip(itemId: number, at = new Date(), test?: MessageKind): Pr
 		db.select().from(shuttleMessages).where(eq(shuttleMessages.itemId, itemId))
 	]);
 	const trip = items.find((i) => i.id === itemId);
-	if (!trip || !isShuttle(trip)) return;
+	if (!trip) return;
+	// Aus der Fahrt wurde ein normaler Programmpunkt: angekündigt war sie trotzdem.
+	if (!isShuttle(trip)) {
+		for (const m of sent) await edit(m, renderCancelled(trip));
+		return;
+	}
 
 	const now = berlinNow(at);
 	const due =
@@ -132,17 +131,18 @@ async function syncTrip(itemId: number, at = new Date(), test?: MessageKind): Pr
 				)
 			: [];
 	const nameOf = new Map(people.map((p) => [p.id, p.name]));
-	const nameByEmail = (email: string | null) =>
-		email ? (people.find((p) => p.email === email)?.name ?? null) : null;
-	const emailOf = new Map(people.map((p) => [p.id, p.email]));
+	// E-Mail, oder der Name, wenn an der Person keine steht (shuttleAccess)
+	const nameBy = (by: string | null) =>
+		by ? (people.find((p) => p.email === by || p.name === by)?.name ?? null) : null;
 	const slackIds =
 		settings.mode === 'live'
-			? await slackIdsByEmail(
-					settings.ws,
-					trip.personIds.flatMap((id) => emailOf.get(id) ?? [])
-				)
-			: new Map<string, string>();
-	const slackIdOf = (personId: number) => slackIds.get(emailOf.get(personId) ?? '') ?? null;
+			? (
+					await slackIdsOf(
+						settings.ws,
+						people.filter((p) => trip.personIds.includes(p.id))
+					)
+				).ids
+			: new Map<number, string>();
 
 	const render = (personId: number | null, kind: MessageKind) =>
 		renderTrip(trip, {
@@ -150,45 +150,22 @@ async function syncTrip(itemId: number, at = new Date(), test?: MessageKind): Pr
 			kind,
 			nameOf: (id) => nameOf.get(id),
 			clock,
-			departedBy: nameByEmail(row.departedBy),
-			arrivedBy: nameByEmail(row.arrivedBy),
+			departedBy: nameBy(row.departedBy),
+			arrivedBy: nameBy(row.arrivedBy),
 			note:
 				personId == null
-					? `Test: Im echten Betrieb bekämen diese Nachricht ${trip.personIds.length} Personen. Die Buttons ändern den echten Masterplan.`
+					? `Test: Im echten Betrieb ${trip.personIds.length === 1 ? 'bekäme diese Nachricht 1 Person' : `bekämen diese Nachricht ${trip.personIds.length} Personen`}. Die Knöpfe ändern den echten Masterplan.`
 					: undefined
 		});
 
 	// Schon verschickte aktualisieren - auch nach dem Ausschalten, sonst zeigten sie Falsches.
-	for (const m of sent) {
-		if (!m.ts || !m.channel) continue;
-		const message = render(m.personId, m.kind);
-		const content = JSON.stringify(message);
-		if (content === m.content) continue;
-		try {
-			// attachments leeren: sonst behält Slack beim Bearbeiten eine alte Link-Vorschau (Google Maps).
-			await slackClient(m.workspace as Workspace).chat.update({
-				channel: m.channel,
-				ts: m.ts,
-				...message,
-				attachments: []
-			} as never);
-			await db.update(shuttleMessages).set({ content }).where(eq(shuttleMessages.id, m.id));
-		} catch (e) {
-			console.error(
-				`[shuttle-slack] Nachricht ${m.id} nicht aktualisiert:`,
-				e instanceof Error ? e.message : e
-			);
-			// Z.B. gelöscht: nicht alle 30 Sekunden wieder versuchen.
-			if (isRejected(e))
-				await db.update(shuttleMessages).set({ content }).where(eq(shuttleMessages.id, m.id));
-		}
-	}
+	for (const m of sent) await edit(m, render(m.personId, m.kind));
 
 	if (test) {
 		if (settings.mode !== 'test')
 			error(
 				400,
-				'Testnachrichten gehen nur, wenn „Slack zu Fahrten“ auf „nur Test-Channel“ steht.'
+				'Testnachrichten gehen nur, wenn „Nachrichten zu Fahrten“ auf „Nur an den Test-Channel“ steht.'
 			);
 		if (!canTest(trip, test)) error(400, 'Diese Erinnerung passt nicht zum Stand der Fahrt.');
 		const old = sent.find((m) => m.personId == null && m.kind === test);
@@ -225,10 +202,77 @@ async function syncTrip(itemId: number, at = new Date(), test?: MessageKind): Pr
 			if (has.has(keyOf(personId, kind))) continue;
 			// Wer fehlt, wird nicht erinnert.
 			if (kind !== 'trip' && personId != null && trip.missedIds.includes(personId)) continue;
-			const to = personId == null ? testChannelOf(settings.ws) : slackIdOf(personId);
+			const to = personId == null ? testChannelOf(settings.ws) : slackIds.get(personId);
 			if (to) await send(itemId, personId, kind, settings.ws, to, render(personId, kind));
 		}
 	}
+}
+
+// Bringt eine verschickte Nachricht auf den neuen Stand, wenn er sich unterscheidet.
+async function edit(
+	m: typeof shuttleMessages.$inferSelect,
+	message: ReturnType<typeof renderTrip>
+): Promise<void> {
+	if (!m.ts || !m.channel) return;
+	const content = JSON.stringify(message);
+	if (content === m.content) return;
+	const remember = () =>
+		db.update(shuttleMessages).set({ content }).where(eq(shuttleMessages.id, m.id));
+	try {
+		// attachments leeren: sonst behält Slack beim Bearbeiten eine alte Link-Vorschau (Google Maps).
+		await slackClient(m.workspace as Workspace).chat.update({
+			channel: m.channel,
+			ts: m.ts,
+			...message,
+			attachments: []
+		} as never);
+		await remember();
+	} catch (e) {
+		console.error(
+			`[shuttle-slack] Nachricht ${m.id} nicht aktualisiert:`,
+			e instanceof Error ? e.message : e
+		);
+		// Z.B. gelöscht: nicht alle 30 Sekunden wieder versuchen.
+		if (isRejected(e)) await remember();
+	}
+}
+
+/**
+ * Führt etwas aus, das Fahrten einer Veranstaltung löschen kann (Punkt, Tag, Import, Veranstaltung).
+ * Mit der Fahrt verschwindet auch der Eintrag ihrer Nachrichten, deshalb vorher gemerkt: Danach
+ * steht in den angekündigten, dass die Fahrt entfällt. Schon Angekommene und Älteres bleiben stehen.
+ */
+export async function cancellingTrips<T>(eventId: number, work: () => Promise<T>): Promise<T> {
+	const sent = await db
+		.select({ message: shuttleMessages, dayId: scheduleItems.dayId })
+		.from(shuttleMessages)
+		.innerJoin(scheduleItems, eq(scheduleItems.id, shuttleMessages.itemId))
+		.where(
+			and(
+				eq(scheduleItems.eventId, eventId),
+				isNull(scheduleItems.arrivedAt),
+				gte(shuttleMessages.createdAt, sql`now() - interval '24 hours'`)
+			)
+		);
+	const items = await listItems([...new Set(sent.map((s) => s.dayId))]);
+	const result = await work();
+	if (sent.length) {
+		const left = new Set(
+			(
+				await db
+					.select({ id: scheduleItems.id })
+					.from(scheduleItems)
+					.where(eq(scheduleItems.eventId, eventId))
+			).map((r) => r.id)
+		);
+		enqueue(async () => {
+			for (const { message } of sent) {
+				const trip = items.find((i) => i.id === message.itemId);
+				if (trip && !left.has(trip.id)) await edit(message, renderCancelled(trip));
+			}
+		});
+	}
+	return result;
 }
 
 // Ergebnis: Fehlertext oder null.
@@ -387,16 +431,14 @@ export async function slackReach(
 	const travelling = new Set(shuttles.flatMap((s) => s.personIds));
 	const riders = people.filter((p) => travelling.has(p.id));
 	// Ein Slack-Ausfall darf das Lagebild nicht aufhalten.
-	const ids = await Promise.race([
-		slackIdsByEmail(
-			ws,
-			riders.flatMap((p) => p.email ?? [])
-		),
+	const found = await Promise.race([
+		slackIdsOf(ws, riders),
 		new Promise<null>((r) => setTimeout(r, 3000, null))
 	]);
-	if (!ids?.size) return { ...out, noEmails: true };
-	for (const p of riders)
-		if (!p.email || !ids.has(p.email))
-			out.unreachable.push({ personId: p.id, reason: p.email ? 'not_in_slack' : 'no_email' });
+	if (!found) return { ...out, noEmails: true };
+	const missing = riders.filter((p) => !found.ids.has(p.id));
+	if (found.noEmails && missing.length) return { ...out, noEmails: true };
+	for (const p of missing)
+		out.unreachable.push({ personId: p.id, reason: p.email ? 'not_in_slack' : 'no_email' });
 	return out;
 }

@@ -4,14 +4,18 @@
 	dasselbe noch einmal: alle Eingeteilten dürfen das, Personen entfernen nur mit shuttles.edit.
 -->
 <script lang="ts">
-	import { ask } from '$lib/api/raw';
-	import { client } from '$lib/api/rumbleClient/client';
+	import { KINDS } from '#lib/dayGrid.ts';
+	import PersonSelect from './PersonSelect.svelte';
+	import FilterLink from './FilterLink.svelte';
+	import VehicleIcon from './VehicleIcon.svelte';
+	import { ask } from '#lib/api/raw.ts';
+	import { client } from '#lib/api/rumbleClient/client.ts';
 	import { toast } from 'svelte-sonner';
-	import { act } from '$lib/api/call';
-	import { routeUrls } from '$lib/locations';
-	import { canTest, type MessageKind } from '$lib/shuttleSlack';
-	import { DELAYS, delayText } from '$lib/shuttles';
-	import { timeLabel, vehicleLabel, type ScheduleItem } from '$lib/types';
+	import { act } from '#lib/api/call.ts';
+	import { routeUrls } from '#lib/locations.ts';
+	import { canTest, type MessageKind } from '#lib/shuttleSlack.ts';
+	import { DELAYS, delayText, driversLabel } from '#lib/shuttles.ts';
+	import { timeLabel, vehicleLabel, type ScheduleItem } from '#lib/types.ts';
 
 	let {
 		item,
@@ -26,7 +30,7 @@
 		myPersonId?: number | null;
 		editor?: boolean;
 		onChange: () => void;
-		// ohne Kopfzeile (Zeit, Route, Status) - wenn die schon drumherum steht, z.B. im Fahrplan
+		// ohne Kopfzeile (Zeit, Route, Status) - wenn die schon drumherum steht, z. B. im Fahrplan
 		compact?: boolean;
 		// Slack steht auf „nur Test-Channel“: Nachrichten von Hand auslösen
 		slackTest?: boolean;
@@ -42,7 +46,6 @@
 		{ id: number; name: string; busy: string | null; absent: boolean; noDriving: boolean }[] | null
 	>(null);
 	let open = $state(false);
-	let addName = $state('');
 	const nameOf = $derived(new Map((roster ?? []).map((p) => [p.id, p.name])));
 	const noDriving = $derived(new Set((roster ?? []).filter((p) => p.noDriving).map((p) => p.id)));
 	const absent = $derived(new Set((roster ?? []).filter((p) => p.absent).map((p) => p.id)));
@@ -74,7 +77,7 @@
 			client.mutate.setShuttleMissed({ __args: { itemId: item.id, personId, missed: on } })
 		);
 	const TESTS: { kind: MessageKind; label: string; hint: string }[] = [
-		{ kind: 'trip', label: 'Fahrt-Nachricht', hint: '' },
+		{ kind: 'trip', label: 'Nachricht zur Fahrt', hint: '' },
 		{
 			kind: 'late_departure',
 			label: 'Erinnerung Abfahrt',
@@ -101,10 +104,8 @@
 			await loadRoster();
 		});
 
-	function add() {
-		const person = candidates.find((p) => p.name.toLowerCase() === addName.trim().toLowerCase());
-		if (!person) return void toast.error('Diese Person gibt es im Jahrgang nicht.');
-		addName = '';
+	function add(id: number) {
+		const person = candidates.find((p) => p.id === id)!;
 		if (person.absent)
 			toast.warning(`${person.name} ist laut Anwesenheit während dieser Fahrt nicht da.`);
 		passengerSet(person.id, true);
@@ -123,28 +124,42 @@
 	const route = $derived(routeUrls(dest));
 </script>
 
-<article class="flex flex-col gap-3 {compact ? '' : 'bg-base-200 p-4'}">
+<article
+	class="flex flex-col gap-3 {compact ? '' : 'bg-base-200 border-l-6 p-4'}"
+	style:border-color={compact ? undefined : KINDS.shuttle.color}
+>
 	{#if compact}
 		<span class="text-sm opacity-70">
-			{item.title}{item.vehicle ? ` (${vehicleLabel(item.vehicle)})` : ''}: {drivers} am Steuer, {item
-				.personIds.length - drivers} Mitfahrende{#if item.missedIds.length}, {item.missedIds.length} nicht
-				mitgefahren{/if}{#if item.addedIds.length}, {item.addedIds.length} nachträglich dazu{/if}
+			{item.title}{item.vehicle ? ` (${vehicleLabel(item.vehicle)})` : ''}: {driversLabel(drivers)}, {item
+				.personIds.length - drivers} Mitfahrende{#if item.missedIds.length}, {item.missedIds
+					.length === 1
+					? '1 fehlt'
+					: `${item.missedIds.length} fehlen`}{/if}{#if item.addedIds.length}, {item.addedIds
+					.length} nachträglich dazu{/if}
 		</span>
 	{:else}
 		<div class="flex flex-wrap items-start justify-between gap-2">
 			<div class="flex flex-col">
 				<span class="text-sm opacity-70">
-					<strong>{timeLabel(item) || 'Ohne Uhrzeit'}</strong>
+					<strong>{timeLabel(item) || 'Ohne Zeit'}</strong>
 					{item.title}
 				</span>
 				<span class="text-lg font-bold">
-					<i class="fa-solid fa-van-shuttle text-primary mr-1" aria-hidden="true"
-					></i>{item.locationLabel}
+					<i class="ph-duotone ph-van mr-1" aria-hidden="true"></i>{item.locationLabel}
 				</span>
-				{#if item.vehicle}<span class="text-sm">{vehicleLabel(item.vehicle)}</span>{/if}
+				{#if item.vehicle}<span class="text-sm">
+						<VehicleIcon vehicle={item.vehicle} class="mr-1" /><FilterLink
+							kind="f"
+							id={item.vehicleId}
+						>
+							{vehicleLabel(item.vehicle)}
+						</FilterLink>
+					</span>{/if}
 				<span class="text-sm opacity-70">
-					{drivers} am Steuer, {item.personIds.length - drivers} Mitfahrende{#if item.missedIds.length},
-						{item.missedIds.length} nicht mitgefahren{/if}{#if item.addedIds.length}, {item.addedIds
+					{driversLabel(drivers)}, {item.personIds.length - drivers} Mitfahrende{#if item.missedIds.length},
+						{item.missedIds.length === 1
+							? '1 fehlt'
+							: `${item.missedIds.length} fehlen`}{/if}{#if item.addedIds.length}, {item.addedIds
 							.length} nachträglich dazu{/if}
 				</span>
 			</div>
@@ -162,7 +177,7 @@
 						aria-label="Fahrt bearbeiten"
 						title="Fahrt bearbeiten"
 					>
-						<i class="fa-solid fa-pen" aria-hidden="true"></i>
+						<i class="ph-duotone ph-pencil-simple" aria-hidden="true"></i>
 					</button>{/if}
 			</div>
 		</div>
@@ -170,30 +185,30 @@
 	{#if dest}
 		<div class="flex flex-wrap items-center gap-2 text-sm">
 			<span class="opacity-70">
-				<i class="fa-solid fa-location-dot mr-1" aria-hidden="true"></i>Ziel: {dest.address ??
+				<i class="ph-duotone ph-map-pin mr-1" aria-hidden="true"></i>Ziel: {dest.address ??
 					dest.name}
 			</span>
 			{#if apple}
 				<details class="dropdown">
 					<summary class="btn btn-outline btn-xs">
-						<i class="fa-solid fa-diamond-turn-right"></i> Route starten
+						<i class="ph-duotone ph-navigation-arrow"></i> Route starten
 					</summary>
 					<ul class="menu dropdown-content bg-base-100 rounded-box z-10 w-48 p-2 shadow">
 						<li>
 							<a href={route?.apple} target="_blank" rel="noopener">
-								<i class="fa-brands fa-apple"></i> Apple Karten
+								<i class="ph-fill ph-apple-logo"></i> Apple Karten
 							</a>
 						</li>
 						<li>
 							<a href={route?.google} target="_blank" rel="noopener">
-								<i class="fa-brands fa-google"></i> Google Maps
+								<i class="ph-fill ph-google-logo"></i> Google Maps
 							</a>
 						</li>
 					</ul>
 				</details>
 			{:else}
 				<a class="btn btn-outline btn-xs" href={route?.google} target="_blank" rel="noopener">
-					<i class="fa-solid fa-diamond-turn-right"></i> Route starten (Google Maps)
+					<i class="ph-duotone ph-navigation-arrow"></i> Route starten (Google Maps)
 				</a>
 			{/if}
 		</div>
@@ -211,25 +226,31 @@
 	{#if member}
 		<div class="flex flex-wrap gap-2">
 			{#if !item.departedAt}
-				<button class="btn btn-primary grow sm:grow-0" onclick={() => departed(true)}>
-					<i class="fa-solid fa-play"></i> Losgefahren
+				<button
+					class="btn {editor ? 'btn-outline' : 'btn-primary'} grow sm:grow-0"
+					onclick={() => departed(true)}
+				>
+					<i class="ph-fill ph-play"></i> Losgefahren
 				</button>
 			{:else if !item.arrivedAt}
-				<button class="btn btn-primary grow sm:grow-0" onclick={() => arrived(true)}>
-					<i class="fa-solid fa-flag-checkered"></i> Angekommen
+				<button
+					class="btn {editor ? 'btn-outline' : 'btn-primary'} grow sm:grow-0"
+					onclick={() => arrived(true)}
+				>
+					<i class="ph-duotone ph-flag-checkered"></i> Angekommen
 				</button>
 				<button class="btn btn-ghost btn-sm" onclick={() => departed(false)}>
-					<i class="fa-solid fa-rotate-left"></i> Losgefahren zurücknehmen
+					<i class="ph-bold ph-arrow-counter-clockwise"></i> Losgefahren zurücknehmen
 				</button>
 			{:else}
 				<button class="btn btn-ghost btn-sm" onclick={() => arrived(false)}>
-					<i class="fa-solid fa-rotate-left"></i> Ankunft zurücknehmen
+					<i class="ph-bold ph-arrow-counter-clockwise"></i> Ankunft zurücknehmen
 				</button>
 			{/if}
 		</div>
 
 		<details class="bg-base-100 p-3" bind:open>
-			<summary class="cursor-pointer text-sm font-semibold">Mitfahrende</summary>
+			<summary class="cursor-pointer text-sm font-semibold">Mitfahrende ändern</summary>
 			{#if !roster}
 				<span class="loading loading-spinner loading-xs"></span>
 			{:else}
@@ -243,10 +264,13 @@
 								class:opacity-50={isMissed}
 							>
 								{#if item.driverIds.includes(id)}{@const no = noDriving.has(id)}<i
-										class="fa-solid fa-steering-wheel mr-1 {no ? 'text-error' : ''}"
-										title={no ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'}
-										aria-label={no ? 'Fährt, kann/will aber nicht fahren' : 'Fährt'}
-									></i>{/if}{nameOf.get(id) ?? `#${id}`}
+										role="img"
+										class="ph-fill ph-steering-wheel mr-1 {no ? 'text-error' : ''}"
+										title={no ? 'Fährt, obwohl die Person nicht fahren kann oder will' : 'Fährt'}
+										aria-label={no
+											? 'Fährt, obwohl die Person nicht fahren kann oder will'
+											: 'Fährt'}
+									></i>{/if}<FilterLink kind="p" {id}>{nameOf.get(id) ?? `#${id}`}</FilterLink>
 								{#if absent.has(id)}<span
 										class="text-caution ml-1"
 										title="Laut Anwesenheit während dieser Fahrt nicht da"
@@ -265,41 +289,32 @@
 								onclick={() => missed(id, !isMissed)}
 								aria-pressed={isMissed}
 							>
-								{isMissed ? 'nicht mitgefahren' : 'nicht mitgefahren?'}
+								{isMissed ? 'fehlt' : 'fehlt?'}
 							</button>
 							{#if editor}
 								<button
 									class="btn btn-ghost btn-xs text-danger"
 									onclick={() => passengerSet(id, false)}
-									aria-label="Aus dem Shuttle entfernen"
+									aria-label="Aus der Fahrt entfernen"
 								>
-									<i class="fa-solid fa-xmark"></i>
+									<i class="ph-bold ph-x"></i>
 								</button>
 							{/if}
 						</li>
 					{/each}
 				</ul>
-				<div class="mt-3 flex gap-2">
-					<input
-						class="input input-bordered input-sm min-w-0 flex-1"
-						list="shuttle-people-{item.id}"
+				<div class="mt-3">
+					<PersonSelect
+						id="shuttle-person-{item.id}"
+						label="Person hinzufügen"
 						placeholder="Person hinzufügen…"
-						bind:value={addName}
-						onkeydown={(e) => e.key === 'Enter' && add()}
+						people={candidates.map((p) => ({
+							id: p.id,
+							name: p.name,
+							hint: p.absent ? 'abwesend' : p.busy ? `schon in der Fahrt ${p.busy}` : undefined
+						}))}
+						onpick={add}
 					/>
-					<datalist id="shuttle-people-{item.id}">
-						{#each candidates as p (p.id)}<option value={p.name}>
-								{p.absent ? 'abwesend' : p.busy ? `⚠ schon im Shuttle ${p.busy}` : ''}
-							</option>{/each}
-					</datalist>
-					<button
-						class="btn btn-outline btn-sm"
-						onclick={add}
-						disabled={!addName.trim()}
-						aria-label="Hinzufügen"
-					>
-						<i class="fa-solid fa-plus"></i>
-					</button>
 				</div>
 			{/if}
 		</details>
@@ -329,7 +344,7 @@
 			aria-label="Testnachricht senden"
 		>
 			<span class="opacity-70">
-				<i class="fa-brands fa-slack" aria-hidden="true"></i> In den Test-Channel:
+				<i class="ph-fill ph-slack-logo" aria-hidden="true"></i> In den Test-Channel:
 			</span>
 			{#each TESTS as t (t.kind)}
 				{@const ok = canTest(item, t.kind)}
@@ -344,7 +359,7 @@
 				</button>
 			{/each}
 			{#if sentKind}<span class="text-success" role="status">
-					<i class="fa-solid fa-check" aria-hidden="true"></i> gesendet
+					<i class="ph-bold ph-check" aria-hidden="true"></i> gesendet
 				</span>{/if}
 		</div>
 	{/if}

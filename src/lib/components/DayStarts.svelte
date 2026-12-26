@@ -1,19 +1,20 @@
 <!--
-	Startorte eines Tages: wer den Tag wo beginnt (z.B. im Hotel), nach Ort zusammengefasst. Geändert wird
+	Startorte eines Tages: wer den Tag wo beginnt (z. B. im Hotel), nach Ort zusammengefasst. Geändert wird
 	im Seitenpanel für beliebig viele Personen auf einmal, oder alles von einem anderen Tag übernommen.
 	Ohne eigenen Startort gilt, wo die Person am Vortag aufgehört hat.
 -->
 <script lang="ts">
-	import { client } from '$lib/api/rumbleClient/client';
-	import { act } from '$lib/api/call';
-	import { presentOn } from '$lib/presence';
-	import { locationPath, indexLocations } from '$lib/locations';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
-	import { leavePanel } from '$lib/utils/panel';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { act } from '#lib/api/call.ts';
+	import { presentOn } from '#lib/presence.ts';
+	import { locationPath, indexLocations } from '#lib/locations.ts';
+	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
+	import { leavePanel } from '#lib/utils/panel.ts';
+	import FilterLink from './FilterLink.svelte';
 	import LocationPicker from './LocationPicker.svelte';
 	import PeoplePicker from './PeoplePicker.svelte';
 	import SidePanel from './SidePanel.svelte';
-	import type { Group, Location, Person, ScheduleDay } from '$lib/types';
+	import type { Group, Location, Person, ScheduleDay } from '#lib/types.ts';
 
 	let {
 		day,
@@ -55,7 +56,9 @@
 	}
 	$effect(() => {
 		day.id;
-		load();
+		// Neu berechnet nach jedem Live-Signal: dann können sich auch die Startorte geändert haben.
+		planned;
+		load().catch(() => {});
 	});
 
 	// Nach Ort, die meisten zuerst; ohne bekannten Ort ganz oben, da fehlt etwas.
@@ -145,7 +148,9 @@
 						{p.name}
 					</button>
 				{:else}
-					<span class="block truncate px-1.5 py-1 text-sm">{p.name}</span>
+					<span class="block truncate px-1.5 py-1 text-sm">
+						<FilterLink kind="p" id={p.id}>{p.name}</FilterLink>
+					</span>
 				{/if}
 			</li>
 		{/each}
@@ -172,7 +177,7 @@
 				</select>
 			{/if}
 			<button class="btn btn-primary btn-sm" onclick={() => open([])}>
-				<i class="fa-solid fa-location-dot" aria-hidden="true"></i> Startort festlegen
+				<i class="ph-duotone ph-map-pin" aria-hidden="true"></i> Startort festlegen
 			</button>
 		</div>
 	{/if}
@@ -187,7 +192,9 @@
 				class="flex items-baseline justify-between gap-3 self-start sm:flex-col sm:justify-start sm:gap-0"
 			>
 				<h2 class="text-lg font-bold {place.id == null ? 'text-caution' : ''}">
-					{locationPath(place.id, index) ?? 'Kein Startort bekannt'}
+					<FilterLink kind="o" id={place.id}>
+						{locationPath(place.id, index) ?? 'Kein Startort bekannt'}
+					</FilterLink>
 				</h2>
 				<span class="text-base-content/75 text-sm">
 					{place.n}

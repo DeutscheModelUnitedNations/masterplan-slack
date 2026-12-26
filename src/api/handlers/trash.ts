@@ -2,13 +2,12 @@
 // …read, Papierkorb und Wiederherstellen mit …edit - in der Veranstaltung, der es gehört(e).
 import { error } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
-import { can } from '$lib/permissions';
-import { db, schema } from '$api/db/db';
-import type { TrashKind } from '$api/db/schema';
-import { mcpTool } from '$api/mcp/mcpTool';
-import { schemaBuilder } from '$api/rumble';
-import { getEvent } from '$api/services/events';
-import { requireOn } from '$api/services/guard';
+import { can } from '#lib/permissions.ts';
+import { db, schema } from '#api/db/db.ts';
+import type { TrashKind } from '#api/db/schema.ts';
+import { schemaBuilder } from '#api/rumble.ts';
+import { getEvent } from '#api/services/events.ts';
+import { requireOn } from '#api/services/guard.ts';
 import {
 	getTrash,
 	listHistory,
@@ -17,7 +16,7 @@ import {
 	restore,
 	revertItem,
 	TRASH_PERMISSION
-} from '$api/services/trash';
+} from '#api/services/trash.ts';
 
 const KINDS: TrashKind[] = ['item', 'person', 'location', 'group'];
 const kindParam = (v: string): TrashKind =>
@@ -29,8 +28,12 @@ async function namesOf(editionId: number) {
 		.select({ name: schema.people.name, email: schema.people.email })
 		.from(schema.people)
 		.where(eq(schema.people.editionId, editionId));
-	return (email: string | null) =>
-		email ? (rows.find((r) => r.email === email)?.name ?? email) : null;
+	// „x@… als y@…“: als andere Person angemeldet (context.ts, `by`)
+	return (by: string | null) =>
+		by
+			?.split(' als ')
+			.map((email) => rows.find((r) => r.email === email)?.name ?? email)
+			.join(' als ') ?? null;
 }
 
 schemaBuilder.queryFields((t) => ({
@@ -72,14 +75,11 @@ schemaBuilder.mutationFields((t) => ({
 				.where(eq(schema.history.id, id));
 			if (entry?.kind !== 'item') error(400, 'Zu dieser Änderung ist kein Stand gespeichert.');
 			await requireOn(ctx.access, 'schedule.edit', 'item', entry.entityId);
-			return revertItem(id, ctx.email);
+			return revertItem(id, ctx.by);
 		}
 	}),
 	restoreFromTrash: t.field({
-		extensions: mcpTool({
-			description:
-				'Restores something deleted in the last 30 days (a schedule item, person, place or group) with its links; ids from the trash query.'
-		}),
+		// Nicht für KI-Assistenten: die Liste im Papierkorb nennt Personen und bleibt ihnen verborgen.
 		type: 'Boolean',
 		args: { id: t.arg.int({ required: true }), eventId: t.arg.int({ required: true }) },
 		resolve: async (_root, { id, eventId }, ctx) => {
@@ -89,7 +89,7 @@ schemaBuilder.mutationFields((t) => ({
 				error(403, 'Keine Berechtigung.');
 			if (!can(ctx.access, TRASH_PERMISSION[row.kind], row.eventId ?? eventId))
 				error(403, 'Keine Berechtigung.');
-			await restore(id, ctx.email);
+			await restore(id, ctx.by);
 			return true;
 		}
 	})

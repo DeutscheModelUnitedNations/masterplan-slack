@@ -1,7 +1,7 @@
 // Tage und Programmpunkte über GraphQL, in die Form der App-Typen gebracht.
-import { indexLocations, locationAddress, locationCoords } from '$lib/locations';
-import { isShuttle, itemLocationLabel } from '$lib/shuttles';
-import type { Location, ScheduleDay, ScheduleItem } from '$lib/types';
+import { indexLocations, locationAddress, locationCoords } from '#lib/locations.ts';
+import { isShuttle, itemLocationLabel } from '#lib/shuttles.ts';
+import type { Location, ScheduleDay, ScheduleItem } from '#lib/types.ts';
 import { client } from './rumbleClient/client';
 
 // Der Client ist auf Date getippt, geliefert wird "YYYY-MM-DD".
@@ -47,6 +47,7 @@ export async function fetchItems(dayId: number, locations: Location[]): Promise<
 			name: true,
 			seats: true,
 			plate: true,
+			icon: true,
 			availableFrom: true,
 			availableUntil: true
 		},
@@ -55,6 +56,8 @@ export async function fetchItems(dayId: number, locations: Location[]): Promise<
 		delayMinutes: true,
 		teamInfo: true,
 		info: true,
+		chore: true,
+		needed: true,
 		sortOrder: true,
 		location: {
 			id: true,

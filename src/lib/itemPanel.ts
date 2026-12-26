@@ -2,9 +2,11 @@
 // Plan wo ist, Teilfahrten. Ohne Svelte, damit scripts/check-item-panel.ts sie prüfen kann.
 import type { ItemState } from './itemState';
 import { sameOrNested, type LocationIndex } from './locations';
-import { plannedFrom } from './positions';
+import { doubleBooked, plannedFrom } from './positions';
 import {
+	isShuttle,
 	outsideRental,
+	overlaps,
 	splitBase,
 	vehicleBefore,
 	type SplitField,
@@ -94,6 +96,22 @@ export function placesAt(
 	return { here, elsewhere };
 }
 
+// Was jede Person zur selben Zeit schon hat (andere Termine und Fahrten desselben Tages, nach Uhrzeit).
+// Hinweise zählen nicht, außer bei zwei Fahrten: die schließen sich immer aus.
+export function busyAt(
+	self: Pick<ScheduleItem, 'time' | 'endTime' | 'info' | 'fromLocationId'> & { id: number | null },
+	dayItems: ScheduleItem[]
+): Map<number, ScheduleItem[]> {
+	const out = new Map<number, ScheduleItem[]>();
+	for (const other of dayItems.toSorted((a, b) => (a.time ?? '').localeCompare(b.time ?? ''))) {
+		const clash =
+			isShuttle(self) && isShuttle(other) ? overlaps(self, other) : doubleBooked(self, other);
+		if (other.id === self.id || !clash) continue;
+		for (const p of other.personIds) out.set(p, [...(out.get(p) ?? []), other]);
+	}
+	return out;
+}
+
 // Teilfahrten derselben Aufteilung nach Uhrzeit; no = Nummer dieser Fahrt (1 …)
 export function splitSiblings(dayItems: ScheduleItem[], item: ScheduleItem | null) {
 	if (!item?.splitId) return { siblings: [] as ScheduleItem[], no: 0 };
@@ -109,20 +127,35 @@ export function splitSiblings(dayItems: ScheduleItem[], item: ScheduleItem | nul
 export function splitChanges(
 	was: ItemState,
 	now: ItemState
-): { fields: SplitField[]; labels: string[]; shift: number } {
+): { fields: SplitField[]; labels: string[]; shift: number; endShift: number } {
 	const old = parseMinutes(was.time);
 	const neu = parseMinutes(now.time);
 	const shift = old != null && neu != null ? neu - old : 0;
+	// „Bis“ verschiebt sich für sich, auch über Mitternacht (23:50 → 00:10 sind +20). Fehlt es, gilt die
+	// Verschiebung der Abfahrt, damit die anderen ihre Dauer behalten.
+	const endOf = (s: ItemState) => {
+		const end = parseMinutes(s.endTime);
+		return end != null && end < (parseMinutes(s.time) ?? 0) ? end + 1440 : end;
+	};
+	const oldEnd = endOf(was);
+	const newEnd = endOf(now);
+	const endShift = oldEnd != null && newEnd != null ? newEnd - oldEnd : shift;
+	const by = (label: string, m: number) => `${label} (${m > 0 ? '+' : '−'}${Math.abs(m)} Min.)`;
 	const changes: [SplitField, string][] = [];
 	if (now.fromLocationId !== was.fromLocationId || now.locationId !== was.locationId)
 		changes.push(['route', 'Strecke']);
 	if (splitBase(now.title) !== splitBase(was.title)) changes.push(['title', 'Titel']);
-	if (shift) changes.push(['time', `Uhrzeit (${shift > 0 ? '+' : '−'}${Math.abs(shift)} Min.)`]);
+	if (shift && shift === endShift) changes.push(['time', by('Uhrzeit', shift)]);
+	else if (shift || endShift)
+		changes.push([
+			'time',
+			[shift && by('„Von“', shift), endShift && by('„Bis“', endShift)].filter(Boolean).join(', ')
+		]);
 	if (
 		now.teamInfo !== was.teamInfo ||
 		now.shuttleDetail !== was.shuttleDetail ||
 		now.timeNote !== was.timeNote
 	)
 		changes.push(['more', 'weitere Angaben']);
-	return { fields: changes.map(([f]) => f), labels: changes.map(([, l]) => l), shift };
+	return { fields: changes.map(([f]) => f), labels: changes.map(([, l]) => l), shift, endShift };
 }

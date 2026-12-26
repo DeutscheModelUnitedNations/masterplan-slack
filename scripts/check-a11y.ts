@@ -1,5 +1,6 @@
 // Barrierefreiheit: jede Ansicht der Demo-Veranstaltung mit axe-core prüfen (WCAG 2.1 A/AA), hell und
-// dunkel, mit aufgeklappter Kurzhilfe. Schlägt bei ernsten und kritischen Verstößen fehl.
+// dunkel, mit aufgeklappter Kurzhilfe. Schlägt bei ernsten und kritischen Verstößen fehl. Dazu bei
+// 390 px (Handy): die Seite selbst darf nicht seitlich scrollen.
 // Braucht die Demo-Daten (bun run db:seed:demo) und einen laufenden Server.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -20,10 +21,18 @@ const demo = events.find(
 )?.id;
 if (!demo) throw new Error(`Keine Demo-Veranstaltung DMUN ${DEMO_YEAR}: erst bun run db:seed:demo`);
 
+// Alle Ansichten, dazu die Tabs darin
+const VIEWS = [
+	...VIEW_IDS,
+	'ablauf?ansicht=kalender',
+	'ablauf?ansicht=kalender&rechts=',
+	...['fahrplan', 'belegung', 'wege', 'startorte', 'fahrzeuge'].map((v) => `lage?ansicht=${v}`),
+	'personen?ansicht=anwesenheit'
+];
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const { hostname } = new URL(BASE);
 try {
-	for (const theme of ['light', 'dark']) {
+	const inTheme = async (theme: string) => {
 		const context = await browser.newContext({ locale: 'de-DE' });
 		await context.addCookies(
 			[...admin.cookies].map(([name, value]) => ({ name, value, domain: hostname, path: '/' }))
@@ -31,11 +40,11 @@ try {
 		await context.addInitScript((t) => localStorage.setItem('theme', t), theme);
 		const page = await context.newPage();
 		page.setDefaultTimeout(15_000);
-		for (const view of VIEW_IDS) {
-			await page.goto(`${BASE}/${view}?event=${demo}`);
+		for (const view of VIEWS) {
+			await page.goto(`${BASE}/${view}${view.includes('?') ? '&' : '?'}event=${demo}`);
 			await page.locator('main h1').waitFor();
 			await page.waitForLoadState('networkidle');
-			const help = page.locator('header summary', { hasText: "So funktioniert's" });
+			const help = page.locator('header').getByRole('button', { name: "So funktioniert's" });
 			if (await help.count()) await help.click();
 			await page.addScriptTag({ content: axeSource });
 			const result: AxeResults = await page.evaluate(() =>
@@ -48,12 +57,30 @@ try {
 			check(
 				`${view} (${theme}): keine ernsten Verstöße`,
 				bad.length === 0,
-				bad.map((v) => `${v.id}: ${v.nodes.length}× z.B. ${v.nodes[0].target.join(' ')}`)
+				bad.map((v) => `${v.id}: ${v.nodes.length}× z. B. ${v.nodes[0].target.join(' ')}`)
 			);
+			if (theme !== 'light') continue;
+			await page.setViewportSize({ width: 390, height: 800 });
+			await page.waitForTimeout(150);
+			const wide = await page.evaluate(() => {
+				const width = document.documentElement.clientWidth;
+				if (document.documentElement.scrollWidth <= width) return [];
+				return [...document.querySelectorAll('main *')]
+					.filter((e) => e.getBoundingClientRect().right > width + 1)
+					.slice(0, 3)
+					.map((e) => `${e.tagName}.${e.className}`.slice(0, 120));
+			});
+			const fits = await page.evaluate(
+				() => document.documentElement.scrollWidth <= document.documentElement.clientWidth
+			);
+			check(`${view} (Handy): scrollt nicht seitlich`, fits, wide);
+			await page.setViewportSize({ width: 1280, height: 720 });
 		}
 		await context.close();
-	}
+	};
+	// Hell und dunkel nebeneinander
+	await Promise.all(['light', 'dark'].map(inTheme));
 } finally {
 	await browser.close();
 }
-if (failed().length) process.exit(1);
+if (failed()) process.exit(1);

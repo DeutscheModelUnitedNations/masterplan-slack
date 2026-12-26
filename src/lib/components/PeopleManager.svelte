@@ -1,23 +1,29 @@
 <!-- Das Team eines Jahrgangs: suchen, fehlende E-Mails finden, im Seitenpanel bearbeiten. -->
 <script lang="ts">
-	import { change } from '$lib/api/raw';
-	import { client } from '$lib/api/rumbleClient/client';
-	import { act } from '$lib/api/call';
-	import type { Group, Person, Workspace } from '$lib/types';
+	import { ask, change } from '#lib/api/raw.ts';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { act } from '#lib/api/call.ts';
+	import type { Group, Person, Workspace } from '#lib/types.ts';
 	import { toast } from 'svelte-sonner';
-	import { expectedLocalPart, nameSimilarity } from '$lib/matching';
-	import { fromRow, presencesLabel, rowError, toRow, type PresenceRow } from '$lib/presence';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
-	import { leavePanel } from '$lib/utils/panel';
-	import { navigate, param, useOpen } from '$lib/utils/url.svelte';
+	import { expectedLocalPart, nameSimilarity } from '#lib/matching.ts';
+	import { fromRow, presencesLabel, rowError, toRow, type PresenceRow } from '#lib/presence.ts';
+	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
+	import { leavePanel } from '#lib/utils/panel.ts';
+	import { navigate, param, useOpen } from '#lib/utils/url.svelte.ts';
+	import MascotNote from './MascotNote.svelte';
 	import History from './History.svelte';
-	import TrashMenu from './TrashMenu.svelte';
+	import MoreMenu from './MoreMenu.svelte';
+	import ChoreOverview from './ChoreOverview.svelte';
+	import type { Chore } from '#lib/chores.ts';
 	import PageHead from './PageHead.svelte';
+	import SortTh from './SortTh.svelte';
+	import { sortRows, type Sort } from '#lib/sort.ts';
 	import PeoplePicker from './PeoplePicker.svelte';
+	import PersonSelect from './PersonSelect.svelte';
 	import PresenceEditor from './PresenceEditor.svelte';
 	import PresenceOverview from './PresenceOverview.svelte';
-	import { fetchDays } from '$lib/api/schedule';
-	import type { ScheduleDay } from '$lib/types';
+	import { fetchDays } from '#lib/api/schedule.ts';
+	import type { ScheduleDay } from '#lib/types.ts';
 	import Segmented from './Segmented.svelte';
 	import SidePanel from './SidePanel.svelte';
 	import SlackImport from './SlackImport.svelte';
@@ -29,6 +35,8 @@
 		canEdit,
 		canEditGroups = false,
 		canSlack = false,
+		canSeePlan = false,
+		canImpersonate = false,
 		workspace = 'DMUN',
 		reload
 	}: {
@@ -40,13 +48,44 @@
 		canEditGroups?: boolean;
 		// Slack-Konto zeigen und ändern (slack.send_test)
 		canSlack?: boolean;
+		// „Mein Plan“ der Person ansehen (people.plan)
+		canSeePlan?: boolean;
+		// Als die Person anmelden (nur Global Admins)
+		canImpersonate?: boolean;
 		workspace?: Workspace;
 		reload: () => void;
 	} = $props();
 
+	async function impersonate(person: Person) {
+		const ok = await confirmDialog({
+			title: `Als ${person.name} anmelden?`,
+			text: 'Du siehst und darfst dann nur noch, was diese Person darf. Änderungen stehen im Verlauf mit deinem Namen dabei.',
+			confirmLabel: 'Anmelden'
+		});
+		if (!ok) return;
+		const res = await fetch('/api/impersonation', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ personId: person.id })
+		}).catch(() => null);
+		if (res?.ok) return location.assign('/');
+		const body = await res?.json().catch(() => null);
+		toast.error(body?.message ?? 'Das hat nicht geklappt.');
+	}
+
 	let query = $state('');
 	// Liste oder Anwesenheitsübersicht (steht in der URL)
 	const overview = $derived(param('ansicht') === 'anwesenheit');
+	// Aufgaben (Spülen …) je Person; ohne „Ablaufplan ansehen“ fehlt der Tab wie die Spalte
+	const choreView = $derived(param('ansicht') === 'aufgaben');
+	let chores = $state<Chore[] | null>(null);
+	$effect(() => {
+		const id = eventId;
+		if (choreView && id)
+			ask<Chore[]>('chores', { eventId: id })
+				.catch(() => [])
+				.then((c) => id === eventId && (chores = c));
+	});
 	let days = $state<ScheduleDay[]>([]);
 	$effect(() => {
 		if (overview && eventId) fetchDays(eventId).then((d) => (days = d));
@@ -66,11 +105,35 @@
 					p.alias?.toLowerCase().includes(q))
 		);
 	});
+	// Einteilungen je Person; ohne „Ablaufplan ansehen“ lehnt der Server ab, dann fehlt die Spalte
+	let counts = $state<Record<number, number> | null>(null);
+	$effect(() => {
+		people;
+		const id = eventId;
+		if (id)
+			ask<Record<number, number>>('assignmentCounts', { eventId: id })
+				.catch(() => null)
+				.then((c) => id === eventId && (counts = c));
+	});
 	const groupsOf = (id: number) =>
 		groups
 			.filter((g) => g.personIds.includes(id))
 			.map((g) => g.name)
 			.join(', ');
+
+	// Liste: Klick auf den Spaltenkopf sortiert
+	let sort = $state<Sort>({ by: 'name', desc: false });
+	const COLUMNS: Record<string, (p: Person) => string | number | null> = {
+		name: (p) => p.name,
+		email: (p) => p.email,
+		groups: (p) => groupsOf(p.id),
+		// nach dem ersten Tag; wer immer da ist, steht unten
+		presence: (p) => p.presences.map((x) => x.from).sort()[0] ?? null,
+		driving: (p) => (p.noDriving ? 1 : null),
+		slack: (p) => (p.slackId && p.slackWorkspace === workspace ? 1 : null),
+		counts: (p) => counts?.[p.id] ?? 0
+	};
+	const sorted = $derived(sortRows(shown, COLUMNS[sort.by], sort.desc));
 
 	// ---- Seitenpanel: person null = neu ----------------------------------------
 	let form = $state<{
@@ -79,12 +142,12 @@
 		email: string;
 		noDriving: boolean;
 		presences: PresenceRow[];
-		groupIds: number[];
+		// Nur angeklickte Gruppen: die Liste kann beim Öffnen über einen Link noch fehlen oder veralten.
+		groups: Record<number, boolean>;
 	} | null>(null);
-	const memberOf = (id: number | undefined) =>
-		id == null ? [] : groups.filter((g) => g.personIds.includes(id)).map((g) => g.id);
-	const groupsChanged = () =>
-		form != null && [...form.groupIds].sort().join() !== memberOf(form.person?.id).sort().join();
+	const isMember = (g: Group) => form?.person != null && g.personIds.includes(form.person.id);
+	const groupChanges = () =>
+		groups.filter((g) => form && g.id in form.groups && form.groups[g.id] !== isMember(g));
 	let saving = $state(false);
 	// Nur ein Vorschlag auf Knopfdruck - die Adresse entscheidet, wer den Plan sieht.
 	const suggestion = $derived.by(() => {
@@ -101,7 +164,7 @@
 				form.email !== (form.person?.email ?? '') ||
 				form.noDriving !== (form.person?.noDriving ?? false) ||
 				presencesChanged() ||
-				groupsChanged())
+				groupChanges().length > 0)
 	);
 
 	// Einfache Formatprüfung gegen Tippfehler; ein leeres Feld ist gültig.
@@ -117,7 +180,7 @@
 			email: person?.email ?? '',
 			noDriving: person?.noDriving ?? false,
 			presences: (person?.presences ?? []).map(toRow),
-			groupIds: memberOf(person?.id)
+			groups: {}
 		};
 		if (person && canSlack) loadSlackUsers();
 		navigate({ offen: person?.id ?? null });
@@ -142,31 +205,34 @@
 			saving
 		)
 			return;
+		const mine = form;
 		const { person, name, email } = form;
 		const presences = presencesChanged() ? form.presences.map(fromRow) : null;
-		const was = memberOf(person?.id);
-		const groupIds = form.groupIds;
+		const members = groupChanges().map((g) => ({ groupId: g.id, member: form!.groups[g.id] }));
 		const id = eventId;
 		const input = { name: name.trim(), email: email.trim() || null, noDriving: form.noDriving };
+		// Nur Geändertes: was andere inzwischen gespeichert haben, bleibt.
+		const changed = {
+			...(input.name !== person?.name && { name: input.name }),
+			...(input.email !== (person?.email ?? null) && { email: input.email }),
+			...(input.noDriving !== person?.noDriving && { noDriving: input.noDriving })
+		};
 		saving = true;
 		const ok = await act(async () => {
 			let personId = person?.id;
-			if (person) await client.mutate.updatePerson({ __args: { id: person.id, ...input } });
-			else
+			if (person) {
+				if (Object.keys(changed).length)
+					await client.mutate.updatePerson({ __args: { id: person.id, ...changed } });
+			} else
 				personId = (await client.mutate.createPerson({
 					__args: { eventId: id, ...input },
 					id: true
 				}))!.id;
 			if (presences) await setPresences([personId!], presences);
-			for (const g of groups) {
-				const member = groupIds.includes(g.id);
-				if (member !== was.includes(g.id))
-					await client.mutate.setGroupMember({
-						__args: { groupId: g.id, personId: personId!, member }
-					});
-			}
+			for (const m of members)
+				await client.mutate.setGroupMember({ __args: { ...m, personId: personId! } });
 		});
-		if (ok) close();
+		if (ok && form === mine) close();
 		saving = false;
 		if (ok) reload();
 	}
@@ -193,7 +259,7 @@
 		toast.success(
 			slackId
 				? `Slack-Konto für ${person.name} gespeichert.`
-				: `Slack-Konto von ${person.name} gelöst.`
+				: `Slack-Konto von ${person.name} entfernt.`
 		);
 		person.slackId = slackId;
 		person.slackWorkspace = slackId ? workspace : null;
@@ -235,7 +301,7 @@
 		if (
 			!(await confirmDialog({
 				title: `„${person.name}“ löschen?`,
-				text: 'Alle Einteilungen im Ablaufplan gehen dabei verloren.',
+				text: 'Einteilungen, Gruppen, Startorte und Getränkestriche der Person verschwinden mit, die Striche fehlen dann in der Abrechnung. 30 Tage lang lässt sie sich samt allem aus dem Papierkorb zurückholen.',
 				confirmLabel: 'Löschen',
 				danger: true
 			}))
@@ -246,9 +312,9 @@
 		reload();
 	}
 
-	// ---- Zusammenführen (doppelt angelegte Person, z.B. Tippfehler im Import) ----
+	// ---- Zusammenführen (doppelt angelegte Person, z. B. Tippfehler im Import) ----
 	let mergeIntoId = $state<number | null>(null);
-	// Ähnlichste Namen zuerst - der Doppelgänger steht so meist ganz oben.
+	// Ähnlichste Namen zuerst - die doppelte Person steht so meist ganz oben.
 	const mergeCandidates = $derived.by(() => {
 		const source = form?.person;
 		if (!source) return [];
@@ -264,7 +330,7 @@
 		if (
 			!(await confirmDialog({
 				title: `„${source.name}“ in „${target.name}“ zusammenführen?`,
-				text: `Einteilungen und Gruppen gehen auf „${target.name}“ über, „${source.name}“ wird gelöscht.`,
+				text: `Einteilungen, Gruppen, Startorte und Getränkestriche gehen auf „${target.name}“ über, E-Mail, Slack-Konto und Anwesenheit nur, wo sie dort fehlen. „${source.name}“ wird gelöscht und lässt sich 30 Tage lang aus dem Papierkorb zurückholen. Was übergegangen ist, bleibt dann trotzdem bei „${target.name}“.`,
 				confirmLabel: 'Zusammenführen',
 				danger: true
 			}))
@@ -286,24 +352,26 @@
 	title="Personen"
 	text="Das Team dieses Jahrgangs. Nur mit hinterlegter E-Mail sieht jemand nach dem Login den eigenen Plan."
 >
-	{#if eventId}<a
-			class="btn btn-outline btn-sm"
-			href="/druck?event={eventId}&art=person"
-			target="_blank"
-			rel="noopener"
-		>
-			<i class="fa-solid fa-print" aria-hidden="true"></i> Pläne drucken
-		</a>{/if}
-	{#if canEdit && eventId}<TrashMenu kind="person" {eventId} onRestored={reload} />{/if}
+	{#if eventId}<MoreMenu kind={canEdit ? 'person' : undefined} {eventId} onRestored={reload}>
+			{#if canEdit && canSlack}<li>
+					<button onclick={openSlackImport}>
+						<i class="ph-fill ph-slack-logo" aria-hidden="true"></i> Aus Slack
+					</button>
+				</li>{/if}
+			{#if canEdit}<li>
+					<button onclick={openBulk} disabled={!people.length}>
+						<i class="ph-duotone ph-clock" aria-hidden="true"></i> Anwesenheit festlegen
+					</button>
+				</li>{/if}
+			<li>
+				<a href="/druck?event={eventId}&art=person" target="_blank" rel="noopener">
+					<i class="ph-duotone ph-printer" aria-hidden="true"></i> Pläne drucken
+				</a>
+			</li>
+		</MoreMenu>{/if}
 	{#if canEdit}
-		<button class="btn btn-outline btn-sm" onclick={openBulk} disabled={!people.length}>
-			Anwesenheit festlegen
-		</button>
-		{#if canSlack && eventId}<button class="btn btn-outline btn-sm" onclick={openSlackImport}>
-				<i class="fa-brands fa-slack" aria-hidden="true"></i> Aus Slack
-			</button>{/if}
 		<button class="btn btn-primary btn-sm" onclick={() => open(null)} disabled={!eventId}>
-			<i class="fa-solid fa-plus" aria-hidden="true"></i> Person
+			<i class="ph-bold ph-plus" aria-hidden="true"></i> Person
 		</button>
 	{/if}
 </PageHead>
@@ -311,27 +379,31 @@
 {#if !eventId}
 	<p class="text-base-content/70 text-sm">Wähle zuerst links eine Veranstaltung.</p>
 {:else if !people.length}
-	<p class="bg-base-200 p-6">
+	<MascotNote who="ping" quip="Ich habe laut gegurrt. Niemand hat geantwortet.">
 		Noch keine Personen. {canEdit
 			? canSlack
-				? 'Hol sie mit „Aus Slack“ aus einem Channel, lege sie einzeln an oder importiere einen Masterplan unter „Veranstaltungen & Daten“.'
+				? 'Hol sie oben mit „Aus Slack“ aus einem Channel, lege sie einzeln an oder importiere einen Masterplan unter „Veranstaltungen & Daten“.'
 				: 'Lege sie einzeln an oder importiere einen Masterplan unter „Veranstaltungen & Daten“.'
 			: ''}
-	</p>
+	</MascotNote>
 {:else}
 	<div class="flex flex-col gap-4">
 		<div class="flex flex-wrap items-center gap-3">
 			<Segmented
 				label="Ansicht"
-				value={overview ? 'presence' : 'list'}
-				onchange={(v) => navigate({ ansicht: v === 'presence' ? 'anwesenheit' : null })}
+				value={overview ? 'presence' : choreView ? 'chores' : 'list'}
+				onchange={(v) =>
+					navigate({
+						ansicht: v === 'presence' ? 'anwesenheit' : v === 'chores' ? 'aufgaben' : null
+					})}
 				options={[
-					{ id: 'list', label: 'Liste', icon: 'fa-list' },
-					{ id: 'presence', label: 'Anwesenheit', icon: 'fa-calendar-check' }
+					{ id: 'list', label: 'Liste', icon: 'ph-list-bullets' },
+					{ id: 'presence', label: 'Anwesenheit', icon: 'ph-calendar-check' },
+					...(counts ? [{ id: 'chores' as const, label: 'Aufgaben', icon: 'ph-broom' }] : [])
 				]}
 			/>
 			<label class="input input-sm w-72 max-w-full">
-				<i class="fa-solid fa-magnifying-glass opacity-50" aria-hidden="true"></i>
+				<i class="ph-bold ph-magnifying-glass opacity-50" aria-hidden="true"></i>
 				<input
 					type="search"
 					placeholder="Name, E-Mail oder KI-Name"
@@ -355,48 +427,99 @@
 
 		{#if overview}
 			<PresenceOverview people={shown} {days} onOpen={canEdit ? open : undefined} />
+		{:else if choreView}
+			{#if chores && eventId}<ChoreOverview people={shown} {chores} {eventId} />{/if}
 		{:else}
-			<div class="@container">
-				<ul class="border-base-300/70 gap-x-8 border-t @4xl:columns-2">
-					{#each shown as p (p.id)}
-						{@const on = form?.person?.id === p.id}
-						<li class="border-base-300/70 break-inside-avoid border-b">
-							<svelte:element
-								this={canEdit ? 'button' : 'div'}
-								class="relative grid w-full grid-cols-2 gap-x-3 py-1 text-sm leading-5 pointer-coarse:py-2.5 pr-2 pl-3 text-left sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,0.6fr)] {on
+			{@const cell = 'text-base-content/75 truncate py-1 pr-4'}
+			<div class="@container" data-tour="liste">
+				<table class="w-full table-fixed text-left text-sm">
+					<thead>
+						<tr class="text-base-content/70 border-base-300 border-b">
+							<SortTh label="Name" by="name" bind:sort class="py-1 pr-4 pl-3" />
+							<SortTh label="E-Mail" by="email" bind:sort class="hidden py-1 pr-4 @lg:table-cell" />
+							<SortTh label="Gruppen" by="groups" bind:sort class="py-1 pr-4" />
+							<SortTh
+								label="Anwesenheit"
+								by="presence"
+								bind:sort
+								class="hidden py-1 pr-4 @4xl:table-cell"
+							/>
+							<SortTh
+								label="Fahren"
+								by="driving"
+								bind:sort
+								class="hidden w-28 py-1 pr-4 @3xl:table-cell"
+							/>
+							<SortTh
+								label="Slack-Konto"
+								by="slack"
+								bind:sort
+								class="hidden w-32 py-1 pr-4 @5xl:table-cell"
+							/>
+							{#if counts}<SortTh
+									label="Einteilungen"
+									by="counts"
+									bind:sort
+									class="hidden w-32 py-1 pr-3 text-right @2xl:table-cell"
+								/>{/if}
+						</tr>
+					</thead>
+					<tbody>
+						{#each sorted as p (p.id)}
+							{@const on = form?.person?.id === p.id}
+							<tr
+								class="border-base-300/70 relative h-8 border-b pointer-coarse:h-11 {on
 									? 'bg-base-200'
-									: ''} {canEdit ? 'hover:bg-base-200 cursor-pointer' : ''}"
-								role={canEdit ? 'button' : undefined}
-								type={canEdit ? 'button' : undefined}
-								onclick={canEdit ? () => open(p) : undefined}
+									: ''} {canEdit ? 'hover:bg-base-200' : ''}"
 							>
-								{#if on}<span
-										aria-hidden="true"
-										class="bg-accent absolute inset-y-1 left-0.5 w-1.5 rounded-full"
-									></span>{/if}
-								<span class="truncate font-medium">
-									{p.name}{#if p.presences.length}<i
-											class="fa-solid fa-clock text-base-content/50 ml-1.5 text-xs"
-											title="Da: {presencesLabel(p.presences)}"
-											aria-label="Da: {presencesLabel(p.presences)}"
-										></i>{/if}
-								</span>
-								{#if p.email}
-									<span class="text-base-content/75 truncate">{p.email}</span>
-								{:else}
-									<span class="text-caution">E-Mail fehlt</span>
-								{/if}
-								<span class="text-base-content/70 col-span-2 truncate empty:hidden sm:col-span-1">
-									{groupsOf(p.id)}
-								</span>
-							</svelte:element>
-						</li>
-					{:else}
-						<li class="text-base-content/70 border-base-300/70 border-b py-6 text-sm">
-							Niemand gefunden.
-						</li>
-					{/each}
-				</ul>
+								<td class="truncate py-1 pr-4 pl-3 font-medium">
+									{#if on}<span
+											aria-hidden="true"
+											class="bg-accent absolute inset-y-1 left-0.5 w-1.5 rounded-full"
+										></span>{/if}
+									{#if canEdit}
+										<!-- Die Fläche des Knopfs ist die ganze Zeile -->
+										<button
+											type="button"
+											class="cursor-pointer after:absolute after:inset-0"
+											onclick={() => open(p)}
+										>
+											{p.name}
+										</button>
+									{:else}{p.name}{/if}
+									{#if !p.email}<span class="text-caution block text-xs font-normal @lg:hidden">
+											E-Mail fehlt
+										</span>{/if}
+								</td>
+								<td class="hidden @lg:table-cell {cell}">
+									{#if p.email}{p.email}{:else}<span class="text-caution">E-Mail fehlt</span>{/if}
+								</td>
+								<td class={cell}>{groupsOf(p.id)}</td>
+								<td class="hidden @4xl:table-cell {cell}">
+									{p.presences.length ? presencesLabel(p.presences) : 'immer'}
+								</td>
+								<td class="hidden @3xl:table-cell {cell}">{p.noDriving ? 'fährt nicht' : ''}</td>
+								<td class="hidden @5xl:table-cell {cell}">
+									{#if p.slackId && p.slackWorkspace === workspace}<i
+											class="ph-bold ph-check mr-1"
+											aria-hidden="true"
+										></i>gespeichert{/if}
+								</td>
+								{#if counts}<td
+										class="hidden py-1 pr-3 text-right tabular-nums @2xl:table-cell {counts[p.id]
+											? ''
+											: 'text-base-content/60'}"
+									>
+										{counts[p.id] ?? 0}
+									</td>{/if}
+							</tr>
+						{:else}
+							<tr class="border-base-300/70 border-b">
+								<td colspan="7" class="text-base-content/70 py-6">Niemand gefunden.</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
 			</div>
 		{/if}
 	</div>
@@ -444,8 +567,8 @@
 					</p>
 				{/if}
 				<p class="text-base-content/70 text-sm">
-					Wer sich mit genau dieser Adresse anmeldet, sieht den Plan dieser Person. Auch
-					Slack-Nachrichten gehen zuerst an sie.
+					Wer sich mit genau dieser Adresse anmeldet, sieht den Plan dieser Person. Darüber findet
+					TMK-Bot auch das Slack-Konto, wenn unten keins gespeichert ist.
 				</p>
 			</div>
 
@@ -457,7 +580,7 @@
 				/>
 				<span class="flex flex-col">
 					<span>Kann/Will nicht fahren</span><span class="text-base-content/70">
-						Am Steuer eines Shuttles gibt es dann eine Warnung.
+						Fährt die Person trotzdem, gibt es eine Warnung.
 					</span>
 				</span>
 			</label>
@@ -479,7 +602,7 @@
 						{#if saved}
 							<p class="flex flex-wrap items-baseline gap-x-3">
 								<span>
-									<i class="fa-brands fa-slack" aria-hidden="true"></i>
+									<i class="ph-fill ph-slack-logo" aria-hidden="true"></i>
 									{label ?? (slackUsers ? 'Konto nicht mehr im Workspace' : 'Lädt …')}
 								</span>
 								<button
@@ -487,7 +610,7 @@
 									class="link link-hover"
 									onclick={() => setSlack(person, null)}
 								>
-									Lösen
+									Entfernen
 								</button>
 							</p>
 						{:else}
@@ -496,21 +619,13 @@
 							</p>
 						{/if}
 						{#if slackUsers?.length}
-							<label class="flex flex-col gap-1">
-								<span class="sr-only">Slack-Konto wählen</span>
-								<input
-									class="input input-sm w-full"
-									list="people-slack-users"
-									placeholder={saved ? 'Anderes Konto wählen' : 'Konto wählen'}
-									onchange={(e) => {
-										const u = slackUsers?.find((x) => x.label === e.currentTarget.value);
-										if (u) setSlack(person, u.id);
-									}}
-								/>
-							</label>
-							<datalist id="people-slack-users">
-								{#each slackUsers as u (u.id)}<option value={u.label}></option>{/each}
-							</datalist>
+							<PersonSelect
+								id="person-slack"
+								label="Slack-Konto wählen"
+								placeholder={saved ? 'Anderes Konto wählen' : 'Konto wählen'}
+								people={slackUsers.map((u) => ({ id: u.id, name: u.label }))}
+								onpick={(id) => setSlack(person, id)}
+							/>
 						{/if}
 					</div>
 				{/if}
@@ -523,12 +638,8 @@
 									<input
 										type="checkbox"
 										class="checkbox checkbox-sm checkbox-primary"
-										checked={form.groupIds.includes(g.id)}
-										onchange={(e) =>
-											form &&
-											(form.groupIds = e.currentTarget.checked
-												? [...form.groupIds, g.id]
-												: form.groupIds.filter((id) => id !== g.id))}
+										checked={form.groups[g.id] ?? isMember(g)}
+										onchange={(e) => form && (form.groups[g.id] = e.currentTarget.checked)}
 									/>
 									{g.name}
 								</label>
@@ -540,7 +651,9 @@
 				{/if}
 				{#if mergeCandidates.length}
 					<details class="border-base-300 border-t pt-4">
-						<summary class="text-primary w-fit cursor-pointer text-sm">
+						<summary
+							class="text-base-content/75 hover:text-base-content w-fit cursor-pointer text-sm"
+						>
 							Doppelt angelegt? Zusammenführen
 						</summary>
 						<div class="mt-3 flex flex-col gap-2">
@@ -564,13 +677,29 @@
 					</details>
 				{/if}
 			{/if}
+			{#if canSeePlan && form?.person && eventId}<a
+					class="btn btn-ghost btn-sm self-start"
+					href="/plan?event={eventId}&person={form.person.id}"
+				>
+					<i class="ph-duotone ph-eye" aria-hidden="true"></i> „Mein Plan“ ansehen
+				</a>{/if}
+			{#if canImpersonate && form?.person?.email}
+				{@const person = form.person}
+				<button
+					type="button"
+					class="btn btn-ghost btn-sm self-start"
+					onclick={() => impersonate(person)}
+				>
+					<i class="ph-duotone ph-mask-happy" aria-hidden="true"></i> Als diese Person anmelden
+				</button>
+			{/if}
 			{#if form?.person && eventId}<a
 					class="btn btn-ghost btn-sm self-start"
 					href="/druck?event={eventId}&art=person&id={form.person.id}"
 					target="_blank"
 					rel="noopener"
 				>
-					<i class="fa-solid fa-print" aria-hidden="true"></i> Plan drucken
+					<i class="ph-duotone ph-printer" aria-hidden="true"></i> Plan drucken
 				</a>{/if}
 			{#if form?.person}<History kind="person" id={form.person.id} />{/if}
 

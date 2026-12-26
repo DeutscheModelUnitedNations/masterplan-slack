@@ -20,6 +20,8 @@ const base: ItemState = {
 	vehicleId: null,
 	teamInfo: false,
 	info: false,
+	chore: false,
+	needed: null,
 	people: [
 		{ id: 1, driver: false },
 		{ id: 2, driver: false }

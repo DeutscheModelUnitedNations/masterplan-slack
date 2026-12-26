@@ -13,7 +13,7 @@
 		Marker,
 		NavigationControl
 	} from 'svelte-maplibre';
-	import { theme } from '$lib/utils/theme.svelte';
+	import { theme } from '#lib/utils/theme.svelte.ts';
 
 	// MapLibre sucht seinen Worker neben dem eigenen Modul; das kopiert Vite nicht mit (sonst bleibt die Karte grau).
 	setWorkerUrl(workerUrl);
@@ -77,7 +77,7 @@
 		'NavigationControl.ZoomOut': 'Verkleinern',
 		'AttributionControl.ToggleAttribution': 'Quellenangabe ein-/ausblenden'
 	}}
-	onclick={editable ? (e) => onpick?.(e.lngLat.lat, e.lngLat.lng) : undefined}
+	onclick={(e) => editable && onpick?.(e.lngLat.lat, e.lngLat.lng)}
 >
 	<NavigationControl showCompass={false} />
 	{#if line?.length}

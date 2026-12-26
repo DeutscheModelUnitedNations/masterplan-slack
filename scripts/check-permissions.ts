@@ -4,6 +4,7 @@ import {
 	can,
 	canSeeEvent,
 	canSomewhere,
+	impersonatedAccess,
 	isStaff,
 	narrowAccess,
 	NO_ACCESS,
@@ -24,6 +25,20 @@ assert.ok(!can(planner, 'people.read', 1));
 assert.ok(
 	can({ ...planner, byEvent: { 1: ['shuttles.edit'] } }, 'shuttles.read', 1),
 	'shuttles.edit schließt shuttles.read ein'
+);
+assert.ok(
+	!can({ ...planner, byEvent: { 1: ['people.edit'] } }, 'people.plan', 1),
+	'people.edit schließt people.plan nicht ein'
+);
+const seen = impersonatedAccess({
+	globalAdmin: true,
+	global: ['roles.manage', 'people.read'],
+	byEvent: { 1: ['schedule.edit', 'slack.send_live', 'ai.use'] }
+});
+assert.deepEqual(
+	[seen.globalAdmin, seen.global, seen.byEvent[1]],
+	[false, ['people.read'], ['schedule.edit', 'slack.send_test']],
+	'als andere Person: ohne echten Versand, Rollen und KI'
 );
 assert.ok(canSomewhere(planner, 'slack.send_test'));
 assert.ok(canSeeEvent(planner, 1) && !canSeeEvent(planner, 2));

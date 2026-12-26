@@ -1,8 +1,8 @@
 import { inArray } from 'drizzle-orm';
-import { eventLabel } from '$lib/types';
-import { db, schema } from '$api/db/db';
-import { getEvent } from '$api/services/events';
-import { decide, getApproval, statusOf } from '$api/mcp/approval';
+import { eventLabel } from '#lib/types.ts';
+import { db, schema } from '#api/db/db.ts';
+import { getEvent } from '#api/services/events.ts';
+import { decide, getApproval, statusOf } from '#api/mcp/approval.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // Freigabe einer Aktion, die ein KI-Assistent angestoßen hat. Die Sitzung verlangt schon

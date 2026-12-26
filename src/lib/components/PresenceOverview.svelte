@@ -3,9 +3,9 @@
 	Anwesenden pro Stunde. Ohne Eintrag gilt eine Person als da (hell dargestellt).
 -->
 <script lang="ts">
-	import { daySegments, presencesLabel } from '$lib/presence';
-	import type { Person, ScheduleDay } from '$lib/types';
-	import { formatDayShort, formatMinutes } from '$lib/utils/dates';
+	import { daySegments, presencesLabel } from '#lib/presence.ts';
+	import type { Person, ScheduleDay } from '#lib/types.ts';
+	import { formatDayShort, formatEnd } from '#lib/utils/dates.ts';
 
 	let {
 		people,
@@ -15,7 +15,6 @@
 
 	const dated = $derived(days.filter((d): d is ScheduleDay & { date: string } => d.date != null));
 	const pct = (m: number) => `${(m / 1440) * 100}%`;
-	const hhmm = (m: number) => (m === 1440 ? '24:00' : formatMinutes(m));
 	// Person -> Tag -> Abschnitte
 	const segments = $derived(
 		new Map(people.map((p) => [p.id, dated.map((d) => daySegments(p.presences, d.date))]))
@@ -44,8 +43,8 @@
 	</p>
 {:else}
 	<p class="text-base-content/75 max-w-prose text-sm">
-		Jeder Balken ist ein Tag von 0 bis 24 Uhr. Hell heißt: nichts eingetragen, gilt als da. Oben die
-		Zahl der Anwesenden pro Stunde.
+		Jeder Balken ist ein Tag von 0 bis 24 Uhr. Ein blasser Balken heißt: nichts eingetragen, gilt
+		als immer anwesend. Oben die Zahl der Anwesenden pro Stunde.
 	</p>
 	<!-- relative: sonst hängen die sr-only-Texte (absolut) am Seitenrand und verbreitern die Seite -->
 	<div class="relative overflow-x-auto pb-2">
@@ -67,7 +66,7 @@
 						<div class="bg-base-200 flex h-10 items-end gap-px px-px" aria-hidden="true">
 							{#each hours[i] as n, h (h)}
 								<span
-									class="bg-primary/80 flex-1"
+									class="bg-base-content/50 flex-1"
 									style:height="{(n / most) * 100}%"
 									title="{h}–{h + 1} Uhr: {n} da"
 								></span>
@@ -104,9 +103,9 @@
 					{#each dated as d, i (d.id)}
 						{@const segs = segments.get(p.id)![i]}
 						{@const text = unset
-							? 'nichts eingetragen, gilt als da'
+							? 'nichts eingetragen, gilt als immer anwesend'
 							: segs.length
-								? segs.map(([a, b]) => `${hhmm(a)}–${hhmm(b)}`).join(', ')
+								? segs.map(([a, b]) => `${formatEnd(a)}–${formatEnd(b)}`).join(', ')
 								: 'nicht da'}
 						<div
 							role="cell"
@@ -120,7 +119,9 @@
 							>
 								{#each segs as [a, b] (a)}
 									<span
-										class="absolute inset-y-0 rounded-full {unset ? 'bg-primary/25' : 'bg-primary'}"
+										class="absolute inset-y-0 rounded-full {unset
+											? 'bg-base-content/20'
+											: 'bg-base-content/50'}"
 										style:left={pct(a)}
 										style:width={pct(b - a)}
 									></span>

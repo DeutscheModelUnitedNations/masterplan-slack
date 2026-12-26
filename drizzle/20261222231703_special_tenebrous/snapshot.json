@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "66b4b99b-65a4-4daa-afe4-bf6c55c4f583",
+  "prevIds": [
+    "5af10449-606b-455e-8c26-bfc3d4e651c1"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "vehicles",
+        "icon"
+      ],
+      "writes": [
+        "s|col|public.vehicles.icon",
+        "n|col|public.vehicles.icon",
+        "e|col|public.vehicles.icon"
+      ],
+      "reads": [
+        "n|tbl|public.vehicles",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "vehicles",
+        "name": "icon",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'van'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

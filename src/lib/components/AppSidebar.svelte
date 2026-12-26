@@ -5,11 +5,11 @@
 	Welche Punkte erscheinen, entscheidet die Seite anhand der Berechtigungen (`visibleViews`).
 -->
 <script lang="ts">
-	import { page } from '$app/state';
-	import { eventLabel, projectLabel, type Event, type Project, type View } from '$lib/types';
+	import { eventLabel, projectLabel, type Event, type Project, type View } from '#lib/types.ts';
 	import EventSwitcher from './EventSwitcher.svelte';
-	import { theme } from '$lib/utils/theme.svelte';
-	import { VIEW_PAGE } from '$lib/handbuch';
+	import { theme } from '#lib/utils/theme.svelte.ts';
+	import { carried } from '#lib/utils/url.svelte.ts';
+	import { VIEW_PAGE } from '#lib/handbuch.ts';
 
 	interface Props {
 		view: View;
@@ -21,6 +21,8 @@
 		events: Event[];
 		selectedEventId: number | null;
 		onSelectEvent: (id: number) => void;
+		/** ohne = keine Suche anbieten */
+		onSearch?: () => void;
 	}
 
 	let {
@@ -32,7 +34,8 @@
 		email,
 		events,
 		selectedEventId,
-		onSelectEvent
+		onSelectEvent,
+		onSearch
 	}: Props = $props();
 
 	// Weiße Logos vom DMUN-CDN; die Schutzzone steckt schon in der Datei.
@@ -40,29 +43,35 @@
 
 	type Item = { id: View; label: string; icon: string };
 	const groups: { title?: string; items: Item[] }[] = [
-		{ items: [{ id: 'plan', label: 'Mein Plan', icon: 'fa-user' }] },
+		{
+			items: [
+				{ id: 'plan', label: 'Mein Plan', icon: 'ph-user' },
+				{ id: 'meine-getraenke', label: 'Meine Getränke', icon: 'ph-beer-bottle' }
+			]
+		},
 		{
 			title: 'Planung',
 			items: [
-				{ id: 'ablauf', label: 'Ablaufplan', icon: 'fa-calendar-days' },
-				{ id: 'lage', label: 'Lagebild', icon: 'fa-van-shuttle' },
-				{ id: 'personen', label: 'Personen', icon: 'fa-users' },
-				{ id: 'gruppen', label: 'Gruppen', icon: 'fa-people-group' },
-				{ id: 'orte', label: 'Orte', icon: 'fa-location-dot' }
+				{ id: 'ablauf', label: 'Ablaufplan', icon: 'ph-calendar-dots' },
+				{ id: 'lage', label: 'Lagebild', icon: 'ph-van' },
+				{ id: 'personen', label: 'Personen', icon: 'ph-users' },
+				{ id: 'gruppen', label: 'Gruppen', icon: 'ph-users-three' },
+				{ id: 'orte', label: 'Orte', icon: 'ph-map-pin' },
+				{ id: 'getraenke', label: 'Getränkeliste', icon: 'ph-receipt' }
 			]
 		},
 		{
 			title: 'Versand',
 			items: [
-				{ id: 'versand', label: 'Slack-Versand', icon: 'fa-paper-plane' },
-				{ id: 'daten', label: 'Veranstaltungen & Daten', icon: 'fa-file-spreadsheet' }
+				{ id: 'versand', label: 'Slack-Versand', icon: 'ph-paper-plane-tilt' },
+				{ id: 'daten', label: 'Veranstaltungen & Daten', icon: 'ph-folders' }
 			]
 		},
 		{
 			title: 'Verwaltung',
 			items: [
-				{ id: 'rollen', label: 'Rollen', icon: 'fa-user-shield' },
-				{ id: 'ki-zugang', label: 'KI-Zugang', icon: 'fa-robot' }
+				{ id: 'rollen', label: 'Rollen', icon: 'ph-shield-check' },
+				{ id: 'ki-zugang', label: 'KI-Zugang', icon: 'ph-robot' }
 			]
 		}
 	];
@@ -81,13 +90,6 @@
 			.map((s) => s[0].toUpperCase())
 			.join('')
 	);
-
-	const carried = $derived.by(() => {
-		const keep = new URLSearchParams(
-			[...page.url.searchParams].filter(([k]) => k === 'event' || k === 'tag')
-		).toString();
-		return keep && `?${keep}`;
-	});
 </script>
 
 <aside
@@ -108,11 +110,26 @@
 	{#if events.length === 1}
 		<div class="bg-base-200 mx-5 px-4 py-3 font-bold">{eventLabel(events[0])}</div>
 	{:else if events.length > 1}
-		<EventSwitcher {events} selectedId={selectedEventId} onSelect={onSelectEvent} />
+		<div data-tour="veranstaltung">
+			<EventSwitcher {events} selectedId={selectedEventId} onSelect={onSelectEvent} />
+		</div>
 	{:else if canCreateEvent}
 		<p class="mx-6 text-sm opacity-70">
 			Noch keine Veranstaltung – unter „Veranstaltungen &amp; Daten“ anlegen.
 		</p>
+	{/if}
+
+	{#if onSearch}
+		<button
+			type="button"
+			class="btn btn-ghost bg-base-200 mx-5 justify-start gap-3 px-4 font-normal"
+			aria-keyshortcuts="Control+K"
+			onclick={onSearch}
+		>
+			<i class="ph-bold ph-magnifying-glass" aria-hidden="true"></i>
+			Suchen
+			<span class="ml-auto hidden text-sm opacity-75 lg:inline" aria-hidden="true">Strg + K</span>
+		</button>
 	{/if}
 
 	<nav aria-label="Navigation">
@@ -126,7 +143,7 @@
 					<li>
 						<!-- Echte Links: URL ändert sich, Zurück-Button und neuer Tab funktionieren; Veranstaltung und Tag bleiben. -->
 						<a
-							href="/{item.id}{carried}"
+							href="/{item.id}{carried()}"
 							class="relative {active ? 'menu-active font-bold' : ''}"
 							aria-current={active ? 'page' : undefined}
 						>
@@ -137,7 +154,8 @@
 									class="bg-accent absolute top-1/2 -left-3 h-6 w-2 -translate-y-1/2 rounded-full"
 								></span>
 							{/if}
-							<i class="fa-duotone fa-fw {item.icon}" aria-hidden="true"></i>
+							<i class="{active ? 'ph-fill' : 'ph-duotone'} {item.icon} text-lg" aria-hidden="true"
+							></i>
 							{item.label}
 						</a>
 					</li>
@@ -150,7 +168,7 @@
 
 	<div class="border-base-content/20 mx-5 flex items-center gap-2 border-t pt-4 text-sm">
 		<span
-			class="bg-accent text-accent-content flex size-9 shrink-0 items-center justify-center rounded-full font-bold"
+			class="bg-base-200 flex size-9 shrink-0 items-center justify-center rounded-full font-bold"
 			aria-hidden="true"
 		>
 			{initials}
@@ -165,7 +183,8 @@
 			aria-label={theme.resolved === 'dark' ? 'Helles Design' : 'Dunkles Design'}
 			title={theme.resolved === 'dark' ? 'Helles Design' : 'Dunkles Design'}
 		>
-			<i class="fa-solid {theme.resolved === 'dark' ? 'fa-sun' : 'fa-moon'}" aria-hidden="true"></i>
+			<i class="ph-duotone {theme.resolved === 'dark' ? 'ph-sun' : 'ph-moon'}" aria-hidden="true"
+			></i>
 		</button>
 		<a
 			class="btn btn-ghost btn-sm btn-square"
@@ -175,7 +194,7 @@
 			aria-label="Handbuch"
 			title="Handbuch"
 		>
-			<i class="fa-solid fa-book" aria-hidden="true"></i>
+			<i class="ph-duotone ph-book" aria-hidden="true"></i>
 		</a>
 		<a
 			class="btn btn-ghost btn-sm btn-square"
@@ -184,7 +203,7 @@
 			aria-label="Abmelden"
 			title="Abmelden"
 		>
-			<i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>
+			<i class="ph-duotone ph-sign-out" aria-hidden="true"></i>
 		</a>
 	</div>
 </aside>

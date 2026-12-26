@@ -1,34 +1,33 @@
 // KI-Zugang: eigene Verbindungen (Assistenten, die man verbunden hat) und das Protokoll der Aufrufe.
 // Das eigene Protokoll sieht, wer ai.use oder ai.log hat; das aller nur mit ai.log.
-import { and, desc, eq, gt } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { error } from '@sveltejs/kit';
-import { can } from '$lib/permissions';
-import { db, schema } from '$api/db/db';
-import { schemaBuilder } from '$api/rumble';
-import { getEvent } from '$api/services/events';
-import { requirePermission } from '$api/services/guard';
+import { can, DENIED } from '#lib/permissions.ts';
+import { db, schema } from '#api/db/db.ts';
+import { schemaBuilder } from '#api/rumble.ts';
+import { getEvent } from '#api/services/events.ts';
+import { requirePermission } from '#api/services/guard.ts';
 
-const { mcpCalls, mcpClients, mcpGrants } = schema;
+const { mcpCalls, mcpConnections } = schema;
 const LOG_LIMIT = 300;
 
 schemaBuilder.queryFields((t) => ({
-	// JSON: { id, client, createdAt, lastUsedAt, expiresAt }[] - nur die eigenen, noch gültigen.
+	// JSON: { id, client, createdAt, lastUsedAt, blocked }[] - nur die eigenen; blocked = getrennt.
 	aiConnections: t.field({
 		type: 'JSON',
 		resolve: async (_root, _args, ctx) => {
-			if (!ctx.email) return [];
+			if (!ctx.email || ctx.impersonated) return [];
 			return db
 				.select({
-					id: mcpGrants.id,
-					client: mcpClients.name,
-					createdAt: mcpGrants.createdAt,
-					lastUsedAt: mcpGrants.lastUsedAt,
-					expiresAt: mcpGrants.expiresAt
+					id: mcpConnections.id,
+					client: mcpConnections.name,
+					createdAt: mcpConnections.createdAt,
+					lastUsedAt: mcpConnections.lastUsedAt,
+					blocked: mcpConnections.blocked
 				})
-				.from(mcpGrants)
-				.innerJoin(mcpClients, eq(mcpClients.id, mcpGrants.clientId))
-				.where(and(eq(mcpGrants.email, ctx.email), gt(mcpGrants.expiresAt, new Date())))
-				.orderBy(desc(mcpGrants.lastUsedAt));
+				.from(mcpConnections)
+				.where(eq(mcpConnections.email, ctx.email))
+				.orderBy(mcpConnections.blocked, desc(mcpConnections.lastUsedAt));
 		}
 	}),
 	// JSON: die neuesten Aufrufe im Jahrgang der Veranstaltung; all = von allen (nur mit ai.log, dann mit E-Mail).
@@ -38,7 +37,7 @@ schemaBuilder.queryFields((t) => ({
 		resolve: async (_root, { eventId, all }, ctx) => {
 			if (all) requirePermission(ctx.access, 'ai.log', eventId);
 			else if (!can(ctx.access, 'ai.use', eventId) && !can(ctx.access, 'ai.log', eventId))
-				error(403, 'Dafür fehlt dir die Berechtigung.');
+				error(403, DENIED);
 			const { editionId } = await getEvent(eventId);
 			const rows = await db
 				.select({
@@ -67,16 +66,18 @@ schemaBuilder.queryFields((t) => ({
 }));
 
 schemaBuilder.mutationFields((t) => ({
-	// Trennt eine eigene Verbindung: das Refresh-Token ist weg, das Access-Token wirkt ab sofort nicht mehr.
-	revokeAiConnection: t.field({
+	// Trennt eine eigene Verbindung (blocked) oder lässt sie wieder zu. Wirkt ab dem nächsten Aufruf.
+	setAiConnectionBlocked: t.field({
 		type: 'Boolean',
-		args: { id: t.arg.int({ required: true }) },
-		resolve: async (_root, { id }, ctx) => {
-			const gone = await db
-				.delete(mcpGrants)
-				.where(and(eq(mcpGrants.id, id), eq(mcpGrants.email, ctx.email ?? '')))
-				.returning({ id: mcpGrants.id });
-			if (!gone.length) error(404, 'Diese Verbindung gibt es nicht (mehr).');
+		args: { id: t.arg.int({ required: true }), blocked: t.arg.boolean({ required: true }) },
+		resolve: async (_root, { id, blocked }, ctx) => {
+			if (ctx.impersonated) error(403, 'Den KI-Zugang regelt nur die Person selbst.');
+			const found = await db
+				.update(mcpConnections)
+				.set({ blocked })
+				.where(and(eq(mcpConnections.id, id), eq(mcpConnections.email, ctx.email ?? '')))
+				.returning({ id: mcpConnections.id });
+			if (!found.length) error(404, 'Diese Verbindung gibt es nicht.');
 			return true;
 		}
 	})

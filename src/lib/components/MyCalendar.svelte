@@ -1,11 +1,11 @@
 <!-- „Mein Plan“: den eigenen Plan als Kalender abonnieren (geheimer Link, siehe services/calendar.ts). -->
 <script lang="ts">
-	import { change } from '$lib/api/raw';
+	import { change } from '#lib/api/raw.ts';
 	import { toast } from 'svelte-sonner';
-	import { client } from '$lib/api/rumbleClient/client';
-	import { act } from '$lib/api/call';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
-	import { leavePanel } from '$lib/utils/panel';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { act } from '#lib/api/call.ts';
+	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
+	import { leavePanel } from '#lib/utils/panel.ts';
 	import SidePanel from './SidePanel.svelte';
 
 	let {
@@ -18,7 +18,11 @@
 		onChange: () => void;
 	} = $props();
 
-	let open = $state(false);
+	let shown = $state(false);
+	/** Vom Seitenkopf aus */
+	export async function open() {
+		if (await leavePanel()) shown = true;
+	}
 	// Nur direkt nach dem Erzeugen bekannt; gespeichert ist nur der Hash.
 	let url = $state<string | null>(null);
 	const day = (d: string | Date) =>
@@ -29,7 +33,7 @@
 			status &&
 			!(await confirmDialog({
 				title: 'Neuen Link erzeugen?',
-				text: 'Der bisherige Link funktioniert dann nicht mehr. Kalender, die ihn abonniert haben, bleiben leer stehen.',
+				text: 'Der bisherige Link funktioniert dann nicht mehr. Kalender mit dem alten Link zeigen dann nichts mehr an.',
 				confirmLabel: 'Neuen Link erzeugen',
 				danger: true
 			}))
@@ -57,34 +61,19 @@
 	}
 	async function copy() {
 		await navigator.clipboard.writeText(url!);
-		toast.success('Link kopiert');
+		toast.success('Link kopiert.');
 	}
 </script>
 
-<p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-	<span>
-		<strong>Kalender-Abo:</strong>
-		{status
-			? `eingerichtet${status.until ? `, gilt bis ${day(status.until)}` : ''}`
-			: 'nicht eingerichtet'}
-	</span>
-	<button
-		class="btn btn-outline btn-xs"
-		onclick={async () => (await leavePanel()) && (open = true)}
-	>
-		{status ? 'Verwalten' : 'Einrichten'}
-	</button>
-</p>
-
-{#if open}
-	<SidePanel title="Kalender-Abo" onClose={() => ((open = false), (url = null))}>
+{#if shown}
+	<SidePanel title="Kalender-Abo" onClose={() => ((shown = false), (url = null))}>
 		<p class="text-sm">
 			Dein Plan erscheint in Google Kalender, Apple Kalender oder Outlook und aktualisiert sich von
 			selbst. Wie oft, entscheidet die Kalender-App, bei Google kann es einige Stunden dauern.
 		</p>
 		<p class="bg-warning/15 px-3 py-2 text-sm" role="note">
-			Wer den Link hat, sieht deinen Plan: Titel, Zeit und Ort, keine Namen anderer. Gib ihn nicht
-			weiter. Falls doch, erzeuge einen neuen.
+			Wer den Link hat, sieht deinen Plan: Titel, Zeit, Ort und bei Fahrten das Fahrzeug, keine
+			Namen anderer. Gib ihn nicht weiter. Falls doch, erzeuge einen neuen.
 		</p>
 
 		{#if url}
@@ -99,8 +88,8 @@
 					/>
 				</label>
 				<div class="flex flex-wrap gap-2">
-					<button class="btn btn-primary btn-sm" onclick={copy}>
-						<i class="fa-solid fa-copy" aria-hidden="true"></i> Link kopieren
+					<button class="btn btn-outline btn-sm" onclick={copy}>
+						<i class="ph-duotone ph-copy" aria-hidden="true"></i> Link kopieren
 					</button>
 					<a class="btn btn-outline btn-sm" href={url.replace(/^https?:/, 'webcal:')}>
 						In Kalender-App öffnen
@@ -114,7 +103,7 @@
 		{:else if status}
 			<p class="text-sm">
 				Eingerichtet am {day(status.since)}{status.until ? `, gilt bis ${day(status.until)}` : ''}.
-				Den Link selbst zeigen wir aus Sicherheitsgründen nicht noch einmal.
+				Der Link wird aus Sicherheitsgründen nicht noch einmal angezeigt.
 			</p>
 		{/if}
 		{#if status}
@@ -123,7 +112,7 @@
 				<button class="btn btn-ghost btn-sm text-danger" onclick={remove}>Abo beenden</button>
 			</div>
 		{:else}
-			<button class="btn btn-primary btn-sm self-start" onclick={create}>Link erzeugen</button>
+			<button class="btn btn-outline btn-sm self-start" onclick={create}>Link erzeugen</button>
 		{/if}
 		<p class="text-base-content/70 text-sm">
 			Der Link gilt bis 30 Tage nach dem letzten Tag und endet, wenn sich deine E-Mail-Adresse

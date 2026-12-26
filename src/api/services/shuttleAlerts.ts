@@ -2,10 +2,10 @@
 // Person zum nächsten Termin am falschen Ort. Jede Meldung kommt einmal, Stummgeschaltetes nie.
 import { error } from '@sveltejs/kit';
 import { and, eq, inArray, ne } from 'drizzle-orm';
-import { env } from '$env/dynamic/private';
-import { dueAlerts, renderAlerts, type Alert } from '$lib/shuttleSlack';
-import { eventLabel } from '$lib/types';
-import { db, schema } from '$api/db/db';
+import * as env from '$app/env/private';
+import { dueAlerts, renderAlerts, type Alert } from '#lib/shuttleSlack.ts';
+import { eventLabel } from '#lib/types.ts';
+import { db, schema } from '#api/db/db.ts';
 import { getEvent } from './events';
 import { getDay } from './schedule';
 import { berlinNow, settingsOf, type Settings } from './shuttleBot';
@@ -55,10 +55,12 @@ export async function alertTick(): Promise<void> {
 		if (!channel) continue;
 		const open = await openAlerts(day.id, false);
 		if (open.length === 0) continue;
-		// Erst eintragen, dann senden (wie bei den Fahrt-Nachrichten).
+		// Im Test Gezeigtes meldet „live“ noch einmal
+		const keyOf = (a: Alert) => (settings.mode === 'test' ? `test:${a.key}` : a.key);
+		// Erst eintragen, dann senden (wie bei den Nachrichten zu Fahrten).
 		const rows = await db
 			.insert(shuttleAlerts)
-			.values(open.map((a) => ({ eventId: day.eventId, key: a.key })))
+			.values(open.map((a) => ({ eventId: day.eventId, key: keyOf(a) })))
 			.onConflictDoNothing()
 			.returning({ id: shuttleAlerts.id, key: shuttleAlerts.key });
 		if (rows.length === 0) continue;
@@ -67,7 +69,7 @@ export async function alertTick(): Promise<void> {
 			await post(
 				settings,
 				channel,
-				open.filter((a) => fresh.has(a.key)),
+				open.filter((a) => fresh.has(keyOf(a))),
 				settings.mode === 'test'
 			);
 		} catch (e) {
@@ -89,7 +91,10 @@ export async function alertTick(): Promise<void> {
 export async function sendAlertTest(dayId: number): Promise<number> {
 	const settings = await settingsOf((await getDay(dayId)).eventId);
 	if (settings.mode !== 'test')
-		error(400, 'Testnachrichten gehen nur, wenn „Slack zu Fahrten“ auf „nur Test-Channel“ steht.');
+		error(
+			400,
+			'Testnachrichten gehen nur, wenn „Nachrichten zu Fahrten“ auf „Nur an den Test-Channel“ steht.'
+		);
 	const open = await openAlerts(dayId, true);
 	if (open.length)
 		await post(settings, testChannelOf(settings.ws), open, true).catch((e) =>

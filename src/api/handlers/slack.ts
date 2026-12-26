@@ -1,25 +1,25 @@
 // Slack: Status, Nutzerliste, Nachrichten bauen und versenden. Der Workspace folgt dem Projekt der
 // Veranstaltung; die Seite schickt ihn mit (von Hand gewählt gilt er nur für die Anfrage).
-import type { MessageEntry, SlackStatus, SlackUser } from '$lib/types';
+import type { MessageEntry, SlackStatus, SlackUser } from '#lib/types.ts';
 import { error } from '@sveltejs/kit';
-import { workspaceOf } from '$lib/types';
-import { schemaBuilder } from '$api/rumble';
-import { mcpTool } from '$api/mcp/mcpTool';
-import { getEvent } from '$api/services/events';
+import { workspaceOf } from '#lib/types.ts';
+import { schemaBuilder } from '#api/rumble.ts';
+import { mcpTool } from '#api/mcp/mcpTool.ts';
+import { getEvent } from '#api/services/events.ts';
 import {
 	requireOn,
 	requirePermission,
 	requireSameEvent,
 	requireSomewhere
-} from '$api/services/guard';
-import { listPeople, setPersonSlack } from '$api/services/people';
+} from '#api/services/guard.ts';
+import { listPeople, setPersonSlack } from '#api/services/people.ts';
 import {
 	buildMessagesForDay,
 	getDay,
 	outdatedPlans,
 	rememberSentPlan
-} from '$api/services/schedule';
-import { requirePeopleOfEvent } from '$api/services/shuttles';
+} from '#api/services/schedule.ts';
+import { openSendChecks, requirePeopleOfEvent } from '#api/services/shuttles.ts';
 import {
 	getStatus,
 	getUsers,
@@ -27,10 +27,10 @@ import {
 	refreshSlackData,
 	sendMessages,
 	summarizeSend
-} from '$api/services/slack';
-import { workspaceParam } from '$api/services/slackParams';
-import { channelsOf, importFromSlack, importPreview } from '$api/services/slackImport';
-import type { Access } from '$lib/permissions';
+} from '#api/services/slack.ts';
+import { workspaceParam } from '#api/services/slackParams.ts';
+import { channelsOf, importFromSlack, importPreview } from '#api/services/slackImport.ts';
+import type { Access } from '#lib/permissions.ts';
 
 // Import aus Slack: legt Personen an und speichert Slack-Konten. Workspace = Projekt der Veranstaltung.
 async function importWorkspace(access: Access, eventId: number) {
@@ -113,6 +113,15 @@ schemaBuilder.queryFields((t) => ({
 			return outdatedPlans(eventId);
 		}
 	}),
+	// Checkliste vor dem Versand: SendCheck[] (#lib/sendChecks). Nennt nicht mehr als die Nachrichten selbst.
+	sendChecks: t.field({
+		type: 'JSON',
+		args: { dayId: t.arg.int({ required: true }) },
+		resolve: async (_root, { dayId }, ctx) => {
+			await requireOn(ctx.access, 'slack.send_test', 'day', dayId);
+			return openSendChecks(dayId);
+		}
+	}),
 	// Channels zum Import: [{ id, name, private, members }]
 	slackChannels: t.field({
 		type: 'JSON',
@@ -120,7 +129,7 @@ schemaBuilder.queryFields((t) => ({
 		resolve: async (_root, { eventId }, ctx) =>
 			channelsOf(await importWorkspace(ctx.access, eventId))
 	}),
-	// Vorschau des Imports: ImportRow[] ($lib/slackImport)
+	// Vorschau des Imports: ImportRow[] (#lib/slackImport)
 	slackImportPreview: t.field({
 		type: 'JSON',
 		args: {
@@ -186,7 +195,7 @@ schemaBuilder.mutationFields((t) => ({
 			if (live && (await getDay(dayId)).planning)
 				error(
 					400,
-					'Der Tag ist im Planungsmodus. Erst im Ablaufplan sichtbar schalten, dann versenden.'
+					'Der Tag ist im Planungsmodus. Schalte ihn erst im Ablaufplan aus, dann versende.'
 				);
 			const nameOf = new Map((await listPeople(eventId)).map((p) => [p.id, p.name]));
 			const results = await sendMessages(
@@ -218,7 +227,7 @@ schemaBuilder.mutationFields((t) => ({
 		resolve: async (_root, { eventId, channel, slackIds, groupId }, ctx) => {
 			const w = await importWorkspace(ctx.access, eventId);
 			if (groupId != null) requirePermission(ctx.access, 'groups.edit', eventId);
-			return importFromSlack(eventId, w, channel, slackIds, groupId ?? null, ctx.email);
+			return importFromSlack(eventId, w, channel, slackIds, groupId ?? null, ctx.by);
 		}
 	}),
 	// Slack-Konto einer Person bestätigen (von Hand gewählt) oder lösen (slackId leer).

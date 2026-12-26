@@ -1,17 +1,17 @@
 // Personen, Orte, Gruppen und die Adresssuche.
 import { assertFindFirstExists } from '@m1212e/rumble';
-import { db } from '$api/db/db';
-import { schemaBuilder, type ApiContext } from '$api/rumble';
-import { mcpTool } from '$api/mcp/mcpTool';
-import { searchAddress, type GeocodeResult } from '$api/services/geocode';
-import { drivingRoute, validPoint } from '$api/services/routing';
+import { db } from '#api/db/db.ts';
+import { schemaBuilder, type ApiContext } from '#api/rumble.ts';
+import { mcpTool } from '#api/mcp/mcpTool.ts';
+import { searchAddress, type GeocodeResult } from '#api/services/geocode.ts';
+import { drivingRoute, validPoint } from '#api/services/routing.ts';
 import {
 	requireOn,
 	requirePermission,
 	requireSameEvent,
 	requireSomewhere
-} from '$api/services/guard';
-import { viewerOf } from '$api/services/ownership';
+} from '#api/services/guard.ts';
+import { viewerOf } from '#api/services/ownership.ts';
 import {
 	createPerson,
 	deletePerson,
@@ -19,8 +19,8 @@ import {
 	mergePerson,
 	setPresences,
 	updatePerson
-} from '$api/services/people';
-import { requirePeopleOfEvent } from '$api/services/shuttles';
+} from '#api/services/people.ts';
+import { requirePeopleOfEvent } from '#api/services/shuttles.ts';
 import {
 	createGroup,
 	createLocation,
@@ -32,7 +32,7 @@ import {
 	setLocationParent,
 	setLocationScope,
 	updateLocation
-} from '$api/services/places';
+} from '#api/services/places.ts';
 import { GroupRef, LocationRef, PersonRef } from './objects';
 
 // Orte/Gruppen, die in der Veranstaltung sichtbar sind: eigene, im Jahrgang geteilte und
@@ -146,26 +146,28 @@ schemaBuilder.mutationFields((t) => {
 			},
 			resolve: async (query, _root, { eventId, name, email, noDriving }, ctx) => {
 				requirePermission(ctx.access, 'people.edit', eventId);
-				const person = await createPerson(eventId, name, email, Boolean(noDriving), ctx.email);
+				const person = await createPerson(eventId, name, email, Boolean(noDriving), ctx.by);
 				return db.query.people
 					.findFirst(query(await readPerson(ctx, person.id)))
 					.then(assertFindFirstExists);
 			}
 		}),
+		// Weggelassen = unverändert, email null = keine
 		updatePerson: t.field({
 			type: 'Boolean',
 			args: {
 				id: id(),
-				name: t.arg.string({ required: true }),
+				name: t.arg.string(),
 				email: t.arg.string(),
 				noDriving: t.arg.boolean()
 			},
 			resolve: async (_root, args, ctx) => {
 				await requireOn(ctx.access, 'people.edit', 'person', args.id);
-				return done(updatePerson(args.id, args.name, args.email, args.noDriving, ctx.email));
+				const { id, ...input } = args;
+				return done(updatePerson(id, input, ctx.by));
 			}
 		}),
-		// presences: Presence[] ($lib/presence), ersetzt die bisherigen in dieser Veranstaltung. Die eigenen
+		// presences: Presence[] (#lib/presence), ersetzt die bisherigen in dieser Veranstaltung. Die eigenen
 		// darf jede Person selbst setzen.
 		setPresences: t.field({
 			extensions: mcpTool({
@@ -185,7 +187,7 @@ schemaBuilder.mutationFields((t) => {
 				if (ids.length > 1 || !(await isOwnPerson(ctx.email, ids[0])))
 					requirePermission(ctx.access, 'people.edit', eventId);
 				await requirePeopleOfEvent(ids, eventId);
-				return done(setPresences(ids, eventId, presences, undefined, ctx.email));
+				return done(setPresences(ids, eventId, presences, undefined, ctx.by));
 			}
 		}),
 		deletePerson: t.field({
@@ -193,7 +195,7 @@ schemaBuilder.mutationFields((t) => {
 			args: { id: id() },
 			resolve: async (_root, args, ctx) => {
 				await requireOn(ctx.access, 'people.edit', 'person', args.id);
-				return done(deletePerson(args.id, ctx.email));
+				return done(deletePerson(args.id, ctx.by));
 			}
 		}),
 		// Person `id` in `intoId` überführen (Zuordnungen, Gruppen) und löschen.
@@ -203,7 +205,7 @@ schemaBuilder.mutationFields((t) => {
 			resolve: async (_root, args, ctx) => {
 				const eventId = await requireOn(ctx.access, 'people.edit', 'person', args.id);
 				await requireSameEvent('person', args.intoId, eventId);
-				return done(mergePerson(args.id, args.intoId, ctx.email));
+				return done(mergePerson(args.id, args.intoId, ctx.by));
 			}
 		}),
 
@@ -220,7 +222,7 @@ schemaBuilder.mutationFields((t) => {
 			},
 			resolve: async (query, _root, { eventId, ...input }, ctx) => {
 				requirePermission(ctx.access, 'locations.edit', eventId);
-				const location = await createLocation(eventId, input, ctx.email);
+				const location = await createLocation(eventId, input, ctx.by);
 				return db.query.locations
 					.findFirst(
 						query(
@@ -232,18 +234,23 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		updateLocation: t.field({
-			extensions: mcpTool({ textArguments: ['name', 'address'] }),
+			extensions: mcpTool({
+				textArguments: ['name', 'address'],
+				textOf: 'locations',
+				riders: (a) => ({ locations: a.id })
+			}),
 			type: 'Boolean',
+			// Weggelassen = unverändert, null leert
 			args: {
 				id: id(),
-				name: t.arg.string({ required: true }),
+				name: t.arg.string(),
 				lat: t.arg.float(),
 				lng: t.arg.float(),
 				address: t.arg.string()
 			},
 			resolve: async (_root, { id, ...input }, ctx) => {
 				await requireOn(ctx.access, 'locations.edit', 'location', id);
-				return done(updateLocation(id, input, ctx.email));
+				return done(updateLocation(id, input, ctx.by));
 			}
 		}),
 		setLocationScope: t.field({
@@ -252,28 +259,28 @@ schemaBuilder.mutationFields((t) => {
 			args: { id: id(), scope: t.arg.string({ required: true }) },
 			resolve: async (_root, args, ctx) => {
 				await requireOn(ctx.access, 'locations.edit', 'location', args.id);
-				return done(setLocationScope(args.id, args.scope, ctx.email));
+				return done(setLocationScope(args.id, args.scope, ctx.by));
 			}
 		}),
 		// parentId null: oberster Ort. Der Eltern-Ort muss in einer Veranstaltung sichtbar sein, in der
 		// man Orte bearbeiten darf; Reichweite und Zyklen prüft der Service.
 		setLocationParent: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ locations: a.id }) }),
 			type: 'Boolean',
 			args: { id: id(), parentId: t.arg.int() },
 			resolve: async (_root, { id, parentId }, ctx) => {
 				const eventId = await requireOn(ctx.access, 'locations.edit', 'location', id);
 				if (parentId != null) await requireSameEvent('location', parentId, eventId);
-				return done(setLocationParent(id, parentId ?? null, ctx.email));
+				return done(setLocationParent(id, parentId ?? null, ctx.by));
 			}
 		}),
 		deleteLocation: t.field({
-			extensions: mcpTool({}),
+			extensions: mcpTool({ riders: (a) => ({ locations: a.id }) }),
 			type: 'Boolean',
 			args: { id: id() },
 			resolve: async (_root, args, ctx) => {
 				await requireOn(ctx.access, 'locations.edit', 'location', args.id);
-				return done(deleteLocation(args.id, ctx.email));
+				return done(deleteLocation(args.id, ctx.by));
 			}
 		}),
 
@@ -284,7 +291,7 @@ schemaBuilder.mutationFields((t) => {
 			args: { eventId: id(), name: t.arg.string({ required: true }) },
 			resolve: async (query, _root, { eventId, name }, ctx) => {
 				requirePermission(ctx.access, 'groups.edit', eventId);
-				const group = await createGroup(eventId, name, ctx.email);
+				const group = await createGroup(eventId, name, ctx.by);
 				return db.query.groups
 					.findFirst(
 						query(
@@ -296,12 +303,12 @@ schemaBuilder.mutationFields((t) => {
 			}
 		}),
 		renameGroup: t.field({
-			extensions: mcpTool({ textArguments: ['name'] }),
+			extensions: mcpTool({ textArguments: ['name'], textOf: 'groups' }),
 			type: 'Boolean',
 			args: { id: id(), name: t.arg.string({ required: true }) },
 			resolve: async (_root, args, ctx) => {
 				await requireOn(ctx.access, 'groups.edit', 'group', args.id);
-				return done(renameGroup(args.id, args.name, ctx.email));
+				return done(renameGroup(args.id, args.name, ctx.by));
 			}
 		}),
 		setGroupScope: t.field({
@@ -310,7 +317,7 @@ schemaBuilder.mutationFields((t) => {
 			args: { id: id(), scope: t.arg.string({ required: true }) },
 			resolve: async (_root, args, ctx) => {
 				await requireOn(ctx.access, 'groups.edit', 'group', args.id);
-				return done(setGroupScope(args.id, args.scope, ctx.email));
+				return done(setGroupScope(args.id, args.scope, ctx.by));
 			}
 		}),
 		deleteGroup: t.field({
@@ -319,7 +326,7 @@ schemaBuilder.mutationFields((t) => {
 			args: { id: id() },
 			resolve: async (_root, args, ctx) => {
 				await requireOn(ctx.access, 'groups.edit', 'group', args.id);
-				return done(deleteGroup(args.id, ctx.email));
+				return done(deleteGroup(args.id, ctx.by));
 			}
 		}),
 		setGroupMember: t.field({
@@ -329,7 +336,7 @@ schemaBuilder.mutationFields((t) => {
 			resolve: async (_root, args, ctx) => {
 				const eventId = await requireOn(ctx.access, 'groups.edit', 'group', args.groupId);
 				await requireSameEvent('person', args.personId, eventId);
-				return done(setGroupMember(args.groupId, args.personId, args.member, ctx.email));
+				return done(setGroupMember(args.groupId, args.personId, args.member, ctx.by));
 			}
 		})
 	};

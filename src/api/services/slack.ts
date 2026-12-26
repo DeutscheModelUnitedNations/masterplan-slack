@@ -1,17 +1,29 @@
-import { ErrorCode, retryPolicies, WebClient, type UsersListResponse } from '@slack/web-api';
-import { env } from '$env/dynamic/private';
-import type { SlackStatus, SlackUser, Workspace } from '$lib/types';
-import type { SlackMember } from '$lib/slackImport';
+import {
+	ErrorCode,
+	retryPolicies,
+	WebClient,
+	type UsersListResponse,
+	type WebClientOptions
+} from '@slack/web-api';
+import * as env from '$app/env/private';
+import type { Person, SlackStatus, SlackUser, Workspace } from '#lib/types.ts';
+import type { SlackMember } from '#lib/slackImport.ts';
+import { esc } from '#lib/shuttleSlack.ts';
 
 // Pro Workspace ein eigener Bot-Token und Test-Channel, unter einem eigenen Suffix
 // (SLACK_TOKEN_<SUFFIX>, TEST_CHANNEL_<SUFFIX>). "MUN-SH" nutzt "MUNSH".
-const ENV_SUFFIX: Record<Workspace, string> = { MUNBW: 'MUNBW', 'MUN-SH': 'MUNSH', DMUN: 'DMUN' };
+const ENV_SUFFIX = { MUNBW: 'MUNBW', 'MUN-SH': 'MUNSH', DMUN: 'DMUN' } as const satisfies Record<
+	Workspace,
+	string
+>;
 
 // Welcher Workspace gilt, entscheidet jede Anfrage selbst (aus dem Projekt der Veranstaltung) -
 // es gibt keinen prozessweiten "aktuellen" Workspace mehr. Pro Workspace bleiben Client und
 // Nutzerliste im Speicher.
 interface WorkspaceState {
 	client: WebClient;
+	// Nur zum Verschicken
+	poster: WebClient;
 	testChannel: string;
 	users: SlackUser[];
 	// E-Mail (klein) -> Slack-ID, nur echte Konten; braucht den Scope users:read.email
@@ -29,13 +41,19 @@ function stateOf(ws: Workspace): WorkspaceState {
 	let state = states.get(ws);
 	if (!state) {
 		const suffix = ENV_SUFFIX[ws];
-		state = {
-			// SLACK_API_URL nur für Tests gegen einen nachgebauten Slack-Server
-			client: new WebClient(env[`SLACK_TOKEN_${suffix}`] ?? '', {
-				// Der Standard versucht es bis zu 30 Minuten lang.
-				retryConfig: retryPolicies.fiveRetriesInFiveMinutes,
+		// SLACK_API_URL nur für Tests gegen einen nachgebauten Slack-Server
+		const connect = (options: WebClientOptions) =>
+			new WebClient(env[`SLACK_TOKEN_${suffix}`] ?? '', {
+				timeout: 15_000,
+				...options,
 				...(env.SLACK_API_URL ? { slackApiUrl: env.SLACK_API_URL } : {})
-			}),
+			});
+		state = {
+			// Der Standard versucht es bis zu 30 Minuten lang.
+			client: connect({ retryConfig: retryPolicies.fiveRetriesInFiveMinutes }),
+			// Ohne Wiederholen: Kam nur die Antwort nicht an, stünde die Nachricht sonst doppelt da. Bei zu vielen
+			// Anfragen (429) wartet der Client trotzdem und schickt sie danach.
+			poster: connect({ retryConfig: { retries: 0 } }),
 			testChannel: env[`TEST_CHANNEL_${suffix}`] ?? '',
 			users: [],
 			byEmail: new Map(),
@@ -201,9 +219,9 @@ export const workspaceBySuffix = (suffix: string): Workspace | null =>
 export function missingConfig(ws: Workspace, mode: 'test' | 'live'): string[] {
 	const suffix = ENV_SUFFIX[ws];
 	const names = [
-		`SLACK_TOKEN_${suffix}`,
-		...(appToken(ws) ? [] : [`SLACK_SIGNING_SECRET_${suffix}`]),
-		...(mode === 'test' ? [`TEST_CHANNEL_${suffix}`] : [])
+		`SLACK_TOKEN_${suffix}` as const,
+		...(appToken(ws) ? [] : [`SLACK_SIGNING_SECRET_${suffix}` as const]),
+		...(mode === 'test' ? [`TEST_CHANNEL_${suffix}` as const] : [])
 	];
 	return names.filter((n) => !env[n]);
 }
@@ -223,10 +241,32 @@ export async function slackIdsByEmail(
 	return state.byEmail;
 }
 
+// Person -> Slack-ID, in derselben Reihenfolge wie beim Tagesplan (slackMatch): das gespeicherte Konto,
+// sonst das zur E-Mail. Über den Namen wird hier nicht geraten.
+export async function slackIdsOf(
+	ws: Workspace,
+	people: Pick<Person, 'id' | 'email' | 'slackId' | 'slackWorkspace'>[]
+): Promise<{ ids: Map<number, string>; noEmails: boolean }> {
+	const state = stateOf(ws);
+	await ensureLoaded(state);
+	const saved = (p: (typeof people)[number]) =>
+		p.slackWorkspace === ws && state.users.some((u) => u.id === p.slackId) ? p.slackId : null;
+	const byEmail = await slackIdsByEmail(
+		ws,
+		people.flatMap((p) => (p.email && !saved(p) ? [p.email] : []))
+	);
+	const ids = new Map<number, string>();
+	for (const p of people) {
+		const id = saved(p) ?? byEmail.get(p.email ?? '');
+		if (id) ids.set(p.id, id);
+	}
+	return { ids, noEmails: !byEmail.size };
+}
+
 // Absender je Art der Nachricht: Agenda schickt Geplantes (Tagespläne), Ping was unterwegs passiert
 // (Fahrten, Erinnerungen, Orga-Meldungen). Name und Bild pro Nachricht brauchen den Scope
 // chat:write.customize; fehlt er, schreibt die App wie bisher unter eigenem Namen. Das Bild lädt
-// Slack über ORIGIN, lokal (ohne öffentliche Adresse) bleibt es beim App-Bild.
+// Slack aus dem DMUN-CDN (Repo cdn-container), das geht auch ohne öffentliche Adresse der App.
 export type Mascot = 'agenda' | 'ping';
 const MASCOT_NAME: Record<Mascot, string> = { agenda: 'Agenda (TMK-Bot)', ping: 'Ping (TMK-Bot)' };
 const withoutCustomize = new Set<Workspace>();
@@ -236,13 +276,13 @@ export async function postAs(
 	who: Mascot,
 	args: Record<string, unknown> & { channel: string }
 ): Promise<{ ok?: boolean; channel?: string; ts?: string }> {
-	const client = slackClient(ws);
+	const client = stateOf(ws).poster;
 	if (!withoutCustomize.has(ws)) {
 		try {
 			return await client.chat.postMessage({
 				...args,
 				username: MASCOT_NAME[who],
-				...(env.ORIGIN ? { icon_url: `${env.ORIGIN}/maskottchen/${who}-kopf.png` } : {})
+				icon_url: `https://cdn.dmun.de/cdn/maskottchen/${who}-kopf.png`
 			} as never);
 		} catch (e) {
 			if ((e as { data?: { error?: string } }).data?.error !== 'missing_scope') throw e;
@@ -280,7 +320,7 @@ export async function sendMessages<
 		slackId?: string | null;
 		text: string;
 		personId?: number | null;
-		// Nur für den Test: wem die Nachricht gälte und ob das Slack-Konto bestätigt ist
+		// Nur für den Test: wem die Nachricht gälte und ob das Slack-Konto sicher ist
 		personName?: string;
 		confirmed?: boolean | null;
 	}
@@ -326,8 +366,9 @@ export async function sendMessages<
 		const user = userOf(entry);
 		const to = entry.personName ?? entry.recipient;
 		const text = thread
-			? `:envelope: *An ${to}* → ${user ? `Slack: ${user.label} (${entry.confirmed ? 'bestätigt' : 'unsicher'})` : 'kein Slack-Konto, bekäme nichts'}\n\n${entry.text}`
-			: entry.text;
+			? `:envelope: *An ${esc(to)}* → ${user ? `Slack: ${esc(user.label)} (${entry.confirmed ? 'sicher' : 'unsicher'})` : 'kein Slack-Konto, bekäme nichts'}\n\n${esc(entry.text)}`
+			: // Titel wie „<!channel>“ bleiben Text
+				esc(entry.text);
 		try {
 			const res = await postAs(ws, 'agenda', { channel, text, thread_ts: thread });
 			results.push({ personId: entry.personId, recipient: entry.recipient, ok: Boolean(res.ok) });
@@ -344,6 +385,7 @@ export async function sendMessages<
 
 // Abschlussmeldung nach dem Versand - Fehlerhinweis oder tageszeitabhängiger Glückwunsch, in
 // lokaler Zeit (Europe/Berlin), wie im Original.
+const messages = (n: number) => `${n} ${n === 1 ? 'Nachricht' : 'Nachrichten'}`;
 export function summarizeSend(results: SendResult[]): string {
 	const sent = results.filter((r) => r.ok).length;
 	const errors = results.filter((r) => !r.ok).map((r) => r.recipient);
@@ -356,13 +398,13 @@ export function summarizeSend(results: SendResult[]): string {
 	}).format(new Date());
 
 	if (errors.length > 0) {
-		return `Es gab gerade ${time} einen Fehler beim Versenden von ${errors.length} Nachricht(en) (${errors.join(', ')}). Die übrigen ${sent} wurden versendet.`;
+		return `Es gab gerade ${time} einen Fehler beim Versenden von ${messages(errors.length)} (${errors.join(', ')}). ${sent === 1 ? 'Die übrige wurde' : `Die übrigen ${sent} wurden`} versendet.`;
 	}
 	if (time > '23:00:00' || time < '06:00:00') {
-		return `Herzlichen Glückwunsch, es wurden nun (${time}) ${sent} Nachrichten verschickt. Jetzt darfst du beruhigt ins Bett gehen :)`;
+		return `Herzlichen Glückwunsch, es ${sent === 1 ? 'wurde' : 'wurden'} nun (${time}) ${messages(sent)} verschickt. Jetzt darfst du beruhigt ins Bett gehen :)`;
 	}
 	if (time > '20:00:00') {
-		return `Herzlichen Glückwunsch, es wurden nun (${time}) ${sent} Nachrichten verschickt. Jetzt hast du dir ein Bier verdient.`;
+		return `Herzlichen Glückwunsch, es ${sent === 1 ? 'wurde' : 'wurden'} nun (${time}) ${messages(sent)} verschickt. Jetzt hast du dir ein Bier verdient.`;
 	}
-	return `Herzlichen Glückwunsch, es wurden nun (${time}) ${sent} Nachrichten verschickt.`;
+	return `Herzlichen Glückwunsch, es ${sent === 1 ? 'wurde' : 'wurden'} nun (${time}) ${messages(sent)} verschickt.`;
 }

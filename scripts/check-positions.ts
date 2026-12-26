@@ -11,6 +11,8 @@ import {
 	transferDriver,
 	type DayInput,
 	groupWarnings,
+	PLANNING_KINDS,
+	warningSections,
 	type WarningKind
 } from '../src/lib/positions';
 
@@ -34,6 +36,8 @@ const item = (
 	personIds: [],
 	missedIds: [],
 	info: false,
+	chore: false,
+	needed: null,
 	departedAt: null,
 	arrivedAt: null,
 	...o
@@ -320,6 +324,26 @@ assert.deepEqual(
 	]
 );
 
+// Wichtige zuerst, nach Art; Doppelbelegung an zwei Orten ist wichtig, am selben Ort nicht
+assert.deepEqual(
+	warningSections([
+		same(1, ': a'),
+		{ ...same(2, ': b', 'double_booked'), apart: false },
+		{ ...same(3, ': c', 'double_booked'), apart: true },
+		same(4, ': d', 'absent'),
+		same(5, ': d', 'absent')
+	]).map((x) => [x.urgent, x.title, x.rows.length]),
+	[
+		[true, 'Eingeteilt, aber nicht da', 1],
+		[true, 'Zur gleichen Zeit an zwei Orten', 1],
+		[false, 'Fahrt startet woanders', 1],
+		[false, 'Zwei Programmpunkte zur gleichen Zeit', 1]
+	]
+);
+// Keine Art fällt durch
+for (const kind of [...PLANNING_KINDS, 'live_mismatch', 'late_departure', 'late_arrival'] as const)
+	assert.equal(warningSections([same(1, 'x', kind)]).length, 1, kind);
+
 // Fahrzeuge und „Kann/Will nicht fahren“
 {
 	const bus = { id: 7, name: 'Bus', seats: 1 };
@@ -455,7 +479,17 @@ assert.deepEqual(
 			'00:30'
 		),
 		null,
-		'über Mitternacht zählt nur die Abfahrt'
+		'über Mitternacht, noch vor „Verfügbar bis“'
+	);
+	assert.equal(
+		outsideRental(
+			{ availableFrom: null, availableUntil: '2091-01-02T00:00' },
+			'2091-01-01',
+			'23:30',
+			'00:30'
+		),
+		'until',
+		'eine Ankunft nach Mitternacht zählt zum nächsten Tag'
 	);
 	assert.equal(
 		outsideRental(
@@ -540,6 +574,31 @@ assert.deepEqual(
 		of(11),
 		['absent:1', 'absent:2', 'absent:3', 'overlap:2'],
 		'kein falscher Ort für Abwesende'
+	);
+}
+
+// Mindestbesetzung: nur bei Terminen und Aufgaben, und nur solange welche fehlen
+{
+	const w = situation(
+		[
+			{
+				...days[0],
+				items: [
+					item({ id: 60, title: 'Spülen', needed: 3, personIds: [10] }),
+					item({ id: 61, needed: 1, personIds: [10] }),
+					item({ id: 62, needed: 3, personIds: [10], info: true })
+				]
+			}
+		],
+		100,
+		people,
+		index,
+		now,
+		10
+	).warnings.filter((x) => x.kind === 'understaffed');
+	assert.deepEqual(
+		w.map((x) => x.text),
+		['„Spülen“ (ohne Zeit): 1 von 3 benötigten Personen eingeteilt.']
 	);
 }
 

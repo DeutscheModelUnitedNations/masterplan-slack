@@ -3,8 +3,8 @@
 // Jahrgängen des Projekts sichtbar (siehe visibleTo).
 import { error } from '@sveltejs/kit';
 import { and, asc, eq, inArray, type SQL } from 'drizzle-orm';
-import type { Group, Location, Scope } from '$lib/types';
-import { db, schema, type Executor } from '$api/db/db';
+import type { Group, Location, Scope } from '#lib/types.ts';
+import { db, schema, type Executor } from '#api/db/db.ts';
 import { viewerOf, visibleTo } from './ownership';
 import { requireName } from './people';
 import { describe, describeMembers, record, trashGroup, trashLocation } from './trash';
@@ -14,7 +14,7 @@ const { editions, events, groupMembers, groups, locations } = schema;
 function parseScope(kind: 'location' | 'group', scope: unknown): Scope {
 	if (scope === 'event' || scope === 'year' || (scope === 'project' && kind === 'location'))
 		return scope;
-	error(400, 'Ungültige Reichweite.');
+	error(400, 'Ungültige Auswahl bei „Sichtbar in“.');
 }
 
 const SCOPE_LABEL: Record<Scope, string> = {
@@ -80,21 +80,21 @@ export async function createLocation(
 	return row;
 }
 
-// Ohne `address` bleibt die gespeicherte Adresse stehen.
+// Weggelassen (undefined) bleibt, wie es ist; null leert.
 export async function updateLocation(
 	id: number,
-	input: { name: unknown; lat?: unknown; lng?: unknown; address?: unknown },
+	input: { name?: unknown; lat?: unknown; lng?: unknown; address?: unknown },
 	by: string | null = null
 ): Promise<void> {
+	const [before] = await db.select().from(locations).where(eq(locations.id, id));
+	if (!before) return;
 	const values = {
-		name: requireName(input.name),
-		lat: coordinate(input.lat, 90),
-		lng: coordinate(input.lng, 180),
+		name: input.name == null ? before.name : requireName(input.name),
+		lat: input.lat === undefined ? before.lat : coordinate(input.lat, 90),
+		lng: input.lng === undefined ? before.lng : coordinate(input.lng, 180),
 		...(input.address === undefined ? {} : { address: addressOf(input.address) })
 	};
-	const [before] = await db.select().from(locations).where(eq(locations.id, id));
 	await db.update(locations).set(values).where(eq(locations.id, id));
-	if (!before) return;
 	const position = (l: { lat: number | null; lng: number | null }) =>
 		l.lat == null ? 'keine' : `${l.lat.toFixed(5)}, ${l.lng?.toFixed(5)}`;
 	await record(db, {
@@ -209,7 +209,7 @@ export async function setLocationScope(
 		await record(db, {
 			kind: 'location',
 			entityId: id,
-			text: `Reichweite: ${SCOPE_LABEL[self.scope]} → ${SCOPE_LABEL[next]}`,
+			text: `Sichtbar in: ${SCOPE_LABEL[self.scope]} → ${SCOPE_LABEL[next]}`,
 			by,
 			eventId: self.eventId
 		});
@@ -302,7 +302,7 @@ export async function setGroupScope(
 		await record(db, {
 			kind: 'group',
 			entityId: id,
-			text: `Reichweite: ${SCOPE_LABEL[before.scope]} → ${SCOPE_LABEL[next]}`,
+			text: `Sichtbar in: ${SCOPE_LABEL[before.scope]} → ${SCOPE_LABEL[next]}`,
 			by,
 			eventId: before.eventId
 		});

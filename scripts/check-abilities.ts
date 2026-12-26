@@ -81,7 +81,7 @@ try {
 	);
 	const { createDay: day } = await must(
 		admin,
-		`mutation($e: Int!) { createDay(eventId: $e, label: "Check-Tag") { id } }`,
+		`mutation($e: Int!) { createDay(eventId: $e, label: "Check-Tag", planning: false) { id } }`,
 		{ e: dmun.id }
 	);
 	const itemId = await addItem(day.id, 'title: "Check-Punkt", time: "09:00"');
@@ -126,9 +126,13 @@ try {
 	check(
 		'ohne Rolle: kann nichts anlegen',
 		!!(
-			await gql(nobody, `mutation($e: Int!) { createDay(eventId: $e, label: "x") { id } }`, {
-				e: dmun.id
-			})
+			await gql(
+				nobody,
+				`mutation($e: Int!) { createDay(eventId: $e, label: "x", planning: false) { id } }`,
+				{
+					e: dmun.id
+				}
+			)
 		).errors
 	);
 
@@ -242,7 +246,7 @@ try {
 		const own = await login('check.a@example.invalid');
 		const { createDay: cDay } = await must(
 			admin,
-			`mutation($e: Int!) { createDay(eventId: $e, label: "Check-Kalendertag", date: "2091-03-13") { id } }`,
+			`mutation($e: Int!) { createDay(eventId: $e, label: "Check-Kalendertag", date: "2091-03-13", planning: false) { id } }`,
 			{ e: dmun.id }
 		);
 		await addItem(cDay.id, 'title: "Check-Kalenderpunkt", time: "10:00", teamInfo: true', [
@@ -417,6 +421,45 @@ try {
 		notMine?.match === null && notMine.days.length === 0,
 		notMine
 	);
+
+	// ---- „Mein Plan“ einer anderen Person: nur mit eigenem Recht, nur im Jahrgang, nur lesen ----
+	{
+		await assign(
+			'check.plan@example.invalid',
+			await role('Check Plan ansehen', ['people.plan']),
+			dmun.editionId
+		);
+		const viewer = await login('check.plan@example.invalid');
+		const plan = (s: Session, personId: number, eventId: number) =>
+			gql(s, `query($p: Int!, $e: Int!) { personSchedule(personId: $p, eventId: $e) }`, {
+				p: personId,
+				e: eventId
+			});
+		const seen = (await plan(viewer, pDmun.id, dmun.id)).data?.personSchedule;
+		check(
+			'Fremder Plan: gleiche Punkte wie die Person selbst',
+			!!seen?.days?.length && JSON.stringify(seen.days) === JSON.stringify(mine?.days),
+			seen
+		);
+		check(
+			'Fremder Plan: ohne Kalender-Abo und Anwesenheit',
+			seen?.calendar === null && seen?.match?.presences?.length === 0,
+			seen
+		);
+		check(
+			'Fremder Plan: Leserolle reicht nicht',
+			!!(await plan(r, pDmun.id, dmun.id)).errors &&
+				!!(await plan(await login('check.a.other@example.invalid'), pDmun.id, dmun.id)).errors
+		);
+		check(
+			'Fremder Plan: anderer Jahrgang gesperrt',
+			!!(await plan(viewer, pDmun.id, munsh.id)).errors
+		);
+		check(
+			'Fremder Plan: Person muss im Jahrgang stehen',
+			!!(await plan(admin, pDmun.id, munsh.id)).errors
+		);
+	}
 
 	// ---- „Mein Plan“: Namen der anderen nur bei Team-Info ----
 	const { createPerson: pTeam } = await must(
@@ -621,7 +664,7 @@ try {
 		);
 		const { createDay: day2Split } = await must(
 			admin,
-			`mutation($e: Int!) { createDay(eventId: $e, label: "Check-Split-Tag") { id } }`,
+			`mutation($e: Int!) { createDay(eventId: $e, label: "Check-Split-Tag", planning: false) { id } }`,
 			{ e: dmun.id }
 		);
 		const { createEvent: other } = await must(
@@ -669,8 +712,14 @@ try {
 			);
 			const trip = await addItem(
 				day2Split.id,
-				`title: "Check-Split", time: "23:30", fromLocationId: ${locYear.id}, locationId: ${locEvent.id}, vehicleId: ${bus}`,
+				`title: "Check-Split", time: "23:30", endTime: "23:50", fromLocationId: ${locYear.id}, locationId: ${locEvent.id}, vehicleId: ${bus}`,
 				[pFill.id, p2.id]
+			);
+			// Ein Stand mit beiden Personen im Verlauf, von vor dem Aufteilen
+			await must(
+				admin,
+				`mutation($i: Int!, $d: Int!) { updateItem(id: $i, dayId: $d, title: "Check-Split", time: "23:30", endTime: "23:50", timeNote: "pünktlich", fromLocationId: ${locYear.id}, locationId: ${locEvent.id}, vehicleId: ${bus}) }`,
+				{ i: trip, d: day2Split.id }
 			);
 			const parts = [
 				{ vehicleId: bus, personIds: [pFill.id], driverIds: [] },
@@ -710,6 +759,73 @@ try {
 					(await titles())[1].time.startsWith('23:00'),
 				await titles()
 			);
+			const state = async (id: number) =>
+				(
+					await must(
+						admin,
+						`query($d: Int!) { items(dayId: $d) { id time delayMinutes assignments { personId } } }`,
+						{ d: day2Split.id }
+					)
+				).items.find((i: { id: number }) => i.id === id) as {
+					time: string;
+					delayMinutes: number;
+					assignments: { personId: number }[];
+				};
+			await must(admin, `mutation($i: Int!) { setShuttleDelay(itemId: $i, minutes: 10) }`, {
+				i: ids[1]
+			});
+			await sync(-15);
+			const shifted = await state(ids[1]);
+			check(
+				'Übernehmen: neue Uhrzeit, die Verspätung der alten ist weg',
+				shifted.time.startsWith('22:45') && shifted.delayMinutes === 0,
+				shifted
+			);
+			const endOf = async () =>
+				(
+					await must(admin, `query($d: Int!) { items(dayId: $d) { id time endTime } }`, {
+						d: day2Split.id
+					})
+				).items.find((i: { id: number }) => i.id === ids[1]) as { time: string; endTime: string };
+			const syncEnd = (m: number) =>
+				gql(
+					admin,
+					`mutation($i: Int!, $m: Int!) { syncSplit(itemId: $i, fields: ["time"], shift: 0, endShift: $m) }`,
+					{ i: ids[0], m }
+				);
+			const beforeEnd = await endOf();
+			const endMoved = await syncEnd(-5);
+			const afterEnd = await endOf();
+			check(
+				'Übernehmen: nur „Bis“ verschiebt nur „Bis“, nie vor „Von“',
+				!endMoved.errors &&
+					afterEnd.time === beforeEnd.time &&
+					afterEnd.endTime !== beforeEnd.endTime &&
+					!!(await syncEnd(-300)).errors,
+				[beforeEnd, afterEnd, endMoved]
+			);
+			await must(admin, `mutation($i: Int!) { setShuttleDeparted(itemId: $i, departed: true) }`, {
+				i: ids[1]
+			});
+			await sync(-15);
+			check(
+				'Übernehmen: Losgefahrene bleiben',
+				(await state(ids[1])).time.startsWith('22:45'),
+				await state(ids[1])
+			);
+			const { history: log } = await must(
+				admin,
+				`query($i: Int!) { history(kind: "item", id: $i) }`,
+				{ i: ids[0] }
+			);
+			const oldest = log.filter((h: { canRevert: boolean }) => h.canRevert).at(-1);
+			await must(admin, `mutation($h: Int!) { revertHistory(id: $h) }`, { h: oldest.id });
+			const riders = (await state(ids[0])).assignments.map((a) => a.personId);
+			check(
+				'Zurücksetzen einer Teilfahrt: niemand sitzt in zwei Fahrzeugen',
+				riders.length === 1 && riders[0] === pFill.id,
+				riders
+			);
 			await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: ids[1] });
 			const left = await titles();
 			check(
@@ -717,7 +833,69 @@ try {
 				left.length === 1 && left[0].title === 'Check-Split' && left[0].splitId === null,
 				left
 			);
+			const inTrash = async (label: string) =>
+				(await must(admin, `query($e: Int!) { trash(eventId: $e) }`, { e: dmun.id })).trash.find(
+					(t: { label: string }) => t.label.startsWith(label)
+				).id as number;
+			const restore = async (label: string) =>
+				must(admin, `mutation($i: Int!, $e: Int!) { restoreFromTrash(id: $i, eventId: $e) }`, {
+					i: await inTrash(label),
+					e: dmun.id
+				});
+			await restore('Check-Split');
+			const again = await titles();
+			check(
+				'Teilfahrt wiederherstellen: beide gehören wieder zusammen',
+				again.length === 2 && again[0].splitId != null && again[0].splitId === again[1].splitId,
+				again
+			);
+			await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: ids[1] });
+			// oben › Mitte › unten: Mitte löschen, oben unter unten hängen, Mitte zurückholen
+			const place = async (name: string) =>
+				(
+					await must(
+						admin,
+						`mutation($e: Int!, $n: String!) { createLocation(eventId: $e, name: $n) { id } }`,
+						{ e: dmun.id, n: name }
+					)
+				).createLocation.id as number;
+			const under = (i: number, p: number) =>
+				must(admin, `mutation($i: Int!, $p: Int) { setLocationParent(id: $i, parentId: $p) }`, {
+					i,
+					p
+				});
+			const top = await place('Check-Kreis oben');
+			const mid = await place('Check-Kreis Mitte');
+			const low = await place('Check-Kreis unten');
+			await under(mid, top);
+			await under(low, mid);
+			await must(admin, `mutation($i: Int!) { deleteLocation(id: $i) }`, { i: mid });
+			await under(top, low);
+			await restore('Check-Kreis Mitte');
+			const parents = new Map(
+				(
+					await must(admin, `query($e: Int!) { locations(eventId: $e) { id parentId } }`, {
+						e: dmun.id
+					})
+				).locations.map((l: { id: number; parentId: number | null }) => [l.id, l.parentId])
+			);
+			check(
+				'Ort wiederherstellen: kein Kreis',
+				parents.get(mid) === top && parents.get(top) === low && parents.get(low) === null,
+				[...parents]
+			);
 			await must(admin, `mutation($p: Int!) { deletePerson(id: $p) }`, { p: p2.id });
+			// Ein offener Programmpunkt kennt die gelöschte Person noch
+			check(
+				'Speichern geht auch mit einer inzwischen gelöschten Person',
+				!(
+					await gql(
+						admin,
+						`mutation($i: Int!, $d: Int!, $p: [ItemPerson!]) { updateItem(id: $i, dayId: $d, title: "Check-Split", time: "12:00", people: $p) }`,
+						{ i: ids[0], d: day2Split.id, p: [{ id: pFill.id }, { id: p2.id }] }
+					)
+				).errors
+			);
 		}
 		check(
 			'Fahrzeug löschen geht',
@@ -727,7 +905,7 @@ try {
 
 	const { createDay: day2 } = await must(
 		admin,
-		`mutation($e: Int!) { createDay(eventId: $e, label: "Check-Tag 2") { id } }`,
+		`mutation($e: Int!) { createDay(eventId: $e, label: "Check-Tag 2", planning: false) { id } }`,
 		{ e: dmun.id }
 	);
 	await must(sh, `mutation($f: Int!, $t: Int!) { copyDayStarts(fromDayId: $f, toDayId: $t) }`, {
@@ -886,7 +1064,18 @@ try {
 		!!status?.departedAt && !!status.arrivedAt && status.missedIds?.includes(pC.id),
 		status
 	);
-	check('Leserolle ohne Shuttles: Lagebild wird verweigert', !!(await lageOf(r)).errors);
+	const countsOf = (who: typeof r) =>
+		gql(who, `query($e: Int!) { assignmentCounts(eventId: $e) }`, { e: dmun.id });
+	check('Einteilungen zählen: mit Leserolle', !(await countsOf(r)).errors);
+	check('Einteilungen zählen: ohne Rolle verweigert', !!(await countsOf(nobody)).errors);
+	const choresOf = (who: typeof r) =>
+		gql(who, `query($e: Int!) { chores(eventId: $e) }`, { e: dmun.id });
+	check('Aufgaben: mit Leserolle', !(await choresOf(r)).errors);
+	check('Aufgaben: ohne Rolle verweigert', !!(await choresOf(nobody)).errors);
+	const checksOf = (who: typeof r) =>
+		gql(who, `query($d: Int!) { sendChecks(dayId: $d) }`, { d: day.id });
+	check('Checkliste: ohne Rolle verweigert', !!(await checksOf(nobody)).errors);
+	check('Checkliste: ohne Slack-Recht verweigert', !!(await checksOf(r)).errors);
 	// Route (OSRM): nur mit schedule.read; ungültige Koordinaten gehen gar nicht erst raus.
 	check(
 		'Route: ohne Rolle wird verweigert',
@@ -935,6 +1124,17 @@ try {
 	);
 	const startOf = lage?.starts?.find((x: { personId: number }) => x.personId === pDmun.id);
 	check('Tagesverlauf: Tagesbeginn je Person', startOf?.locationId === locYear.id, lage?.starts);
+	const planView = (await lageOf(r)).data?.lagebild;
+	check(
+		'Ablaufplan ansehen: Planungswarnungen ohne Shuttle-Berechtigung, aber nicht, wer wo ist',
+		planView?.warnings?.some(
+			(w: { kind: string; itemId: number }) => w.kind === 'plan_mismatch' && w.itemId === elsewhere
+		) &&
+			!('positions' in planView) &&
+			!('slack' in planView) &&
+			!!(await lageOf(nobody)).errors,
+		planView
+	);
 	const mutable = lage?.warnings?.[0]?.key ?? 'check-key';
 	const mute = (s: typeof sh, on: boolean) =>
 		gql(
@@ -994,7 +1194,7 @@ try {
 	);
 	check(
 		'Testnachricht: nur im Testmodus',
-		!!(await sendTest(admin)).errors?.[0].message.includes('nur Test-Channel')
+		!!(await sendTest(admin)).errors?.[0].message.includes('Nur an den Test-Channel')
 	);
 	check(
 		'Orga-Channel: ohne Slack-Recht verweigert',
@@ -1050,6 +1250,16 @@ try {
 		).buildMessages.find((m: { personName: string }) => m.personName === 'Check Person A')
 			?.messageBody as string;
 	};
+	// Später angelegt, aber früher am Tag: steht trotzdem zuerst
+	const early = await addItem(day.id, 'title: "Check-Früh", time: "00:10"', [pDmun.id]);
+	const ordered = (await body('all')) ?? '';
+	check(
+		'Slack: Plan nach Uhrzeit, auch bei später angelegten Punkten',
+		ordered.startsWith('Erster Programmpunkt 00:10') &&
+			ordered.indexOf('Check-Früh') < ordered.indexOf('Check-Shuttle'),
+		ordered
+	);
+	await must(admin, `mutation($i: Int!) { deleteItem(id: $i) }`, { i: early });
 	check(
 		'Slack: Fahrer*in sieht Mitfahrende (Auswahl „roles“)',
 		(await body('roles'))?.includes('Mitfahrende: Check Person C'),
@@ -1061,12 +1271,12 @@ try {
 		await body('all')
 	);
 	check(
-		'Slack: „Nur die Zeile“ ohne Namen',
+		'Slack: „Keine Namen“ nennt niemanden',
 		!(await body('line'))?.includes('Fahrer*'),
 		await body('line')
 	);
 	check(
-		'Slack: unbekannte Shuttle-Auswahl wird verweigert',
+		'Slack: unbekannte Auswahl der Namen wird verweigert',
 		!!(
 			await gql(
 				admin,
@@ -1088,6 +1298,7 @@ try {
 		shuttleDetail: 'all',
 		teamInfo: false,
 		info: false,
+		chore: false,
 		people: [{ id: pDmun.id, driver: false }]
 	};
 	const save = (title: string, base: unknown, p = pDmun.id) =>
@@ -1166,12 +1377,37 @@ try {
 			)
 		).errors
 	);
+	{
+		await must(
+			admin,
+			`mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: false) }`,
+			{ i: itemId, p: pDmun.id }
+		);
+		await must(
+			admin,
+			`mutation($i: Int!, $p: Int!) { setAssignment(itemId: $i, personId: $p, assigned: true) }`,
+			{ i: itemId, p: pDmun.id }
+		);
+		const { history } = await must(admin, `query($i: Int!) { history(kind: "item", id: $i) }`, {
+			i: itemId
+		});
+		check('Einteilen steht im Verlauf', history[0].text.startsWith('Personen'), history[0]);
+	}
 	const { createDay: vbtDay } = await must(
 		admin,
-		`mutation($e: Int!) { createDay(eventId: $e, label: "Check-VBT-Tag") { id } }`,
+		`mutation($e: Int!) { createDay(eventId: $e, label: "Check-VBT-Tag", planning: false) { id } }`,
 		{ e: dmunVbt.id }
 	);
 	const vbtItem = await addItem(vbtDay.id, 'title: "Check-VBT-Punkt"');
+	await must(
+		admin,
+		`mutation($e: Int!) { a: createDay(eventId: $e, label: "History", planning: false) { id } b: createDay(eventId: $e, label: "'Aufbau'", planning: false) { id } }`,
+		{ e: dmunVbt.id }
+	);
+	check(
+		'Export: auch mit Tagen, deren Namen Excel nicht mag',
+		(await request(admin, `${BASE}/api/export?eventId=${dmunVbt.id}`)).status === 200
+	);
 	check(
 		'Person aus demselben Jahrgang lässt sich in der VBT zuordnen',
 		!(

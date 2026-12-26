@@ -1,6 +1,6 @@
 # Häufige Fragen
 
-### Ich sehe nach dem Login „kein Zeitplan gefunden“.
+### Ich sehe nach dem Login „Für … gibt es keinen Plan.“
 
 Bei dir ist keine oder eine andere E-Mail hinterlegt als deine Login-Adresse. Bitte jemanden aus dem
 Orga-Team, sie unter [Personen](personen) einzutragen.
@@ -12,8 +12,9 @@ Er ist vermutlich noch im [Planungsmodus](ablaufplan#planungsmodus). Den sieht n
 ### Jemand hat keine Slack-Nachricht bekommen.
 
 Unter [Slack-Versand](slack-versand) „Zuordnung prüfen“ ansehen: Unsichere und schlechte Treffer sind
-abgewählt, bis jemand das Konto bestätigt. Für [Nachrichten zu Fahrten](fahrt-nachrichten) zählt nur
-die E-Mail; wer so nicht gefunden wird, steht im Lagebild unter „Nicht per Slack erreichbar“.
+abgewählt, bis jemand das Konto wählt. Für [Nachrichten zu Fahrten](fahrt-nachrichten) zählen nur
+das gespeicherte Slack-Konto und die E-Mail. Wer so nicht gefunden wird, steht im Lagebild unter „Nicht
+per Slack erreichbar“.
 
 ### Ich will nur die Änderungen seit dem letzten Versand schicken.
 

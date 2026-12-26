@@ -1,10 +1,11 @@
 import { assertFindFirstExists } from '@m1212e/rumble';
-import { db } from '$api/db/db';
-import { schemaBuilder, type ApiContext } from '$api/rumble';
+import { db } from '#api/db/db.ts';
+import { schemaBuilder, type ApiContext } from '#api/rumble.ts';
 import { EventRef } from './objects';
-import { requirePermission } from '$api/services/guard';
-import { createEvent, deleteEvent, parseEventFields, updateEvent } from '$api/services/events';
-import { copyEvent } from '$api/services/copy';
+import { requirePermission } from '#api/services/guard.ts';
+import { createEvent, deleteEvent, parseEventFields, updateEvent } from '#api/services/events.ts';
+import { cancellingTrips } from '#api/services/shuttleBot.ts';
+import { copyEvent } from '#api/services/copy.ts';
 
 const readable = async (ctx: ApiContext, id: number) =>
 	(await ctx.abilities.events.filter('read')).merge({ where: { id } }).query.single;
@@ -68,7 +69,7 @@ schemaBuilder.mutationFields((t) => {
 			args: { id: t.arg.int({ required: true }) },
 			resolve: async (_root, { id }, ctx) => {
 				requirePermission(ctx.access, 'events.manage', id);
-				await deleteEvent(id);
+				await cancellingTrips(id, () => deleteEvent(id));
 				return true;
 			}
 		})

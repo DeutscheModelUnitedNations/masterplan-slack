@@ -1,4 +1,4 @@
-import { startSignIn } from '$api/services/auth';
+import { startSignIn } from '#api/services/auth.ts';
 
 // Ohne Fehler direkt weiter zum Login-Anbieter; mit Fehler zeigt die Seite, was schiefging.
 export async function load(event) {

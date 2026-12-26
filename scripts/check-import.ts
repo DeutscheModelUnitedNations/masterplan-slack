@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {
 	guessDayMapping,
+	parseDate,
 	parseDaySheet,
 	parseTimeRange,
 	personColumns,
@@ -44,6 +45,61 @@ const trips: RawSheet = {
 	]
 };
 const day = parse(trips);
+{
+	const head = ['Uhrzeit', 'Programmpunkt', 'Start', 'Ort', 'Fahrzeug', 'Anna'];
+	const rows = [
+		head,
+		['08:00', 'Ab', 'A', 'B', 'Bus 1', '1'],
+		['09:00', 'Rede', '', 'B', 'Bus 1', '1']
+	];
+	const { hasVehicle, items } = parse({ name: 'Tag 1', rows });
+	assert.equal(hasVehicle, true);
+	assert.deepEqual(
+		items.map((i) => i.vehicle),
+		['Bus 1', null],
+		'Fahrzeug nur bei Fahrten'
+	);
+	assert.equal(day.hasVehicle, false);
+}
+{
+	const rows = [
+		['Uhrzeit', 'Programmpunkt', 'Team Info', 'Benötigt', 'Anna'],
+		['08:00', '#Spülen', '', '4', '1'],
+		['09:00', 'Rede', '1', 'viele', '1']
+	];
+	const { hasNeeded, items } = parse({ name: 'Tag 1', rows });
+	assert.deepEqual([hasNeeded, day.hasNeeded], [true, false]);
+	assert.deepEqual(
+		items.map((i) => [i.needed, i.people]),
+		[
+			[4, ['Anna']],
+			[null, ['Anna']]
+		],
+		'Benötigt: Zahl oder egal, keine Person'
+	);
+}
+{
+	const { columns } = guessDayMapping({
+		name: 'Tag',
+		rows: [['Start', 'Ende', 'Programm', 'Ort']]
+	});
+	assert.deepEqual(
+		[columns.time, columns.from],
+		[0, null],
+		'„Start“ ohne Uhrzeit-Spalte ist die Zeit'
+	);
+}
+{
+	const { columns, firstPersonCol } = guessDayMapping({
+		name: 'Tag',
+		rows: [['Uhrzeit', 'Programmpunkt', 'Start', 'Ort', 'Namen in Slack', 'Anna']]
+	});
+	assert.deepEqual(
+		[columns.shuttleDetail, firstPersonCol],
+		[4, 5],
+		'„Namen in Slack“ (früher „Fahrt-Details“) wird erkannt'
+	);
+}
 assert.equal(day.label, 'Tag 1: Anreise / Registrierung');
 assert.equal(day.hasFrom, true);
 assert.deepEqual(
@@ -96,4 +152,26 @@ assert.deepEqual(parseTimeRange('22:00 - 24:30'), {
 	note: '22:00 - 24:30'
 });
 assert.deepEqual(parseTimeRange('09:00 - 10:30'), { time: '09:00', endTime: '10:30', note: null });
+const time = (s: string) => parseTimeRange(s).time;
+assert.deepEqual(['00.30', '0.30', '0.375', '15.3', '15,30', '9.1'].map(time), [
+	'00:30',
+	'00:30',
+	'09:00',
+	'15:30',
+	'15:30',
+	'09:10'
+]);
+assert.equal(parseDate('31.02.2026'), null, 'den Tag gibt es nicht');
+assert.equal(parseDate('2026-02-28'), '2026-02-28');
+{
+	// Gruppen-Spalte zwischen und hinter den Personen, dazu eine Spalte, die der Import nicht kennt
+	const rows = [
+		['Uhrzeit', 'Programmpunkt', 'Bemerkung', 'Ort', 'Anna', 'Mapping', 'Cem'],
+		['09:00', 'Rede', 'x', 'Saal', '1', 'Alle', '']
+	];
+	const sheet = { name: 'Tag', rows };
+	const parsed = parseDaySheet(sheet, guessDayMapping(sheet), []);
+	assert.deepEqual(parsed.day.items[0].people, ['Anna', 'Cem']);
+	assert.deepEqual(parsed.unknownColumns, ['Bemerkung']);
+}
 console.log('import ok');

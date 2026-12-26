@@ -3,12 +3,14 @@
 	Genutzt im Ablaufplan (mit Personen und Warnungen) und in „Mein Plan“ (ohne; Fahrten als Karte über `shuttle`).
 -->
 <script lang="ts">
+	import VehicleIcon from './VehicleIcon.svelte';
 	import type { Snippet } from 'svelte';
-	import { availability } from '$lib/presence';
-	import { isShuttle } from '$lib/shuttles';
-	import { vehicleLabel, type Group, type Person, type ScheduleItem } from '$lib/types';
-	import { parseMinutes } from '$lib/utils/dates';
-	import { phaseOf, useNow } from '$lib/utils/now.svelte';
+	import { KINDS, kindOf } from '#lib/dayGrid.ts';
+	import { availability } from '#lib/presence.ts';
+	import { driversLabel, isShuttle } from '#lib/shuttles.ts';
+	import { vehicleLabel, type Group, type Person, type ScheduleItem } from '#lib/types.ts';
+	import { parseMinutes } from '#lib/utils/dates.ts';
+	import { phaseOf, useNow } from '#lib/utils/now.svelte.ts';
 
 	let {
 		items,
@@ -17,7 +19,7 @@
 		groups = [],
 		warned = new Map(),
 		openId = null,
-		emptyMessage,
+		emptyMessage = 'Noch keine Programmpunkte.',
 		onOpen,
 		shuttle
 	}: {
@@ -30,7 +32,7 @@
 		warned?: Map<number, string[]>;
 		// gerade im Seitenpanel geöffnet
 		openId?: number | null;
-		emptyMessage: string;
+		emptyMessage?: string;
 		onOpen: (item: ScheduleItem) => void;
 		shuttle?: Snippet<[ScheduleItem]>;
 	} = $props();
@@ -80,7 +82,7 @@
 						)?.name;
 		const missing = item.personIds.length - there(item.personIds).length;
 		// Vorne fett: am Steuer (Shuttle) bzw. verantwortlich (Termin), nie beides
-		const lead = [...item.driverIds, ...item.responsibleIds];
+		const lead = [...new Set([...item.driverIds, ...item.responsibleIds])];
 		return {
 			drivers: list(lead),
 			label: label && missing ? `${label}, ${missing} abwesend` : label,
@@ -97,7 +99,8 @@
 			{p.name}{#if p.presence === 'away'}<span class="sr-only">
 					(abwesend)
 				</span>{:else if p.presence === 'partly'}<i
-					class="fa-solid fa-clock text-caution ml-0.5 text-xs"
+					role="img"
+					class="ph-duotone ph-clock text-caution ml-0.5 text-xs"
 					title="{p.name} ist nur teilweise anwesend"
 					aria-label="nur teilweise anwesend"
 				></i>{/if}
@@ -154,27 +157,29 @@
 						? 'text-base-content/60'
 						: ''}"
 				>
-					<!-- Die Pille: geöffnet = Akzentfarbe, sonst Art des Punkts -->
+					<!-- Die Pille: Farbe der Art, wie im Kalender; geöffnet breiter -->
 					<span
 						aria-hidden="true"
-						class="absolute inset-y-0.5 left-0 w-1.5 rounded-full {open
-							? 'bg-accent'
-							: item.info
-								? 'border-base-content/35 border border-dashed'
-								: isShuttle(item)
-									? 'bg-primary'
-									: 'bg-primary/30'}"
+						class="absolute inset-y-0.5 left-0 rounded-full {open ? 'w-2.5' : 'w-1.5'} {phase ===
+						'past'
+							? 'opacity-50'
+							: ''}"
+						style:background={KINDS[kindOf(item)].color}
 					></span>
 					<span class="leading-6 break-words">
 						{#if isShuttle(item)}<i
-								class="fa-solid fa-van-shuttle text-primary mr-1"
+								role="img"
+								class="ph-duotone ph-van mr-1"
 								title="Shuttle"
 								aria-label="Shuttle"
 							></i>{/if}
-						{#if item.info}<span class="badge badge-ghost badge-sm mr-1">Hinweis</span>{/if}
+						{#if item.info || item.chore}<span class="badge badge-ghost badge-sm mr-1">
+								{item.info ? 'Hinweis' : 'Aufgabe'}
+							</span>{/if}
 						<span class={item.info ? '' : 'font-medium'}>{item.title}</span>
 						{#if warnings}<i
-								class="fa-solid fa-triangle-exclamation text-caution ml-1"
+								role="img"
+								class="ph-fill ph-warning text-caution ml-1"
 								title={warnings.join('\n')}
 								aria-label="Warnung: {warnings.join(' ')}"
 							></i>{/if}
@@ -183,7 +188,9 @@
 						<span class="text-base-content/70 flex flex-wrap gap-x-3 text-sm leading-5">
 							{#if item.timeNote}<span>{item.timeNote}</span>{/if}
 							{#if item.locationLabel}<span>{item.locationLabel}</span>{/if}
-							{#if item.vehicle}<span>{vehicleLabel(item.vehicle)}</span>{/if}
+							{#if item.vehicle}<span>
+									<VehicleIcon vehicle={item.vehicle} class="mr-1" />{vehicleLabel(item.vehicle)}
+								</span>{/if}
 							{#if item.teamInfo && !item.team}<span>Team-Info</span>{/if}
 						</span>
 						{#if item.team?.length}<span
@@ -193,7 +200,7 @@
 							</span>{/if}
 					{/if}
 					{#if item.responsible?.length}<span class="text-base-content/70 text-sm leading-5">
-							<i class="fa-solid fa-crown mr-1" aria-hidden="true"></i>Verantwortlich: {item.responsible.join(
+							<i class="ph-fill ph-crown mr-1" aria-hidden="true"></i>Verantwortlich: {item.responsible.join(
 								', '
 							)}
 						</span>{/if}
@@ -208,12 +215,13 @@
 						</span>
 						<span class="min-w-0 truncate">
 							{#if item.driverIds.length || item.responsibleIds.length}<i
-									class="fa-solid {item.driverIds.length ? 'fa-steering-wheel' : 'fa-crown'} mr-1"
+									role="img"
+									class="ph-fill {item.driverIds.length ? 'ph-steering-wheel' : 'ph-crown'} mr-1"
 									title={item.driverIds.length
-										? `${item.driverIds.length} am Steuer`
+										? driversLabel(item.driverIds.length)
 										: `${item.responsibleIds.length} verantwortlich`}
 									aria-label={item.driverIds.length
-										? `${item.driverIds.length} am Steuer`
+										? driversLabel(item.driverIds.length)
 										: `${item.responsibleIds.length} verantwortlich`}
 								></i><strong class="text-base-content">
 									{@render names(c.drivers)}

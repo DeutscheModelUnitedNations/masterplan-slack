@@ -17,7 +17,7 @@ import {
 	vehicleBefore,
 	type VehicleTrip
 } from './shuttles';
-import { timeLabel, type ScheduleItem, type Vehicle } from './types';
+import { seatsLabel, timeLabel, type ScheduleItem, type Vehicle } from './types';
 import { parseMinutes } from './utils/dates';
 
 type Item = Pick<
@@ -38,6 +38,7 @@ type Item = Pick<
 	departedAt: unknown;
 	arrivedAt: unknown;
 	delayMinutes?: number;
+	needed?: number | null;
 	driverIds?: number[];
 	vehicle?:
 		| ({ id: number; name: string; seats: number } & Partial<
@@ -64,6 +65,7 @@ export type WarningKind =
 	| 'overlap'
 	| 'double_booked'
 	| 'absent'
+	| 'understaffed'
 	| 'no_driving'
 	| 'overbooked'
 	| 'vehicle_double'
@@ -78,6 +80,7 @@ export const PLANNING_KINDS: WarningKind[] = [
 	'overlap',
 	'double_booked',
 	'absent',
+	'understaffed',
 	'no_driving',
 	'overbooked',
 	'vehicle_double',
@@ -96,6 +99,8 @@ export interface Warning {
 	personId: number | null;
 	// Doppelbelegung: alle Betroffenen (personId ist dann null)
 	personIds?: number[];
+	// Doppelbelegung an verschiedenen Orten oder mit einem Shuttle: geht sicher nicht
+	apart?: boolean;
 	itemId: number;
 	// „Leerfahrt fehlt“: wo das Fahrzeug laut Plan steht
 	locationId?: number;
@@ -107,10 +112,24 @@ export interface Warning {
 // ist dann wortgleich.
 export function groupWarnings<T extends Warning>(
 	warnings: T[]
-): { kind: WarningKind; keys: string[]; itemId: number; parts: WarningPart[] }[] {
+): {
+	kind: WarningKind;
+	keys: string[];
+	itemId: number;
+	// alle Betroffenen, auch wenn der Text nur einige nennt
+	personIds: number[];
+	parts: WarningPart[];
+}[] {
 	const groups = new Map<
 		string,
-		{ kind: WarningKind; keys: string[]; itemId: number; who: WarningPart[]; rest: WarningPart[] }
+		{
+			kind: WarningKind;
+			keys: string[];
+			itemId: number;
+			personIds: number[];
+			who: WarningPart[];
+			rest: WarningPart[];
+		}
 	>();
 	for (const w of warnings) {
 		const who = w.personId != null ? w.parts[0] : null;
@@ -120,10 +139,12 @@ export function groupWarnings<T extends Warning>(
 			kind: w.kind,
 			keys: [] as string[],
 			itemId: w.itemId,
+			personIds: [] as number[],
 			who: [] as WarningPart[],
 			rest
 		};
 		g.keys.push(w.key);
+		g.personIds.push(...(w.personIds ?? (w.personId != null ? [w.personId] : [])));
 		if (who) g.who.push(...(g.who.length ? [', '] : []), who);
 		groups.set(id, g);
 	}
@@ -131,9 +152,58 @@ export function groupWarnings<T extends Warning>(
 		kind: g.kind,
 		keys: g.keys,
 		itemId: g.itemId,
+		personIds: g.personIds,
 		parts: [...g.who, ...g.rest]
 	}));
 }
+
+// Reihenfolge und Überschriften der Warnungen. `urgent`: geht so nicht; der Rest kann gewollt sein oder
+// an fehlenden Angaben liegen.
+const SECTIONS: { title: string; urgent: boolean; kinds: WarningKind[]; apart?: boolean }[] = [
+	{ title: 'Fahrten nicht abgehakt', urgent: true, kinds: ['late_departure', 'late_arrival'] },
+	{ title: 'Jetzt am falschen Ort', urgent: true, kinds: ['live_mismatch'] },
+	{ title: 'Eingeteilt, aber nicht da', urgent: true, kinds: ['absent'] },
+	{
+		title: 'Zur gleichen Zeit an zwei Orten',
+		urgent: true,
+		kinds: ['double_booked'],
+		apart: true
+	},
+	{ title: 'Zur gleichen Zeit in zwei Fahrten', urgent: true, kinds: ['overlap'] },
+	{ title: 'Fahrzeug doppelt eingeteilt', urgent: true, kinds: ['vehicle_double'] },
+	{ title: 'Fahrzeug nicht verfügbar', urgent: true, kinds: ['vehicle_unavailable'] },
+	{ title: 'Zu wenig Plätze', urgent: true, kinds: ['overbooked'] },
+	{
+		title: 'Fährt, obwohl die Person nicht fahren kann oder will',
+		urgent: true,
+		kinds: ['no_driving']
+	},
+	{ title: 'Es fehlen noch Personen', urgent: false, kinds: ['understaffed'] },
+	{ title: 'Fahrt startet woanders', urgent: false, kinds: ['chain'] },
+	{ title: 'Programmpunkt an einem anderen Ort', urgent: false, kinds: ['plan_mismatch'] },
+	{ title: 'Leerfahrt fehlt', urgent: false, kinds: ['vehicle_away'] },
+	{
+		title: 'Zwei Programmpunkte zur gleichen Zeit',
+		urgent: false,
+		kinds: ['double_booked'],
+		apart: false
+	}
+];
+export type WarningRow = ReturnType<typeof groupWarnings>[number];
+export interface WarningSection {
+	title: string;
+	urgent: boolean;
+	rows: WarningRow[];
+}
+// Wichtige zuerst, nach Art zusammengefasst; leere Abschnitte fehlen.
+export const warningSections = (warnings: Warning[]): WarningSection[] =>
+	SECTIONS.map(({ title, urgent, kinds, apart }) => ({
+		title,
+		urgent,
+		rows: groupWarnings(
+			warnings.filter((w) => kinds.includes(w.kind) && (apart === undefined || !!w.apart === apart))
+		)
+	})).filter((s) => s.rows.length > 0);
 
 // Text und Teile aus einer Folge von Teilen.
 function say(...parts: WarningPart[]): { text: string; parts: WarningPart[] } {
@@ -333,6 +403,7 @@ function doubleBookings(
 				kind: 'double_booked',
 				personId: null,
 				personIds: ids,
+				apart: apart || isShuttle(a) || isShuttle(b),
 				itemId: b.id,
 				...say(
 					{ itemId: a.id, text: `„${a.title}“` },
@@ -365,7 +436,7 @@ export function situation(
 	const day = days[idx];
 	const s = createSituation(days, index);
 	const path = (id: number | null) => locationPath(id, index) ?? '?';
-	const when = (i: Item) => timeLabel(i) || 'ohne Uhrzeit';
+	const when = (i: Item) => timeLabel(i) || 'ohne Zeit';
 	const shuttleName = (i: Item) => `${when(i)} ${i.locationLabel ?? i.title}`;
 	const warnings: Warning[] = [];
 	const positions = new Map<number, Position>();
@@ -396,7 +467,7 @@ export function situation(
 				...say(
 					who,
 					a === 'away' ? ': abwesend bei ' : ': nur teilweise anwesend bei ',
-					it(i, isShuttle(i) ? `Shuttle ${shuttleName(i)}` : `„${i.title}“`),
+					it(i, isShuttle(i) ? `Fahrt ${shuttleName(i)}` : `„${i.title}“`),
 					isShuttle(i) ? '.' : ` (${when(i)}).`
 				)
 			});
@@ -415,7 +486,7 @@ export function situation(
 						who,
 						': ',
 						it(ev, `„${ev.title}“`),
-						` (${when(ev)}) ist in ${path(ev.locationId)}, laut Lagebild dann aber in ${path(pos)}.`
+						` (${when(ev)}) ist in ${path(ev.locationId)}, laut Plan ist die Person dann aber in ${path(pos)}.`
 					)
 				});
 		}
@@ -431,9 +502,9 @@ export function situation(
 					itemId: sh.id,
 					...say(
 						who,
-						': Shuttle ',
+						': Fahrt ',
 						it(sh, shuttleName(sh)),
-						` startet in ${path(sh.fromLocationId)}, laut Lagebild dann aber in ${path(pos)}.`
+						` startet in ${path(sh.fromLocationId)}, laut Plan ist die Person dann aber in ${path(pos)}.`
 					)
 				});
 			pos = sh.locationId;
@@ -450,7 +521,7 @@ export function situation(
 						itemId: shuttles[b].id,
 						...say(
 							who,
-							': zur gleichen Zeit in zwei Shuttles, ',
+							': zur gleichen Zeit in zwei Fahrten, ',
 							it(shuttles[a], shuttleName(shuttles[a])),
 							' und ',
 							it(shuttles[b], shuttleName(shuttles[b])),
@@ -458,7 +529,7 @@ export function situation(
 						)
 					});
 
-		// Live: weicht die echte Position vom Plan ab (z.B. Shuttle verpasst) und passt nicht zum
+		// Live: weicht die echte Position vom Plan ab (z. B. Shuttle verpasst) und passt nicht zum
 		// laufenden oder nächsten Termin?
 		const live = positions.get(p)!;
 		if (
@@ -491,6 +562,22 @@ export function situation(
 
 	warnings.push(...doubleBookings(day.items, people, index, when));
 
+	// Mindestbesetzung: gezählt werden alle Eingeteilten, wer davon fehlt, hat eine eigene Warnung
+	for (const i of day.items) {
+		const n = i.personIds.length;
+		if (isShuttle(i) || i.info || !i.needed || n >= i.needed) continue;
+		warnings.push({
+			key: `understaffed:${i.id}:${i.needed}:${n}`,
+			kind: 'understaffed',
+			personId: null,
+			itemId: i.id,
+			...say(
+				{ itemId: i.id, text: `„${i.title}“` },
+				` (${when(i)}): ${n} von ${i.needed} benötigten Personen eingeteilt.`
+			)
+		});
+	}
+
 	// Fahrzeuge: am Steuer, wer nicht fahren kann/will; überbucht; dasselbe Fahrzeug zweimal zur gleichen Zeit.
 	const trip = (i: Item) => ({ itemId: i.id, text: shuttleName(i) });
 	const noDriving = new Map(people.filter((p) => p.noDriving).map((p) => [p.id, p.name]));
@@ -506,7 +593,7 @@ export function situation(
 					itemId: sh.id,
 					...say(
 						{ personId: id, text: name },
-						': kann/will nicht fahren, sitzt aber am Steuer von Shuttle ',
+						' kann oder will nicht fahren, ist aber als Fahrer*in eingeteilt: Fahrt ',
 						trip(sh),
 						'.'
 					)
@@ -532,7 +619,7 @@ export function situation(
 				personId: null,
 				itemId: sh.id,
 				...say(
-					`${v.name} ist ${edge} verfügbar, Shuttle `,
+					`${v.name} ist ${edge} verfügbar, Fahrt `,
 					trip(sh),
 					` liegt ${out === 'from' ? 'davor' : 'danach'}.`
 				)
@@ -544,7 +631,11 @@ export function situation(
 				kind: 'overbooked',
 				personId: null,
 				itemId: sh.id,
-				...say('Shuttle ', trip(sh), `: ${riding} Personen, aber ${v.name} hat ${v.seats} Plätze.`)
+				...say(
+					'Fahrt ',
+					trip(sh),
+					`: ${riding} Personen, aber ${v.name} hat ${seatsLabel(v.seats)}.`
+				)
 			});
 		for (const o of trips.slice(n + 1))
 			if (o.vehicle?.id === v.id && overlaps(sh, o))
@@ -575,7 +666,7 @@ export function situation(
 			itemId: sh.id,
 			locationId: m.at!,
 			...say(
-				`Leerfahrt fehlt: ${m.vehicle.name} steht laut Plan in ${path(m.at)} (nach „${m.last.title}“${m.last.date === day.date ? '' : ` am ${m.last.date.slice(8)}.${m.last.date.slice(5, 7)}.`}), Shuttle `,
+				`Leerfahrt fehlt: ${m.vehicle.name} steht laut Plan in ${path(m.at)} (nach „${m.last.title}“${m.last.date === day.date ? '' : ` am ${m.last.date.slice(8)}.${m.last.date.slice(5, 7)}.`}), Fahrt `,
 				trip(sh),
 				` startet in ${path(sh.fromLocationId)}.`
 			)
@@ -601,7 +692,7 @@ export function situation(
 					personId: null,
 					itemId: sh.id,
 					...say(
-						'Shuttle ',
+						'Fahrt ',
 						{ itemId: sh.id, text: shuttleName(sh) },
 						`${vehicle} ist noch nicht losgefahren.`
 					)
@@ -613,7 +704,7 @@ export function situation(
 					personId: null,
 					itemId: sh.id,
 					...say(
-						'Shuttle ',
+						'Fahrt ',
 						{ itemId: sh.id, text: shuttleName(sh) },
 						`${vehicle} ist noch nicht angekommen.`
 					)

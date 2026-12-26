@@ -1,6 +1,6 @@
 // Für Docker/Traefik/Dokploy: 200, solange die App läuft und die Datenbank antwortet. Ohne Login.
 import { sql } from 'drizzle-orm';
-import { db } from '$api/db/db';
+import { db } from '#api/db/db.ts';
 
 export async function GET() {
 	try {

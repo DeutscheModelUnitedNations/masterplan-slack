@@ -1,13 +1,14 @@
 <!-- Gruppen: benannte Personenmengen, die im Ablaufplan mit einem Klick eingeteilt werden. -->
 <script lang="ts">
-	import { client } from '$lib/api/rumbleClient/client';
-	import { act } from '$lib/api/call';
-	import { SCOPES, type Group, type Person, type Scope } from '$lib/types';
-	import { confirmDialog } from '$lib/utils/dialogs.svelte';
-	import { leavePanel } from '$lib/utils/panel';
-	import { navigate, useOpen } from '$lib/utils/url.svelte';
+	import { client } from '#lib/api/rumbleClient/client.ts';
+	import { act } from '#lib/api/call.ts';
+	import { SCOPES, type Group, type Person, type Scope } from '#lib/types.ts';
+	import { confirmDialog } from '#lib/utils/dialogs.svelte.ts';
+	import { leavePanel } from '#lib/utils/panel.ts';
+	import { navigate, useOpen } from '#lib/utils/url.svelte.ts';
+	import MascotNote from './MascotNote.svelte';
 	import History from './History.svelte';
-	import TrashMenu from './TrashMenu.svelte';
+	import MoreMenu from './MoreMenu.svelte';
 	import PageHead from './PageHead.svelte';
 	import PeoplePicker from './PeoplePicker.svelte';
 	import SidePanel from './SidePanel.svelte';
@@ -32,7 +33,11 @@
 			.map((id) => nameOf.get(id) ?? '?')
 			.sort((a, b) => a.localeCompare(b, 'de'))
 			.join(', ');
-	const scopeLabel = (s: Scope) => SCOPES.find((x) => x.id === s)?.label ?? s;
+	// Geteilte gehören der Veranstaltung, in der sie angelegt wurden; „nur diese“ hieße dort, nicht hier.
+	const scopeLabel = (s: Scope, group?: Group | null) =>
+		s === 'event' && group && group.eventId !== eventId
+			? 'Nur die Veranstaltung, die sie angelegt hat'
+			: (SCOPES.find((x) => x.id === s)?.label ?? s);
 
 	// ---- Seitenpanel: group null = neu ------------------------------------------
 	let form = $state<{
@@ -87,15 +92,16 @@
 
 	async function save() {
 		if (!form?.name.trim() || !eventId || saving) return;
+		const mine = form;
 		const { group, scope } = form;
 		const name = form.name.trim();
 		const { add, remove } = memberDiff;
 		const event = eventId;
 		saving = true;
+		let groupId = group?.id ?? 0;
 		const ok = await act(async () => {
-			const groupId =
-				group?.id ??
-				(await client.mutate.createGroup({ __args: { eventId: event, name }, id: true })).id;
+			groupId ||= (await client.mutate.createGroup({ __args: { eventId: event, name }, id: true }))
+				.id;
 			if (group && name !== group.name)
 				await client.mutate.renameGroup({ __args: { id: groupId, name } });
 			for (const personId of add)
@@ -105,8 +111,9 @@
 			if (scope !== (group?.scope ?? 'event'))
 				await client.mutate.setGroupScope({ __args: { id: groupId, scope } });
 		});
-		// Beim Anlegen kann die Gruppe trotz Fehler schon da sein; offen lassen hieße doppelt anlegen.
-		if (ok || !group) close();
+		// Beim Anlegen kann die Gruppe trotz Fehler schon da sein; offen lassen hieße doppelt anlegen. Gibt es
+		// sie nicht (z. B. Name vergeben), bleibt alles stehen, auch die Häkchen.
+		if ((ok || (!group && groupId)) && form === mine) close();
 		saving = false;
 		reload();
 	}
@@ -115,7 +122,7 @@
 		if (
 			!(await confirmDialog({
 				title: `Gruppe „${group.name}“ löschen?`,
-				text: 'Die Personen und ihre Einteilungen bleiben.',
+				text: 'Die Personen und ihre Einteilungen bleiben. 30 Tage lang lässt sich die Gruppe aus dem Papierkorb zurückholen.',
 				confirmLabel: 'Löschen',
 				danger: true
 			}))
@@ -132,10 +139,10 @@
 	title="Gruppen"
 	text="Teams, die du im Ablaufplan mit einem Klick gemeinsam einteilst."
 >
-	{#if canEdit && eventId}<TrashMenu kind="group" {eventId} onRestored={reload} />{/if}
+	{#if canEdit && eventId}<MoreMenu kind="group" {eventId} onRestored={reload} />{/if}
 	{#if canEdit}
 		<button class="btn btn-primary btn-sm" onclick={() => open(null)} disabled={!eventId}>
-			<i class="fa-solid fa-plus" aria-hidden="true"></i> Gruppe
+			<i class="ph-bold ph-plus" aria-hidden="true"></i> Gruppe
 		</button>
 	{/if}
 </PageHead>
@@ -143,11 +150,11 @@
 {#if !eventId}
 	<p class="text-base-content/70 text-sm">Wähle zuerst links eine Veranstaltung.</p>
 {:else if !groups.length}
-	<p class="bg-base-200 p-6">
+	<MascotNote who="agenda" quip="Zwei Personen und ein Klemmbrett sind schon fast ein Gremium.">
 		Noch keine Gruppen. {canEdit
-			? 'Lege eine an, z.B. für die Generalversammlung, und füge die Personen hinzu.'
+			? 'Lege eine an, z. B. für die Generalversammlung, und füge die Personen hinzu.'
 			: ''}
-	</p>
+	</MascotNote>
 {:else}
 	<ul class="border-base-300/70 border-t">
 		{#each groups as group (group.id)}
@@ -165,7 +172,9 @@
 							class="bg-accent absolute inset-y-1 left-0.5 w-1.5 rounded-full"
 						></span>{/if}
 					<span class="text-right font-bold tabular-nums">
-						{group.personIds.length}<span class="sr-only"> Personen</span>
+						{group.personIds.length}<span class="sr-only">
+							{group.personIds.length === 1 ? ' Person' : ' Personen'}
+						</span>
 					</span>
 					<span class="truncate font-medium">{group.name}</span>
 					<span class="text-base-content/70 col-start-2 truncate sm:col-start-3">
@@ -189,7 +198,7 @@
 				<span class="text-sm font-bold">Name</span>
 				<input
 					class="input w-full"
-					placeholder="z.B. GV"
+					placeholder="z. B. Chairs"
 					bind:value={form.name}
 					disabled={!canEdit}
 					data-autofocus={form.group ? undefined : true}
@@ -199,7 +208,7 @@
 				<span class="text-sm font-bold">Sichtbar in</span>
 				<select class="select w-full" bind:value={form.scope} disabled={!canEdit}>
 					{#each SCOPES.filter((s) => s.id !== 'project') as s (s.id)}<option value={s.id}>
-							{s.label}
+							{scopeLabel(s.id, form.group)}
 						</option>{/each}
 				</select>
 			</label>

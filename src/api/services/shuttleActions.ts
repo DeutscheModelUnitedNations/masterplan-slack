@@ -1,11 +1,13 @@
 // Klicks aus Slack: prüft die Signatur und führt sie mit denselben Rechten aus, die die klickende
-// Person auch in der App hat (über ihre Slack-E-Mail).
+// Person auch in der App hat (über ihre Slack-E-Mail). Für die eigene Fahrt reicht auch das an der Person
+// gespeicherte Slack-Konto.
+import { DENIED } from '#lib/permissions.ts';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { error, isHttpError } from '@sveltejs/kit';
 import { and, eq, inArray } from 'drizzle-orm';
-import { ACTIONS, peopleChanges, peopleModal, type PeopleState } from '$lib/shuttleSlack';
-import type { Workspace } from '$lib/types';
-import { db, schema } from '$api/db/db';
+import { ACTIONS, peopleChanges, peopleModal, type PeopleState } from '#lib/shuttleSlack.ts';
+import type { Workspace } from '#lib/types.ts';
+import { db, schema } from '#api/db/db.ts';
 import { loadAccess } from './access';
 import { setAssignment, touchItem } from './schedule';
 import { berlinNow, tripChanged, workspaceOfEvent } from './shuttleBot';
@@ -23,6 +25,7 @@ import {
 	type ShuttleAccess
 } from './shuttles';
 import { emailOfSlackUser, slackClient } from './slack';
+import { itemSnapshot, recordItem } from './trash';
 
 const { scheduleAssignments } = schema;
 const MAX_AGE = 5 * 60;
@@ -57,22 +60,21 @@ interface Payload {
 	};
 }
 
-const DENIED = 'Dafür fehlt dir die Berechtigung.';
-
 // Wer eingeteilt ist oder Shuttles bearbeiten darf. Die Fahrt muss zum Workspace gehören, aus dem
 // der (signierte) Klick kommt.
 async function authorize(
 	ws: Workspace,
 	userId: string,
 	itemId: number
-): Promise<ShuttleAccess & { email: string }> {
-	if (!Number.isInteger(itemId)) error(400, 'Shuttle nicht gefunden.');
+): Promise<ShuttleAccess & { by: string }> {
+	if (!Number.isInteger(itemId)) error(400, 'Fahrt nicht gefunden.');
 	const email = await emailOfSlackUser(ws, userId);
-	if (!email) error(403, 'Deine Slack-E-Mail ist nicht lesbar. Bitte bestätige im Masterplan.');
-	const a = await shuttleAccess(email, await loadAccess(email), itemId);
-	if ((await workspaceOfEvent(a.item.eventId)) !== ws) error(404, 'Shuttle nicht gefunden.');
+	const a = await shuttleAccess(email, await loadAccess(email), itemId, { workspace: ws, userId });
+	if ((await workspaceOfEvent(a.item.eventId)) !== ws) error(404, 'Fahrt nicht gefunden.');
+	const by = a.passengerName ?? email;
+	if (!by) error(403, 'Deine Slack-E-Mail ist nicht lesbar. Bitte hake die Fahrt in TMK-Bot ab.');
 	if (!a.editor && !a.passenger) error(403, DENIED);
-	return { ...a, email };
+	return { ...a, by };
 }
 
 async function savePeople(
@@ -83,6 +85,7 @@ async function savePeople(
 ): Promise<void> {
 	const { missed, present, added, removed } = peopleChanges(before, after);
 	await requirePeopleOfEvent(added, item.eventId);
+	const snapshot = await itemSnapshot(item.id, db);
 	for (const id of added) await addPassengerLive(item.id, id);
 	if (removed.length) {
 		// Zurücknehmen geht nur bei nachträglich Hinzugefügten, nicht bei Eingeplanten.
@@ -98,7 +101,10 @@ async function savePeople(
 			);
 		for (const { personId } of live) await setAssignment(item.id, personId, false);
 	}
-	if (added.length || removed.length) await touchItem(item.id, by);
+	if (added.length || removed.length) {
+		await touchItem(item.id, by);
+		await recordItem(item.id, snapshot, by, db);
+	}
 	// Inzwischen ausgetragene Personen überspringen, statt alles abzubrechen.
 	const rows = await db
 		.select({ personId: scheduleAssignments.personId })
@@ -112,7 +118,7 @@ async function savePeople(
 const messageOf = (e: unknown) =>
 	isHttpError(e)
 		? e.body.message
-		: 'Das hat nicht geklappt. Bitte versuche es noch einmal oder nutze den Masterplan.';
+		: 'Das hat nicht geklappt. Bitte versuche es noch einmal oder nutze TMK-Bot.';
 const report = (e: unknown) => {
 	if (!isHttpError(e)) console.error('[shuttle-slack] Klick:', e instanceof Error ? e.message : e);
 };
@@ -150,11 +156,10 @@ export async function handleInteraction(ws: Workspace, payload: Payload): Promis
 					return;
 				}
 				const a = await authorize(ws, user, itemId);
-				if (action.action_id === ACTIONS.departed) await setDeparted(itemId, true, a.email);
+				if (action.action_id === ACTIONS.departed) await setDeparted(itemId, true, a.by);
 				else if (action.action_id === ACTIONS.delay) await setDelay(itemId, minutes);
-				else if (action.action_id === ACTIONS.undoDeparted)
-					await setDeparted(itemId, false, a.email);
-				else await setArrived(itemId, action.action_id === ACTIONS.arrived, a.email);
+				else if (action.action_id === ACTIONS.undoDeparted) await setDeparted(itemId, false, a.by);
+				else await setArrived(itemId, action.action_id === ACTIONS.arrived, a.by);
 				tripChanged(itemId);
 			} catch (e) {
 				report(e);
@@ -182,8 +187,8 @@ export async function handleInteraction(ws: Workspace, payload: Payload): Promis
 				.filter(Number.isInteger);
 		try {
 			const before = JSON.parse(payload.view.private_metadata) as PeopleState;
-			const { item, email } = await authorize(ws, user, before.item);
-			await savePeople(item, before, { missed: ids('missed'), added: ids('added') }, email);
+			const { item, by } = await authorize(ws, user, before.item);
+			await savePeople(item, before, { missed: ids('missed'), added: ids('added') }, by);
 			tripChanged(item.id);
 			return null;
 		} catch (e) {

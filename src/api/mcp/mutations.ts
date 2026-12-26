@@ -1,6 +1,6 @@
 // Die Tools aus den freigegebenen Mutationen (mcpTool.ts): jedes nimmt eventId (die Veranstaltung,
 // um die es geht; hat die Mutation selbst eine eventId, ist es dieselbe), die Argumente der Mutation
-// ohne Personendaten. Wo die Änderung Leute außerhalb des Teams erreicht, braucht sie eine Freigabe
+// ohne Personendaten. Wo die Änderung Teammitglieder direkt erreicht, braucht sie eine Freigabe
 // in TMK-Bot (approval.ts).
 import {
 	getNamedType,
@@ -17,6 +17,7 @@ import {
 } from 'graphql';
 import { classify } from './redact';
 import { mcpOptionsOf, type McpToolOptions } from './mcpTool';
+import { reachesRiders } from './riders';
 
 type JsonSchema = Record<string, unknown>;
 
@@ -93,7 +94,10 @@ export function mutationTools(schema: GraphQLSchema): {
 				options.description ?? field.description ?? field.name,
 				hidden.length ? `Not available to assistants: ${hidden.join(', ')}.` : '',
 				options.outward
-					? 'This can reach people outside the team: then nothing happens until the user approves it in TMK-Bot (the answer has the link).'
+					? 'This can reach team members directly: then nothing happens until the user approves it in TMK-Bot (the answer has the link).'
+					: '',
+				options.riders
+					? "While an event's shuttle messages are live, a change that touches a shuttle reaches its riders: then nothing happens until the user approves it in TMK-Bot (the answer has the link)."
 					: ''
 			]
 				.filter(Boolean)
@@ -115,10 +119,11 @@ export function mutationTools(schema: GraphQLSchema): {
 	return { tools, problems };
 }
 
-/** Ob der Aufruf erst in TMK-Bot freigegeben werden muss. */
-export const needsApproval = (tool: MutationTool, args: Record<string, unknown>) =>
+/** Ob der Aufruf erst in TMK-Bot freigegeben werden muss. args mit eventId. */
+export const needsApproval = async (tool: MutationTool, args: Record<string, unknown>) =>
 	tool.options.outward === true ||
-	(typeof tool.options.outward === 'function' && tool.options.outward(args));
+	(typeof tool.options.outward === 'function' && tool.options.outward(args)) ||
+	(!!tool.options.riders && (await reachesRiders(tool.options.riders(args))));
 
 /** Das Mutationsdokument eines Aufrufs: nur übergebene Argumente, als Antwort die sichtbaren Felder. */
 export function mutationDocument(
