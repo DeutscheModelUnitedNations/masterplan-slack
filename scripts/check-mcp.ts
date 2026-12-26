@@ -112,6 +112,11 @@ try {
 		prm?.resource === `${BASE}/mcp` && /^http.*\/oidc$/.test(prm?.authorization_servers?.[0]),
 		prm
 	);
+	check(
+		'Metadaten: nur Scopes, die GUARD Assistenten erlaubt',
+		prm?.scopes_supported?.join(' ') === 'openid offline_access',
+		prm
+	);
 	const anon = await mcp(null, 'tools/list');
 	check(
 		'ohne Token: 401 mit resource_metadata',

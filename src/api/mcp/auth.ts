@@ -18,6 +18,9 @@ export async function protectedResourceMetadata() {
 		resource: env.MCP_RESOURCE,
 		authorization_servers: [(await providerMetadata()).issuer],
 		bearer_methods_supported: ['header'],
+		// Ohne diese Angabe fragen Assistenten nach allem, was GUARD kennt, und der lehnt das ab (invalid_scope).
+		// Die E-Mail kommt aus `accounts`, offline_access bringt das Refresh-Token.
+		scopes_supported: ['openid', 'offline_access'],
 		resource_name: 'TMK-Bot'
 	};
 }
